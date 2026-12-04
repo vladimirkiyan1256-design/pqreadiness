@@ -70,7 +70,7 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
     from . import deps as _deps
 
     dep_findings = dep_findings if dep_findings is not None else _deps.collect(result, dataset)
-    report = score(result, dep_findings)
+    report = score(result, dep_findings, dependencies_checked=bool(dataset))
     context = build_context(result, dataset)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
@@ -471,7 +471,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     dep_findings = deps.collect(result, dataset)
-    report = score(result, dep_findings)
+    report = score(result, dep_findings, dependencies_checked=bool(dataset))
     try:
         written = write_outputs(result, out_dir, target, pdf=args.pdf, pdf_font=args.pdf_font,
                                 dataset=dataset, compliance=args.requirements, scope=scope,
@@ -484,8 +484,6 @@ def main(argv: list[str] | None = None) -> int:
         written = write_outputs(result, out_dir, target, dataset=dataset,
                                 compliance=args.requirements, scope=scope)
 
-    dep_findings = deps.collect(result, dataset)
-    report = score(result, dep_findings)
     if args.git_history:
         from .git import GitError, history_report, is_repo
 
@@ -548,6 +546,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  dependency CVEs: {report.dependency_total}"
                   + (f", KEV {report.dependency_kev}" if report.dependency_kev else "")
                   + f" (penalty {report.dependency_penalties:g})")
+        elif report.dependency_count and not report.dependencies_checked:
+            print(f"  dependency CVEs: not checked (no --dataset, "
+                  f"{report.dependency_count} dependencies in manifests)")
         if result.errors:
             print(f"  warnings: {len(result.errors)} (see report)")
 

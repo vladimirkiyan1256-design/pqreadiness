@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pqreadiness.deps import VersionFinding
 from pqreadiness.models import ScanResult
+from pqreadiness.report import _summary_lines
 from pqreadiness.sarif import build_sarif, sarif_has_errors
 from pqreadiness.score import score
 
@@ -54,3 +55,21 @@ def test_kev_cve_caps_the_grade():
 
     assert report.grade in ("D", "E", "F")
     assert report.dependency_kev == 1
+
+
+def test_manifest_versions_without_dataset_are_reported_as_unchecked():
+    result = ScanResult()
+    result.dependencies = ["cryptography 3.3.2", "requests 2.25.1"]
+    lines = _summary_lines(result, score(result))
+
+    skipped = [line for line in lines if "не сверены" in line]
+    assert skipped, lines
+    assert "2" in skipped[0]
+
+
+def test_manifest_versions_with_dataset_are_not_called_unchecked():
+    result = ScanResult()
+    result.dependencies = ["cryptography 3.3.2"]
+    lines = _summary_lines(result, score(result, [], dependencies_checked=True))
+
+    assert not [line for line in lines if "не сверены" in line]

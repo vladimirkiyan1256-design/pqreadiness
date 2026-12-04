@@ -45,6 +45,10 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Уязвимых версий в манифестах: {score.dependency_total}{kev} "
             f"(−{score.dependency_penalties:g} к оценке)")
+    if getattr(score, "dependency_count", 0) and not getattr(score, "dependencies_checked", False):
+        lines.append(
+            f"Зависимостей в манифестах: {score.dependency_count} — версии не сверены "
+            f"с базой CVE (датасет не подключён)")
     if result.suppressed:
         lines.append(f"Подавлено по базе исключений: {result.suppressed}")
     if result.hybrid_covered:
