@@ -1,0 +1,117 @@
+{
+ "phrases": [
+  {
+   "topic": "certificate",
+   "text": "vSphere Client 5.0 before Update 3 and 5.1 before Update 2 does not properly validate X.509 certificates, which allows man-in-the-middle attackers to spoof SSL…"
+  },
+  {
+   "topic": "certificate",
+   "text": "Ansible before 1.9.2 does not verify that the server hostname matches a domain name in the subject's Common Name (CN) or subjectAltName field of the X.509 cert…"
+  },
+  {
+   "topic": "certificate",
+   "text": "DSA signatures or X.509 certificates can be forged via DSA domain-parameter validation in KJUR.crypto.DSA.setPublic"
+  },
+  {
+   "topic": "certificate",
+   "text": "Vulnerability in Spring Spring Security. SubjectX500PrincipalExtractor does not correctly handle certain malformed X.509 certificate CN values, which can lead…"
+  },
+  {
+   "topic": "des",
+   "text": "Use of a Broken or Risky Cryptographic Algorithm (DES) vulnerability in the Password class in C2SConnections.dll in Milner ImageDirector Capture on Windows all…"
+  },
+  {
+   "topic": "des",
+   "text": "DES Based IDS for detection Minimal De-authentication DoS Attack in 802.11 Wi-Fi Networks"
+  },
+  {
+   "topic": "des",
+   "text": "A flaw was found in 389-ds-base where the LDBM backend attribute encryption uses a hardcoded static initialization vector for AES-CBC and 3DES-CBC operations,…"
+  },
+  {
+   "topic": "des",
+   "text": "The crypt_des (aka DES-based crypt) function in FreeBSD before 9.0-RELEASE-p2, as used in PHP, PostgreSQL, and other products, does not process the complete cl…"
+  },
+  {
+   "topic": "md5",
+   "text": "The crypt function in PHP 5.3.7, when the MD5 hash type is used, returns the value of the salt argument instead of the hashed string, which might allow remote…"
+  },
+  {
+   "topic": "md5",
+   "text": "A vulnerability in the processing of TCP MD5 authentication in Juniper Networks Junos OS Evolved may allow a BGP or LDP session configured with MD5 authenticat…"
+  },
+  {
+   "topic": "md5",
+   "text": "While investigating DIRSTUDIO-1219 it was noticed that configured StartTLS encryption was not applied when any SASL authentication mechanism (DIGEST-MD5, GSSAP…"
+  },
+  {
+   "topic": "md5",
+   "text": "Covert timing channel in comparison of MD5-hashed password in PostgreSQL authentication allows an attacker to recover user credentials sufficient to authentica…"
+  },
+  {
+   "topic": "rc4",
+   "text": "FortiOS 5.0.x before 5.0.12 and 5.2.x before 5.2.4 supports anonymous, export, RC4, and possibly other weak ciphers when using TLS to connect to FortiGuard ser…"
+  },
+  {
+   "topic": "rc4",
+   "text": "The RC4 algorithm, as used in the TLS protocol and SSL protocol, has many single-byte biases, which makes it easier for remote attackers to conduct plaintext-r…"
+  },
+  {
+   "topic": "rc4",
+   "text": "The RC4 algorithm, as used in the TLS protocol and SSL protocol, does not properly combine state data with key data during the initialization phase, which make…"
+  },
+  {
+   "topic": "sha1",
+   "text": "Brocade SANnav before v2.3.1 and v2.3.0a uses the SHA-1 hash in internal SSH ports that are not open to remote connection."
+  },
+  {
+   "topic": "sha1",
+   "text": "Script Security Plugin 1189.vb_a_b_7c8fd5fde and earlier stores whole-script approvals as the SHA-1 hash of the script, making it vulnerable to collision attac…"
+  },
+  {
+   "topic": "sha1",
+   "text": "Use of a Broken or Risky Cryptographic Algorithm vulnerability in McAfee Database Security Server and Sensor prior to 4.8.0 in the form of a SHA1 signed certif…"
+  },
+  {
+   "topic": "sha1",
+   "text": "Cloud CLI 0.6.0 through 0.16.1 windows installers are signed using SHA1 certificate. An attacker might be able to exploit the weak algorithm to generate a inst…"
+  },
+  {
+   "topic": "tls1",
+   "text": "The issue was addressed by signaling that an executable stack is not required. This issue is fixed in SwiftNIO SSL 2.4.1. A SwiftNIO application using TLS may…"
+  },
+  {
+   "topic": "tls1",
+   "text": "1.0.2 supports SSLv2. If a client attempts to negotiate SSLv2 with a server that is configured to support both SSLv2 and more recent SSL and TLS versions then…"
+  },
+  {
+   "topic": "tls1",
+   "text": "Issue summary: Some non-default TLS server configurations can cause unbounded memory growth when processing TLSv1.3 sessions Impact summary: An attacker may ex…"
+  },
+  {
+   "topic": "tls1",
+   "text": "The TLS/SSLv3 module on Cisco ONS 15454 controller cards allows remote attackers to cause a denial of service (card reset) via crafted (1) TLS or (2) SSLv3 pac…"
+  },
+  {
+   "topic": "weak-key",
+   "text": "There is an overflow bug in the x64_64 Montgomery squaring procedure used in exponentiation with 512-bit moduli. No EC algorithms are affected. Analysis sugges…"
+  },
+  {
+   "topic": "weak-key",
+   "text": "SelfServ ATMs running APTRA XFS 04.02.01 and 05.01.00 implement 512-bit RSA certificates to validate bunch note acceptor (BNA) software updates, which can be b…"
+  },
+  {
+   "topic": "weak-key",
+   "text": "There is an overflow bug in the AVX2 Montgomery multiplication procedure used in exponentiation with 1024-bit moduli. No EC algorithms are affected. Analysis s…"
+  }
+ ],
+ "negatives": [
+  "The xfs_ioc_fsgetxattr function in the Linux kernel before 2.6.36-rc4 does not initialize",
+  "The bluetooth subsystem in the Linux kernel before 3.0-rc4-git2 mishandles structures",
+  "L’acquisition des compétences par les entreprises françaises, une exploitation de l’enquête"
+ ],
+ "ioc_negatives": [
+  "MD5 aa11bb22cc33dd44ee55ff6677889900 is the digest of the banking trojan sample",
+  "SHA1 e5fa44f2b31c1fb553b6021e7360d07d5d91ff5e shipped with the loader"
+ ]
+}

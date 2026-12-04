@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+from . import __version__
+from .models import ScanResult
+from .registry import severity_rank
+
+LEVELS = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
+
+
+def build_sarif(result: ScanResult, *, target: str) -> dict:
+    rules: dict[str, dict] = {}
+    results = []
+    for asset in result.assets:
+        info = asset.algorithm
+        rule_id = f"PQ-{info.key.replace(' ', '-').upper()}"
+        if rule_id not in rules:
+            rules[rule_id] = {
+                "id": rule_id,
+                "name": info.label,
+                "shortDescription": {"text": f"{info.label} ({info.family})"},
+                "fullDescription": {"text": info.note or f"Replace with {info.replacement}"},
+                "help": {"text": f"Recommended replacement: {info.replacement}", "markdown": ""},
+                "defaultConfiguration": {"level": LEVELS.get(info.severity, "note")},
+                "properties": {
+                    "severity": info.severity,
+                    "quantumVulnerable": info.quantum_vulnerable,
+                    "deprecated": info.deprecated,
+                },
+            }
+        physical_location: dict = {"artifactLocation": {"uri": asset.location}}
+        if asset.line:
+            physical_location["region"] = {"startLine": asset.line}
+        results.append({
+            "ruleId": rule_id,
+            "level": LEVELS.get(info.severity, "note"),
+            "message": {"text": f"{info.label} on {asset.surface} surface: {asset.evidence or asset.location}"},
+            "locations": [{"physicalLocation": physical_location}],
+            "properties": {"surface": asset.surface, "replacement": info.replacement,
+                           "severity": info.severity},
+        })
+
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {
+                "name": "pqreadiness",
+                "version": __version__,
+                "informationUri": "https://github.com/pqreadiness/pqreadiness",
+                "rules": sorted(rules.values(), key=lambda rule: rule["id"]),
+            }},
+            "automationDetails": {"id": f"pqreadiness/{target}"},
+            "results": results,
+        }],
+    }
+
+
+def sarif_has_errors(sarif: dict) -> bool:
+    return any(result["level"] == "error" for result in sarif["runs"][0]["results"])
+
+
+def sorted_assets(result: ScanResult):
+    return sorted(
+        result.assets,
+        key=lambda asset: (-severity_rank(asset.algorithm.severity),
+                           asset.surface, asset.location, asset.line or 0),
+    )

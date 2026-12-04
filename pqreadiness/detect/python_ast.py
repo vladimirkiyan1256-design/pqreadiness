@@ -1,0 +1,216 @@
+from __future__ import annotations
+
+import ast
+
+from .. import registry
+from ..models import AlgorithmInfo
+
+HASH_CALLS = {"md5", "sha1", "sha256", "sha512", "sha3_256", "blake2b", "sha224",
+              "sha384", "sha3_512", "new"}
+
+CURVES = {
+    "SECP192R1": "P-192",
+    "SECP256R1": "P-256",
+    "SECP384R1": "P-384",
+    "SECP521R1": "P-521",
+    "SECP256K1": "secp256k1",
+}
+
+PROTOCOL_ATTRS = {
+    "PROTOCOL_SSLv3": "sslv3",
+    "PROTOCOL_TLSv1": "tlsv1.0",
+    "PROTOCOL_TLSv1_1": "tlsv1.1",
+    "PROTOCOL_TLSv1_2": "tlsv1.2",
+}
+
+
+class _Imports:
+    def __init__(self) -> None:
+        self.aliases: dict[str, str] = {}
+
+    def visit(self, node: ast.AST) -> None:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.asname:
+                    self.aliases[alias.asname] = alias.name
+                else:
+                    root = alias.name.split(".")[0]
+                    self.aliases[root] = root
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                local = alias.asname or alias.name
+                self.aliases[local] = f"{node.module}.{alias.name}"
+
+    def resolve(self, node: ast.AST) -> str | None:
+        if isinstance(node, ast.Name):
+            return self.aliases.get(node.id, node.id)
+        if isinstance(node, ast.Attribute):
+            base = self.resolve(node.value)
+            return f"{base}.{node.attr}" if base else None
+        return None
+
+
+def _string_arg(call: ast.Call, index: int = 0) -> str | None:
+    if len(call.args) > index and isinstance(call.args[index], ast.Constant):
+        value = call.args[index].value
+        return value.lower() if isinstance(value, str) else None
+    return None
+
+
+def _kwarg(call: ast.Call, name: str) -> ast.expr | None:
+    for keyword in call.keywords:
+        if keyword.arg == name:
+            return keyword.value
+    return None
+
+
+def _kwarg_int(call: ast.Call, names: tuple[str, ...]) -> int | None:
+    for name in names:
+        value = _kwarg(call, name)
+        if isinstance(value, ast.Constant) and isinstance(value.value, int):
+            return value.value
+    return None
+
+
+def _positional_int(call: ast.Call, index: int) -> int | None:
+    if len(call.args) > index and isinstance(call.args[index], ast.Constant):
+        value = call.args[index].value
+        return value if isinstance(value, int) else None
+    return None
+
+
+def _hash_asset(name: str) -> list[AlgorithmInfo]:
+    mapping = {
+        "md5": "md5",
+        "sha1": "sha1",
+        "sha224": "sha256",
+        "sha256": "sha256",
+        "sha384": "sha384",
+        "sha512": "sha512",
+        "sha3_256": "sha3",
+        "sha3_512": "sha3",
+        "blake2b": "blake2",
+    }
+    key = mapping.get(name)
+    asset = registry.lookup(key) if key else None
+    return [asset] if asset else []
+
+
+def _cipher_asset(dotted: str, call: ast.Call) -> list[AlgorithmInfo]:
+    module = dotted.split(".")[-2].lower() if dotted.count(".") >= 1 else ""
+    assets: list[AlgorithmInfo] = []
+    if module in {"des", "des3", "desede", "tripledes"}:
+        assets.append(registry.lookup("3des" if module != "des" else "des"))
+    elif module in {"arc4", "rc4"}:
+        assets.append(registry.lookup("rc4"))
+    elif module == "blowfish":
+        assets.append(registry.lookup("blowfish"))
+    elif module == "aes":
+        assets.append(registry.lookup("aes"))
+        mode = _kwarg(call, "mode")
+        mode_attrs = [mode.attr.upper() for mode in [mode] if isinstance(mode, ast.Attribute)]
+        mode_attrs += [
+            arg.attr.upper() for arg in call.args if isinstance(arg, ast.Attribute)
+        ]
+        if "MODE_ECB" in mode_attrs:
+            assets.append(registry.parameterized("aes", None, "AES-ECB"))
+    elif module == "chacha20":
+        assets.append(registry.lookup("chacha20"))
+    return [asset for asset in assets if asset]
+
+
+def _rule_call(dotted: str, call: ast.Call, source: ast.AST) -> list[AlgorithmInfo]:
+    tail = dotted.rsplit(".", 1)[-1]
+    lowered = dotted.lower()
+
+    if "hashlib" in lowered and tail in HASH_CALLS:
+        if tail == "new":
+            name = _string_arg(call)
+            return _hash_asset(name) if name else []
+        return _hash_asset(tail)
+
+    if lowered.endswith("rsa.generate_private_key") or "cryptography" in lowered and tail == "generate_private_key" and "rsa" in lowered:
+        bits = _kwarg_int(call, ("key_size", "public_exponent_size"))
+        return [registry.rsa_info(bits)]
+
+    if lowered.endswith("rsa.generate") or ".publickey.rsa.generate" in lowered:
+        bits = _kwarg_int(call, ("bits", "key_size")) or _positional_int(call, 0)
+        return [registry.rsa_info(bits)]
+
+    if tail == "generate_private_key" and ("ec" in lowered or "elliptic" in lowered):
+        curve = None
+        if call.args:
+            arg = call.args[0]
+            curve = CURVES.get(getattr(arg, "func", None) and getattr(arg.func, "attr", ""), None)
+        return [registry.ec_info(curve)]
+
+    if "x25519" in lowered:
+        return [registry.lookup("x25519")]
+    if "x448" in lowered:
+        return [registry.lookup("x448")]
+    if "ed25519" in lowered:
+        return [registry.lookup("ed25519")]
+    if "ed448" in lowered:
+        return [registry.lookup("ed448")]
+    if lowered.endswith("dsa.generate_private_key") or lowered.endswith("dsa.generate"):
+        return [registry.lookup("dsa")]
+
+    if tail == "new" and ("cipher" in lowered or "crypto.cipher" in lowered):
+        return _cipher_asset(dotted, call)
+
+    if "crypto.hash" in lowered and tail == "new":
+        module = dotted.split(".")[-2].lower()
+        return _hash_asset(module)
+
+    return []
+
+
+def _flag_false(call: ast.Call, name: str) -> bool:
+    value = _kwarg(call, name)
+    return isinstance(value, ast.Constant) and value.value is False
+
+
+def _downgraded(info: AlgorithmInfo) -> AlgorithmInfo:
+    from dataclasses import replace
+    return replace(info, severity="info",
+                   note=(info.note + " Call is marked usedforsecurity=False, so it is not protecting security.").strip())
+
+
+def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
+    tree = ast.parse(text, filename=path)
+    imports = _Imports()
+    for node in ast.walk(tree):
+        imports.visit(node)
+
+    lines = text.splitlines()
+    hits: list[tuple[AlgorithmInfo, int, str]] = []
+
+    def emit(info: AlgorithmInfo | None, node: ast.AST) -> None:
+        if info is None:
+            return
+        line = getattr(node, "lineno", 1)
+        snippet = lines[line - 1].strip()[:160] if line - 1 < len(lines) else ""
+        hits.append((info, line, snippet))
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            dotted = imports.resolve(node.func)
+            if dotted:
+                downgrade = _flag_false(node, "usedforsecurity")
+                for info in _rule_call(dotted, node, node):
+                    emit(_downgraded(info) if downgrade else info, node)
+        if isinstance(node, ast.Attribute):
+            dotted = imports.resolve(node)
+            if dotted and dotted.startswith("ssl.") and node.attr in PROTOCOL_ATTRS:
+                key = PROTOCOL_ATTRS[node.attr]
+                info = registry.lookup(key)
+                if info:
+                    emit(info, node)
+        if isinstance(node, ast.keyword) and node.arg == "algorithm":
+            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                token = node.value.value.lower()
+                if token.startswith("rs"):
+                    emit(registry.lookup("rsa"), node)
+                elif token.startswith("es"):
+                    emit(registry.lookup("ecdsa"), node)
+    return hits

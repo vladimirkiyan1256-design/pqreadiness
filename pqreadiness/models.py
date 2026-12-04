@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Optional
+
+
+@dataclass(frozen=True)
+class AlgorithmInfo:
+    key: str
+    label: str
+    family: str
+    primitive: str
+    quantum_vulnerable: bool = False
+    deprecated: bool = False
+    severity: str = "info"
+    replacement: str = ""
+    note: str = ""
+    parameter: Optional[str] = None
+
+
+@dataclass
+class CryptoAsset:
+    algorithm: AlgorithmInfo
+    surface: str
+    location: str
+    line: Optional[int] = None
+    evidence: str = ""
+    host: Optional[str] = None
+    port: Optional[int] = None
+
+    @property
+    def asset_id(self) -> str:
+        parts = [self.surface, self.location, self.algorithm.label]
+        if self.line is not None:
+            parts.append(str(self.line))
+        return "|".join(parts)
+
+
+@dataclass
+class ScanResult:
+    assets: list[CryptoAsset] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    scanned_files: int = 0
+    scanned_endpoints: int = 0
+    suppressed: int = 0
+    hybrid_covered: int = 0
+    skipped_tests: int = 0
+    warnings: list[str] = field(default_factory=list)
+
+    def add(self, asset: CryptoAsset) -> None:
+        self.assets.append(asset)
+
+    def dedupe(self) -> None:
+        seen: set[tuple] = set()
+        unique: list[CryptoAsset] = []
+        for asset in self.assets:
+            key = (asset.algorithm.label, asset.location, asset.line, asset.surface)
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(asset)
+        self.assets = unique

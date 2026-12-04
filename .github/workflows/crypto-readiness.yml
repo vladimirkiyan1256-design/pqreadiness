@@ -1,0 +1,108 @@
+name: Crypto readiness
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      fail-on:
+        description: "Fail the job when the grade is worse than this letter"
+        type: choice
+        default: F
+        options: [A, B, C, D, E, F]
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+
+concurrency:
+  group: crypto-readiness-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      FAIL_ON: ${{ inputs.fail-on || 'F' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pqreadiness
+        run: pip install .
+
+      - name: Scan cryptography
+        id: scan
+        run: |
+          mkdir -p pq-out
+          pqreadiness scan . \
+            --out pq-out \
+            --fail-on "$FAIL_ON" \
+            --git-history \
+            --json > pq-out/summary.json
+        shell: bash
+
+      - name: Show summary
+        if: always()
+        run: |
+          test -s pq-out/summary.json
+          cat pq-out/summary.json
+
+      - name: Validate CBOM against CycloneDX 1.6 schema
+        if: always() && hashFiles('pq-out/cbom.json') != ''
+        run: |
+          python -m pip install --quiet "jsonschema>=4"
+          python - <<'PY'
+          import json
+          import pathlib
+
+          import jsonschema
+
+          schema = json.loads(pathlib.Path("tests/schemas/bom-1.6.schema.json").read_text())
+          document = json.loads(pathlib.Path("pq-out/cbom.json").read_text())
+          jsonschema.validate(document, schema)
+          print(f"CBOM valid: {len(document.get('components', []))} components")
+          PY
+
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('pq-out/sarif.json') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: pq-out/sarif.json
+          category: pqreadiness
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pqreadiness-report
+          path: pq-out/
+          if-no-files-found: ignore
+
+      - name: Comment on pull request
+        if: always() && github.event_name == 'pull_request' && hashFiles('pq-out/report.md') != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- pqreadiness-report -->';
+            const body = fs.readFileSync('pq-out/report.md', 'utf8');
+            const comment = `${marker}\n${body}`.slice(0, 60000);
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const existing = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100,
+            });
+            const found = existing.find((c) => c.body && c.body.includes(marker));
+            if (found) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: found.id, body: comment });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body: comment });
+            }

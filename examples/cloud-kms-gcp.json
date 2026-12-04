@@ -1,0 +1,20 @@
+{
+  "keys": [
+    {
+      "name": "projects/demo/locations/europe-west1/keyRings/legacy/cryptoKeys/ec-sign",
+      "purpose": "ASYMMETRIC_SIGN",
+      "versionTemplate": {
+        "algorithm": "EC_SIGN_P256_SHA256",
+        "protectionLevel": "SOFTWARE"
+      }
+    },
+    {
+      "name": "projects/demo/locations/europe-west1/keyRings/legacy/cryptoKeys/rsa-encrypt",
+      "purpose": "ASYMMETRIC_DECRYPT",
+      "versionTemplate": {
+        "algorithm": "RSA_DECRYPT_OAEP_2048_SHA256",
+        "protectionLevel": "HSM"
+      }
+    }
+  ]
+}

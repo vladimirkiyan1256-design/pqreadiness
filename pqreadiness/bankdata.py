@@ -1,0 +1,408 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .models import CryptoAsset
+
+# Weaknesses that describe cryptography itself rather than the software around it.
+CRYPTO_CWES = {
+    "CWE-295",  # improper certificate validation
+    "CWE-320", "CWE-321", "CWE-322", "CWE-323", "CWE-324", "CWE-325",  # key management
+    "CWE-326",  # inadequate encryption strength
+    "CWE-327",  # broken or risky cryptographic algorithm
+    "CWE-328",  # reversible one-way hash
+    "CWE-338",  # weak PRNG
+    "CWE-347",  # improper signature verification
+    "CWE-780",  # RSA without OAEP
+    "CWE-916",  # weak password hashing
+}
+
+# topic -> (label, patterns over product/description/title, CWE classes)
+TOPICS = {
+    "md5": ("MD5", [r"\bmd5\b"], []),
+    "sha1": ("SHA-1", [r"\bsha-?1\b"], []),
+    "tls1": ("TLS 1.0/1.1, SSL", [r"\btls\s*1\.[01]\b", r"\btlsv1\b", r"\bsslv[23]\b",
+                                  r"\bssl\s*[23]\b"], []),
+    "weak-key": ("слабый размер ключа", [r"\b(?:512|768|1024)[- ]?bit"], ["CWE-326"]),
+    "certificate": ("сертификаты и цепочки доверия", [r"x\.509"], ["CWE-295"]),
+    "des": ("DES/3DES", [
+        r"\b3des\b", r"triple[ -]des",
+        r"\bdes[ -](?:cbc|ecb|ede|cfb|ofb|based|encryption|cipher)\b",
+        r"\bdes\b(?=(?:\W+\w+){0,4}\W+(?:encryption|cipher|crypt|key|algorithm|modes?)\b)",
+        r"\bdes\b[^.]{0,20}\band\b[^.]{0,10}triple",
+        r"(?:encryption|cipher|crypt|algorithm)\b[^.]{0,40}\bdes\b",
+    ], []),
+    "rc4": ("RC4", [r"(?<![\w-])rc4\b(?!-)", r"\barc4\b", r"\brc4[- ]cipher", r"arcfour"], []),
+}
+
+TOPIC_RES = {
+    topic: [re.compile(pattern, re.IGNORECASE) for pattern in patterns]
+    for topic, (_, patterns, _) in TOPICS.items()
+}
+
+LAYER_FILES = (
+    "bankfin-cve-", "bankfin-kev-", "bankfin-incidents-", "bankfin-regulators-",
+    "bankfin-ghsa-", "bankfin-osv-", "bankfin-exploit-", "bankfin-bdu-", "bankfin-jvn-",
+    "bankfin-msrc-cve-", "bankfin-f5-", "bankfin-fortinet-", "bankfin-cisco-",
+    "bankfin-paynet-", "bankfin-defi-", "bankfin-attack-", "bankfin-detect-", "bankfin-h1-",
+)
+
+KIND_RU = {
+    "cve": "CVE", "kev": "CISA KEV", "incident": "инцидент", "regulator": "регулятор",
+    "ghsa": "GHSA", "osv": "OSV", "exploit": "эксплойт", "bdu": "БДУ ФСТЭК",
+    "jvn": "JVN", "msrc": "MSRC", "f5": "F5", "fortinet": "Fortinet",
+    "cisco": "Cisco", "paynet": "платёжные сети", "defi": "DeFi", "attack": "ATT&CK",
+    "detect": "правило детекта", "h1": "HackerOne", "vt": "VirusTotal",
+    "mb": "MalwareBazaar", "otx": "AlienVault OTX", "abusech": "abuse.ch",
+    "research": "исследование", "report": "отчёт", "dag": "DAG-граф",
+}
+
+# record_type in the SQLite layer -> the kind used by the CSV layers
+SQLITE_KINDS = {"msrc_cve": "msrc"}
+
+CWE_RE = re.compile(r"CWE-\d{1,4}", re.IGNORECASE)
+
+DB_FILES = ("bankfin.db",)
+
+IOC_KINDS = {"otx", "mb", "vt", "abusech"}
+
+
+@dataclass(frozen=True)
+class Ref:
+    id: str
+    kind: str
+    title: str
+    vendor: str
+    product: str
+    severity: str
+    score: float | None
+    date: str
+    url: str
+    kev: bool
+    topics: tuple[str, ...] = field(default=(), repr=False, compare=False)
+
+    def _order(self) -> tuple:
+        return (-int(self.kev), -(self.score or 0.0), self.date)
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id, "kind": self.kind, "title": self.title, "vendor": self.vendor,
+            "product": self.product, "severity": self.severity, "score": self.score,
+            "date": self.date, "url": self.url, "kev": self.kev, "topics": list(self.topics),
+        }
+
+
+@dataclass
+class FindingContext:
+    where: str
+    label: str
+    topic: str
+    total: int
+    kev: int
+    refs: list[Ref]
+    places: list[str] = field(default_factory=list)
+
+
+def _number(value: str | None) -> float | None:
+    try:
+        return float(value) if value not in (None, "", "None") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _truthy(value: str | None) -> bool:
+    return str(value).strip().lower() in {"1", "true", "yes"}
+
+
+def _clip(text: str, limit: int = 160) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _topics(text: str) -> tuple[str, ...]:
+    lowered = text.lower()
+    found = []
+    for topic, (_, _, cwes) in TOPICS.items():
+        if any(pattern.search(text) for pattern in TOPIC_RES[topic]):
+            found.append(topic)
+        elif any(cwe.lower() in lowered for cwe in cwes):
+            found.append(topic)
+    return tuple(found)
+
+
+HASH_TAG_RE = re.compile(r"filehash[-_:]?(?:md5|sha-?1|sha-?256)\b", re.IGNORECASE)
+HEX_RE = re.compile(r"\b[0-9a-f]{32,64}\b", re.IGNORECASE)
+HASH_NAME_RE = re.compile(r"\b(?:md5|sha-?1)\b", re.IGNORECASE)
+USE_VERB_RE = re.compile(
+    r"\b(?:hash(?:es|ed|ing)?|digest(?:s|ed)?|sign(?:s|ed|ing|ature)?|verif(?:y|ies|ied)|"
+    r"encrypt(?:s|ed|ion)?|authenticat(?:es|ed|ion)?)\b", re.IGNORECASE)
+
+
+def _clean_for_topics(text: str) -> str:
+    """A file-hash tag or a hex digest says nothing about a weak algorithm in use."""
+    kept = []
+    for segment in re.split(r"(?<=[.;!?])\s+", text):
+        had_digest = bool(HEX_RE.search(segment) or HASH_TAG_RE.search(segment))
+        cleaned = HEX_RE.sub(" ", HASH_TAG_RE.sub(" ", segment))
+        if had_digest or not USE_VERB_RE.search(cleaned):
+            cleaned = HASH_NAME_RE.sub(" ", cleaned)
+        kept.append(cleaned)
+    return " ".join(kept)
+
+
+def _ref(kind: str, row: dict[str, str], pages=None) -> Ref | None:
+    rid = (row.get("id") or row.get("cve") or "").strip()
+    if not rid:
+        return None
+    title = row.get("title") or row.get("summary") or row.get("description") or ""
+    product = (row.get("product") or "").strip()
+    vendor = (row.get("vendor") or "").strip()
+    if vendor and title.lower().startswith(vendor.lower()):
+        title = title[len(vendor):].lstrip(" -:—") or title
+    url = (row.get("url") or row.get("source_url") or "").strip()
+    text = " ".join((title, row.get("description") or "", product, vendor,
+                     row.get("cwe") or "", _page_text(pages, url)))
+    if kind in IOC_KINDS:
+        # malware/indicator layers: only prose about the weakness counts,
+        # hash tags and digests do not
+        prose = _clean_for_topics(row.get("description") or "")
+        cwe_text = row.get("cwe") or ""
+        topics = _topics(" ".join((cwe_text, prose)))
+    else:
+        topics = _topics(text)
+    if not topics:
+        return None
+    return Ref(
+        id=rid,
+        kind=kind,
+        title=_clip(title),
+        vendor=vendor,
+        product=product,
+        severity=(row.get("severity") or "").strip().lower(),
+        score=_number(row.get("cvss") or row.get("score")),
+        date=(row.get("date") or row.get("published") or "").strip()[:10],
+        url=url,
+        kev=_truthy(row.get("kev")) or kind == "kev",
+        topics=topics,
+    )
+
+
+def _page_text(pages, url: str, limit: int = 20_000) -> str:
+    if pages is None or not url:
+        return ""
+    return pages.text(url)[:limit]
+
+
+class PageLookup:
+    """Memoised access to cached page texts, so a layer scan does not re-read the disk."""
+
+    def __init__(self, cache) -> None:
+        self.cache = cache
+        self._seen: dict[str, str] = {}
+
+    def text(self, url: str) -> str:
+        if url not in self._seen:
+            self._seen[url] = self.cache.text(url) if url else ""
+        return self._seen[url]
+
+    def version(self) -> str:
+        return self.cache.version()
+
+
+def _cache_dir() -> Path:
+    custom = os.environ.get("PQREADINESS_CACHE")
+    base = Path(custom) if custom else Path.home() / ".cache"
+    return base / "pqreadiness"
+
+
+def _sqlite_refs(path: Path, pages=None, kinds: dict[str, int] | None = None) -> list[Ref]:
+    """Layers shipped as one SQLite table: record_type selects the kind."""
+    refs: list[Ref] = []
+    uri = f"file:{path}?mode=ro"
+    con = sqlite3.connect(uri, uri=True)
+    con.row_factory = sqlite3.Row
+    try:
+        names = {row[0] for row in con.execute(
+            "select name from sqlite_master where type='table'")}
+        if "records" not in names:
+            return refs
+        for row in con.execute("select * from records"):
+            kind = SQLITE_KINDS.get(row["record_type"], row["record_type"])
+            if kinds is not None:
+                kinds[kind] = kinds.get(kind, 0) + 1
+            text = " ".join(str(row[column] or "") for column in row.keys())
+            cwes = sorted({match.upper() for match in CWE_RE.findall(text)})
+            data = {
+                "id": row["id"], "title": row["title"], "vendor": row["vendor"],
+                "product": row["product"], "severity": row["severity"],
+                "score": row["score"], "date": row["date_iso"] or row["date"],
+                "url": row["url"], "description": row["description"],
+                "cwe": " ".join(cwes),
+            }
+            ref = _ref(kind, data, pages if kind != "cve" else None)
+            if ref is not None:
+                refs.append(ref)
+    finally:
+        con.close()
+    return refs
+
+
+class BankDataset:
+    """Banking-sector threat data: CVEs with CWE/KEV flags, incidents, regulators, advisories."""
+
+    VERSION = 7
+
+    def __init__(self, root: Path, refs: list[Ref], files: list[str], pages_version: str = "",
+                 kinds: dict[str, int] | None = None):
+        self.root = root
+        self.refs = refs
+        self.files = files
+        self.pages_version = pages_version
+        self.kinds = kinds or {}
+
+    @classmethod
+    def open(cls, path: str | Path, pages=None) -> "BankDataset":
+        root = Path(path).expanduser()
+        if root.is_dir() and (root / "data").is_dir():
+            root = root / "data"
+        if not root.is_dir():
+            raise FileNotFoundError(f"dataset directory not found: {root}")
+        files = sorted(
+            candidate for prefix in LAYER_FILES
+            for candidate in root.glob(prefix + "*.csv")
+        )
+        dbs = sorted(path for name in DB_FILES for path in [root / name] if path.exists())
+        if not files and not dbs:
+            raise FileNotFoundError(f"no bankfin-*.csv layers or {'/'.join(DB_FILES)} under {root}")
+        pages_version = pages.version() if pages is not None else ""
+        cache = cls._cache_path(root, files + dbs, pages_version)
+        if cache is not None and cache.exists():
+            try:
+                payload = json.loads(cache.read_text(encoding="utf-8"))
+                refs = [Ref(**{**item, "topics": tuple(item["topics"])})
+                        for item in payload["refs"]]
+                return cls(root, refs, [item.name for item in files + dbs], pages_version,
+                           payload.get("kinds"))
+            except (ValueError, KeyError, TypeError):
+                pass
+        refs: dict[str, Ref] = {}
+        kinds: dict[str, int] = {}
+        for path_ in files:
+            kind = path_.name.split("-")[1]
+            lookup = pages if (pages is not None and kind != "cve") else None
+            with path_.open(newline="", encoding="utf-8") as handle:
+                for row in csv.DictReader(handle):
+                    kinds[kind] = kinds.get(kind, 0) + 1
+                    ref = _ref(kind, row, lookup)
+                    if ref is not None and ref.id not in refs:
+                        refs[ref.id] = ref
+        for path_ in dbs:
+            for ref in _sqlite_refs(path_, pages, kinds):
+                if ref.id not in refs:
+                    refs[ref.id] = ref
+        dataset = cls(root, list(refs.values()),
+                      [path_.name for path_ in files] + [path_.name for path_ in dbs],
+                      pages_version, kinds)
+        cls._write_cache(cache, dataset)
+        return dataset
+
+    @classmethod
+    def _cache_path(cls, root: Path, files: list[Path], pages_version: str = "") -> Path | None:
+        try:
+            digest = hashlib.sha1()
+            digest.update(f"v{cls.VERSION}|{root}|pages:{pages_version}".encode())
+            for item in files:
+                stat = item.stat()
+                digest.update(f"|{item.name}:{stat.st_size}:{stat.st_mtime_ns}".encode())
+            return _cache_dir() / f"bankdata-{digest.hexdigest()[:16]}.json"
+        except OSError:
+            return None
+
+    @classmethod
+    def _write_cache(cls, cache: Path | None, dataset: "BankDataset") -> None:
+        if cache is None:
+            return
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            handle = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=cache.parent,
+                                                 delete=False)
+            with handle:
+                json.dump({"refs": [ref.as_dict() for ref in dataset.refs],
+                           "kinds": dataset.kinds}, handle)
+            Path(handle.name).replace(cache)
+        except OSError:
+            pass
+
+    def _matches(self, topic: str) -> list[Ref]:
+        return sorted((ref for ref in self.refs if topic in ref.topics), key=Ref._order)
+
+    def context(self, asset: CryptoAsset, *, limit: int = 3) -> FindingContext | None:
+        topic = _topic_key(asset)
+        if topic is None:
+            return None
+        refs = self._matches(topic)
+        if not refs:
+            return None
+        return FindingContext(
+            where=f"{asset.location}:{asset.line}" if asset.line else asset.location,
+            label=TOPICS[topic][0],
+            topic=topic,
+            total=len(refs),
+            kev=sum(1 for ref in refs if ref.kev),
+            refs=refs[:limit],
+        )
+
+    def contexts(self, assets: list[CryptoAsset], *, limit: int = 3) -> list[FindingContext]:
+        grouped: dict[str, list[str]] = {}
+        for asset in assets:
+            topic = _topic_key(asset)
+            if topic is None:
+                continue
+            where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+            places = grouped.setdefault(topic, [])
+            if where not in places:
+                places.append(where)
+        contexts = []
+        for topic, places in grouped.items():
+            refs = self._matches(topic)
+            if not refs:
+                continue
+            contexts.append(FindingContext(
+                where=places[0],
+                places=places,
+                label=TOPICS[topic][0],
+                topic=topic,
+                total=len(refs),
+                kev=sum(1 for ref in refs if ref.kev),
+                refs=refs[:limit],
+            ))
+        return contexts
+
+
+def _topic_key(asset: CryptoAsset) -> str | None:
+    key = asset.algorithm.key
+    label = asset.algorithm.label
+    if key == "md5":
+        return "md5"
+    if key in {"sha1", "hmac-sha1", "pbkdf2-sha1"}:
+        return "sha1"
+    if label.startswith("TLS 1.0") or label.startswith("TLS 1.1") or label.startswith("SSL"):
+        return "tls1"
+    if asset.surface == "certificate":
+        return "certificate"
+    if key == "rsa":
+        digits = "".join(char for char in label[4:] if char.isdigit())
+        return "weak-key" if digits and int(digits) < 2048 else None
+    if key in {"des", "3des"}:
+        return "des"
+    if key == "rc4":
+        return "rc4"
+    return None

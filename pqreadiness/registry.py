@@ -1,0 +1,221 @@
+from __future__ import annotations
+
+from .models import AlgorithmInfo
+
+SEVERITY_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+
+
+def _a(
+    key: str,
+    label: str,
+    family: str,
+    primitive: str,
+    severity: str,
+    replacement: str,
+    *,
+    quantum: bool = False,
+    deprecated: bool = False,
+    note: str = "",
+) -> AlgorithmInfo:
+    return AlgorithmInfo(
+        key=key,
+        label=label,
+        family=family,
+        primitive=primitive,
+        quantum_vulnerable=quantum,
+        deprecated=deprecated,
+        severity=severity,
+        replacement=replacement,
+        note=note,
+    )
+
+
+ALGORITHMS: dict[str, AlgorithmInfo] = {
+    "md5": _a(
+        "md5", "MD5", "hash", "hash", "critical",
+        "SHA-256 or SHA-3",
+        deprecated=True,
+        note="Collision-broken since 2004; unusable for signatures, certificates and integrity.",
+    ),
+    "sha1": _a(
+        "sha1", "SHA-1", "hash", "hash", "high",
+        "SHA-256 or SHA-3",
+        deprecated=True,
+        note="Practical chosen-prefix collisions; forbidden in signatures and certificates.",
+    ),
+    "sha256": _a("sha256", "SHA-256", "hash", "hash", "info", "no change"),
+    "sha384": _a("sha384", "SHA-384", "hash", "hash", "info", "no change"),
+    "sha512": _a("sha512", "SHA-512", "hash", "hash", "info", "no change"),
+    "sha3": _a("sha3", "SHA-3", "hash", "hash", "info", "no change"),
+    "blake2": _a("blake2", "BLAKE2", "hash", "hash", "info", "no change"),
+    "rsa": _a(
+        "rsa", "RSA", "signature", "signature", "high",
+        "Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures",
+        quantum=True,
+        note="Broken by Shor's algorithm on a cryptographically relevant quantum computer. "
+             "Run the replacement hybrid with RSA during the migration and keep the algorithm "
+             "swappable: in 2026 structured-lattice schemes themselves came under study.",
+    ),
+    "dsa": _a(
+        "dsa", "DSA", "signature", "signature", "critical",
+        "Hybrid ML-DSA-65 + ECDSA during migration, then ML-DSA-65 or SLH-DSA",
+        quantum=True,
+        deprecated=True,
+        note="Removed from modern standards in addition to being quantum-vulnerable.",
+    ),
+    "ecdsa": _a(
+        "ecdsa", "ECDSA", "signature", "signature", "high",
+        "Hybrid ML-DSA-65 + ECDSA during migration",
+        quantum=True,
+        note="Quantum-vulnerable; the discrete logarithm problem falls to Shor's algorithm. "
+             "Sign with both ECDSA and ML-DSA until the new scheme is settled, and keep the "
+             "signature suite replaceable rather than hard-wired to one algorithm.",
+    ),
+    "ed25519": _a(
+        "ed25519", "Ed25519", "signature", "signature", "high",
+        "ML-DSA-65 or SLH-DSA (hybrid during migration)",
+        quantum=True,
+        note="Quantum-vulnerable despite being sound classically.",
+    ),
+    "ed448": _a("ed448", "Ed448", "signature", "signature", "high",
+                "ML-DSA-87 or SLH-DSA (hybrid during migration)", quantum=True),
+    "hawk": _a(
+        "hawk", "HAWK", "signature", "signature", "critical",
+        "ML-DSA-65 or SLH-DSA",
+        deprecated=True,
+        note="Withdrawn from the NIST additional-signatures process in July 2026: an automated "
+             "search found a key-recovery shortcut that halved the required lattice block size. "
+             "Do not use it, even as a post-quantum choice.",
+    ),
+    "x25519": _a(
+        "x25519", "X25519", "key-agreement", "key-agree", "high",
+        "X25519MLKEM768 (hybrid)",
+        quantum=True,
+        note="Hybrid deployment is a configuration change on modern OpenSSL, not a rewrite.",
+    ),
+    "x448": _a("x448", "X448", "key-agreement", "key-agree", "high", "ML-KEM-768 (hybrid)", quantum=True),
+    "ecdh": _a(
+        "ecdh", "ECDH", "key-agreement", "key-agree", "high",
+        "X25519MLKEM768 (hybrid)",
+        quantum=True,
+        note="Susceptible to harvest-now-decrypt-later against stored traffic.",
+    ),
+    "dh": _a("dh", "DH", "key-agreement", "key-agree", "high", "ML-KEM-768 (hybrid)", quantum=True),
+    "aes": _a("aes", "AES", "symmetric", "block-cipher", "info", "no change"),
+    "aes-128": _a("aes-128", "AES-128", "symmetric", "block-cipher", "low", "AES-256"),
+    "aes-256": _a("aes-256", "AES-256", "symmetric", "block-cipher", "info", "no change"),
+    "chacha20": _a("chacha20", "ChaCha20", "symmetric", "stream-cipher", "info", "no change"),
+    "3des": _a(
+        "3des", "3DES", "symmetric", "block-cipher", "high",
+        "AES-256-GCM",
+        deprecated=True,
+        note="64-bit block allows SWEET32; removed from TLS 1.3 and from most standards.",
+    ),
+    "des": _a("des", "DES", "symmetric", "block-cipher", "critical", "AES-256-GCM", deprecated=True),
+    "rc4": _a("rc4", "RC4", "symmetric", "stream-cipher", "critical", "AES-256-GCM", deprecated=True),
+    "blowfish": _a(
+        "blowfish", "Blowfish", "symmetric", "block-cipher", "high",
+        "AES-256-GCM",
+        deprecated=True,
+        note="64-bit block; superseded by AES everywhere.",
+    ),
+    "ml-kem": _a(
+        "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
+        "no change (FIPS 203)",
+        note="NIST post-quantum standard for key encapsulation. Deploy it hybrid with a classical "
+             "exchange and keep the suite replaceable: structured lattices are still being examined.",
+    ),
+    "ml-dsa": _a(
+        "ml-dsa", "ML-DSA", "signature", "signature", "info",
+        "no change (FIPS 204)",
+        note="NIST post-quantum standard for signatures. Migrate with agility: a scheme that cannot "
+             "be swapped out costs a full re-migration if its assumptions weaken.",
+    ),
+    "slh-dsa": _a(
+        "slh-dsa", "SLH-DSA", "signature", "signature", "info",
+        "no change (FIPS 205)",
+        note="Stateless hash-based signatures, conservative fallback.",
+    ),
+    "hmac-sha1": _a("hmac-sha1", "HMAC-SHA1", "mac", "mac", "medium", "HMAC-SHA256", deprecated=True),
+    "pbkdf2-sha1": _a(
+        "pbkdf2-sha1", "PBKDF2-HMAC-SHA1", "kdf", "kdf", "medium",
+        "Argon2id or PBKDF2-HMAC-SHA256 with a high iteration count",
+        deprecated=True,
+    ),
+}
+
+PROTOCOLS: dict[str, AlgorithmInfo] = {
+    "sslv3": _a(
+        "sslv3", "SSLv3", "protocol", "ae", "critical",
+        "TLS 1.3 (1.2 minimum)",
+        deprecated=True,
+        note="POODLE; disabled in every supported stack.",
+    ),
+    "tlsv1.0": _a(
+        "tlsv1.0", "TLS 1.0", "protocol", "ae", "high",
+        "TLS 1.3 (1.2 minimum)",
+        deprecated=True,
+        note="Deprecated by RFC 8996; fails PCI DSS and modern procurement reviews.",
+    ),
+    "tlsv1.1": _a(
+        "tlsv1.1", "TLS 1.1", "protocol", "ae", "high",
+        "TLS 1.3 (1.2 minimum)",
+        deprecated=True,
+        note="Deprecated by RFC 8996.",
+    ),
+    "tlsv1.2": _a(
+        "tlsv1.2", "TLS 1.2", "protocol", "ae", "low",
+        "TLS 1.3",
+        note="Still allowed, but the hybrid key exchange requires TLS 1.3 in most stacks.",
+    ),
+    "tlsv1.3": _a("tlsv1.3", "TLS 1.3", "protocol", "ae", "info", "no change"),
+}
+
+_WEAK_HASH_ALIASES = {"md4", "md2", "md5", "sha1", "sha-1", "ripemd160"}
+
+
+def lookup(key: str) -> AlgorithmInfo | None:
+    key = key.strip().lower()
+    if key in ALGORITHMS:
+        return ALGORITHMS[key]
+    if key in PROTOCOLS:
+        return PROTOCOLS[key]
+    if key in _WEAK_HASH_ALIASES:
+        return ALGORITHMS["sha1"] if key in {"sha1", "sha-1"} else ALGORITHMS["md5"]
+    return None
+
+
+def rsa_info(bits: int | None) -> AlgorithmInfo:
+    base = ALGORITHMS["rsa"]
+    if bits is None:
+        return base
+    if bits < 2048:
+        return AlgorithmInfo(
+            **{**base.__dict__, "label": f"RSA-{bits}", "severity": "critical",
+               "parameter": str(bits),
+               "note": base.note + " Key size is below the 2048-bit floor as well."}
+        )
+    if bits < 3072:
+        return AlgorithmInfo(**{**base.__dict__, "label": f"RSA-{bits}", "parameter": str(bits)})
+    return AlgorithmInfo(
+        **{**base.__dict__, "label": f"RSA-{bits}", "severity": "high", "parameter": str(bits),
+           "note": base.note}
+    )
+
+
+def ec_info(curve: str | None, *, signing: bool = False) -> AlgorithmInfo:
+    base = ALGORITHMS["ecdsa" if signing else "ecdh"]
+    label = f"ECDSA-{curve}" if signing and curve else f"ECDH-{curve}" if curve else base.label
+    return AlgorithmInfo(**{**base.__dict__, "label": label, "parameter": curve})
+
+
+def parameterized(base_key: str, parameter: str | None, label: str | None = None) -> AlgorithmInfo:
+    base = ALGORITHMS[base_key]
+    return AlgorithmInfo(
+        **{**base.__dict__, "label": label or (f"{base.label}-{parameter}" if parameter else base.label),
+           "parameter": parameter}
+    )
+
+
+def severity_rank(severity: str) -> int:
+    return SEVERITY_ORDER.get(severity, 0)

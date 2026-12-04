@@ -1,0 +1,184 @@
+import json
+from pathlib import Path
+
+from pqreadiness.cli import main
+from pqreadiness.detect import source
+from pqreadiness.models import ScanResult
+
+LEGACY = """
+import hashlib
+import ssl
+
+def digest(data):
+    return hashlib.md5(data).hexdigest()
+
+def legacy_context():
+    return ssl.SSLContext(ssl.PROTOCOL_TLSv1)
+
+def sign_key():
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    return rsa.generate_private_key(public_exponent=65537, key_size=1024)
+"""
+
+CLEAN = """
+import hashlib
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+"""
+
+
+def write_project(tmp_path: Path, body: str, name: str = "app.py") -> Path:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / name).write_text(body, encoding="utf-8")
+    return project
+
+
+def test_python_scan_finds_expected_assets(tmp_path):
+    project = write_project(tmp_path, LEGACY)
+    result = source.scan_path(project)
+    labels = {asset.algorithm.label for asset in result.assets}
+    assert {"MD5", "TLS 1.0", "RSA-1024"} <= labels
+    assert result.scanned_files == 1
+
+
+def test_clean_project_has_no_findings_above_info(tmp_path):
+    project = write_project(tmp_path, CLEAN)
+    result = source.scan_path(project)
+    severities = {asset.algorithm.severity for asset in result.assets}
+    assert severities <= {"info"}
+
+
+def test_scan_skips_node_modules(tmp_path):
+    project = write_project(tmp_path, CLEAN)
+    vendor = project / "node_modules" / "pkg"
+    vendor.mkdir(parents=True)
+    (vendor / "weak.js").write_text("crypto.createHash('md5')", encoding="utf-8")
+    result = source.scan_path(project)
+    assert result.scanned_files == 1
+    assert all("node_modules" not in asset.location for asset in result.assets)
+
+
+def test_scan_missing_path_raises():
+    import pytest
+    with pytest.raises(FileNotFoundError):
+        source.scan_path("/nonexistent/path/for/pqreadiness")
+
+
+def test_cli_writes_all_artifacts(tmp_path):
+    project = write_project(tmp_path, LEGACY)
+    out = tmp_path / "out"
+    code = main(["scan", str(project), "--out", str(out)])
+    assert code == 0
+    for name in ("cbom.json", "sarif.json", "report.md", "report.html"):
+        assert (out / name).exists(), name
+    cbom = json.loads((out / "cbom.json").read_text())
+    assert cbom["specVersion"] == "1.6"
+    sarif = json.loads((out / "sarif.json").read_text())
+    assert sarif["version"] == "2.1.0"
+    assert sarif["runs"][0]["results"]
+    markdown = (out / "report.md").read_text()
+    assert "MD5" in markdown and "План миграции" in markdown
+
+
+def test_cli_fail_on_returns_one_for_bad_grade(tmp_path):
+    project = write_project(tmp_path, LEGACY)
+    code = main(["scan", str(project), "--out", str(tmp_path / "o"), "--fail-on", "A"])
+    assert code == 1
+
+
+def test_cli_passes_clean_project(tmp_path):
+    project = write_project(tmp_path, CLEAN)
+    code = main(["scan", str(project), "--out", str(tmp_path / "o"), "--fail-on", "A"])
+    assert code == 0
+
+
+def test_cli_missing_path_returns_two(tmp_path):
+    code = main(["scan", str(tmp_path / "absent"), "--out", str(tmp_path / "o")])
+    assert code == 2
+
+
+def test_cli_json_summary(tmp_path, capsys):
+    project = write_project(tmp_path, LEGACY)
+    code = main(["scan", str(project), "--out", str(tmp_path / "o"), "--json"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["grade"] in {"A", "B", "C", "D", "F"}
+    assert payload["assets"] >= 3
+
+
+def test_sarif_region_lines_present(tmp_path):
+    project = write_project(tmp_path, LEGACY)
+    out = tmp_path / "out"
+    main(["scan", str(project), "--out", str(out)])
+    sarif = json.loads((out / "sarif.json").read_text())
+    regions = [
+        result["locations"][0]["physicalLocation"].get("region", {}).get("startLine")
+        for result in sarif["runs"][0]["results"]
+    ]
+    assert any(regions)
+    for result in sarif["runs"][0]["results"]:
+        location = result["locations"][0]["physicalLocation"]["artifactLocation"]
+        assert "region" not in location, "SARIF 2.1.0 keeps region in physicalLocation"
+
+
+def test_cli_cloud_import_reaches_cbom(tmp_path):
+    project = write_project(tmp_path, LEGACY)
+    inventory = tmp_path / "kms.json"
+    inventory.write_text(json.dumps({
+        "KeyMetadata": {"KeyId": "k1", "Arn": "arn:aws:kms:eu-west-1:1:key/k1",
+                        "KeySpec": "RSA_2048", "KeyUsage": "SIGN_VERIFY"},
+    }), encoding="utf-8")
+    out = tmp_path / "out"
+    code = main(["scan", str(project), "--import-cloud", str(inventory), "--out", str(out)])
+    assert code == 0
+    document = json.loads((out / "cbom.json").read_text(encoding="utf-8"))
+    locations = [component["evidence"]["occurrences"][0]["location"]
+                 for component in document["components"]]
+    assert "arn:aws:kms:eu-west-1:1:key/k1" in locations
+
+
+def test_exclude_tests_skips_test_files(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "app.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_app.py").write_text("import hashlib\nhashlib.sha1(b'x')\n")
+    (tmp_path / "src" / "app_test.go").write_text('package src\nvar _ = "sha1"\n')
+
+    with_tests = source.scan_path(tmp_path)
+    without = source.scan_path(tmp_path, exclude_tests=True)
+
+    assert {a.algorithm.label for a in without.assets} == {"MD5"}
+    assert without.skipped_tests == 2
+    assert len(with_tests.assets) > len(without.assets)
+
+
+def test_hybrid_mlkem_hides_classical_half(tmp_path):
+    (tmp_path / "kex_mlkem.py").write_text(
+        "MLKEM768_X25519 = 'mlkem768x25519-sha256'\n"
+        "key = X25519PrivateKey.generate()\n"
+    )
+    (tmp_path / "kex_curve25519.py").write_text("key = X25519PrivateKey.generate()\n")
+
+    result = source.scan_path(tmp_path)
+
+    assert {a.location for a in result.assets} == {"kex_curve25519.py"}
+    assert result.hybrid_covered == 1
+
+
+def test_layer_names_accept_plural_and_reject_typos():
+    from pqreadiness.cli import _resolve_layers
+
+    available = {"regulator": 72, "cve": 316}
+
+    assert _resolve_layers("regulators", available) == {"regulator"}
+    assert _resolve_layers("cve,regulator", available) == {"cve", "regulator"}
+    assert _resolve_layers(None, available) == set()
+
+    try:
+        _resolve_layers("cve,pytest", available)
+    except ValueError as exc:
+        assert "pytest" in str(exc) and "regulator" in str(exc)
+    else:
+        raise AssertionError("unknown layer must raise")

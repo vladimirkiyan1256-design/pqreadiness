@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+/out/
+.pytest_cache/
+pqreadiness-panel/
+pq-out/
+*.sqlite3

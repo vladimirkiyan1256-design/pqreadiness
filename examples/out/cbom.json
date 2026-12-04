@@ -1,0 +1,139 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:c8435ebb-ddb4-4a5c-88db-f0712e59fe63",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-04T12:27:11Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pqreadiness",
+          "version": "0.1.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "name": "examples/demo-app"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:5d63c1e3-c57d-52cd-a98d-fdb5711c2ade",
+      "name": "RSA-1024",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "1024",
+          "classicalSecurityLevel": 80,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 20,
+            "additionalContext": "return rsa.generate_private_key(public_exponent=65537, key_size=1024)"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:2ee6ebc3-42a5-5098-bb1c-f3bd5a5bb5b8",
+      "name": "TLS 1.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.0"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "additionalContext": "return ssl.SSLContext(ssl.PROTOCOL_TLSv1)"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:7ab3497b-6e7e-526b-9721-bb419e3801a4",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 8,
+            "additionalContext": "return hashlib.md5(data).hexdigest()"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:0336555c-2bc9-5751-89b2-530071dcf20b",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 80
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app.py",
+            "line": 12,
+            "additionalContext": "return hashlib.sha1(data).hexdigest()"
+          }
+        ]
+      }
+    }
+  ],
+  "properties": [
+    {
+      "name": "pqreadiness:grade",
+      "value": "D"
+    },
+    {
+      "name": "pqreadiness:score",
+      "value": "54.0"
+    },
+    {
+      "name": "pqreadiness:pq_grade",
+      "value": "B"
+    },
+    {
+      "name": "pqreadiness:pq_score",
+      "value": "78.0"
+    },
+    {
+      "name": "pqreadiness:critical",
+      "value": "2"
+    },
+    {
+      "name": "pqreadiness:high",
+      "value": "2"
+    },
+    {
+      "name": "pqreadiness:quantum_vulnerable",
+      "value": "1"
+    }
+  ]
+}

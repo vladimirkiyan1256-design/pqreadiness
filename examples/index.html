@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pqreadiness — демо-скан</title>
+<style>
+:root { color-scheme: light dark; --fg:#16181d; --muted:#5b6472; --line:#d8dde5; --bg:#fff;
+  --accent:#0b5cff; --panel:#f6f8fb; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e8ecf3; --muted:#9aa4b2; --line:#2a303a;
+  --bg:#12151a; --panel:#181c22; --accent:#7aa2ff; } }
+* { box-sizing: border-box; }
+body { margin:0 auto; max-width:880px; padding:28px 18px 64px; background:var(--bg); color:var(--fg);
+  font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+h1 { font-size:24px; line-height:1.2; margin:0 0 6px; }
+h2 { font-size:17px; margin:28px 0 12px; }
+.sub { color:var(--muted); font-size:14px; margin-bottom:24px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; }
+code { font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; }
+ul { list-style:none; padding:0; margin:0; }
+li { display:flex; gap:12px; align-items:flex-start; padding:14px 0; border-bottom:1px solid var(--line); }
+li:last-child { border-bottom:0; }
+.badge { flex:0 0 auto; width:40px; height:40px; border-radius:10px; border:2px solid #c1121f;
+  color:#c1121f; display:grid; place-items:center; font-weight:700; font-size:17px; }
+.meta { flex:1; min-width:0; }
+.meta code { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.meta span { color:var(--muted); font-size:13px; display:block; margin-top:2px; }
+.links { display:flex; flex-wrap:wrap; gap:14px; margin-top:14px; font-size:14px; }
+a { color:var(--accent); }
+.note { color:var(--muted); font-size:13px; margin-top:18px; }
+</style>
+</head>
+<body>
+<h1>Проверка готовности к постквантовой миграции</h1>
+<p class="sub">Статический снимок одного реального прогона: скан демо-приложения из <code>examples/demo-app</code>.</p>
+<div class="card">
+  <ul>
+    <li>
+      <div class="badge">D</div>
+      <div class="meta">
+        <code>examples/demo-app</code>
+        <span>4 находки · риск сегодня 54.0/100 · PQ-готовность 78.0/100 · MD5, SHA-1, TLS 1.0, RSA-1024</span>
+      </div>
+    </li>
+  </ul>
+  <div class="links">
+    <a href="out/report.html">Отчёт</a>
+    <a href="out/report.md">Отчёт в Markdown</a>
+    <a href="out/cbom.json">CBOM</a>
+    <a href="out/sarif.json">SARIF</a>
+  </div>
+</div>
+<p class="note">Живая версия с формой запуска и историей поднимается командой <code>pqreadiness serve</code>.</p>
+</body>
+</html>

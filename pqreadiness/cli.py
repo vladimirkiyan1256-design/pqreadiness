@@ -1,0 +1,550 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import __version__
+from .cbom import build_cbom
+from .detect import source as source_detect
+from .detect import tls
+from .models import ScanResult
+from .report import to_html, to_markdown
+from .sarif import build_sarif
+from .score import score
+from .waivers import apply_baseline, load_baseline, write_baseline
+
+
+def parse_endpoint(value: str) -> tuple[str, int]:
+    if ":" in value:
+        host, port = value.rsplit(":", 1)
+        if not port.isdigit():
+            raise argparse.ArgumentTypeError(f"bad port in {value!r}")
+        return host, int(port)
+    return value, 443
+
+
+def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
+             baseline=None, exclude_tests: bool = False) -> ScanResult:
+    result = ScanResult()
+    for path in paths:
+        source_detect.scan_path(path, result, exclude_tests=exclude_tests)
+    if endpoints:
+        tls.probe_endpoints(endpoints, result, timeout)
+    result.dedupe()
+    if baseline is not None:
+        apply_baseline(result, baseline)
+    return result
+
+
+def _resolve_layers(names: str | None, available) -> set[str]:
+    """Map layer names to record kinds; plural and singular both work."""
+    if not names:
+        return set()
+    known = set(available)
+    wanted: set[str] = set()
+    unknown: list[str] = []
+    for item in (part.strip().lower() for part in names.split(",")):
+        if not item:
+            continue
+        if item in known:
+            wanted.add(item)
+        elif item.rstrip("s") in known:
+            wanted.add(item.rstrip("s"))
+        else:
+            unknown.append(item)
+    if unknown:
+        raise ValueError(f"unknown layer {', '.join(unknown)}; available: {', '.join(sorted(known))}")
+    return wanted
+
+
+def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool = False,
+                  pdf_font: str | None = None, dataset: str | None = None,
+                  compliance: bool = False, scope=None) -> dict[str, Path]:
+    report = score(result)
+    context = build_context(result, dataset)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written: dict[str, Path] = {}
+    payloads = {
+        "cbom.json": json.dumps(build_cbom(result, report, target=target), indent=2, ensure_ascii=False),
+        "sarif.json": json.dumps(build_sarif(result, target=target), indent=2, ensure_ascii=False),
+        "report.md": to_markdown(result, report, target=target, context=context,
+                                 compliance=compliance, scope=scope),
+        "report.html": to_html(result, report, target=target, context=context,
+                               compliance=compliance, scope=scope),
+    }
+    for name, content in payloads.items():
+        path = out_dir / name
+        path.write_text(content, encoding="utf-8")
+        written[name] = path
+    if pdf:
+        from .pdf import FontError, render
+
+        pdf_bytes = render(result, report, target=target, font_path=pdf_font, context=context,
+                           compliance=compliance, scope=scope)
+        path = out_dir / "report.pdf"
+        path.write_bytes(pdf_bytes)
+        written["report.pdf"] = path
+    return written
+
+
+def build_context(result: ScanResult, dataset: str | None):
+    from .bankdata import BankDataset, PageLookup
+    from .collect import PageCache
+    from .findings import problem_assets
+
+    if not dataset:
+        return None
+    assets, _ = problem_assets(result)
+    pages = PageLookup(PageCache())
+    return BankDataset.open(dataset, pages=pages).contexts(assets)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="pqreadiness",
+        description="Inventory cryptography and grade post-quantum readiness.",
+    )
+    parser.add_argument("--version", action="version", version=f"pqreadiness {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    scan = sub.add_parser("scan", help="scan source paths and TLS endpoints")
+    scan.add_argument("paths", nargs="+", help="files or directories to scan")
+    scan.add_argument("--tls", action="append", default=[], metavar="HOST[:PORT]",
+                      help="TLS endpoint to probe, repeatable")
+    scan.add_argument("--out", default="pqreadiness-out", help="output directory")
+    scan.add_argument("--timeout", type=float, default=5.0, help="TLS probe timeout in seconds")
+    scan.add_argument("--fail-on", choices=list("ABCDEF"),
+                      help="exit with status 1 when the grade is worse than this letter")
+    scan.add_argument("--fail-on-pq", choices=list("ABCDEF"),
+                      help="exit with status 1 when the PQ readiness grade is worse than this letter")
+    scan.add_argument("--baseline", metavar="FILE",
+                      help="suppress findings recorded in a baseline file")
+    scan.add_argument("--pdf", action="store_true", help="also write report.pdf")
+    scan.add_argument("--pdf-font", metavar="TTF", help="TrueType font used for the PDF")
+    scan.add_argument("--dataset", metavar="DIR",
+                      help="bankfin dataset directory: add CVEs, KEV entries and advisories "
+                           "for the algorithms found to the report")
+    scan.add_argument("--requirements", action="store_true",
+                      help="add the compliance section: PCI DSS and DORA clauses the findings "
+                           "fall under")
+    scan.add_argument("--import-cbom", action="append", default=[], metavar="FILE",
+                      help="merge cryptographic assets from an external CycloneDX CBOM "
+                           "(SonarQube sonar-cryptography, CBOMkit)")
+    scan.add_argument("--exclude-tests", action="store_true",
+                      help="skip test files and test directories; their legacy algorithms "
+                           "are usually deliberate")
+    scan.add_argument("--git-history", action="store_true",
+                      help="write git-history.json: the commit that first introduced each finding")
+    scan.add_argument("--import-cloud", action="append", default=[], metavar="FILE",
+                      help="merge keys from an exported AWS KMS, GCP KMS or Azure Key Vault inventory")
+    scan.add_argument("--cloud-api", action="append", default=[], choices=["aws", "gcp", "azure"],
+                      help="fetch keys straight from a live provider; credentials come from the "
+                           "environment (AWS_ACCESS_KEY_ID, PQREADINESS_GCP_TOKEN, "
+                           "PQREADINESS_AZURE_TOKEN and friends)")
+    scan.add_argument("--json", action="store_true", help="print the summary as JSON")
+    scan.add_argument("--scope", metavar="FILE",
+                      help="declared compliance scope (JSON or flat YAML): which frameworks "
+                           "apply, the CDE boundary, public endpoints; without it every "
+                           "requirement is reported as 'needs your decision'")
+
+    baseline = sub.add_parser("baseline", help="record current findings as a baseline file")
+    baseline.add_argument("paths", nargs="+", help="files or directories to scan")
+    baseline.add_argument("--tls", action="append", default=[], metavar="HOST[:PORT]",
+                          help="TLS endpoint to probe, repeatable")
+    baseline.add_argument("--out", default="pqreadiness-baseline.json", help="baseline file to write")
+    baseline.add_argument("--timeout", type=float, default=5.0, help="TLS probe timeout in seconds")
+
+    serve = sub.add_parser("serve", help="run the local web panel")
+    serve.add_argument("--host", default="127.0.0.1", help="bind address")
+    serve.add_argument("--port", type=int, default=8000, help="bind port")
+    serve.add_argument("--workdir", default="pqreadiness-panel", help="directory for scan artifacts")
+
+    history = sub.add_parser("history", help="list persisted panel scans")
+    history.add_argument("--workdir", default="pqreadiness-panel", help="panel work directory")
+    history.add_argument("--json", action="store_true", help="print records as JSON")
+    history.add_argument("--limit", type=int, default=50, help="maximum records to print")
+
+    agent = sub.add_parser("agent", help="run the agent pipeline over paths and endpoints")
+    agent.add_argument("paths", nargs="+", help="files or directories to scan")
+    agent.add_argument("--tls", action="append", default=[], metavar="HOST[:PORT]",
+                       help="TLS endpoint to probe, repeatable")
+    agent.add_argument("--out", default="pqreadiness-out", help="output directory")
+    agent.add_argument("--timeout", type=float, default=5.0, help="TLS probe timeout in seconds")
+    agent.add_argument("--json", action="store_true", help="print the pipeline summary as JSON")
+    agent.add_argument("--explain", action="store_true",
+                       help="write explanations.md/json; uses the LLM when "
+                            "PQREADINESS_LLM_API_KEY is set, rules otherwise")
+
+    dataset = sub.add_parser("dataset", help="inspect a bankfin dataset and fetch linked pages")
+    dataset.add_argument("path", help="dataset directory or its data/ subdirectory")
+    dataset.add_argument("--fetch", action="store_true",
+                         help="download the pages behind record links and cache their text")
+    dataset.add_argument("--layers", default=None,
+                         help="comma-separated layers to show or fetch "
+                              "(default: all for the summary, regulator for --fetch)")
+    dataset.add_argument("--limit", type=int, default=200, help="maximum pages to fetch")
+    dataset.add_argument("--delay", type=float, default=0.5,
+                         help="pause between requests in seconds")
+    dataset.add_argument("--refresh", action="store_true", help="ignore cached pages")
+    dataset.add_argument("--import-pages", metavar="JSON",
+                         help="store page texts as [{url,title,text}] in the cache "
+                              "(for pages fetched outside the scanner)")
+    dataset.add_argument("--json", action="store_true", help="print stats as JSON")
+    return parser
+
+
+def run_agent_command(args) -> int:
+    from .agents import AgentError, Orchestrator
+    from .llm import client_from_env
+
+    endpoints = [parse_endpoint(value) for value in args.tls]
+    target = ", ".join(args.paths)
+    client = client_from_env() if getattr(args, "explain", False) else None
+    try:
+        pipeline = Orchestrator(args.out, target, client).run(args.paths, endpoints)
+    except AgentError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps({
+            "target": target,
+            "grade": pipeline.risk.grade,
+            "score": pipeline.risk.score,
+            "findings": len(pipeline.findings.findings),
+            "waves": len(pipeline.migration.steps),
+            "review_issues": list(pipeline.review.issues),
+            "verified": pipeline.verification.passed,
+            "checks": [{"name": name, "ok": ok, "detail": detail}
+                       for name, ok, detail in pipeline.verification.checks],
+            "trace": [item.as_dict() for item in pipeline.trace],
+            "artifacts": pipeline.artifacts,
+        }, indent=2, ensure_ascii=False))
+    else:
+        print(f"grade {pipeline.risk.grade} ({pipeline.risk.score}/100), "
+              f"{len(pipeline.findings.findings)} findings, {len(pipeline.migration.steps)} waves")
+        for item in pipeline.trace:
+            print(f"  [{item.status}] {item.agent}: {item.action} {item.detail}".rstrip())
+        if not pipeline.verification.passed:
+            print("verification failed", file=sys.stderr)
+
+    return 0 if pipeline.verification.passed else 1
+
+
+def run_baseline_command(args) -> int:
+    endpoints = [parse_endpoint(value) for value in args.tls]
+    try:
+        result = run_scan(args.paths, endpoints, args.timeout)
+    except FileNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    created = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        baseline = write_baseline(result, args.out, created)
+    except OSError as exc:
+        print(f"error: cannot write baseline {args.out}: {exc}", file=sys.stderr)
+        return 2
+    print(f"baseline: {len(baseline.fingerprints)} fingerprints written to {args.out}")
+    return 0
+
+
+def run_history_command(args) -> int:
+    from .backfill import backfill_pq
+    from .store import Store
+
+    db = Path(args.workdir) / "history.sqlite3"
+    if not db.exists():
+        print(f"no scans recorded in {args.workdir}", file=sys.stderr)
+        return 0
+    store = Store(db)
+    try:
+        backfill_pq(store)
+        rows = store.all(limit=args.limit)
+    finally:
+        store.close()
+    if args.json:
+        print(json.dumps([
+            {"id": row.id, "target": row.target, "grade": row.grade, "score": row.score,
+             "pq_grade": row.pq_grade, "pq_score": row.pq_score,
+             "findings": row.findings, "created": row.created}
+            for row in rows
+        ], indent=2, ensure_ascii=False))
+        return 0
+    if not rows:
+        print(f"no scans recorded in {args.workdir}", file=sys.stderr)
+        return 0
+    for row in rows:
+        print(f"{row.created}  {row.grade}<{row.pq_grade or '-'}  {row.score:5.1f}/{row.pq_score:5.1f}  "
+              f"{row.findings:4d} findings  {row.id}  {row.target}")
+    return 0
+
+
+def run_dataset_command(args) -> int:
+    import csv
+    from collections import Counter
+    from urllib.parse import urlparse
+
+    from .bankdata import BankDataset
+    from .collect import PageCache, harvest
+
+    root = Path(args.path).expanduser()
+    try:
+        dataset = BankDataset.open(root)
+    except FileNotFoundError as exc:
+        print(f"error: dataset: {exc}", file=sys.stderr)
+        return 2
+
+    counts = Counter(ref.kind for ref in dataset.refs)
+    try:
+        wanted = _resolve_layers(args.layers, dataset.kinds or counts)
+    except ValueError as exc:
+        print(f"error: dataset: {exc}", file=sys.stderr)
+        return 2
+    if wanted:
+        empty = sorted(kind for kind in wanted if kind not in counts)
+        if empty:
+            print("слои без крипто-записей: " + ", ".join(empty)
+                  + " (записи есть, но ни одна не упоминает алгоритм)", file=sys.stderr)
+    kinds = {kind: count for kind, count in counts.items() if not wanted or kind in wanted}
+    refs = [ref for ref in dataset.refs if not wanted or ref.kind in wanted]
+    unique = {ref.url for ref in refs if ref.url}
+    stats = {
+        "layers": len(dataset.files),
+        "records": len(refs),
+        "kinds": dict(counts.most_common()) if not wanted else kinds,
+        "unique_urls": len(unique),
+    }
+    if not args.fetch:
+        if args.import_pages:
+            from .collect import PageCache, import_pages
+
+            stored = import_pages(Path(args.import_pages), PageCache())
+            print(f"сохранено страниц: {stored}")
+            return 0
+        if args.json:
+            print(json.dumps(stats, ensure_ascii=False, indent=2))
+            return 0
+        print(f"слоёв: {stats['layers']}, записей в индексе: {stats['records']}")
+        print("по типам: " + ", ".join(f"{kind} {count}" for kind, count in Counter(kinds).most_common()))
+        print(f"ссылок: {len(unique)}")
+        print("добавьте --fetch, чтобы скачать страницы по ссылкам и сохранить их текст")
+        return 0
+
+    wanted = wanted or {"regulator"}
+    urls = [ref.url for ref in dataset.refs if ref.url and ref.kind in wanted]
+    unique_urls = list(dict.fromkeys(urls))
+    domains = Counter(urlparse(url).netloc for url in unique_urls)
+
+    cache = PageCache()
+    print(f"ссылок в слоях {args.layers or ', '.join(sorted(wanted))}: {len(urls)}, "
+          f"уникальных: {len(unique_urls)}, доменов: {len(domains)}")
+    for domain, count in domains.most_common(8):
+        print(f"  {count:5}  {domain}")
+
+    def report(position: int, total: int, url: str, status: str) -> None:
+        print(f"[{position}/{total}] {status:11} {url}", flush=True)
+
+    fetched = harvest(unique_urls, cache, delay=args.delay, refresh=args.refresh,
+                      limit=args.limit, report=report)
+    if args.json:
+        print(json.dumps({**stats, "fetch": fetched, "cache": str(cache.root)},
+                         ensure_ascii=False, indent=2))
+        return 0
+    print(f"итог: ok {fetched['ok']}, из кэша {fetched['cached']}, "
+          f"заблокировано {fetched['blocked']}, ошибок {fetched['error']}, "
+          f"не текст {fetched['unsupported']}")
+    print(f"кэш страниц: {cache.root}")
+    return 0 if fetched["ok"] or fetched["cached"] else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "agent":
+        return run_agent_command(args)
+
+    if args.command == "baseline":
+        return run_baseline_command(args)
+
+    if args.command == "serve":
+        from .web import serve
+
+        serve(args.host, args.port, args.workdir)
+        return 0
+
+    if args.command == "history":
+        return run_history_command(args)
+
+    if args.command == "dataset":
+        return run_dataset_command(args)
+
+    if args.command != "scan":
+        parser.print_help()
+        return 2
+
+    endpoints = [parse_endpoint(value) for value in args.tls]
+    baseline = None
+    if args.baseline:
+        try:
+            baseline = load_baseline(args.baseline)
+        except (OSError, ValueError) as exc:
+            print(f"error: baseline {args.baseline}: {exc}", file=sys.stderr)
+            return 2
+    try:
+        result = run_scan(args.paths, endpoints, args.timeout, baseline,
+                          exclude_tests=getattr(args, "exclude_tests", False))
+    except FileNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.import_cbom:
+        from .external import import_cbom
+
+        for path in args.import_cbom:
+            try:
+                imported, skipped = import_cbom(path, result)
+            except (OSError, ValueError) as exc:
+                print(f"error: CBOM {path}: {exc}", file=sys.stderr)
+                return 2
+            print(f"imported {imported} asset(s) from {path}", file=sys.stderr)
+            for message in skipped:
+                print(f"warning: {message}", file=sys.stderr)
+        result.dedupe()
+
+    if args.import_cloud:
+        from .cloud import CloudError, import_cloud
+
+        for path in args.import_cloud:
+            try:
+                imported, skipped = import_cloud(path, result)
+            except (OSError, CloudError) as exc:
+                print(f"error: cloud inventory {path}: {exc}", file=sys.stderr)
+                return 2
+            print(f"imported {imported} key(s) from {path}", file=sys.stderr)
+            for message in skipped:
+                print(f"warning: {message}", file=sys.stderr)
+        result.dedupe()
+
+    if args.cloud_api:
+        from .cloud import CloudError
+        from .cloud_live import import_live_cloud
+
+        for provider in args.cloud_api:
+            try:
+                imported, skipped = import_live_cloud(provider, result)
+            except (OSError, CloudError) as exc:
+                print(f"error: live {provider} inventory: {exc}", file=sys.stderr)
+                return 2
+            print(f"imported {imported} key(s) from live {provider}", file=sys.stderr)
+            for message in skipped:
+                print(f"warning: {message}", file=sys.stderr)
+        result.dedupe()
+
+    dataset = args.dataset or os.environ.get("PQREADINESS_DATASET")
+    target = ", ".join(args.paths)
+    out_dir = Path(args.out)
+    from .pdf import FontError
+    from .scope import load as load_scope
+
+    scope = None
+    if args.requirements and getattr(args, "scope", None):
+        try:
+            scope = load_scope(args.scope)
+        except (OSError, ValueError) as exc:
+            print(f"error: scope: {exc}", file=sys.stderr)
+            return 2
+
+    try:
+        written = write_outputs(result, out_dir, target, pdf=args.pdf, pdf_font=args.pdf_font,
+                                dataset=dataset, compliance=args.requirements, scope=scope)
+    except FileNotFoundError as exc:
+        print(f"error: dataset: {exc}", file=sys.stderr)
+        return 2
+    except FontError as exc:
+        print(f"warning: pdf not generated: {exc}", file=sys.stderr)
+        written = write_outputs(result, out_dir, target, dataset=dataset,
+                                compliance=args.requirements, scope=scope)
+
+    report = score(result)
+
+    if args.git_history:
+        from .git import GitError, history_report, is_repo
+
+        if is_repo(args.paths[0]):
+            items = [
+                {"algorithm": asset.algorithm.label, "severity": asset.algorithm.severity,
+                 "location": asset.location, "line": asset.line, "evidence": asset.evidence}
+                for asset in result.assets if asset.surface == "source"
+            ]
+            try:
+                rows = history_report(args.paths[0], items)
+            except GitError as exc:
+                print(f"warning: git history: {exc}", file=sys.stderr)
+            else:
+                (out_dir / "git-history.json").write_text(
+                    json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
+                traced = sum(1 for row in rows if row["commit"])
+                print(f"git history: {traced}/{len(rows)} asset(s) traced to a commit",
+                      file=sys.stderr)
+                written["git-history.json"] = out_dir / "git-history.json"
+        else:
+            print("warning: git history requested, but the target is not a git repository",
+                  file=sys.stderr)
+
+    if args.json:
+        print(json.dumps({
+            "target": target,
+            "grade": report.grade,
+            "score": report.score,
+            "pq_grade": report.pq_grade,
+            "pq_score": report.pq_score,
+            "pq_penalty": report.pq_penalties,
+            "assets": len(result.assets),
+            "counts": report.counts,
+            "quantum_vulnerable": report.quantum_vulnerable,
+            "deprecated": report.deprecated,
+            "suppressed": result.suppressed,
+            "hybrid_covered": result.hybrid_covered,
+            "skipped_tests": result.skipped_tests,
+            "warnings": result.warnings,
+            "errors": result.errors,
+            "outputs": {name: str(path) for name, path in written.items()},
+        }, indent=2, ensure_ascii=False))
+    else:
+        print(f"risk today {report.grade} ({report.score}/100), "
+              f"PQ readiness {report.pq_grade} ({report.pq_score}/100), {len(result.assets)} assets")
+        print(f"  critical {report.counts.get('critical', 0)}, high {report.counts.get('high', 0)}, "
+              f"medium {report.counts.get('medium', 0)}, low {report.counts.get('low', 0)}")
+        print(f"  quantum-vulnerable {report.quantum_vulnerable}, deprecated {report.deprecated}")
+        if result.suppressed:
+            print(f"  suppressed by baseline: {result.suppressed}")
+        if result.hybrid_covered:
+            print(f"  covered by hybrid ML-KEM exchange: {result.hybrid_covered}")
+        if result.skipped_tests:
+            print(f"  skipped test files: {result.skipped_tests}")
+        for warning in result.warnings:
+            print(f"  warning: {warning}")
+        print(f"  report: {written['report.md']}")
+        if result.errors:
+            print(f"  warnings: {len(result.errors)} (see report)")
+
+    if args.fail_on:
+        threshold = "FDCBA".index(args.fail_on)
+        if "FDCBA".index(report.grade) < threshold:
+            print(f"grade {report.grade} is worse than required {args.fail_on}", file=sys.stderr)
+            return 1
+    if args.fail_on_pq:
+        threshold = "FDCBA".index(args.fail_on_pq)
+        if "FDCBA".index(report.pq_grade) < threshold:
+            print(f"PQ readiness {report.pq_grade} is worse than required {args.fail_on_pq}",
+                  file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

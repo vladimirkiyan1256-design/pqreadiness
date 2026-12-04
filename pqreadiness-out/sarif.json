@@ -1,0 +1,682 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "pqreadiness",
+          "version": "0.1.0",
+          "informationUri": "https://github.com/pqreadiness/pqreadiness",
+          "rules": [
+            {
+              "id": "PQ-DES",
+              "name": "DES",
+              "shortDescription": {
+                "text": "DES (symmetric)"
+              },
+              "fullDescription": {
+                "text": "Replace with AES-256-GCM"
+              },
+              "help": {
+                "text": "Recommended replacement: AES-256-GCM",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "critical",
+                "quantumVulnerable": false,
+                "deprecated": true
+              }
+            },
+            {
+              "id": "PQ-MD5",
+              "name": "MD5",
+              "shortDescription": {
+                "text": "MD5 (hash)"
+              },
+              "fullDescription": {
+                "text": "Collision-broken since 2004; unusable for signatures, certificates and integrity."
+              },
+              "help": {
+                "text": "Recommended replacement: SHA-256 or SHA-3",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "critical",
+                "quantumVulnerable": false,
+                "deprecated": true
+              }
+            },
+            {
+              "id": "PQ-RSA",
+              "name": "RSA-1024",
+              "shortDescription": {
+                "text": "RSA-1024 (signature)"
+              },
+              "fullDescription": {
+                "text": "Broken by Shor's algorithm on a cryptographically relevant quantum computer. Run the replacement hybrid with RSA during the migration and keep the algorithm swappable: in 2026 structured-lattice schemes themselves came under study. Key size is below the 2048-bit floor as well."
+              },
+              "help": {
+                "text": "Recommended replacement: Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "critical",
+                "quantumVulnerable": true,
+                "deprecated": false
+              }
+            },
+            {
+              "id": "PQ-SHA1",
+              "name": "SHA-1",
+              "shortDescription": {
+                "text": "SHA-1 (hash)"
+              },
+              "fullDescription": {
+                "text": "Practical chosen-prefix collisions; forbidden in signatures and certificates."
+              },
+              "help": {
+                "text": "Recommended replacement: SHA-256 or SHA-3",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "quantumVulnerable": false,
+                "deprecated": true
+              }
+            },
+            {
+              "id": "PQ-SHA256",
+              "name": "SHA-256",
+              "shortDescription": {
+                "text": "SHA-256 (hash)"
+              },
+              "fullDescription": {
+                "text": "Replace with no change"
+              },
+              "help": {
+                "text": "Recommended replacement: no change",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "severity": "info",
+                "quantumVulnerable": false,
+                "deprecated": false
+              }
+            },
+            {
+              "id": "PQ-TLSV1.0",
+              "name": "TLS 1.0",
+              "shortDescription": {
+                "text": "TLS 1.0 (protocol)"
+              },
+              "fullDescription": {
+                "text": "Deprecated by RFC 8996; fails PCI DSS and modern procurement reviews."
+              },
+              "help": {
+                "text": "Recommended replacement: TLS 1.3 (1.2 minimum)",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "quantumVulnerable": false,
+                "deprecated": true
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "pqreadiness/."
+      },
+      "results": [
+        {
+          "ruleId": "PQ-RSA",
+          "level": "error",
+          "message": {
+            "text": "RSA-1024 on source surface: return rsa.generate_private_key(public_exponent=65537, key_size=1024)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/app.py"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-TLSV1.0",
+          "level": "error",
+          "message": {
+            "text": "TLS 1.0 on source surface: return ssl.SSLContext(ssl.PROTOCOL_TLSv1)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/app.py"
+                },
+                "region": {
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "TLS 1.3 (1.2 minimum)",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-MD5",
+          "level": "error",
+          "message": {
+            "text": "MD5 on source surface: return hashlib.md5(data).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/app.py"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-SHA1",
+          "level": "error",
+          "message": {
+            "text": "SHA-1 on source surface: return hashlib.sha1(data).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/app.py"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-MD5",
+          "level": "error",
+          "message": {
+            "text": "MD5 on source surface: \"crypto/md5\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-go/server.go"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-DES",
+          "level": "error",
+          "message": {
+            "text": "DES on source surface: \"crypto/des\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-go/server.go"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "AES-256-GCM",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-TLSV1.0",
+          "level": "error",
+          "message": {
+            "text": "TLS 1.0 on source surface: return &tls.Config{MinVersion: tls.VersionTLS10}"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-go/server.go"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "TLS 1.3 (1.2 minimum)",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-MD5",
+          "level": "error",
+          "message": {
+            "text": "MD5 on source surface: sum := md5.Sum(data)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-go/server.go"
+                },
+                "region": {
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-RSA",
+          "level": "error",
+          "message": {
+            "text": "RSA on source surface: return rsa.GenerateKey(nil, 2048)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-go/server.go"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-DES",
+          "level": "error",
+          "message": {
+            "text": "DES on source surface: return des.NewTripleDESCipher(key)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-go/server.go"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "AES-256-GCM",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-SHA1",
+          "level": "error",
+          "message": {
+            "text": "SHA-1 on source surface: return x509.SHA1WithRSA"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-go/server.go"
+                },
+                "region": {
+                  "startLine": 29
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-MD5",
+          "level": "error",
+          "message": {
+            "text": "MD5 on source surface: MessageDigest md = MessageDigest.getInstance(\"MD5\");"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-SHA1",
+          "level": "error",
+          "message": {
+            "text": "SHA-1 on source surface: return Signature.getInstance(\"SHA1withRSA\");"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-RSA",
+          "level": "error",
+          "message": {
+            "text": "RSA on source surface: return Signature.getInstance(\"SHA1withRSA\");"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-DES",
+          "level": "error",
+          "message": {
+            "text": "DES on source surface: Cipher cipher = Cipher.getInstance(\"DES/ECB/PKCS5Padding\");"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "AES-256-GCM",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-DES",
+          "level": "error",
+          "message": {
+            "text": "DES-ECB on source surface: Cipher cipher = Cipher.getInstance(\"DES/ECB/PKCS5Padding\");"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "AES-256-GCM",
+            "severity": "critical"
+          }
+        },
+        {
+          "ruleId": "PQ-TLSV1.0",
+          "level": "error",
+          "message": {
+            "text": "TLS 1.0 on source surface: return SSLContext.getInstance(\"TLSv1\");"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "TLS 1.3 (1.2 minimum)",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-SHA1",
+          "level": "error",
+          "message": {
+            "text": "SHA-1 on source surface: return self.root / (hashlib.sha1(url.encode()).hexdigest() + \".json\")"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/collect.py"
+                },
+                "region": {
+                  "startLine": 210
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-SHA1",
+          "level": "error",
+          "message": {
+            "text": "SHA-1 on source surface: digest = hashlib.sha1()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/bankdata.py"
+                },
+                "region": {
+                  "startLine": 320
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "high"
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/waivers.py"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info"
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: payload_hash = hashlib.sha256(body).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/cloud_live.py"
+                },
+                "region": {
+                  "startLine": 82
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info"
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/cloud_live.py"
+                },
+                "region": {
+                  "startLine": 108
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ]
+}

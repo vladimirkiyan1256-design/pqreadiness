@@ -1,0 +1,362 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from ..findings import (
+    INVENTORY_LIMIT,
+    PROBLEM_LIMIT,
+    is_code,
+    problem_assets,
+    replacement_ru,
+    snippet,
+    target_label,
+    where_label,
+    why_ru,
+)
+from ..bankdata import KIND_RU
+from ..models import ScanResult
+from ..planning import migration_steps
+from ..score import ScoreReport, top_findings
+from .fonts import TtfFont, build_pdf, encode_text, text_width, wrap_text
+
+PAGE_SIZE = (595.0, 842.0)
+MARGIN = 48.0
+BODY = 10.0
+LINE = 15.0
+GRAY = (0.35, 0.38, 0.43)
+RED = (0.76, 0.07, 0.12)
+ORANGE = (0.85, 0.28, 0.06)
+DARK = (0.09, 0.09, 0.11)
+
+SEVERITY_RU = {
+    "critical": "критично",
+    "high": "высокий",
+    "medium": "средний",
+    "low": "низкий",
+    "info": "инфо",
+}
+SEVERITY_COLOR = {
+    "critical": RED,
+    "high": ORANGE,
+    "medium": (0.72, 0.53, 0.07),
+    "low": GRAY,
+    "info": GRAY,
+}
+SURFACE_RU = {"source": "код", "config": "конфиг", "tls": "TLS", "certificate": "сертификат"}
+
+COLUMNS = (66.0, 150.0, 84.0, 60.0)
+COLUMN_TITLES = ("Поверхность", "Где", "Алгоритм", "Риск")
+
+
+class Document:
+    def __init__(self, font: TtfFont) -> None:
+        self.font = font
+        self.pages = []
+        self.used_chars: set[int] = set()
+        self.cs = None
+        self.y = 0.0
+        self.new_page()
+
+    def new_page(self) -> None:
+        from .fonts import ContentStream
+
+        self.cs = ContentStream()
+        self.pages.append(self.cs)
+        self.y = PAGE_SIZE[1] - MARGIN
+
+    def _room(self, height: float) -> None:
+        if self.y - height < MARGIN + 24:
+            self.new_page()
+
+    def draw(self, value: str, size: float, x: float, *, color=DARK, hex_glyphs: str | None = None) -> None:
+        encoded = hex_glyphs if hex_glyphs is not None else encode_text(value, self.font)
+        self.used_chars.update(ord(char) for char in value)
+        self.cs.color(color)
+        self.cs.text("F1", size, x, self.y, encoded)
+        self.cs.color(DARK)
+
+    def text(self, value: str, size: float = BODY, *, x: float = MARGIN, color=DARK,
+             width: float | None = None) -> None:
+        usable = width if width is not None else PAGE_SIZE[0] - 2 * MARGIN
+        for chunk in wrap_text(self.font, value, size, usable):
+            self._room(LINE)
+            self.draw(chunk, size, x, color=color)
+            self.y -= LINE
+
+    def gap(self, value: float = 8.0) -> None:
+        self.y -= value
+
+    def rule(self) -> None:
+        self._room(LINE)
+        self.cs.line(MARGIN, self.y, PAGE_SIZE[0] - MARGIN, self.y, 0.4)
+        self.y -= 10
+
+    def table_header(self) -> None:
+        self._room(LINE)
+        x = MARGIN
+        for title, width in zip(COLUMN_TITLES, COLUMNS):
+            self.draw(title, 7.5, x, color=GRAY)
+            x += width + 6
+        self.draw("Замена", 7.5, x, color=GRAY)
+        self.y -= 13.5
+
+    def table_row(self, surface: str, where: str, algorithm: str, severity: str, replacement: str) -> None:
+        self._room(LINE)
+        x = MARGIN
+        cells = (
+            _clip(self.font, surface, 8.0, COLUMNS[0]),
+            _clip_tail(self.font, where, 8.0, COLUMNS[1]),
+            _clip(self.font, algorithm, 8.0, COLUMNS[2]),
+        )
+        for value, width in zip(cells, COLUMNS[:3]):
+            self.draw(value, 8.0, x)
+            x += width + 6
+        self.draw(SEVERITY_RU.get(severity, severity), 8.0, x, color=SEVERITY_COLOR.get(severity, GRAY))
+        x += COLUMNS[3] + 6
+        remaining = PAGE_SIZE[0] - MARGIN - x
+        for chunk in wrap_text(self.font, replacement, 8.0, remaining):
+            self.draw(chunk, 8.0, x, color=GRAY)
+            self.y -= LINE
+        self.y -= 13.5 - LINE
+
+
+def _clip(font: TtfFont, value: str, size: float, width: float) -> str:
+    if text_width(font, value, size) <= width:
+        return value
+    trimmed = value
+    while trimmed and text_width(font, trimmed + "…", size) > width:
+        trimmed = trimmed[:-1]
+    return trimmed + "…"
+
+
+def _clip_tail(font: TtfFont, value: str, size: float, width: float) -> str:
+    """Shorten a path from the left, keeping the file name and line number visible."""
+    if text_width(font, value, size) <= width:
+        return value
+    parts = value.split("/")
+    tail = parts[-1]
+    for part in reversed(parts[:-1]):
+        candidate = f"{part}/{tail}"
+        if text_width(font, "…/" + candidate, size) > width:
+            break
+        tail = candidate
+    return _clip(font, "…/" + tail, size, width)
+
+
+def _place_blocks(doc: "Document", assets, font: TtfFont, usable: float) -> None:
+    """One self-contained block per asset: location, risk, code fragment, reason, replacement."""
+    for asset in assets:
+        doc.gap(6)
+        doc._room(LINE * 6)
+        head = " · ".join(part for part in (
+            where_label(asset),
+            asset.algorithm.label,
+            SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
+        ) if part)
+        doc.text(head, 8.5, color=SEVERITY_COLOR.get(asset.algorithm.severity, GRAY))
+        evidence = snippet(asset)
+        if evidence:
+            doc._room(LINE)
+            prefix = "Код: " if is_code(asset) else "Наблюдение: "
+            doc.draw(_clip(font, prefix + evidence, 8.0, usable - 12), 8.0, MARGIN + 8,
+                     color=DARK)
+            doc.y -= 13.0
+        reason = why_ru(asset)
+        if reason:
+            doc.text(reason, 8.0, x=MARGIN + 8, color=GRAY, width=usable - 12)
+        doc.text(f"Замена: {replacement_ru(asset)}", 8.0, x=MARGIN + 8,
+                 color=GRAY, width=usable - 12)
+
+
+def _external_pdf(doc: "Document", contexts, font: TtfFont, usable: float) -> None:
+    if not contexts:
+        return
+    doc.gap(16)
+    doc.text("Внешний контекст: банковский датасет", 11.0)
+    doc.gap(2)
+    doc.text("Что известно банковскому сектору об этих слабостях: записи связаны по ключевым "
+             "словам алгоритма и классу CWE, а не по версии библиотеки.", 8.5, color=GRAY)
+    doc.gap(6)
+    for ctx in contexts:
+        doc.gap(6)
+        doc._room(LINE * 5)
+        doc.text(ctx.label, 9.0)
+        kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
+        if len(ctx.places) > 1:
+            doc.text(f"Встречено в {len(ctx.places)} местах: " + ", ".join(ctx.places), 8.0,
+                     x=MARGIN + 8, color=GRAY, width=usable - 10)
+        else:
+            doc.text(f"Место: {ctx.where}", 8.0, x=MARGIN + 8, color=GRAY, width=usable - 10)
+        doc.text(f"{ctx.total} записей с этой темой{kev}.", 8.0, x=MARGIN + 8,
+                 color=GRAY, width=usable - 10)
+        for ref in ctx.refs:
+            bits = [ref.id]
+            if ref.kind != "cve":
+                bits.append(KIND_RU.get(ref.kind, ref.kind))
+            if ref.score:
+                bits.append(f"CVSS {ref.score:g}")
+            if ref.date:
+                bits.append(ref.date)
+            if ref.kev and ref.kind != "kev":
+                bits.append("KEV")
+            if ref.vendor:
+                bits.append(ref.vendor)
+            doc._room(LINE * 3)
+            doc.text("· " + " · ".join(bits), 8.0, x=MARGIN + 8, width=usable - 10)
+            if ref.title:
+                doc.text(ref.title, 7.5, x=MARGIN + 16, color=GRAY, width=usable - 20)
+            if ref.url:
+                doc._room(LINE)
+                doc.draw(_clip(font, ref.url, 7.0, usable - 26), 7.0, MARGIN + 16, color=GRAY)
+                doc.y -= 13.0
+
+
+def _compliance_pdf(doc: "Document", result: ScanResult, font: TtfFont, usable: float,
+                    scope=None) -> None:
+    from ..findings import problem_assets
+    from ..requirements import evaluate
+    from ..scope import VERDICT_RU
+
+    assets, _ = problem_assets(result)
+    hits = evaluate(assets, scope)
+    if not hits:
+        return
+    doc.gap(16)
+    doc.text("Соответствие требованиям", 11.0)
+    doc.gap(2)
+    doc.text("Какие пункты стандартов затрагивают найденные места. Это указание на требование, "
+             "а не вердикт о соответствии.", 8.5, color=GRAY)
+    doc.gap(6)
+    for requirement, found in hits:
+        doc.gap(6)
+        doc._room(LINE * 6)
+        doc.text(f"{requirement.id} — {requirement.title}", 9.0)
+        doc.text(f"«{requirement.quote}»", 8.0, x=MARGIN + 8, color=GRAY, width=usable - 12)
+        doc.text(requirement.summary, 8.0, x=MARGIN + 8, width=usable - 12)
+        places = ", ".join(
+            (f"{asset.location}:{asset.line} {asset.algorithm.label}" if asset.line
+             else f"{asset.location} {asset.algorithm.label}")
+            + (f" — {VERDICT_RU[verdict.state]}" + (f" ({verdict.reason})" if verdict.reason else ""))
+            for asset, verdict in found
+        )
+        doc.text(f"Находки: {places}", 8.0, x=MARGIN + 8, width=usable - 12)
+        for url in (requirement.source_url, requirement.text_url):
+            doc._room(LINE)
+            doc.draw(_clip(font, url, 7.0, usable - 20), 7.0, MARGIN + 8, color=GRAY)
+            doc.y -= 13.0
+
+
+def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: TtfFont,
+               context: list | None = None, compliance: bool = False, scope=None) -> bytes:
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    doc = Document(font)
+    usable = PAGE_SIZE[0] - 2 * MARGIN
+
+    doc.text("Готовность к постквантовой миграции", 17.0)
+    doc.gap(2)
+    doc.text(f"{target_label(target)} · {stamp}", 8.0, color=GRAY)
+    doc.gap(14)
+
+    doc._room(44)
+    colors = {"A": (0.17, 0.54, 0.24), "B": (0.17, 0.54, 0.24), "C": (0.72, 0.53, 0.07),
+              "D": ORANGE, "F": RED}
+    doc.cs.fill_rect(MARGIN, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
+    doc.draw(report.grade, 22.0, MARGIN + 12, color=colors.get(report.grade, GRAY))
+    doc.cs.fill_rect(MARGIN + 46, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
+    doc.draw(report.pq_grade, 22.0, MARGIN + 58, color=colors.get(report.pq_grade, GRAY))
+    summary_x = MARGIN + 100
+    doc.y -= 2
+    doc.text(f"Риск сегодня {report.score} из 100 · PQ-готовность {report.pq_score} из 100",
+             9.0, x=summary_x, color=GRAY, width=usable - 106)
+    doc.text(
+        f"активов {len(result.assets)}: критично {report.counts.get('critical', 0)}, "
+        f"высоких {report.counts.get('high', 0)}, средних {report.counts.get('medium', 0)}",
+        9.0, x=summary_x, color=GRAY, width=usable - 60,
+    )
+    doc.text(f"квантово-уязвимых {report.quantum_vulnerable}, устаревших {report.deprecated}",
+             9.0, x=summary_x, color=GRAY, width=usable - 106)
+    doc.gap(16)
+
+    doc.text("Что делать в первую очередь", 11.0)
+    doc.gap(6)
+    findings = top_findings(result)
+    if findings:
+        doc.table_header()
+        for asset in findings:
+            where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+            doc.table_row(SURFACE_RU.get(asset.surface, asset.surface), where, asset.algorithm.label,
+                          asset.algorithm.severity, asset.algorithm.replacement)
+    else:
+        doc.text("Значимых находок нет.", 9.0, color=GRAY)
+    doc.gap(16)
+
+    doc.text("План миграции", 11.0)
+    doc.gap(6)
+    steps = migration_steps(result.assets)
+    if not steps:
+        doc.text("Миграция не требуется по текущим найденным активам.", 9.0, color=GRAY)
+    for step in steps:
+        doc.gap(4)
+        doc._room(LINE * 3)
+        doc.text(step.title, 9.5)
+        doc.text(step.rationale, 8.5, color=GRAY)
+        doc.gap(2)
+        for action in step.actions:
+            doc._room(LINE)
+            doc.draw("—", 8.5, MARGIN, color=GRAY)
+            doc.text(action, 8.5, x=MARGIN + 12, width=usable - 12)
+        doc.gap(8)
+
+    doc.gap(16)
+
+    doc.text("Проблемные места", 11.0)
+    doc.gap(2)
+    doc.text("Файл, строка, фрагмент кода и замена для находок с риском выше информационного.",
+             8.5, color=GRAY)
+    doc.gap(6)
+    assets, total_problems = problem_assets(result)
+    if assets:
+        _place_blocks(doc, assets, font, usable)
+    else:
+        doc.text("Проблемных мест выше информационного уровня не найдено.", 9.0, color=GRAY)
+    if total_problems > PROBLEM_LIMIT:
+        doc.gap(2)
+        doc.text(f"Показаны первые {PROBLEM_LIMIT} из {total_problems} находок; "
+                 "полный перечень — в CBOM.", 8.0, color=GRAY)
+
+    doc.gap(16)
+    _external_pdf(doc, context, font, usable)
+    if compliance:
+        _compliance_pdf(doc, result, font, usable, scope)
+
+    doc.gap(16)
+    doc.text("Полный инвентарь", 11.0)
+    doc.gap(2)
+    shown, total_assets = problem_assets(result, INVENTORY_LIMIT, include_info=True)
+    doc.text(f"Все найденные активы: {total_assets}. Место, фрагмент, риск и замена по каждому.",
+             8.5, color=GRAY)
+    doc.gap(6)
+    if shown:
+        _place_blocks(doc, shown, font, usable)
+        if total_assets > INVENTORY_LIMIT:
+            doc.gap(2)
+            doc.text(f"Показаны первые {INVENTORY_LIMIT} из {total_assets}; "
+                     "полный машинный перечень — в CBOM.", 8.0, color=GRAY)
+    else:
+        doc.text("Активы не найдены.", 9.0, color=GRAY)
+
+    doc.gap(10)
+    doc.rule()
+    doc.text("Оценка детерминированная. Отсутствие находки не доказывает отсутствие проблемы.",
+             7.5, color=GRAY)
+
+    total_pages = len(doc.pages)
+    for index, page in enumerate(doc.pages, start=1):
+        page.color(GRAY)
+        page.text("F1", 7.5, PAGE_SIZE[0] - MARGIN - 24, 24,
+                  encode_text(f"{index} / {total_pages}", font))
+        page.text("F1", 7.5, MARGIN, 24, encode_text("pqreadiness", font))
+        page.color(DARK)
+    doc.used_chars.update(ord(char) for char in "0123456789 /pqreadiness")
+
+    return build_pdf(doc.pages, font, PAGE_SIZE, doc.used_chars)

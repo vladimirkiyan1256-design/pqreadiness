@@ -1,0 +1,229 @@
+from __future__ import annotations
+
+import base64
+import datetime
+import os
+import re
+from pathlib import Path
+
+from ..models import CryptoAsset, ScanResult
+from . import binary, config, patterns, python_ast
+from .der import DerError, parse_certificate
+from .tls import certificate_assets
+
+SKIP_DIRS = {
+    ".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv",
+    "dist", "build", ".tox", ".mypy_cache", ".pytest_cache", "target",
+    "vendor", ".idea", ".gradle", "site-packages",
+}
+
+CODE_EXTENSIONS = {
+    "py", "java", "kt", "scala", "go", "js", "ts", "jsx", "tsx",
+    "c", "h", "cc", "cpp", "hpp", "cs", "php", "rb", "rs", "swift",
+    "pl", "sh",
+}
+
+CONFIG_NAMES = {
+    "nginx.conf", "apache2.conf", "httpd.conf", "haproxy.cfg",
+    "sshd_config", "ssh_config", "openssl.cnf", "java.security",
+}
+
+MAX_FILE_BYTES = 2_000_000
+MAX_BINARY_BYTES = 64_000_000
+
+# Containers and documents: string markers inside them are coincidence, not use.
+SKIP_EXTENSIONS = {
+    "pdf", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "ppt", "pptx", "odp",
+    "zip", "gz", "tgz", "bz2", "xz", "7z", "rar", "whl", "egg", "deb", "rpm",
+    "png", "jpg", "jpeg", "gif", "bmp", "ico", "webp", "tif", "tiff",
+    "mp3", "mp4", "avi", "mov", "mkv", "wav", "ogg",
+    "ttf", "otf", "woff", "woff2", "eot",
+    "sqlite", "sqlite3", "db", "pyc",
+}
+
+CERT_EXTENSIONS = {"pem", "crt", "cer", "der"}
+_PEM_CERT = re.compile(
+    rb"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", re.S
+)
+
+
+def _iter_files(root: Path):
+    if root.is_file():
+        yield root
+        return
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in filenames:
+            yield Path(dirpath) / name
+
+
+def _relative(path: Path, root: Path) -> str:
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
+def scan_file(path: Path, root: Path, result: ScanResult) -> None:
+    try:
+        size = path.stat().st_size
+    except OSError as exc:
+        result.errors.append(f"{path}: {exc}")
+        return
+    is_binary = binary.is_binary(path)
+    limit = MAX_BINARY_BYTES if is_binary else MAX_FILE_BYTES
+    if size > limit:
+        result.errors.append(f"{path}: skipped, {size} bytes exceeds {limit} byte limit")
+        return
+
+    location = _relative(path, root)
+    extension = path.suffix.lower().lstrip(".")
+
+    if extension in CERT_EXTENSIONS:
+        scan_certificates(path, location, result)
+        return
+
+    if is_binary:
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            result.errors.append(f"{path}: {exc}")
+            return
+        for info, offset, snippet in binary.scan_binary(location, data):
+            result.add(CryptoAsset(algorithm=info, surface="binary", location=location,
+                                   line=offset, evidence=snippet))
+        return
+
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        result.errors.append(f"{path}: {exc}")
+        return
+
+    found: list[tuple] = []
+
+    if extension == "py":
+        try:
+            found = python_ast.scan_python(location, text)
+        except SyntaxError as exc:
+            result.errors.append(f"{path}: python parse failed ({exc.msg}), used pattern fallback")
+            found = patterns.scan_text(location, text, extension)
+    elif extension in CODE_EXTENSIONS:
+        found = patterns.scan_text(location, text, extension)
+    elif path.name in CONFIG_NAMES or config.looks_like_config(str(path), text):
+        found = config.scan_config(location, text)
+
+    for info, line, snippet in found:
+        if info is None:
+            continue
+        if info.family == "key-agreement" and info.quantum_vulnerable and _HYBRID_KEM.search(text):
+            # Classical half of a hybrid ML-KEM exchange (e.g. mlkem768x25519-sha256).
+            result.hybrid_covered += 1
+            continue
+        result.add(CryptoAsset(
+            algorithm=info,
+            surface="config" if path.name in CONFIG_NAMES or config.looks_like_config(str(path), text) else "source",
+            location=location,
+            line=line,
+            evidence=snippet,
+        ))
+
+
+_HYBRID_KEM = re.compile(
+    r"(?:\bml[-_]?kem\w*|\bmlkem\w*|ML-KEM).{0,400}?(?:x25519|X25519|curve25519)"
+    r"|(?:x25519|X25519|curve25519).{0,400}?(?:\bml[-_]?kem\w*|\bmlkem\w*|ML-KEM)",
+    re.S | re.I,
+)
+
+TEST_PATTERNS = (
+    "test_", "_test.", ".test.", "_test.go", "Test.java", "Tests.cs",
+    "conftest.py", "tests", "__tests__", "spec",
+)
+
+
+def looks_like_test(relative: str) -> bool:
+    parts = relative.replace("\\", "/").split("/")
+    if any(part in {"tests", "test", "__tests__", "spec", "specs"} for part in parts[:-1]):
+        return True
+    name = parts[-1]
+    return (
+        name.startswith("test_")
+        or "_test." in name
+        or ".test." in name
+        or ".spec." in name
+        or name.endswith(("Test.java", "Tests.cs", "IT.java"))
+    )
+
+
+def _decode_pem(block: bytes) -> bytes | None:
+    try:
+        return base64.b64decode(b"".join(block.split()), validate=False)
+    except (ValueError, TypeError):
+        return None
+
+
+def scan_certificates(path: Path, location: str, result: ScanResult) -> None:
+    """Inventory X.509 certificates shipped in the repository."""
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        result.errors.append(f"{path}: {exc}")
+        return
+    blanks = _PEM_CERT.findall(data)
+    chunks = [_decode_pem(block) for block in blanks] if blanks else [data]
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for der in chunks:
+        if not der:
+            continue
+        try:
+            cert = parse_certificate(der)
+        except DerError as exc:
+            result.errors.append(f"{location}: not an X.509 certificate ({exc})")
+            continue
+        detail = (
+            f"certificate signature {cert.signature_algorithm}, "
+            f"public key {cert.public_key_algorithm}"
+        )
+        if cert.not_after:
+            detail += f", expires {cert.not_after}"
+        for info in certificate_assets(cert):
+            result.add(CryptoAsset(algorithm=info, surface="certificate",
+                                   location=location, line=1, evidence=detail))
+        if cert.not_after and cert.not_after < now.strftime("%Y-%m-%dT%H:%M:%SZ"):
+            result.warnings.append(f"{location}: certificate expired on {cert.not_after}")
+        elif cert.not_after and _expires_soon(cert.not_after, now):
+            result.warnings.append(f"{location}: certificate expires soon ({cert.not_after})")
+
+
+def _expires_soon(iso: str, now: datetime.datetime, days: int = 30) -> bool:
+    try:
+        moment = datetime.datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc
+        )
+    except ValueError:
+        return False
+    return moment - now <= datetime.timedelta(days=days)
+
+
+def scan_path(root: str | Path, result: ScanResult | None = None, *,
+              exclude_tests: bool = False) -> ScanResult:
+    root_path = Path(root)
+    if not root_path.exists():
+        raise FileNotFoundError(f"path does not exist: {root}")
+    result = result or ScanResult()
+    for path in _iter_files(root_path):
+        extension = path.suffix.lower().lstrip(".")
+        if extension in SKIP_EXTENSIONS:
+            continue
+        if exclude_tests and looks_like_test(str(_relative(path, root_path if root_path.is_dir() else root_path.parent))):
+            result.skipped_tests += 1
+            continue
+        if extension not in CODE_EXTENSIONS and path.name not in CONFIG_NAMES:
+            if (extension not in CERT_EXTENSIONS
+                    and not binary.is_binary(path)
+                    and not config.looks_like_config(str(path), "")):
+                continue
+        result.scanned_files += 1
+        scan_file(path, root_path if root_path.is_dir() else root_path.parent, result)
+    result.dedupe()
+    return result

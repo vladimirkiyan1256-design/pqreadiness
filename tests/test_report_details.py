@@ -1,0 +1,107 @@
+import re
+
+from pqreadiness import registry
+from pqreadiness.findings import position_label, problem_groups, replacement_ru, why_ru
+from pqreadiness.models import CryptoAsset, ScanResult
+from pqreadiness.pdf import render
+from pqreadiness.report import to_html, to_markdown
+from pqreadiness.score import score
+
+
+def vulnerable() -> ScanResult:
+    scan = ScanResult(scanned_files=2)
+    scan.add(CryptoAsset(registry.lookup("md5"), "source", "app/auth.py", 12,
+                         'hashlib.md5(password.encode()).hexdigest()'))
+    scan.add(CryptoAsset(registry.parameterized("rsa", 1024, "RSA-1024"), "source",
+                         "app/keys.py", 3, "key = RSA.generate(1024)"))
+    scan.add(CryptoAsset(registry.lookup("aes-256"), "source", "app/cipher.py", 7,
+                         "AESGCM(key).encrypt(nonce, data)"))
+    return scan
+
+
+def problem_section(text: str) -> str:
+    start = text.index("## Проблемные места")
+    return text[start:text.index("## Полный список активов")]
+
+
+def test_markdown_points_at_file_line_and_snippet():
+    text = to_markdown(vulnerable(), score(vulnerable()), target="demo")
+    section = problem_section(text)
+    assert "### app/auth.py" in section
+    assert "строка 12" in section
+    assert "hashlib.md5(password.encode()).hexdigest()" in section
+    assert "Причина:" in section
+    assert "Замена: SHA-256 or SHA-3" in section
+
+
+def test_informational_assets_stay_out_of_problem_list():
+    text = to_markdown(vulnerable(), score(vulnerable()), target="demo")
+    assert "app/cipher.py" not in problem_section(text)
+    assert "app/cipher.py" in text[text.index("## Полный список активов"):]
+
+
+def test_rsa_1024_says_it_is_weak_today():
+    info = registry.parameterized("rsa", 1024, "RSA-1024")
+    found = CryptoAsset(info, "source", "keys.py", 3, "RSA.generate(1024)")
+    assert "факторизуем" in why_ru(found)
+
+
+def test_ecdh_256_is_not_called_weak():
+    info = registry.ec_info("P-256")
+    found = CryptoAsset(info, "source", "tls.py", 9, "ECDH(P-256)")
+    assert "ослабленный" not in why_ru(found)
+
+
+def test_binary_findings_point_at_byte_offset():
+    info = registry.lookup("md5")
+    assert position_label(CryptoAsset(info, "binary", "lib.so", 4096, "MD5_Init")) == "байт 4096"
+
+
+def test_html_shows_escaped_code_and_reason():
+    page = to_html(vulnerable(), score(vulnerable()), target="demo")
+    assert "<pre><code>" in page
+    assert "hashlib.md5(password.encode()).hexdigest()" in page
+    assert "Причина:" not in page
+    assert "Замена: SHA-256 or SHA-3" in page
+
+
+def test_html_escapes_markup_inside_snippets():
+    scan = ScanResult(scanned_files=1)
+    scan.add(CryptoAsset(registry.lookup("md5"), "source", "view.php", 2,
+                         'hash("<b>"); md5($x)'))
+    page = to_html(scan, score(scan), target="demo")
+    assert "&lt;b&gt;" in page
+    assert "<b>" not in page.split("<pre>")[1]
+
+
+def test_pdf_is_multipage_for_many_findings():
+    scan = ScanResult(scanned_files=40)
+    for line in range(1, 41):
+        scan.add(CryptoAsset(registry.lookup("md5"), "source", f"module{line}.py", line,
+                             f"hashlib.md5(chunk{line})"))
+    pdf = render(scan, score(scan), target="demo", font_path=None)
+    pages = int(re.search(rb"/Type /Pages /Count (\d+)", pdf).group(1))
+    assert pages > 1
+
+
+def test_full_inventory_can_include_informational_assets():
+    groups, total = problem_groups(vulnerable(), include_info=True)
+    assert total == 3
+    assert any("app/cipher.py" == location for location, _ in groups)
+
+
+def test_no_change_replacement_is_translated():
+    aes = CryptoAsset(registry.lookup("aes-256"), "source", "a.c", 1, "AESGCM(key)")
+    kem = CryptoAsset(registry.lookup("ml-kem"), "source", "k.c", 2, "MLKEM768()")
+    assert replacement_ru(aes) == "менять не нужно"
+    assert replacement_ru(kem) == "менять не нужно (FIPS 203)"
+
+
+def test_pdf_full_inventory_with_code_spans_pages():
+    scan = ScanResult(scanned_files=30)
+    for line in range(1, 31):
+        scan.add(CryptoAsset(registry.lookup("aes-256"), "source", f"mod{line}.py", line,
+                             f"AESGCM(key{line}).encrypt(data)"))
+    pdf = render(scan, score(scan), target="demo", font_path=None)
+    pages = int(re.search(rb"/Type /Pages /Count (\d+)", pdf).group(1))
+    assert pages > 1

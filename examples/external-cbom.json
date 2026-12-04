@@ -1,0 +1,59 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "tools": [{"name": "cbomkit", "version": "2.x"}]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/rsa-2048@build.gradle",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "parameterSetIdentifier": "2048"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "app/src/main/java/com/example/Keys.java",
+            "line": 41,
+            "additionalContext": "KeyPairGenerator.getInstance(\"RSA\")"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/sha-1@build.gradle",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {"primitive": "hash"}
+      },
+      "evidence": {
+        "occurrences": [
+          {"location": "app/src/main/java/com/example/Hash.java", "line": 9}
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/protocol/tls/1.0",
+      "name": "TLSv1",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {"type": "tls", "version": "1.0"}
+      },
+      "evidence": {
+        "occurrences": [
+          {"location": "app/src/main/java/com/example/Server.java", "line": 17}
+        ]
+      }
+    }
+  ]
+}

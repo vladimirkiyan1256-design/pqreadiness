@@ -1,0 +1,434 @@
+from __future__ import annotations
+
+import html
+from datetime import datetime, timezone
+
+from .bankdata import KIND_RU
+from .findings import (
+    PROBLEM_LIMIT,
+    SURFACE_RU,
+    is_code,
+    position_label,
+    problem_groups,
+    replacement_ru,
+    snippet,
+    target_label,
+    why_ru,
+)
+from .models import CryptoAsset, ScanResult
+from .planning import migration_steps
+from .score import ScoreReport, top_findings
+
+SEVERITY_RU = {
+    "critical": "критично",
+    "high": "высокий",
+    "medium": "средний",
+    "low": "низкий",
+    "info": "информационно",
+}
+
+
+def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
+    counts = score.counts
+    lines = [
+        f"Риск сегодня: {score.grade} ({score.score} из 100) — сломанная и устаревшая криптография",
+        f"Готовность к постквантовой миграции: {score.pq_grade} ({score.pq_score} из 100) — "
+        f"квантово-уязвимые, но рабочие сегодня алгоритмы",
+        f"Найдено активов: {len(result.assets)} "
+        f"(критично {counts.get('critical', 0)}, высоких {counts.get('high', 0)}, "
+        f"средних {counts.get('medium', 0)}, низких {counts.get('low', 0)})",
+        f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
+        f"Просканировано файлов: {result.scanned_files}; эндпоинтов: {result.scanned_endpoints}",
+    ]
+    if result.suppressed:
+        lines.append(f"Подавлено по базе исключений: {result.suppressed}")
+    if result.hybrid_covered:
+        lines.append(
+            f"Классическая половина гибридного ML-KEM (не считается отдельным риском): "
+            f"{result.hybrid_covered}"
+        )
+    if result.skipped_tests:
+        lines.append(f"Пропущено тестовых файлов: {result.skipped_tests}")
+    for warning in result.warnings:
+        lines.append(f"Внимание: {warning}")
+    return lines
+
+
+def _external_md(contexts) -> list[str]:
+    if not contexts:
+        return []
+    lines = [
+        "## Внешний контекст: банковский датасет",
+        "",
+        "Что известно банковскому сектору об этих слабостях. Записи связаны по ключевым словам "
+        "алгоритма и классу CWE, а не по версии конкретной библиотеки: это фон, а не вердикт "
+        "по вашему коду.",
+        "",
+    ]
+    for ctx in contexts:
+        kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
+        lines += [f"### {ctx.label}", "", f"{ctx.total} записей с этой темой{kev}.", ""]
+        if len(ctx.places) > 1:
+            lines += [f"Встречено в {len(ctx.places)} местах: "
+                      + ", ".join(f"`{place}`" for place in ctx.places), ""]
+        else:
+            lines += [f"Место: `{ctx.where}`", ""]
+        for ref in ctx.refs:
+            bits = [f"`{ref.id}`"]
+            if ref.kind != "cve":
+                bits.append(KIND_RU.get(ref.kind, ref.kind))
+            if ref.score:
+                bits.append(f"CVSS {ref.score:g}")
+            if ref.date:
+                bits.append(ref.date)
+            if ref.kev and ref.kind != "kev":
+                bits.append("KEV")
+            if ref.vendor:
+                bits.append(ref.vendor)
+            tail = f" — {ref.title}" if ref.title else ""
+            link = f" ({ref.url})" if ref.url else ""
+            lines.append(f"- {' · '.join(bits)}{tail}{link}")
+        lines.append("")
+    return lines
+
+
+def _external_html(contexts) -> str:
+    if not contexts:
+        return ""
+    cards = []
+    for ctx in contexts:
+        kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
+        items = "".join(
+            f"<li><code>{html.escape(ref.id)}</code> "
+            + (f"{html.escape(KIND_RU.get(ref.kind, ref.kind))} " if ref.kind != "cve" else "")
+            + (f"· CVSS {ref.score:g}" if ref.score else "")
+            + (f" · {html.escape(ref.date)}" if ref.date else "")
+            + (" · KEV" if ref.kev and ref.kind != "kev" else "")
+            + (f" · {html.escape(ref.vendor)}" if ref.vendor else "")
+            + (f" — {html.escape(ref.title)}" if ref.title else "")
+            + (f" <a href='{html.escape(ref.url)}'>ссылка</a>" if ref.url else "")
+            + "</li>"
+            for ref in ctx.refs
+        )
+        if len(ctx.places) > 1:
+            places = ("<p class='note'>Встречено в " + str(len(ctx.places)) + " местах: "
+                      + ", ".join(f"<code>{html.escape(place)}</code>" for place in ctx.places) + "</p>")
+        else:
+            places = f"<p class='note'>Место: <code>{html.escape(ctx.where)}</code></p>"
+        cards.append(
+            f"<article><h3>{html.escape(ctx.label)}</h3>"
+            f"<p class='note'>{ctx.total} записей с этой темой{html.escape(kev)}.</p>"
+            + places +
+            f"<ul class='refs'>{items}</ul></article>"
+        )
+    return ("<h2>Внешний контекст: банковский датасет</h2>"
+            "<p class='meta'>Что известно банковскому сектору об этих слабостях. "
+            "Записи связаны по ключевым словам алгоритма и классу CWE, а не по версии вашей "
+            "библиотеки.</p>" + "".join(cards))
+
+
+def _compliance_md(result: ScanResult, scope=None) -> list[str]:
+    from .findings import problem_assets
+    from .requirements import evaluate
+    from .scope import VERDICT_RU
+
+    assets, _ = problem_assets(result)
+    hits = evaluate(assets, scope)
+    if not hits:
+        return []
+    lines = [
+        "## Соответствие требованиям",
+        "",
+        "Какие пункты стандартов затрагивают найденные места. Это указание на требование, "
+        "а не вердикт о соответствии: решение принимает аудитор по вашей области охвата.",
+        "",
+    ]
+    for requirement, found in hits:
+        lines += [f"### {requirement.id} — {requirement.title}", "", f"«{requirement.quote}»", ""]
+        lines += [requirement.summary, ""]
+        for asset, verdict in found:
+            where = f"`{asset.location}:{asset.line}`" if asset.line else f"`{asset.location}`"
+            mark = f" — {VERDICT_RU[verdict.state]}"
+            if verdict.reason:
+                mark += f" ({verdict.reason})"
+            lines.append(f"- {where} {asset.algorithm.label}{mark}")
+        lines.append("")
+        lines += [f"Источник: {requirement.source_url}", ""]
+        lines += [f"Текст пункта: {requirement.text_url}", ""]
+    return lines
+
+
+def _compliance_html(result: ScanResult, scope=None) -> str:
+    from .findings import problem_assets
+    from .requirements import evaluate
+    from .scope import VERDICT_RU
+
+    assets, _ = problem_assets(result)
+    hits = evaluate(assets, scope)
+    if not hits:
+        return ""
+    cards = []
+    for requirement, found in hits:
+        places = "".join(
+            f"<li><code>{html.escape(asset.location)}"
+            + (f":{asset.line}" if asset.line else "")
+            + f"</code> {html.escape(asset.algorithm.label)} — "
+            f"{html.escape(VERDICT_RU[verdict.state])}"
+            + (f" ({html.escape(verdict.reason)})" if verdict.reason else "")
+            + "</li>"
+            for asset, verdict in found
+        )
+        cards.append(
+            f"<article><h3>{html.escape(requirement.id)} — {html.escape(requirement.title)}</h3>"
+            f"<blockquote>{html.escape(requirement.quote)}</blockquote>"
+            f"<p>{html.escape(requirement.summary)}</p>"
+            f"<ul class='refs'>{places}</ul>"
+            f"<p class='note'>Источник: <a href='{html.escape(requirement.source_url)}'>"
+            f"{html.escape(requirement.source_url)}</a> · "
+            f"<a href='{html.escape(requirement.text_url)}'>текст пункта</a></p></article>"
+        )
+    return ("<h2>Соответствие требованиям</h2>"
+            "<p class='meta'>Какие пункты стандартов затрагивают найденные места. Это указание "
+            "на требование, а не вердикт о соответствии.</p>" + "".join(cards))
+
+
+def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
+                context: list | None = None, compliance: bool = False, scope=None) -> str:
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    lines = [
+        f"# Отчёт о готовности к постквантовой миграции: {target_label(target)}",
+        "",
+        f"Дата: {stamp}. Инструмент: pqreadiness.",
+        "",
+        "## Сводка",
+        "",
+    ]
+    lines += [f"- {line}" for line in _summary_lines(result, score)]
+    lines += ["", "## Что делать в первую очередь", ""]
+
+    findings = top_findings(result)
+    if findings:
+        lines += ["| Актив | Где | Риск | Замена |", "|---|---|---|---|"]
+        for asset in findings:
+            where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+            lines.append(
+                f"| {asset.algorithm.label} | {where} | {SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity)} "
+                f"| {asset.algorithm.replacement} |"
+            )
+    else:
+        lines.append("Значимых находок нет.")
+
+    lines += ["", "## План миграции", ""]
+    waves = migration_steps(result.assets)
+    if waves:
+        for step in waves:
+            lines += [f"### {step.title}", "", step.rationale, ""]
+            lines += [f"- {action}" for action in step.actions]
+            lines.append("")
+    else:
+        lines.append("Миграция не требуется по текущим найденным активам.")
+
+    lines += ["## Проблемные места", ""]
+    groups, total_problems = problem_groups(result)
+    if groups:
+        lines.append("Показаны находки с риском выше информационного: файл, строка, "
+                     "фрагмент кода и замена. Дальше по убыванию риска.")
+        lines.append("")
+        for location, assets in groups:
+            lines += [f"### {location}", ""]
+            for asset in assets:
+                head = " · ".join(part for part in (
+                    SURFACE_RU.get(asset.surface, asset.surface),
+                    position_label(asset),
+                    asset.algorithm.label,
+                    SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
+                ) if part)
+                lines += [f"**{head}**", ""]
+                reason = why_ru(asset)
+                if reason:
+                    lines += [f"Причина: {reason}", ""]
+                lines += [f"Замена: {replacement_ru(asset)}", ""]
+                evidence = snippet(asset)
+                if evidence:
+                    if is_code(asset):
+                        lines += ["```", evidence, "```"]
+                    else:
+                        lines += [f"Наблюдение: {evidence}"]
+                    lines.append("")
+        if total_problems > PROBLEM_LIMIT:
+            lines += [f"Показаны первые {PROBLEM_LIMIT} из {total_problems} находок; "
+                      "полный перечень — в CBOM.", ""]
+    else:
+        lines += ["Проблемных мест выше информационного уровня не найдено.", ""]
+
+    lines += ["## Полный список активов", ""]
+    assets = sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0))
+    if assets:
+        lines += ["| Поверхность | Расположение | Строка | Алгоритм | Риск |", "|---|---|---|---|---|"]
+        for asset in assets:
+            lines.append(
+                f"| {SURFACE_RU.get(asset.surface, asset.surface)} | {asset.location} | "
+                f"{asset.line or ''} | {asset.algorithm.label} | "
+                f"{SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity)} |"
+            )
+    else:
+        lines.append("Активы не найдены.")
+
+    lines += _external_md(context)
+    if compliance:
+        lines += _compliance_md(result, scope)
+
+    lines += [
+        "",
+        "## Методика и ограничения",
+        "",
+        "- Оценка считается детерминированно по правилам реестра алгоритмов, без участия языковой модели.",
+        "- Оценок две. «Риск сегодня» считает сломанное и устаревшее: MD5, SHA-1, DES, RC4, TLS 1.0. "
+        "«PQ-готовность» считает квантово-уязвимое, что пока работает штатно: RSA, ECDH, ECDSA, DH.",
+        "- Штраф за повторные находки одного алгоритма затухает (100%, 50%, 25%, дальше 10%), "
+        "поэтому десять адресов с ECDH не стоят столько же, сколько десять разных дефектов.",
+        "- Источники: статический анализ кода, конфигураций и живая TLS-проба эндпоинтов.",
+        "- Не проверяются: ключевой материал, HSM, прошивки устройств, трафик внутри шифрованных каналов.",
+        "- Отсутствие находки не доказывает отсутствие проблемы: правила покрывают известные API и шаблоны.",
+    ]
+    if result.errors:
+        lines += ["", "## Ошибки и пропуски", ""]
+        lines += [f"- {error}" for error in result.errors]
+
+    return "\n".join(lines) + "\n"
+
+
+def _asset_row(asset: CryptoAsset) -> str:
+    where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+    return (
+        "<tr>"
+        f"<td data-label='Поверхность'>{html.escape(SURFACE_RU.get(asset.surface, asset.surface))}</td>"
+        f"<td data-label='Где'><code>{html.escape(where)}</code></td>"
+        f"<td data-label='Алгоритм'>{html.escape(asset.algorithm.label)}</td>"
+        f"<td data-label='Риск' class='sev-{html.escape(asset.algorithm.severity)}'>"
+        f"{html.escape(SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity))}</td>"
+        f"<td data-label='Замена'>{html.escape(asset.algorithm.replacement)}</td>"
+        "</tr>"
+    )
+
+
+def _place_card(asset: CryptoAsset) -> str:
+    head = " · ".join(part for part in (
+        SURFACE_RU.get(asset.surface, asset.surface),
+        position_label(asset),
+        asset.algorithm.label,
+        SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
+    ) if part)
+    parts = [f"<h4 class='sev-{html.escape(asset.algorithm.severity)}'>{html.escape(head)}</h4>"]
+    reason = why_ru(asset)
+    if reason:
+        parts.append(f"<p>{html.escape(reason)}</p>")
+    evidence = snippet(asset)
+    if evidence:
+        if is_code(asset):
+            parts.append(f"<pre><code>{html.escape(evidence)}</code></pre>")
+        else:
+            parts.append(f"<p class='observation'>Наблюдение: {html.escape(evidence)}</p>")
+    parts.append(f"<p class='replacement'>Замена: {html.escape(replacement_ru(asset))}</p>")
+    return "<div class='place'>" + "".join(parts) + "</div>"
+
+
+def _places_html(result: ScanResult) -> str:
+    groups, total_problems = problem_groups(result)
+    if not groups:
+        return "<p>Проблемных мест выше информационного уровня не найдено.</p>"
+    cards = "".join(
+        f"<article><h3><code>{html.escape(location)}</code></h3>"
+        + "".join(_place_card(asset) for asset in assets)
+        + "</article>"
+        for location, assets in groups
+    )
+    note = ""
+    if total_problems > PROBLEM_LIMIT:
+        note = (f"<p class='note'>Показаны первые {PROBLEM_LIMIT} из {total_problems} находок; "
+                "полный перечень — в CBOM.</p>")
+    return note + cards
+
+
+def to_html(result: ScanResult, score: ScoreReport, *, target: str,
+            context: list | None = None, compliance: bool = False, scope=None) -> str:
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    summary = "".join(f"<li>{html.escape(line)}</li>" for line in _summary_lines(result, score))
+    rows = "".join(_asset_row(asset) for asset in sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0)))
+    waves_html = "".join(
+        f"<section><h3>{html.escape(step.title)}</h3><p>{html.escape(step.rationale)}</p><ul>"
+        + "".join(f"<li>{html.escape(action)}</li>" for action in step.actions)
+        + "</ul></section>"
+        for step in migration_steps(result.assets)
+    )
+    return f"""<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQ readiness: {html.escape(target_label(target))}</title>
+<style>
+:root {{ color-scheme: light dark; --fg:#16181d; --muted:#5b6472; --line:#d8dde5; --bg:#fff; --accent:#0b5cff; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --fg:#e8ecf3; --muted:#9aa4b2; --line:#2a303a; --bg:#12151a; --accent:#7aa2ff; }} }}
+body {{ margin:0 auto; max-width:960px; padding:40px 20px 64px; background:var(--bg); color:var(--fg);
+  font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }}
+h1 {{ font-size:26px; line-height:1.22; margin:0 0 4px; }} h2 {{ font-size:19px; margin:36px 0 12px; }}
+h3 {{ font-size:16px; margin:20px 0 6px; }}
+.meta {{ color:var(--muted); font-size:14px; margin-bottom:24px; }}
+.grade {{ display:inline-block; font-weight:700; font-size:44px; line-height:1; padding:10px 18px;
+  border:2px solid var(--accent); border-radius:12px; margin:8px 16px 8px 0; }}
+.grade.pq {{ border-style:dashed; }}
+.grade-label {{ display:block; font-size:12px; font-weight:600; letter-spacing:.02em; color:var(--muted);
+  margin-bottom:8px; }}
+.panel {{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }}
+.scores {{ display:flex; gap:12px; flex-wrap:wrap; }}
+ul {{ padding-left:20px; }} li {{ margin:4px 0; }}
+table {{ width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; display:block; overflow-x:auto; }}
+th,td {{ text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }}
+th {{ color:var(--muted); font-weight:600; }}
+code {{ font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }}
+.sev-critical {{ color:#c1121f; font-weight:600; }} .sev-high {{ color:#d9480f; font-weight:600; }}
+.sev-medium {{ color:#b8860b; }} .sev-low {{ color:var(--muted); }}
+article {{ border-left:3px solid var(--line); padding:2px 0 2px 16px; margin:18px 0; }}
+article h3 {{ margin:0 0 8px; }} article h3 code {{ font-size:15px; word-break:break-all; }}
+.place {{ margin:12px 0 16px; }} .place h4 {{ margin:0 0 4px; font-size:14px; }}
+.place p {{ margin:4px 0; font-size:14px; }}
+pre {{ margin:6px 0; padding:10px 12px; background:rgba(127,127,127,.10); border-radius:6px;
+  overflow-x:auto; }}
+pre code {{ font-size:12.5px; white-space:pre; }}
+.observation {{ color:var(--muted); }} .replacement {{ color:var(--muted); }}
+ul.refs {{ margin:6px 0; padding-left:20px; font-size:14px; }}
+ul.refs li {{ margin:4px 0; }}
+ul.refs a {{ overflow-wrap:anywhere; }}
+blockquote {{ margin:8px 0; padding-left:14px; border-left:3px solid var(--line);
+  color:var(--muted); font-size:14px; }}
+.note {{ color:var(--muted); font-size:14px; }}
+footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
+@media (max-width: 700px) {{
+  body {{ padding:24px 16px 48px; }}
+  table {{ display:block; overflow:visible; }}
+  table thead {{ display:none; }}
+  table, tbody, tr, td {{ display:block; width:auto; }}
+  tr {{ border-bottom:1px solid var(--line); padding:10px 0; }}
+  td {{ border:0; padding:2px 0; white-space:normal; display:flex; gap:10px; }}
+  td::before {{ content:attr(data-label); color:var(--muted); min-width:96px; font-size:13px; flex:0 0 auto; }}
+  td code {{ word-break:break-all; }}
+  .grade {{ font-size:36px; padding:10px 16px; }}
+}}
+</style></head><body>
+<h1>Готовность к постквантовой миграции</h1>
+<div class="meta">{html.escape(target_label(target))} · {stamp}</div>
+<div class="panel"><div class="scores">
+<div class="grade"><span class="grade-label">Риск сегодня</span>{html.escape(score.grade)}</div>
+<div class="grade pq"><span class="grade-label">PQ-готовность</span>{html.escape(score.pq_grade)}</div>
+</div><ul>{summary}</ul></div>
+<h2>Что делать в первую очередь</h2>
+<table><thead><tr><th>Поверхность</th><th>Где</th><th>Алгоритм</th><th>Риск</th><th>Замена</th></tr></thead>
+<tbody>{rows or '<tr><td colspan="5">Активы не найдены.</td></tr>'}</tbody></table>
+<h2>Проблемные места</h2>
+<p class="meta">Файл, строка, фрагмент кода и замена — по убыванию риска.</p>
+{_places_html(result)}
+{_external_html(context)}
+{_compliance_html(result, scope) if compliance else ''}
+<h2>План миграции</h2>{waves_html or '<p>Миграция не требуется по текущим найденным активам.</p>'}
+<footer>Отчёт сформирован pqreadiness. Оценка детерминированная; отсутствие находки не доказывает отсутствие проблемы.</footer>
+</body></html>
+"""

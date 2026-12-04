@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+GIT_TIMEOUT = 10.0
+
+
+class GitError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Commit:
+    sha: str
+    date: str
+    author: str
+    subject: str
+
+
+def _run(repo: Path, *args: str) -> str:
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False,
+        )
+    except FileNotFoundError as exc:
+        raise GitError("git executable not found") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise GitError(f"git {args[0]} timed out after {GIT_TIMEOUT:.0f}s") from exc
+    if completed.returncode != 0:
+        message = completed.stderr.strip().splitlines()
+        raise GitError(message[-1] if message else f"git {args[0]} failed")
+    return completed.stdout
+
+
+def repo_root(path: str | Path) -> Path | None:
+    candidate = Path(path)
+    if candidate.is_file():
+        candidate = candidate.parent
+    try:
+        output = _run(candidate, "rev-parse", "--show-toplevel").strip()
+    except GitError:
+        return None
+    return Path(output) if output else None
+
+
+def is_repo(path: str | Path) -> bool:
+    return repo_root(path) is not None
+
+
+def tracked_files(repo: str | Path) -> list[Path]:
+    root = repo_root(repo)
+    if root is None:
+        raise GitError(f"not a git repository: {repo}")
+    output = _run(root, "ls-files", "-z")
+    return [root / name for name in output.split("\0") if name]
+
+
+def head_commit(repo: str | Path) -> Commit | None:
+    root = repo_root(repo)
+    if root is None:
+        raise GitError(f"not a git repository: {repo}")
+    try:
+        output = _run(root, "log", "-1", "--format=%H%x1f%ad%x1f%an%x1f%s", "--date=short")
+    except GitError:
+        return None
+    return _commit(output.strip())
+
+
+def introduced_commit(repo: str | Path, needle: str, path: str = "") -> Commit | None:
+    """First commit that added or removed a line containing ``needle``."""
+    if not needle:
+        return None
+    root = repo_root(repo)
+    if root is None:
+        raise GitError(f"not a git repository: {repo}")
+    args = ["log", "--all", "--reverse", f"-S{needle}", "--format=%H%x1f%ad%x1f%an%x1f%s", "--date=short"]
+    if path:
+        args.extend(["--", path])
+    try:
+        output = _run(root, *args)
+    except GitError:
+        return None
+    first = output.strip().splitlines()
+    return _commit(first[0]) if first else None
+
+
+def history_report(repo: str | Path, items) -> list[dict]:
+    """Map findings to the commit that first introduced their evidence line.
+
+    Each item is a mapping with algorithm, severity, location, line and evidence.
+    """
+    root = repo_root(repo)
+    if root is None:
+        raise GitError(f"not a git repository: {repo}")
+    rows: list[dict] = []
+    cache: dict[tuple[str, str], Commit | None] = {}
+    for item in items:
+        evidence = str(item.get("evidence") or "").strip()
+        needle = evidence[:60] if evidence else str(item.get("algorithm") or "")
+        relative = _relative(root, str(item.get("location") or ""))
+        key = (needle, relative)
+        if key not in cache:
+            cache[key] = introduced_commit(root, needle, relative)
+        commit = cache[key]
+        rows.append({
+            "algorithm": item.get("algorithm"),
+            "severity": item.get("severity"),
+            "location": item.get("location"),
+            "line": item.get("line"),
+            "needle": needle,
+            "commit": commit.sha if commit else None,
+            "date": commit.date if commit else None,
+            "author": commit.author if commit else None,
+        })
+    return rows
+
+
+def _relative(root: Path, location: str) -> str:
+    try:
+        return str(Path(location).resolve().relative_to(root.resolve()))
+    except (ValueError, OSError):
+        return ""
+
+
+def _commit(line: str) -> Commit | None:
+    parts = line.split("\x1f")
+    if len(parts) != 4:
+        return None
+    return Commit(sha=parts[0], date=parts[1], author=parts[2], subject=parts[3])
