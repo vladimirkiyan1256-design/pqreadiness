@@ -428,22 +428,8 @@ class BankDataset:
         dep_keys = [(dep, _dependency_keys(dep.name)) for dep in dependencies]
         all_keys = set().union(*(keys for _, keys in dep_keys)) if dep_keys else set()
         extra = self._db_product_refs(all_keys)
-        found = []
-        for dep, keys in dep_keys:
-            seen: set[str] = set()
-            candidates: list[Ref] = []
-            for ref in list(self.refs) + extra:
-                if ref.id in seen or not (keys & _product_keys(ref)):
-                    continue
-                seen.add(ref.id)
-                candidates.append(ref)
-            hits = [ref for ref in candidates if _version_hit(ref, dep.version) is True]
-            hits.sort(key=lambda ref: (-int(ref.kev), -(ref.score or 0.0), ref.date))
-            for ref in hits:
-                found.append((dep, ref))
-            if len({dep.name for dep, _ in found}) >= max_products:
-                break
-        return found
+        return match_versions(list(self.refs) + extra, dependencies,
+                              max_products=max_products)
 
     def version_contexts(self, dependencies, *, limit: int = 3,
                          max_products: int = 12) -> list[FindingContext]:
@@ -501,6 +487,30 @@ def _norm_name(value: str) -> str:
 def _version_hit(ref: Ref, version: str):
     text = ref.description or ref.title or ""
     return versions.affected(text, version)
+
+
+def match_versions(refs, dependencies, *, max_products: int = 12):
+    """(dependency, ref) pairs whose stated range contains the dependency version.
+
+    Shared by the dataset index and the offline snapshot, so both answer the
+    same way for the same records.
+    """
+    dep_keys = [(dep, _dependency_keys(dep.name)) for dep in dependencies]
+    found = []
+    for dep, keys in dep_keys:
+        seen: set[str] = set()
+        hits = []
+        for ref in refs:
+            if ref.id in seen or not (keys & _product_keys(ref)):
+                continue
+            seen.add(ref.id)
+            if _version_hit(ref, dep.version) is True:
+                hits.append(ref)
+        hits.sort(key=lambda ref: (-int(ref.kev), -(ref.score or 0.0), ref.date))
+        found.extend((dep, ref) for ref in hits)
+        if len({dep.name for dep, _ in found}) >= max_products:
+            break
+    return found
 
 
 def _topic_key(asset: CryptoAsset) -> str | None:

@@ -66,11 +66,16 @@ def _resolve_layers(names: str | None, available) -> set[str]:
 
 def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool = False,
                   pdf_font: str | None = None, dataset: str | None = None,
-                  compliance: bool = False, scope=None, dep_findings=None) -> dict[str, Path]:
+                  compliance: bool = False, scope=None, dep_findings=None,
+                  dependencies_checked: bool | None = None) -> dict[str, Path]:
     from . import deps as _deps
 
-    dep_findings = dep_findings if dep_findings is not None else _deps.collect(result, dataset)
-    report = score(result, dep_findings, dependencies_checked=bool(dataset))
+    check = _deps.collect(result, dataset) if dep_findings is None else None
+    if check is not None:
+        dep_findings = check.findings
+    if dependencies_checked is None:
+        dependencies_checked = check.checked if check is not None else bool(dataset)
+    report = score(result, dep_findings, dependencies_checked=dependencies_checked)
     context = build_context(result, dataset)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
@@ -206,6 +211,9 @@ def build_parser() -> argparse.ArgumentParser:
                          help="store page texts as [{url,title,text}] in the cache "
                               "(for pages fetched outside the scanner)")
     dataset.add_argument("--json", action="store_true", help="print stats as JSON")
+    dataset.add_argument("--snapshot", nargs="?", const="", metavar="PATH", default=None,
+                         help="write the offline CVE-range snapshot from this dataset "
+                              "(default path: pqreadiness/data/cve-ranges.json.gz)")
     return parser
 
 
@@ -304,6 +312,19 @@ def run_dataset_command(args) -> int:
     from .collect import PageCache, harvest
 
     root = Path(args.path).expanduser()
+    if getattr(args, "snapshot", None) is not None:
+        from . import snapshot
+
+        target = Path(args.snapshot) if args.snapshot else snapshot.SNAPSHOT
+        try:
+            document = snapshot.write(root, target)
+        except (OSError, ValueError) as exc:
+            print(f"error: snapshot: {exc}", file=sys.stderr)
+            return 2
+        print(f"snapshot: {document['count']} crypto CVE ranges from {root} -> {target}"
+              f" ({target.stat().st_size} bytes)")
+        return 0
+
     try:
         dataset = BankDataset.open(root)
     except FileNotFoundError as exc:
@@ -470,12 +491,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: scope: {exc}", file=sys.stderr)
             return 2
 
-    dep_findings = deps.collect(result, dataset)
-    report = score(result, dep_findings, dependencies_checked=bool(dataset))
+    dep_check = deps.collect(result, dataset)
+    dep_findings = dep_check.findings
+    report = score(result, dep_findings, dependencies_checked=dep_check.checked)
     try:
         written = write_outputs(result, out_dir, target, pdf=args.pdf, pdf_font=args.pdf_font,
                                 dataset=dataset, compliance=args.requirements, scope=scope,
-                                dep_findings=dep_findings)
+                                dep_findings=dep_findings,
+                                dependencies_checked=dep_check.checked)
     except FileNotFoundError as exc:
         print(f"error: dataset: {exc}", file=sys.stderr)
         return 2
@@ -549,6 +572,11 @@ def main(argv: list[str] | None = None) -> int:
         elif report.dependency_count and not report.dependencies_checked:
             print(f"  dependency CVEs: not checked (no --dataset, "
                   f"{report.dependency_count} dependencies in manifests)")
+        elif report.dependency_count and dep_check.source == "snapshot":
+            from . import snapshot as _snapshot
+
+            print(f"  dependency CVEs: 0 of {report.dependency_count} dependencies in manifests"
+                  f" (offline snapshot: {_snapshot.describe().get('count', 0)} crypto CVE ranges)")
         if result.errors:
             print(f"  warnings: {len(result.errors)} (see report)")
 

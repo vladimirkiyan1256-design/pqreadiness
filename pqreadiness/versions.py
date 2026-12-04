@@ -96,6 +96,11 @@ def affected(description: str, version: str) -> bool | None:
     return any(verdicts)
 
 
+def has_range(description: str) -> bool:
+    """True when the text states at least one machine-readable range."""
+    return affected(description, "0") is not None
+
+
 def mentions(description: str, version: str) -> bool:
     """The exact version string appears in the text (weak but honest evidence)."""
     if not description or not version:

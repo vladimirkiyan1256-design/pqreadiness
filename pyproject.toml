@@ -20,5 +20,8 @@ pqreadiness = "pqreadiness.cli:main"
 [tool.setuptools.packages.find]
 include = ["pqreadiness*"]
 
+[tool.setuptools.package-data]
+pqreadiness = ["data/*.json.gz"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

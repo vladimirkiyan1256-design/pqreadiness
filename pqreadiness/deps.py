@@ -5,7 +5,7 @@ findings with a rule id, a CVSS score and a file/line the code host can point at
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 LEVELS = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
 
@@ -35,16 +35,37 @@ class VersionFinding:
         return f"{self.dependency} {bound}{self.version}"
 
 
-def collect(result, dataset) -> list[VersionFinding]:
-    """Every dependency whose version falls inside a stated range in the dataset."""
-    from .bankdata import BankDataset
+@dataclass
+class DependencyCheck:
+    findings: list[VersionFinding] = field(default_factory=list)
+    checked: bool = False
+    source: str = "none"
+
+
+def collect(result, dataset=None, *, offline: bool = True) -> DependencyCheck:
+    """Every dependency whose version falls inside a stated range.
+
+    With a dataset, ranges come from it; without one, from the snapshot shipped
+    in the package, so the CI gate matches versions with no network and no
+    dataset checkout. ``checked`` says whether a comparison actually happened.
+    """
+    from . import snapshot
+    from .bankdata import BankDataset, match_versions
 
     dependencies = getattr(result, "dependencies", []) or []
-    if not dataset or not dependencies:
-        return []
-    bank = BankDataset.open(dataset)
+    if not dependencies:
+        return DependencyCheck(source="none")
+    if dataset:
+        pairs = BankDataset.open(dataset).version_findings(dependencies)
+        source = "dataset"
+    elif offline and snapshot.available():
+        pairs = match_versions(snapshot.load(), dependencies)
+        source = "snapshot"
+    else:
+        return DependencyCheck(checked=False, source="none")
+
     findings: list[VersionFinding] = []
-    for dep, ref in bank.version_findings(dependencies):
+    for dep, ref in pairs:
         findings.append(VersionFinding(
             ref_id=ref.id,
             dependency=dep.name,
@@ -59,4 +80,4 @@ def collect(result, dataset) -> list[VersionFinding]:
             url=ref.url,
             exact=getattr(dep, "exact", True),
         ))
-    return findings
+    return DependencyCheck(findings=findings, checked=True, source=source)
