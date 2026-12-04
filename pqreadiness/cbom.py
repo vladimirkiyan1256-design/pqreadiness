@@ -98,6 +98,24 @@ def _protocol_component(asset: CryptoAsset, index: int) -> dict:
     return component
 
 
+def _dependency_component(dep, index: int) -> dict:
+    component = {
+        "type": "library",
+        "bom-ref": f"dependency-{index}",
+        "name": dep.name,
+        "version": dep.version,
+        "purl": dep.purl,
+        "properties": [
+            {"name": "pqreadiness:ecosystem", "value": dep.ecosystem},
+            {"name": "pqreadiness:manifest", "value": dep.location},
+        ],
+    }
+    if dep.line is not None:
+        component["properties"].append(
+            {"name": "pqreadiness:line", "value": str(dep.line)})
+    return component
+
+
 def build_cbom(result: ScanResult, report: ScoreReport, *, target: str) -> dict:
     components = []
     for index, asset in enumerate(result.assets):
@@ -105,6 +123,8 @@ def build_cbom(result: ScanResult, report: ScoreReport, *, target: str) -> dict:
             components.append(_protocol_component(asset, index))
         else:
             components.append(_algorithm_component(asset, index))
+    for index, dep in enumerate(getattr(result, "dependencies", []) or []):
+        components.append(_dependency_component(dep, index))
 
     counts = report.counts
     return {

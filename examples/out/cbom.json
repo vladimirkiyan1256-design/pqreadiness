@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:c8435ebb-ddb4-4a5c-88db-f0712e59fe63",
+  "serialNumber": "urn:uuid:e989fe28-1588-440e-81a4-d70038de60c5",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-04T12:27:11Z",
+    "timestamp": "2026-12-04T14:58:14Z",
     "tools": {
       "components": [
         {
@@ -104,6 +104,69 @@
           }
         ]
       }
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency-0",
+      "name": "cryptography",
+      "version": "3.3.2",
+      "purl": "pkg:pip/cryptography@3.3.2",
+      "properties": [
+        {
+          "name": "pqreadiness:ecosystem",
+          "value": "pip"
+        },
+        {
+          "name": "pqreadiness:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "pqreadiness:line",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency-1",
+      "name": "pyOpenSSL",
+      "version": "20.0.1",
+      "purl": "pkg:pip/pyOpenSSL@20.0.1",
+      "properties": [
+        {
+          "name": "pqreadiness:ecosystem",
+          "value": "pip"
+        },
+        {
+          "name": "pqreadiness:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "pqreadiness:line",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency-2",
+      "name": "requests",
+      "version": "2.25.1",
+      "purl": "pkg:pip/requests@2.25.1",
+      "properties": [
+        {
+          "name": "pqreadiness:ecosystem",
+          "value": "pip"
+        },
+        {
+          "name": "pqreadiness:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "pqreadiness:line",
+          "value": "3"
+        }
+      ]
     }
   ],
   "properties": [
@@ -113,7 +176,7 @@
     },
     {
       "name": "pqreadiness:score",
-      "value": "54.0"
+      "value": "45.0"
     },
     {
       "name": "pqreadiness:pq_grade",

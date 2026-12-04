@@ -40,6 +40,11 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
         f"Просканировано файлов: {result.scanned_files}; эндпоинтов: {result.scanned_endpoints}",
     ]
+    if getattr(score, "dependency_total", 0):
+        kev = f", из них KEV {score.dependency_kev}" if score.dependency_kev else ""
+        lines.append(
+            f"Уязвимых версий в манифестах: {score.dependency_total}{kev} "
+            f"(−{score.dependency_penalties:g} к оценке)")
     if result.suppressed:
         lines.append(f"Подавлено по базе исключений: {result.suppressed}")
     if result.hybrid_covered:
@@ -52,6 +57,77 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
     for warning in result.warnings:
         lines.append(f"Внимание: {warning}")
     return lines
+
+
+def _split_context(context):
+    """Contexts arrive as {"topics": [...], "versions": [...]} or a bare list."""
+    if isinstance(context, dict):
+        return list(context.get("topics") or []), list(context.get("versions") or [])
+    return list(context or []), []
+
+
+def _ref_bits(ref) -> list[str]:
+    bits = [f"`{ref.id}`"]
+    if ref.kind != "cve":
+        bits.append(KIND_RU.get(ref.kind, ref.kind))
+    if ref.score:
+        bits.append(f"CVSS {ref.score:g}")
+    if ref.date:
+        bits.append(ref.date)
+    if ref.kev and ref.kind != "kev":
+        bits.append("KEV")
+    return bits
+
+
+def _versions_md(versions) -> list[str]:
+    if not versions:
+        return []
+    lines = [
+        "## Версии зависимостей",
+        "",
+        "Здесь связь не по словам, а по продукту и версии: версия из манифеста попадает "
+        "в диапазон, указанный в описании CVE. Записи без явного диапазона не в счёт.",
+        "",
+    ]
+    for ctx in versions:
+        kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
+        lines += [f"### {ctx.label}", "",
+                  f"Манифест: `{ctx.where}`. Совпадений по версии: {ctx.total}{kev}.", ""]
+        for ref in ctx.refs:
+            bits = _ref_bits(ref)
+            if ref.vendor:
+                bits.append(ref.vendor)
+            evidence = f" — {ref.description}" if ref.description else ""
+            link = f" ({ref.url})" if ref.url else ""
+            lines.append(f"- {' · '.join(bits)}{evidence}{link}")
+        lines.append("")
+    return lines
+
+
+def _versions_html(versions) -> str:
+    if not versions:
+        return ""
+    cards = []
+    for ctx in versions:
+        kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
+        items = "".join(
+            f"<li><code>{html.escape(ref.id)}</code> "
+            + ("· CVSS {0:g} ".format(ref.score) if ref.score else "")
+            + (f"{html.escape(ref.description)} " if ref.description else "")
+            + (f"<a href='{html.escape(ref.url)}'>{html.escape(ref.url)}</a>" if ref.url else "")
+            + "</li>"
+            for ref in ctx.refs
+        )
+        cards.append(
+            f"<article><h3>{html.escape(ctx.label)}</h3>"
+            f"<p class='note'>Манифест: <code>{html.escape(ctx.where)}</code>. "
+            f"Совпадений по версии: {ctx.total}{html.escape(kev)}.</p>"
+            f"<ul class='refs'>{items}</ul></article>"
+        )
+    return ("<h2>Версии зависимостей</h2>"
+            "<p class='note'>Связь по продукту и версии: версия из манифеста попадает "
+            "в диапазон, указанный в описании CVE.</p>"
+            + "".join(cards))
 
 
 def _external_md(contexts) -> list[str]:
@@ -93,10 +169,11 @@ def _external_md(contexts) -> list[str]:
 
 
 def _external_html(contexts) -> str:
-    if not contexts:
-        return ""
+    topics, versions = _split_context(contexts)
+    if not topics:
+        return _versions_html(versions)
     cards = []
-    for ctx in contexts:
+    for ctx in topics:
         kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
         items = "".join(
             f"<li><code>{html.escape(ref.id)}</code> "
@@ -124,7 +201,7 @@ def _external_html(contexts) -> str:
     return ("<h2>Внешний контекст: банковский датасет</h2>"
             "<p class='meta'>Что известно банковскому сектору об этих слабостях. "
             "Записи связаны по ключевым словам алгоритма и классу CWE, а не по версии вашей "
-            "библиотеки.</p>" + "".join(cards))
+            "библиотеки.</p>" + "".join(cards) + _versions_html(versions))
 
 
 def _compliance_md(result: ScanResult, scope=None) -> list[str]:
@@ -274,7 +351,9 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     else:
         lines.append("Активы не найдены.")
 
-    lines += _external_md(context)
+    topics, versions = _split_context(context)
+    lines += _external_md(topics)
+    lines += _versions_md(versions)
     if compliance:
         lines += _compliance_md(result, scope)
 

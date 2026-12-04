@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
+from . import deps
+from . import manifests
 from .cbom import build_cbom
 from .detect import source as source_detect
 from .detect import tls
@@ -32,6 +34,7 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
     result = ScanResult()
     for path in paths:
         source_detect.scan_path(path, result, exclude_tests=exclude_tests)
+        result.dependencies.extend(manifests.scan_path(path))
     if endpoints:
         tls.probe_endpoints(endpoints, result, timeout)
     result.dedupe()
@@ -63,14 +66,19 @@ def _resolve_layers(names: str | None, available) -> set[str]:
 
 def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool = False,
                   pdf_font: str | None = None, dataset: str | None = None,
-                  compliance: bool = False, scope=None) -> dict[str, Path]:
-    report = score(result)
+                  compliance: bool = False, scope=None, dep_findings=None) -> dict[str, Path]:
+    from . import deps as _deps
+
+    dep_findings = dep_findings if dep_findings is not None else _deps.collect(result, dataset)
+    report = score(result, dep_findings)
     context = build_context(result, dataset)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
     payloads = {
         "cbom.json": json.dumps(build_cbom(result, report, target=target), indent=2, ensure_ascii=False),
-        "sarif.json": json.dumps(build_sarif(result, target=target), indent=2, ensure_ascii=False),
+        "sarif.json": json.dumps(build_sarif(result, target=target,
+                                             dependency_findings=dep_findings),
+                                 indent=2, ensure_ascii=False),
         "report.md": to_markdown(result, report, target=target, context=context,
                                  compliance=compliance, scope=scope),
         "report.html": to_html(result, report, target=target, context=context,
@@ -91,7 +99,7 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
     return written
 
 
-def build_context(result: ScanResult, dataset: str | None):
+def build_context(result: ScanResult, dataset: str | None) -> dict | None:
     from .bankdata import BankDataset, PageLookup
     from .collect import PageCache
     from .findings import problem_assets
@@ -100,7 +108,11 @@ def build_context(result: ScanResult, dataset: str | None):
         return None
     assets, _ = problem_assets(result)
     pages = PageLookup(PageCache())
-    return BankDataset.open(dataset, pages=pages).contexts(assets)
+    bank = BankDataset.open(dataset, pages=pages)
+    return {
+        "topics": bank.contexts(assets),
+        "versions": bank.version_contexts(result.dependencies),
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -458,9 +470,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: scope: {exc}", file=sys.stderr)
             return 2
 
+    dep_findings = deps.collect(result, dataset)
+    report = score(result, dep_findings)
     try:
         written = write_outputs(result, out_dir, target, pdf=args.pdf, pdf_font=args.pdf_font,
-                                dataset=dataset, compliance=args.requirements, scope=scope)
+                                dataset=dataset, compliance=args.requirements, scope=scope,
+                                dep_findings=dep_findings)
     except FileNotFoundError as exc:
         print(f"error: dataset: {exc}", file=sys.stderr)
         return 2
@@ -469,8 +484,8 @@ def main(argv: list[str] | None = None) -> int:
         written = write_outputs(result, out_dir, target, dataset=dataset,
                                 compliance=args.requirements, scope=scope)
 
-    report = score(result)
-
+    dep_findings = deps.collect(result, dataset)
+    report = score(result, dep_findings)
     if args.git_history:
         from .git import GitError, history_report, is_repo
 
@@ -529,6 +544,10 @@ def main(argv: list[str] | None = None) -> int:
         for warning in result.warnings:
             print(f"  warning: {warning}")
         print(f"  report: {written['report.md']}")
+        if report.dependency_total:
+            print(f"  dependency CVEs: {report.dependency_total}"
+                  + (f", KEV {report.dependency_kev}" if report.dependency_kev else "")
+                  + f" (penalty {report.dependency_penalties:g})")
         if result.errors:
             print(f"  warnings: {len(result.errors)} (see report)")
 
@@ -536,6 +555,9 @@ def main(argv: list[str] | None = None) -> int:
         threshold = "FDCBA".index(args.fail_on)
         if "FDCBA".index(report.grade) < threshold:
             print(f"grade {report.grade} is worse than required {args.fail_on}", file=sys.stderr)
+            for finding in dep_findings:
+                print(f"  {finding.label}: {finding.ref_id} (CVSS {finding.cvss})",
+                      file=sys.stderr)
             return 1
     if args.fail_on_pq:
         threshold = "FDCBA".index(args.fail_on_pq)

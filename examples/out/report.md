@@ -1,14 +1,15 @@
 # Отчёт о готовности к постквантовой миграции: examples/demo-app
 
-Дата: 2026-12-04 12:27 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-04 14:58 UTC. Инструмент: pqreadiness.
 
 ## Сводка
 
-- Риск сегодня: D (54.0 из 100) — сломанная и устаревшая криптография
+- Риск сегодня: D (45.0 из 100) — сломанная и устаревшая криптография
 - Готовность к постквантовой миграции: B (78.0 из 100) — квантово-уязвимые, но рабочие сегодня алгоритмы
 - Найдено активов: 4 (критично 2, высоких 2, средних 0, низких 0)
 - Квантово-уязвимых: 1; устаревших: 3
 - Просканировано файлов: 1; эндпоинтов: 0
+- Уязвимых версий в манифестах: 2 (−9 к оценке)
 
 ## Что делать в первую очередь
 
@@ -134,6 +135,17 @@ return ssl.SSLContext(ssl.PROTOCOL_TLSv1)
 - `CVE-2019-8849` · CVSS 9.8 · 2019-12-18 · apple — The issue was addressed by signaling that an executable stack is not required. This issue is fixed in SwiftNIO SSL 2.4.1. A SwiftNIO application using TLS may… (https://nvd.nist.gov/vuln/detail/CVE-2019-8849)
 - `CVE-2018-0231` · CVSS 8.6 · 2018-04-19 · cisco — A vulnerability in the Transport Layer Security (TLS) library of Cisco Adaptive Security Appliance (ASA) Software and Cisco Firepower Threat Defense (FTD) Soft… (https://nvd.nist.gov/vuln/detail/CVE-2018-0231)
 - `CVE-2019-3818` · CVSS 7.5 · 2019-02-05 · kube-rbac-proxy project — The kube-rbac-proxy container before version 0.4.1 as used in Red Hat OpenShift Container Platform does not honor TLS configurations, allowing for use of insec… (https://nvd.nist.gov/vuln/detail/CVE-2019-3818)
+
+## Версии зависимостей
+
+Здесь связь не по словам, а по продукту и версии: версия из манифеста попадает в диапазон, указанный в описании CVE. Записи без явного диапазона не в счёт.
+
+### cryptography 3.3.2
+
+Манифест: `requirements.txt`. Совпадений по версии: 2.
+
+- `CVE-2026-26007` · CVSS 8.2 · 2026-02-10 · cryptography.io — cryptography is a package designed to expose cryptographic primitives and recipes to Python developers. Prior to 46.0.5, the public_key_from_numbers (or EllipticCurvePublicNumbers.public_key()), EllipticCurvePublicNumbers.public_key(), load_der_public_key() and load_pem_public_key() functions do not verify that the point belongs to the expected prime-order subgroup of the curve. This missing vali… (https://nvd.nist.gov/vuln/detail/CVE-2026-26007)
+- `CVE-2023-38325` · CVSS 7.5 · 2023-07-14 · cryptography.io — The cryptography package before 41.0.2 for Python mishandles SSH certificates that have critical options. (https://nvd.nist.gov/vuln/detail/CVE-2023-38325)
 
 ## Соответствие требованиям
 

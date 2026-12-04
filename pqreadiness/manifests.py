@@ -1,0 +1,178 @@
+"""Dependency manifests: what the target actually ships, with versions.
+
+A source scan answers "which algorithms does the code call". That cannot tell
+whether the OpenSSL a service links against is the version with a published
+CVE. Manifests carry the product and version, so this module reads them into a
+flat list the dataset layer can match against.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+MANIFEST_NAMES = {
+    "requirements.txt": "pip",
+    "requirements-dev.txt": "pip",
+    "constraints.txt": "pip",
+    "pyproject.toml": "pip",
+    "Pipfile": "pip",
+    "package.json": "npm",
+    "go.mod": "golang",
+    "pom.xml": "maven",
+    "Gemfile": "gem",
+    "composer.json": "composer",
+}
+
+SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist",
+             ".tox", ".mypy_cache", ".pytest_cache", "vendor", "target"}
+
+REQ_RE = re.compile(r"^\s*([A-Za-z0-9_.\-\[\]]+)\s*(?:\[[^\]]*\])?\s*([=<>!~]=?|===)\s*([0-9][\w.\-+]*)",
+                    re.MULTILINE)
+TOML_DEP_RE = re.compile(r"""["']([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\])?\s*(?:==|>=|~=)\s*([0-9][\w.\-]*)""")
+GO_RE = re.compile(r"^\s*([\w.\-/]+\.[\w.\-/]+)\s+v([0-9][\w.\-+]*)", re.MULTILINE)
+GEM_RE = re.compile(r"""^\s*gem\s+["']([^"']+)["']\s*,\s*["'][~>=<]*\s*([0-9][\w.\-]*)""", re.MULTILINE)
+POM_RE = re.compile(r"<dependency>(.*?)</dependency>", re.DOTALL)
+XML_TAG_RE = re.compile(r"<(\w+)>\s*([^<]+?)\s*</\1>")
+
+
+@dataclass(frozen=True)
+class Dependency:
+    name: str
+    version: str
+    ecosystem: str
+    location: str
+    line: int | None = None
+    exact: bool = True
+
+    @property
+    def purl(self) -> str:
+        return f"pkg:{self.ecosystem}/{self.name}@{self.version}"
+
+    @property
+    def label(self) -> str:
+        """`openssl 1.1.1` when pinned, `openssl ≥ 42` when only a floor is known."""
+        return f"{self.name} {self.version}" if self.exact else f"{self.name} ≥ {self.version}"
+
+    def as_dict(self) -> dict:
+        return {"name": self.name, "version": self.version, "ecosystem": self.ecosystem,
+                "location": self.location, "line": self.line, "purl": self.purl,
+                "exact": self.exact}
+
+
+def _line_of(text: str, index: int) -> int:
+    return text.count("\n", 0, index) + 1
+
+
+def _pip(text: str, location: str) -> list[Dependency]:
+    found = []
+    for match in REQ_RE.finditer(text):
+        name = match.group(1).split("[")[0].strip()
+        if name:
+            found.append(Dependency(name, match.group(3), "pip", location,
+                                    _line_of(text, match.start()),
+                                    exact=match.group(2).startswith("=")))
+    return found
+
+
+def _pip_toml(text: str, location: str) -> list[Dependency]:
+    found = []
+    for match in TOML_DEP_RE.finditer(text):
+        found.append(Dependency(match.group(1), match.group(2), "pip", location,
+                                _line_of(text, match.start()), exact=False))
+    return found
+
+
+def _npm(text: str, location: str) -> list[Dependency]:
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return []
+    found = []
+    for section in ("dependencies", "devDependencies", "optionalDependencies",
+                    "require", "require-dev"):
+        for name, spec in (data.get(section) or {}).items():
+            raw = str(spec).strip()
+            version = re.sub(r"^[~^>=<\s]*", "", raw).split(" ")[0]
+            if re.match(r"^[0-9]", version):
+                found.append(Dependency(name, version, "npm", location,
+                                        exact=not raw[:1] in "~^><"))
+    return found
+
+
+def _go(text: str, location: str) -> list[Dependency]:
+    return [Dependency(match.group(1), match.group(2), "golang", location,
+                       _line_of(text, match.start()))
+            for match in GO_RE.finditer(text)]
+
+
+def _gem(text: str, location: str) -> list[Dependency]:
+    return [Dependency(match.group(1), match.group(2), "gem", location,
+                       _line_of(text, match.start()))
+            for match in GEM_RE.finditer(text)]
+
+
+def _pom(text: str, location: str) -> list[Dependency]:
+    found = []
+    for block in POM_RE.finditer(text):
+        fields = {tag: value for tag, value in XML_TAG_RE.findall(block.group(1))}
+        name = fields.get("artifactId")
+        version = fields.get("version", "")
+        if name and re.match(r"^[0-9]", version):
+            found.append(Dependency(name, version, "maven", location,
+                                    _line_of(text, block.start())))
+    return found
+
+
+PARSERS = {
+    "requirements.txt": _pip,
+    "requirements-dev.txt": _pip,
+    "constraints.txt": _pip,
+    "Pipfile": _pip_toml,
+    "pyproject.toml": _pip_toml,
+    "package.json": _npm,
+    "go.mod": _go,
+    "pom.xml": _pom,
+    "Gemfile": _gem,
+    "composer.json": _npm,
+}
+
+
+def parse(name: str, text: str, location: str) -> list[Dependency]:
+    parser = PARSERS.get(name)
+    return parser(text, location) if parser else []
+
+
+def scan_path(root: str | Path, *, limit: int = 2000) -> list[Dependency]:
+    """Read every manifest under root; duplicates by (name, version) collapse."""
+    root_path = Path(root)
+    if not root_path.exists():
+        return []
+    files = []
+    if root_path.is_file():
+        files = [root_path] if root_path.name in MANIFEST_NAMES else []
+        base = root_path.parent
+    else:
+        base = root_path
+        for path in sorted(root_path.rglob("*")):
+            if not path.is_file() or path.name not in MANIFEST_NAMES:
+                continue
+            if SKIP_DIRS & set(path.relative_to(root_path).parts):
+                continue
+            files.append(path)
+    seen: set[tuple[str, str]] = set()
+    found: list[Dependency] = []
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for dep in parse(path.name, text, str(path.relative_to(base))):
+            if (dep.name.lower(), dep.version) in seen:
+                continue
+            seen.add((dep.name.lower(), dep.version))
+            found.append(dep)
+            if len(found) >= limit:
+                return found
+    return found

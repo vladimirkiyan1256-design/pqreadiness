@@ -6,6 +6,8 @@ from .models import CryptoAsset, ScanResult
 from .registry import severity_rank
 
 SEVERITY_PENALTY = {"critical": 22.0, "high": 12.0, "medium": 6.0, "low": 2.0, "info": 0.0}
+DEP_PENALTY = {"critical": 9.0, "high": 6.0, "medium": 3.0, "low": 1.0, "info": 0.0}
+DEP_CAP = 24.0
 SURFACE_WEIGHT = {"source": 1.0, "config": 1.1, "tls": 1.3, "certificate": 1.2}
 MAX_ASSET_PENALTY = 30.0
 REPEAT_FACTORS = (1.0, 0.5, 0.25)
@@ -25,6 +27,10 @@ class ScoreReport:
     deprecated: int = 0
     risk_penalties: float = 0.0
     pq_penalties: float = 0.0
+    dependency_penalties: float = 0.0
+    dependency_counts: dict[str, int] = field(default_factory=dict)
+    dependency_total: int = 0
+    dependency_kev: int = 0
     penalties: list[tuple[str, float]] = field(default_factory=list)
 
     @property
@@ -70,7 +76,7 @@ def damped_total(penalties: list[float]) -> float:
     return total
 
 
-def score(result: ScanResult) -> ScoreReport:
+def score(result: ScanResult, dependency_findings=None) -> ScoreReport:
     counts: dict[str, int] = {key: 0 for key in ("critical", "high", "medium", "low", "info")}
     by_surface: dict[str, int] = {}
     penalties: list[tuple[str, float]] = []
@@ -98,13 +104,34 @@ def score(result: ScanResult) -> ScoreReport:
         per_algorithm.setdefault((axis, info.key), []).append(penalty)
         penalties.append((f"{info.label} at {asset.location}", round(penalty, 1)))
 
+    dep_counts: dict[str, int] = {}
+    dep_penalties: list[float] = []
+    dep_total = 0
+    dep_kev = 0
+    seen_refs: set[tuple[str, str]] = set()
+    for finding in dependency_findings or []:
+        key = (finding.label, finding.ref_id)
+        if key in seen_refs:
+            continue
+        seen_refs.add(key)
+        dep_total += 1
+        dep_kev += int(finding.kev)
+        dep_counts[finding.severity] = dep_counts.get(finding.severity, 0) + 1
+        penalty = DEP_PENALTY.get(finding.severity, 0.0)
+        if finding.kev:
+            penalty *= 1.5
+        if penalty:
+            dep_penalties.append(penalty)
+            penalties.append((f"{finding.label} · {finding.ref_id}", round(penalty, 1)))
+    dep_total_penalty = min(damped_total(dep_penalties), DEP_CAP) if dep_penalties else 0.0
+
     totals = {"risk": 0.0, "pq": 0.0}
     for (axis, _key), values in per_algorithm.items():
         totals[axis] += damped_total(values)
     for axis in totals:
         totals[axis] = min(totals[axis], AXIS_CAP[axis])
 
-    final = round(max(0.0, 100.0 - totals["risk"]), 1)
+    final = round(max(0.0, 100.0 - totals["risk"] - dep_total_penalty), 1)
     pq_final = round(max(0.0, 100.0 - totals["pq"]), 1)
 
     grade = grade_for(final)
@@ -113,6 +140,8 @@ def score(result: ScanResult) -> ScoreReport:
         grade = "D"
     elif risk_counts.get("high") and "FDCBA".index(grade) > "FDCBA".index("B"):
         grade = "B"
+    if dep_counts.get("critical") and "FDCBA".index(grade) > "FDCBA".index("D"):
+        grade = "D"
 
     return ScoreReport(
         score=final,
@@ -125,6 +154,10 @@ def score(result: ScanResult) -> ScoreReport:
         deprecated=deprecated,
         risk_penalties=round(totals["risk"], 1),
         pq_penalties=round(totals["pq"], 1),
+        dependency_penalties=round(dep_total_penalty, 1),
+        dependency_counts=dict(dep_counts),
+        dependency_total=dep_total,
+        dependency_kev=dep_kev,
         penalties=sorted(penalties, key=lambda item: -item[1])[:10],
     )
 

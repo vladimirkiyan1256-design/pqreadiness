@@ -1,15 +1,16 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-04 12:27 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-04 14:58 UTC. Инструмент: pqreadiness.
 
 ## Сводка
 
-- Риск сегодня: F (15.0 из 100) — сломанная и устаревшая криптография
+- Риск сегодня: F (4.5 из 100) — сломанная и устаревшая криптография
 - Готовность к постквантовой миграции: C (69.0 из 100) — квантово-уязвимые, но рабочие сегодня алгоритмы
 - Найдено активов: 22 (критично 9, высоких 10, средних 0, низких 0)
 - Квантово-уязвимых: 3; устаревших: 16
-- Просканировано файлов: 45; эндпоинтов: 0
-- Пропущено тестовых файлов: 27
+- Просканировано файлов: 48; эндпоинтов: 0
+- Уязвимых версий в манифестах: 3 (−10.5 к оценке)
+- Пропущено тестовых файлов: 29
 
 ## Что делать в первую очередь
 
@@ -226,7 +227,7 @@ return SSLContext.getInstance("TLSv1");
 
 ### pqreadiness/bankdata.py
 
-**код · строка 320 · SHA-1 · высокий**
+**код · строка 326 · SHA-1 · высокий**
 
 Причина: Устаревший: практические атаки известны, современные стандарты его запрещают или он снят с поддержки.
 
@@ -269,7 +270,7 @@ return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
 | код | examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java | 21 | SHA-1 | высокий |
 | код | examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java | 21 | RSA | высокий |
 | код | examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java | 25 | TLS 1.0 | высокий |
-| код | pqreadiness/bankdata.py | 320 | SHA-1 | высокий |
+| код | pqreadiness/bankdata.py | 326 | SHA-1 | высокий |
 | код | pqreadiness/cloud_live.py | 82 | SHA-256 | информационно |
 | код | pqreadiness/cloud_live.py | 108 | SHA-256 | информационно |
 | код | pqreadiness/collect.py | 210 | SHA-1 | высокий |
@@ -312,7 +313,7 @@ return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
 
 17 записей с этой темой.
 
-Встречено в 5 местах: `examples/demo-app/app.py:12`, `examples/legacy-go/server.go:29`, `examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java:21`, `pqreadiness/bankdata.py:320`, `pqreadiness/collect.py:210`
+Встречено в 5 местах: `examples/demo-app/app.py:12`, `examples/legacy-go/server.go:29`, `examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java:21`, `pqreadiness/bankdata.py:326`, `pqreadiness/collect.py:210`
 
 - `CVE-2024-4282` · CVSS 9.8 · 2025-02-15 · broadcom — Brocade SANnav OVA before SANnav 2.3.1b enables SHA1 deprecated setting for SSH for port 22. (https://nvd.nist.gov/vuln/detail/CVE-2024-4282)
 - `CVE-2020-37168` · CVSS 9.3 · 2026-05-13 — Ecommerce Systempay 1.0 contains a weak cryptographic implementation vulnerability that allows attackers to brute force the 16-character production secret key… (https://nvd.nist.gov/vuln/detail/CVE-2020-37168)
@@ -327,6 +328,23 @@ return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
 - `CVE-2019-8849` · CVSS 9.8 · 2019-12-18 · apple — The issue was addressed by signaling that an executable stack is not required. This issue is fixed in SwiftNIO SSL 2.4.1. A SwiftNIO application using TLS may… (https://nvd.nist.gov/vuln/detail/CVE-2019-8849)
 - `CVE-2018-0231` · CVSS 8.6 · 2018-04-19 · cisco — A vulnerability in the Transport Layer Security (TLS) library of Cisco Adaptive Security Appliance (ASA) Software and Cisco Firepower Threat Defense (FTD) Soft… (https://nvd.nist.gov/vuln/detail/CVE-2018-0231)
 - `CVE-2019-3818` · CVSS 7.5 · 2019-02-05 · kube-rbac-proxy project — The kube-rbac-proxy container before version 0.4.1 as used in Red Hat OpenShift Container Platform does not honor TLS configurations, allowing for use of insec… (https://nvd.nist.gov/vuln/detail/CVE-2019-3818)
+
+## Версии зависимостей
+
+Здесь связь не по словам, а по продукту и версии: версия из манифеста попадает в диапазон, указанный в описании CVE. Записи без явного диапазона не в счёт.
+
+### cryptography 3.3.2
+
+Манифест: `examples/demo-app/requirements.txt`. Совпадений по версии: 2.
+
+- `CVE-2026-26007` · CVSS 8.2 · 2026-02-10 · cryptography.io — cryptography is a package designed to expose cryptographic primitives and recipes to Python developers. Prior to 46.0.5, the public_key_from_numbers (or EllipticCurvePublicNumbers.public_key()), EllipticCurvePublicNumbers.public_key(), load_der_public_key() and load_pem_public_key() functions do not verify that the point belongs to the expected prime-order subgroup of the curve. This missing vali… (https://nvd.nist.gov/vuln/detail/CVE-2026-26007)
+- `CVE-2023-38325` · CVSS 7.5 · 2023-07-14 · cryptography.io — The cryptography package before 41.0.2 for Python mishandles SSH certificates that have critical options. (https://nvd.nist.gov/vuln/detail/CVE-2023-38325)
+
+### cryptography ≥ 42
+
+Манифест: `pyproject.toml`. Совпадений по версии: 1.
+
+- `CVE-2026-26007` · CVSS 8.2 · 2026-02-10 · cryptography.io — cryptography is a package designed to expose cryptographic primitives and recipes to Python developers. Prior to 46.0.5, the public_key_from_numbers (or EllipticCurvePublicNumbers.public_key()), EllipticCurvePublicNumbers.public_key(), load_der_public_key() and load_pem_public_key() functions do not verify that the point belongs to the expected prime-order subgroup of the curve. This missing vali… (https://nvd.nist.gov/vuln/detail/CVE-2026-26007)
 
 ## Соответствие требованиям
 
@@ -355,7 +373,7 @@ return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
 - `examples/legacy-go/server.go:29` SHA-1 — нужно решение (область охвата не объявлена)
 - `examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java:21` SHA-1 — нужно решение (область охвата не объявлена)
 - `examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java:25` TLS 1.0 — нужно решение (область охвата не объявлена)
-- `pqreadiness/bankdata.py:320` SHA-1 — нужно решение (область охвата не объявлена)
+- `pqreadiness/bankdata.py:326` SHA-1 — нужно решение (область охвата не объявлена)
 - `pqreadiness/collect.py:210` SHA-1 — нужно решение (область охвата не объявлена)
 
 Источник: https://www.pcisecuritystandards.org/document_library/
@@ -399,7 +417,7 @@ return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
 - `examples/legacy-go/server.go:29` SHA-1 — нужно решение (область охвата не объявлена)
 - `examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java:21` SHA-1 — нужно решение (область охвата не объявлена)
 - `examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java:25` TLS 1.0 — нужно решение (область охвата не объявлена)
-- `pqreadiness/bankdata.py:320` SHA-1 — нужно решение (область охвата не объявлена)
+- `pqreadiness/bankdata.py:326` SHA-1 — нужно решение (область охвата не объявлена)
 - `pqreadiness/collect.py:210` SHA-1 — нужно решение (область охвата не объявлена)
 
 Источник: https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32022R2554
@@ -429,7 +447,7 @@ return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
 - `examples/legacy-go/server.go:29` SHA-1 — нужно решение (область охвата не объявлена)
 - `examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java:21` SHA-1 — нужно решение (область охвата не объявлена)
 - `examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java:25` TLS 1.0 — нужно решение (область охвата не объявлена)
-- `pqreadiness/bankdata.py:320` SHA-1 — нужно решение (область охвата не объявлена)
+- `pqreadiness/bankdata.py:326` SHA-1 — нужно решение (область охвата не объявлена)
 - `pqreadiness/collect.py:210` SHA-1 — нужно решение (область охвата не объявлена)
 
 Источник: https://eur-lex.europa.eu/eli/reg_del/2024/1774/

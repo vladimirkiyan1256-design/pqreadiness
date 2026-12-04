@@ -171,6 +171,45 @@ def _place_blocks(doc: "Document", assets, font: TtfFont, usable: float) -> None
 def _external_pdf(doc: "Document", contexts, font: TtfFont, usable: float) -> None:
     if not contexts:
         return
+    topics, versions = _split_context(contexts)
+    if topics:
+        _topics_pdf(doc, topics, font, usable)
+    if versions:
+        _versions_pdf(doc, versions, font, usable)
+
+
+def _split_context(context):
+    if isinstance(context, dict):
+        return list(context.get("topics") or []), list(context.get("versions") or [])
+    return list(context or []), []
+
+
+def _versions_pdf(doc: "Document", versions, font: TtfFont, usable: float) -> None:
+    doc.gap(16)
+    doc._room(LINE * 5)
+    doc.text("Версии зависимостей", 11.0)
+    doc.gap(2)
+    doc.text("Связь по продукту и версии: версия из манифеста попадает в диапазон, "
+             "указанный в описании CVE. Записи без явного диапазона не в счёт.", 8.5, color=GRAY)
+    doc.gap(6)
+    for ctx in versions:
+        doc.gap(6)
+        doc._room(LINE * 4)
+        doc.text(ctx.label, 9.0)
+        kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
+        doc.text(f"Манифест: {ctx.where}. Совпадений по версии: {ctx.total}{kev}.", 8.0,
+                 x=MARGIN + 8, color=GRAY, width=usable - 10)
+        for ref in ctx.refs:
+            doc._room(LINE * 3)
+            doc.text(f"· {ref.id}", 8.0, x=MARGIN + 8, width=usable - 10)
+            if ref.description:
+                doc.text(ref.description, 7.5, x=MARGIN + 16, color=GRAY, width=usable - 20)
+            if ref.url:
+                doc._room(LINE)
+                doc.text(ref.url, 7.0, x=MARGIN + 16, color=GRAY, width=usable - 26)
+
+
+def _topics_pdf(doc: "Document", contexts, font: TtfFont, usable: float) -> None:
     doc.gap(16)
     doc.text("Внешний контекст: банковский датасет", 11.0)
     doc.gap(2)
@@ -275,6 +314,11 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     )
     doc.text(f"квантово-уязвимых {report.quantum_vulnerable}, устаревших {report.deprecated}",
              9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if getattr(report, "dependency_total", 0):
+        kev = f", KEV {report.dependency_kev}" if report.dependency_kev else ""
+        doc.text(f"зависимости: {report.dependency_total} CVE{kev} "
+                 f"(−{report.dependency_penalties:g} к оценке)",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
     doc.gap(16)
 
     doc.text("Что делать в первую очередь", 11.0)

@@ -181,3 +181,32 @@ def test_sqlite_and_csv_layers_merge(tmp_path, monkeypatch):
     ])
     dataset = BankDataset.open(tmp_path / "extracted")
     assert {ref.id for ref in dataset.refs} == {"CVE-2025-1000", "CVE-2025-1001"}
+
+
+def test_version_context_matches_only_stated_ranges(dataset_dir):
+    from pqreadiness.manifests import Dependency
+
+    write_csv(dataset_dir / "data" / "bankfin-cve-2016.csv", CVE_HEADER, [
+        row("CVE-2016-0001", "HIGH", "7.5", "", "0", "openssl", "openssl",
+            "OpenSSL before 1.1.0f mishandles a malformed certificate"),
+        row("CVE-2016-0002", "HIGH", "7.5", "", "0", "openssl", "openssl",
+            "OpenSSL allows remote attackers to reuse sessions"),
+    ])
+    dataset = BankDataset.open(dataset_dir)
+
+    old = Dependency("openssl", "1.0.2", "pip", "requirements.txt", 3)
+    new = Dependency("openssl", "1.1.1", "pip", "requirements.txt", 3)
+
+    old_ctx = dataset.version_contexts([old])
+    assert [ctx.label for ctx in old_ctx] == ["openssl 1.0.2"]
+    assert [ref.id for ref in old_ctx[0].refs] == ["CVE-2016-0001"]
+    assert old_ctx[0].places == ["requirements.txt:3"]
+
+    assert dataset.version_contexts([new]) == []
+
+
+def test_version_context_skips_unknown_products(dataset_dir):
+    from pqreadiness.manifests import Dependency
+
+    dataset = BankDataset.open(dataset_dir)
+    assert dataset.version_contexts([Dependency("totally-unrelated", "1.0", "npm", "package.json")]) == []

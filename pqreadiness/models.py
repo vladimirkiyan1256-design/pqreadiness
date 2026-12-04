@@ -46,6 +46,7 @@ class ScanResult:
     hybrid_covered: int = 0
     skipped_tests: int = 0
     warnings: list[str] = field(default_factory=list)
+    dependencies: list = field(default_factory=list)
 
     def add(self, asset: CryptoAsset) -> None:
         self.assets.append(asset)

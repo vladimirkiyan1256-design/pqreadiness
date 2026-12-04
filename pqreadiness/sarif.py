@@ -7,7 +7,7 @@ from .registry import severity_rank
 LEVELS = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
 
 
-def build_sarif(result: ScanResult, *, target: str) -> dict:
+def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) -> dict:
     rules: dict[str, dict] = {}
     results = []
     for asset in result.assets:
@@ -37,6 +37,43 @@ def build_sarif(result: ScanResult, *, target: str) -> dict:
             "locations": [{"physicalLocation": physical_location}],
             "properties": {"surface": asset.surface, "replacement": info.replacement,
                            "severity": info.severity},
+        })
+
+    for finding in dependency_findings or []:
+        rule_id = f"PQ-DEP-{finding.ref_id}"
+        if rule_id not in rules:
+            rules[rule_id] = {
+                "id": rule_id,
+                "name": finding.ref_id,
+                "shortDescription": {
+                    "text": f"{finding.dependency} {finding.version} is in range for {finding.ref_id}"},
+                "fullDescription": {"text": finding.title or finding.ref_id},
+                "help": {"text": f"Upgrade or pin {finding.dependency}. {finding.url}",
+                         "markdown": ""},
+                "defaultConfiguration": {"level": finding.level},
+                "properties": {
+                    "severity": finding.severity,
+                    "cvss": finding.cvss,
+                    "kev": finding.kev,
+                    "tags": ["dependency", "cryptography"],
+                },
+            }
+        where: dict = {"artifactLocation": {"uri": finding.location}}
+        if finding.line:
+            where["region"] = {"startLine": finding.line}
+        message = (f"{finding.label} is affected by {finding.ref_id}"
+                   + (f" (CVSS {finding.cvss:g})" if finding.cvss else "")
+                   + (": " + finding.title if finding.title else ""))
+        results.append({
+            "ruleId": rule_id,
+            "level": finding.level,
+            "message": {"text": message},
+            "locations": [{"physicalLocation": where}],
+            "properties": {"dependency": finding.dependency, "version": finding.version,
+                           "ecosystem": finding.ecosystem, "cvss": finding.cvss,
+                           "kev": finding.kev, "url": finding.url,
+                           "security-severity": f"{finding.cvss:g}" if finding.cvss else ""},
+            "partialFingerprints": {"pqreadinessDependency": f"{finding.ref_id}:{finding.label}"},
         })
 
     return {

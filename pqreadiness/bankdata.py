@@ -10,6 +10,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import versions
 from .models import CryptoAsset
 
 # Weaknesses that describe cryptography itself rather than the software around it.
@@ -88,6 +89,7 @@ class Ref:
     url: str
     kev: bool
     topics: tuple[str, ...] = field(default=(), repr=False, compare=False)
+    description: str = ""
 
     def _order(self) -> tuple:
         return (-int(self.kev), -(self.score or 0.0), self.date)
@@ -97,6 +99,7 @@ class Ref:
             "id": self.id, "kind": self.kind, "title": self.title, "vendor": self.vendor,
             "product": self.product, "severity": self.severity, "score": self.score,
             "date": self.date, "url": self.url, "kev": self.kev, "topics": list(self.topics),
+            "description": self.description,
         }
 
 
@@ -158,7 +161,7 @@ def _clean_for_topics(text: str) -> str:
     return " ".join(kept)
 
 
-def _ref(kind: str, row: dict[str, str], pages=None) -> Ref | None:
+def _ref(kind: str, row: dict[str, str], pages=None, keep_ranges: bool = False) -> Ref | None:
     rid = (row.get("id") or row.get("cve") or "").strip()
     if not rid:
         return None
@@ -178,7 +181,8 @@ def _ref(kind: str, row: dict[str, str], pages=None) -> Ref | None:
         topics = _topics(" ".join((cwe_text, prose)))
     else:
         topics = _topics(text)
-    if not topics:
+    if not topics and not (keep_ranges and product and versions.affected(
+            " ".join((title, row.get("description") or "")), "0")):
         return None
     return Ref(
         id=rid,
@@ -192,6 +196,7 @@ def _ref(kind: str, row: dict[str, str], pages=None) -> Ref | None:
         url=url,
         kev=_truthy(row.get("kev")) or kind == "kev",
         topics=topics,
+        description=_clip(row.get("description") or "", 400),
     )
 
 
@@ -258,15 +263,16 @@ def _sqlite_refs(path: Path, pages=None, kinds: dict[str, int] | None = None) ->
 class BankDataset:
     """Banking-sector threat data: CVEs with CWE/KEV flags, incidents, regulators, advisories."""
 
-    VERSION = 7
+    VERSION = 8
 
     def __init__(self, root: Path, refs: list[Ref], files: list[str], pages_version: str = "",
-                 kinds: dict[str, int] | None = None):
+                 kinds: dict[str, int] | None = None, db_paths: list[Path] | None = None):
         self.root = root
         self.refs = refs
         self.files = files
         self.pages_version = pages_version
         self.kinds = kinds or {}
+        self.db_paths = list(db_paths or [])
 
     @classmethod
     def open(cls, path: str | Path, pages=None) -> "BankDataset":
@@ -290,7 +296,7 @@ class BankDataset:
                 refs = [Ref(**{**item, "topics": tuple(item["topics"])})
                         for item in payload["refs"]]
                 return cls(root, refs, [item.name for item in files + dbs], pages_version,
-                           payload.get("kinds"))
+                           payload.get("kinds"), dbs)
             except (ValueError, KeyError, TypeError):
                 pass
         refs: dict[str, Ref] = {}
@@ -301,7 +307,7 @@ class BankDataset:
             with path_.open(newline="", encoding="utf-8") as handle:
                 for row in csv.DictReader(handle):
                     kinds[kind] = kinds.get(kind, 0) + 1
-                    ref = _ref(kind, row, lookup)
+                    ref = _ref(kind, row, lookup, keep_ranges=True)
                     if ref is not None and ref.id not in refs:
                         refs[ref.id] = ref
         for path_ in dbs:
@@ -310,7 +316,7 @@ class BankDataset:
                     refs[ref.id] = ref
         dataset = cls(root, list(refs.values()),
                       [path_.name for path_ in files] + [path_.name for path_ in dbs],
-                      pages_version, kinds)
+                      pages_version, kinds, dbs)
         cls._write_cache(cache, dataset)
         return dataset
 
@@ -340,6 +346,37 @@ class BankDataset:
             Path(handle.name).replace(cache)
         except OSError:
             pass
+
+    def _db_product_refs(self, keys: set[str]) -> list[Ref]:
+        """Every SQLite row whose product matches, including ones no topic matched.
+
+        The topic index keeps only records that mention an algorithm; a CVE that
+        names a version range but not the word "OpenSSL" would be missed there.
+        """
+        if not self.db_paths or not keys:
+            return []
+        found: list[Ref] = []
+        for path in self.db_paths:
+            try:
+                con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            except sqlite3.Error:
+                continue
+            con.row_factory = sqlite3.Row
+            try:
+                for row in con.execute(
+                        "select * from records where product is not null and product != ''"):
+                    product_key = _norm_name(row["product"] or "")
+                    if product_key not in keys and _norm_name(row["vendor"] or "") not in keys:
+                        continue
+                    kind = SQLITE_KINDS.get(row["record_type"], row["record_type"])
+                    ref = _ref(kind, dict(row), keep_ranges=True)
+                    if ref is not None and keys & _product_keys(ref):
+                        found.append(ref)
+            except sqlite3.Error:
+                continue
+            finally:
+                con.close()
+        return found
 
     def _matches(self, topic: str) -> list[Ref]:
         return sorted((ref for ref in self.refs if topic in ref.topics), key=Ref._order)
@@ -385,6 +422,85 @@ class BankDataset:
                 refs=refs[:limit],
             ))
         return contexts
+
+    def version_findings(self, dependencies, *, max_products: int = 12):
+        """Yield (dependency, ref) for every version inside a stated CVE range."""
+        dep_keys = [(dep, _dependency_keys(dep.name)) for dep in dependencies]
+        all_keys = set().union(*(keys for _, keys in dep_keys)) if dep_keys else set()
+        extra = self._db_product_refs(all_keys)
+        found = []
+        for dep, keys in dep_keys:
+            seen: set[str] = set()
+            candidates: list[Ref] = []
+            for ref in list(self.refs) + extra:
+                if ref.id in seen or not (keys & _product_keys(ref)):
+                    continue
+                seen.add(ref.id)
+                candidates.append(ref)
+            hits = [ref for ref in candidates if _version_hit(ref, dep.version) is True]
+            hits.sort(key=lambda ref: (-int(ref.kev), -(ref.score or 0.0), ref.date))
+            for ref in hits:
+                found.append((dep, ref))
+            if len({dep.name for dep, _ in found}) >= max_products:
+                break
+        return found
+
+    def version_contexts(self, dependencies, *, limit: int = 3,
+                         max_products: int = 12) -> list[FindingContext]:
+        """Dependency name + version against records naming that product.
+
+        Only records whose stated range contains our version count as a hit;
+        records with no stated range are left out rather than guessed at.
+        """
+        grouped: dict[tuple[str, str, str], FindingContext] = {}
+        for dep, ref in self.version_findings(dependencies, max_products=max_products):
+            key = (dep.name, dep.version, dep.location)
+            ctx = grouped.get(key)
+            if ctx is None:
+                ctx = FindingContext(
+                    where=dep.location,
+                    places=[f"{dep.location}:{dep.line}" if dep.line else dep.location],
+                    label=dep.label,
+                    topic="version",
+                    total=0,
+                    kev=0,
+                    refs=[],
+                )
+                grouped[key] = ctx
+            ctx.total += 1
+            ctx.kev += int(ref.kev)
+            if len(ctx.refs) < limit:
+                ctx.refs.append(ref)
+        return list(grouped.values())
+
+
+def _product_keys(ref: Ref) -> set[str]:
+    keys = set()
+    for value in (ref.product, ref.vendor):
+        key = _norm_name(value or "")
+        if len(key) >= 3:
+            keys.add(key)
+    return keys
+
+
+def _dependency_keys(name: str) -> set[str]:
+    """openssl, github.com/lib/pq -> pq, @scope/pkg -> pkg."""
+    base = name.lower().strip()
+    keys = {_norm_name(base)}
+    tail = re.split(r"[/:]", base)[-1]
+    keys.add(_norm_name(tail))
+    if tail.startswith("python-"):
+        keys.add(_norm_name(tail[len("python-"):]))
+    return {key for key in keys if len(key) >= 3}
+
+
+def _norm_name(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+def _version_hit(ref: Ref, version: str):
+    text = ref.description or ref.title or ""
+    return versions.affected(text, version)
 
 
 def _topic_key(asset: CryptoAsset) -> str | None:
