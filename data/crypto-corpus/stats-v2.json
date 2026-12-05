@@ -1,0 +1,42 @@
+{
+ "documents": 816,
+ "chars": 34033845,
+ "formulas": 430,
+ "tables": 743,
+ "by_kind": {
+  "guidance": 4,
+  "rfc": 787,
+  "standard": 25
+ },
+ "by_source": {
+  "cisa": 1,
+  "nist": 28,
+  "rfc-editor": 787
+ },
+ "by_format": {
+  "html": 4,
+  "rfcplain": 585,
+  "rfcxml": 202,
+  "docling": 25
+ },
+ "topics": {
+  "keymgmt": 465,
+  "certificate": 369,
+  "signature": 318,
+  "rsa": 305,
+  "sha1": 272,
+  "sha2": 255,
+  "ecc": 239,
+  "hmac": 230,
+  "aes": 211,
+  "md5": 150,
+  "aead": 115,
+  "prng": 107,
+  "des": 87,
+  "tls13": 87,
+  "pqc": 49,
+  "tls1": 49,
+  "sha3": 38,
+  "rc4": 32
+ }
+}

@@ -1,0 +1,585 @@
+#!/usr/bin/env python3
+"""Build the structured (machine-readable) crypto corpus.
+
+Takes the document list of data/crypto-corpus/index.csv and re-extracts every
+document with structure preserved:
+
+  RFCs            RFCXML (.xml) when the RFC has one, else the HTML rendering
+                  (.html), else the .txt; sections, lists, artwork and tables
+                  are kept as blocks.
+  NIST/CISA PDFs  Docling (layout model + TableFormer + formula enrichment),
+                  which yields headings, tables as rows and formulas as LaTeX.
+
+    python3 build_crypto_corpus_v2.py --out data/crypto-corpus [--only rfc|pdf]
+
+Writes corpus-v2.jsonl.gz. Every document keeps a flat "text" field as well, so
+search and the old page-cache path keep working.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import gzip
+import hashlib
+import json
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+UA = "pqreadiness-corpus/2.0 (+https://github.com/; crypto readiness scanner)"
+TIMEOUT = 60
+RETRIES = 2
+MAX_TEXT = 400_000
+WORKERS = 4
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:  # the same topic lexicon as the v1 collector
+    from collect_crypto_corpus import topics_of
+except Exception:  # noqa: BLE001 - keep v2 usable on its own
+    def topics_of(text: str) -> list[str]:
+        return []
+
+# ------------------------------------------------------------------ fetching
+
+
+def fetch(url: str) -> tuple[str, bytes]:
+    last: Exception | None = None
+    for attempt in range(RETRIES + 1):
+        try:
+            request = urllib.request.Request(url, headers={
+                "User-Agent": UA, "Accept-Encoding": "identity", "Accept": "*/*"})
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                return response.headers.get("Content-Type", ""), response.read()
+        except urllib.error.HTTPError as exc:
+            last = exc
+            if exc.code in (403, 404, 410):
+                break
+        except Exception as exc:  # noqa: BLE001 - network flakiness
+            last = exc
+        time.sleep(1.5 * (attempt + 1))
+    raise last if last else RuntimeError("fetch failed")
+
+
+# ------------------------------------------------------------ RFC XML -> JSON
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _inline_text(element: ET.Element) -> str:
+    parts: list[str] = []
+
+    def walk(node: ET.Element) -> None:
+        name = _local(node.tag)
+        if name in {"xref", "eref"}:
+            parts.append("".join(node.itertext()).strip())
+            return
+        if name == "br":
+            parts.append("\n")
+        if node.text:
+            parts.append(node.text)
+        for child in node:
+            walk(child)
+            if child.tail:
+                parts.append(child.tail)
+
+    walk(element)
+    return re.sub(r"[ \t]+", " ", "".join(parts)).strip()
+
+
+def _rfc_blocks(container: ET.Element, out: list[dict]) -> None:
+    for child in container:
+        name = _local(child.tag)
+        if name == "t":
+            text = _inline_text(child)
+            if text:
+                out.append({"type": "para", "text": text})
+        elif name in {"ul", "ol"}:
+            items = []
+            for li in child:
+                if _local(li.tag) != "li":
+                    continue
+                items.append(" ".join(filter(None, (_inline_text(t) for t in li))))
+            if items:
+                out.append({"type": "list", "ordered": name == "ol", "items": items})
+        elif name == "dl":
+            items = []
+            for entry in child:
+                kind = _local(entry.tag)
+                if kind == "dt":
+                    items.append({"term": _inline_text(entry), "definition": ""})
+                elif kind == "dd" and items:
+                    items[-1]["definition"] = _inline_text(entry)
+            if items:
+                out.append({"type": "deflist", "items": items})
+        elif name == "artwork":
+            text = "".join(child.itertext()).strip("\n")
+            if text.strip():
+                out.append({"type": "artwork", "name": child.get("name") or "", "text": text})
+        elif name in {"figure", "sourcecode"}:
+            caption = ""
+            body = ""
+            for part in child:
+                if _local(part.tag) == "name":
+                    caption = _inline_text(part)
+                elif _local(part.tag) in {"artwork", "sourcecode"}:
+                    body = "".join(part.itertext()).strip("\n")
+            if body.strip():
+                out.append({"type": "artwork", "name": caption, "text": body})
+        elif name == "table":
+            rows = []
+            caption = ""
+            for part in child.iter():
+                if _local(part.tag) == "name":
+                    caption = _inline_text(part)
+            for row in child.iter():
+                if _local(row.tag) != "tr":
+                    continue
+                cells = []
+                for cell in row:
+                    if _local(cell.tag) in {"td", "th"}:
+                        cells.append(_inline_text(cell))
+                if cells:
+                    rows.append(cells)
+            if rows:
+                out.append({"type": "table", "name": caption, "rows": rows})
+
+
+def rfc_structure(body: bytes) -> dict | None:
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError:
+        return None
+    if _local(root.tag) != "rfc":
+        return None
+    sections: list[dict] = []
+
+    def walk(container: ET.Element, level: int) -> None:
+        for section in container:
+            if _local(section.tag) != "section":
+                continue
+            heading = ""
+            for part in section:
+                if _local(part.tag) == "name":
+                    heading = _inline_text(part)
+            blocks: list[dict] = []
+            _rfc_blocks(section, blocks)
+            sections.append({"level": level, "heading": heading, "blocks": blocks})
+            walk(section, level + 1)
+
+    front = next((c for c in root if _local(c.tag) == "front"), None)
+    title = ""
+    if front is not None:
+        for part in front:
+            if _local(part.tag) == "title":
+                title = _inline_text(part)
+    for tag in ("middle", "back"):
+        node = next((c for c in root if _local(c.tag) == tag), None)
+        if node is not None:
+            walk(node, 1)
+    return {"title": title, "sections": sections}
+
+
+def flatten(sections: list[dict]) -> str:
+    parts: list[str] = []
+    for section in sections:
+        if section.get("heading"):
+            parts.append(("#" * min(section["level"], 6)) + " " + section["heading"])
+        for block in section["blocks"]:
+            kind = block["type"]
+            if kind == "para":
+                parts.append(block["text"])
+            elif kind == "list":
+                parts.extend(("* " if not block["ordered"] else "1. ") + item
+                             for item in block["items"])
+            elif kind == "deflist":
+                parts.extend(f"{item['term']}: {item['definition']}" for item in block["items"])
+            elif kind == "artwork":
+                parts.append((block.get("name") + "\n" if block.get("name") else "") + block["text"])
+            elif kind == "table":
+                parts.append((block.get("name") + "\n" if block.get("name") else "")
+                             + "\n".join(" | ".join(row) for row in block["rows"]))
+            elif kind == "formula":
+                parts.append(block.get("latex") or block.get("text", ""))
+    return "\n\n".join(part for part in parts if part.strip())
+
+
+# ------------------------------------------------------------ HTML fallback
+
+
+def html_structure(body: bytes) -> dict | None:
+    from html.parser import HTMLParser
+
+    class Parser(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__(convert_charrefs=True)
+            self.sections: list[dict] = []
+            self.stack: list[str] = []
+            self.skip = 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag in {"script", "style"}:
+                self.skip += 1
+            if re.fullmatch(r"h[1-6]", tag):
+                self.stack.append(tag)
+
+        def handle_endtag(self, tag):
+            if tag in {"script", "style"} and self.skip:
+                self.skip -= 1
+            if re.fullmatch(r"h[1-6]", tag) and self.stack:
+                self.stack.pop()
+
+        def handle_data(self, data):
+            if self.skip:
+                return
+            text = data.strip()
+            if not text:
+                return
+            if self.stack:
+                self.sections.append({"level": int(self.stack[-1][1]), "heading": text,
+                                      "blocks": []})
+            elif self.sections:
+                self.sections[-1]["blocks"].append({"type": "para", "text": text})
+
+    parser = Parser()
+    try:
+        parser.feed(body.decode("utf-8", "replace"))
+    except Exception:  # noqa: BLE001
+        return None
+    if not parser.sections:
+        return None
+    return {"title": "", "sections": parser.sections}
+
+
+# ------------------------------------------------------- plain-text fallback
+
+RFC_HEADING = re.compile(r"^(\d+(?:\.\d+)*)\.?\s{2,}(\S.*)$")
+RFC_APPENDIX = re.compile(r"^(Appendix\s+[A-Z][\w.]*)\.?\s{2,}(\S.*)$")
+RFC_NOISE = (
+    re.compile(r"^RFC \d+\s+\S.*\d{4}$"),
+    re.compile(r"^\s*\[Page \d+\]\s*$"),
+    re.compile(r"^\s*\S.*\s\[Page \d+\]\s*$"),
+    re.compile(r"^\S.*\s{2,}(January|February|March|April|May|June|July|August|September|"
+               r"October|November|December) \d{4}\s*$"),
+    re.compile(r"^Internet Engineering Task Force \(IETF\)\s*$"),
+    re.compile(r"^Request for Comments: \d+"),
+    re.compile(r"^Internet-Draft\s"),
+    re.compile(r"^(Category|ISSN|STD|BCP|Obsoletes|Updates|Authors?):", re.IGNORECASE),
+)
+LIST_ITEM = re.compile(r"^\s{0,3}(?:[o*+-]|\d+[.)])\s+(?=\S)")
+ARTWORK_CHARS = re.compile(r"[|+\\]|--{2,}|\.{4,}")
+
+
+def _looks_like_noise(line: str, title: str) -> bool:
+    stripped = line.strip()
+    if not stripped:
+        return False
+    if any(pattern.match(line) for pattern in RFC_NOISE):
+        return True
+    if title and stripped == title:
+        return True
+    return False
+
+
+def _block_kind(lines: list[str]) -> str:
+    """Tell RFC prose (indented 3 spaces) from ASCII artwork and lists."""
+    stripped = [line.strip() for line in lines if line.strip()]
+    if not stripped:
+        return "para"
+    if any(LIST_ITEM.match(line) for line in lines) and len(stripped) <= 40:
+        return "list"
+    aligned = sum(1 for line in stripped if re.search(r"\S {3,}\S", line))
+    if ARTWORK_CHARS.search("\n".join(stripped)) or aligned >= max(2, (len(stripped) * 2) // 3):
+        return "artwork"
+    return "para"
+
+
+def txt_structure(body: bytes) -> dict | None:
+    raw = body.decode("utf-8", "replace").replace("\r\n", "\n").replace("\f", "\n\n")
+    lines = raw.split("\n")
+    title = ""
+    for line in lines[:40]:
+        stripped = line.strip()
+        if stripped and not _looks_like_noise(line, "") and not stripped.startswith(
+                ("Network Working Group", "Internet", "Request")):
+            title = stripped
+            break
+
+    sections: list[dict] = [{"level": 1, "heading": "", "blocks": []}]
+    buffer: list[str] = []
+
+    def flush() -> None:
+        if not buffer:
+            return
+        kind = _block_kind(buffer)
+        if kind == "list":
+            items: list[str] = []
+            for line in buffer:
+                if not line.strip():
+                    continue
+                if LIST_ITEM.match(line):
+                    items.append(LIST_ITEM.sub("", line.strip(), count=1))
+                elif items:
+                    items[-1] = f"{items[-1]} {line.strip()}"
+            sections[-1]["blocks"].append({"type": "list", "ordered": False, "items": items})
+        elif kind == "artwork":
+            block = "\n".join(line.rstrip() for line in buffer).strip("\n")
+            if block.strip():
+                sections[-1]["blocks"].append({"type": "artwork", "name": "", "text": block})
+        else:
+            text = re.sub(r"\s+", " ", " ".join(line.strip() for line in buffer)).strip()
+            if text:
+                sections[-1]["blocks"].append({"type": "para", "text": text})
+        buffer.clear()
+
+    for line in lines:
+        if _looks_like_noise(line, title):
+            continue
+        match = RFC_HEADING.match(line) or RFC_APPENDIX.match(line)
+        if match and not line.startswith((" ", "\t")):
+            flush()
+            number, heading = match.group(1), match.group(2).strip().rstrip(".")
+            level = 2 + number.count(".") if number[0].isdigit() else 2
+            sections.append({"level": level, "heading": f"{number} {heading}".strip(),
+                             "blocks": []})
+            continue
+        if not line.strip():
+            flush()
+            continue
+        buffer.append(line)
+    flush()
+    sections = [s for s in sections if s["blocks"] or s["heading"]]
+    if not sections:
+        return None
+    return {"title": title, "sections": sections}
+
+
+# ------------------------------------------------------------ PDF via Docling
+
+
+_CONVERTER = None
+
+
+def _converter():
+    """One Docling pipeline per process: models cost ~3 GB and a slow cold start."""
+    global _CONVERTER
+    if _CONVERTER is None:
+        from docling.datamodel.base_models import InputFormat
+        from docling.datamodel.pipeline_options import PdfPipelineOptions
+        from docling.document_converter import DocumentConverter, PdfFormatOption
+        options = PdfPipelineOptions()
+        options.do_ocr = False  # these PDFs carry a text layer
+        options.do_table_structure = True
+        options.do_formula_enrichment = True
+        _CONVERTER = DocumentConverter(format_options={
+            InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
+    return _CONVERTER
+
+
+def pdf_structure(path: Path) -> dict | None:
+    try:
+        import docling  # noqa: F401 - optional dependency
+    except ImportError:  # noqa: BLE001
+        return None
+    result = _converter().convert(str(path))
+    document = result.document
+    sections: list[dict] = [{"level": 1, "heading": "", "blocks": []}]
+    for item, level in document.iterate_items():
+        label = getattr(item, "label", "")
+        label = getattr(label, "value", str(label))
+        if label == "section_header":
+            sections.append({"level": max(int(level or 1), 2), "heading": item.text,
+                             "blocks": []})
+        elif label == "table":
+            rows = []
+            try:
+                for row in item.data.grid:
+                    rows.append([cell.text for cell in row])
+            except Exception:  # noqa: BLE001
+                continue
+            if rows:
+                sections[-1]["blocks"].append({"type": "table", "name": "", "rows": rows})
+        elif label == "formula":
+            sections[-1]["blocks"].append({"type": "formula", "latex": item.text})
+        elif label == "list_item":
+            sections[-1]["blocks"].append({"type": "list", "ordered": False,
+                                           "items": [item.text]})
+        elif label in {"code", "text", "caption", "footnote"} and (item.text or "").strip():
+            sections[-1]["blocks"].append({"type": "para", "text": item.text.strip()})
+    return {"title": "", "sections": sections}
+
+
+# ------------------------------------------------------------------ driver
+
+
+def rfc_sources(rfc_id: str) -> list[tuple[str, str]]:
+    number = rfc_id.split("-", 1)[1]
+    base = f"https://www.rfc-editor.org/rfc/rfc{number}"
+    return [(base + ".xml", "rfcxml"), (base + ".html", "rfchtml"), (base + ".txt", "rfcplain")]
+
+
+def extract(row: dict) -> dict:
+    doc = {"id": row["id"], "kind": row["kind"], "source": row["source"],
+           "title": row["title"], "url": row["url"]}
+    started = time.time()
+    try:
+        if row["kind"] == "rfc":
+            structure, origin, fmt = None, "", ""
+            for url, fmt_name in rfc_sources(row["id"]):
+                try:
+                    _, body = fetch(url)
+                except Exception:  # noqa: BLE001
+                    continue
+                if fmt_name == "rfcxml":
+                    structure = rfc_structure(body)
+                elif fmt_name == "rfchtml":
+                    structure = html_structure(body)
+                else:
+                    structure = txt_structure(body)
+                if structure and structure.get("sections"):
+                    origin, fmt = url, fmt_name
+                    break
+                structure = None
+            if not structure:
+                raise RuntimeError("no machine-readable rendering")
+            doc["format"] = fmt
+            doc["fetched_from"] = origin
+            if structure.get("title"):
+                doc["title"] = structure["title"]
+            doc["sections"] = structure["sections"]
+        else:
+            cache = Path("/data/home/pdf-cache")
+            cache.mkdir(exist_ok=True)
+            pdf_path = cache / f"{row['id']}.pdf"
+            body = pdf_path.read_bytes() if pdf_path.exists() else b""
+            if not body.startswith(b"%PDF"):
+                _, body = fetch(row["url"])
+                pdf_path.write_bytes(body)
+            if body.startswith(b"%PDF"):
+                structure = pdf_structure(pdf_path)
+                fmt = "docling"
+            else:  # an HTML page, not a PDF
+                structure = html_structure(body)
+                fmt = "html"
+            if not structure:
+                raise RuntimeError("extraction produced nothing")
+            doc["format"] = fmt
+            doc["fetched_from"] = row["url"]
+            doc["sections"] = structure["sections"]
+        text = flatten(doc["sections"])[:MAX_TEXT]
+        if len(text) < 200:
+            raise RuntimeError(f"extracted only {len(text)} chars")
+        doc["text"] = text
+        doc["chars"] = len(text)
+        doc["formulas"] = sum(1 for s in doc["sections"] for b in s["blocks"]
+                              if b["type"] == "formula")
+        doc["tables"] = sum(1 for s in doc["sections"] for b in s["blocks"]
+                            if b["type"] == "table")
+        doc["topics"] = topics_of(doc["title"] + "\n" + text)
+        doc["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        doc["status"] = "ok"
+    except Exception as exc:  # noqa: BLE001
+        doc["status"] = f"error: {exc}"
+    doc["seconds"] = round(time.time() - started, 1)
+    return doc
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--index", default="data/crypto-corpus/index.csv")
+    parser.add_argument("--out", default="data/crypto-corpus")
+    parser.add_argument("--only", choices=["rfc", "pdf"], default="")
+    parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--workers", type=int, default=WORKERS)
+    parser.add_argument("--pages-out", default="",
+                        help="write pages.json.gz ({url,title,text}) for --import-pages")
+    parser.add_argument("--merge", nargs="*", default=[],
+                        help="merge already built corpus-v2 parts into corpus-v2.jsonl.gz")
+    args = parser.parse_args()
+
+    if args.merge:
+        docs: dict[str, dict] = {}
+        for part in args.merge:
+            with gzip.open(part, "rt", encoding="utf-8") as handle:
+                for line in handle:
+                    doc = json.loads(line)
+                    doc["topics"] = topics_of(doc.get("title", "") + "\n" + doc.get("text", ""))
+                    docs[doc["id"]] = doc
+        ordered = sorted(docs.values(), key=lambda item: (item["kind"], item["id"]))
+        target = Path(args.out) / "corpus-v2.jsonl.gz"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(target, "wt", encoding="utf-8") as handle:
+            for doc in ordered:
+                handle.write(json.dumps(doc, ensure_ascii=False) + "\n")
+        if args.pages_out:
+            payload = [{"url": doc["url"], "title": doc["title"], "text": doc.get("text", "")}
+                       for doc in ordered]
+            with gzip.open(args.pages_out, "wt", encoding="utf-8") as handle:
+                json.dump(payload, handle, ensure_ascii=False)
+        print(json.dumps({"file": str(target), "documents": len(ordered),
+                          "formulas": sum(d.get("formulas", 0) for d in ordered),
+                          "tables": sum(d.get("tables", 0) for d in ordered),
+                          "chars": sum(d.get("chars", 0) for d in ordered)},
+                         ensure_ascii=False))
+        return 0
+
+    rows = list(csv.DictReader(open(args.index, encoding="utf-8")))
+    if args.only == "rfc":
+        rows = [r for r in rows if r["kind"] == "rfc"]
+    elif args.only == "pdf":
+        rows = [r for r in rows if r["kind"] != "rfc"]
+    if args.limit:
+        rows = rows[:args.limit]
+    print(f"{len(rows)} documents", file=sys.stderr)
+
+    target = Path(args.out) / (f"corpus-v2.{args.only}.jsonl.gz" if args.only
+                               else "corpus-v2.jsonl.gz")
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    done: dict[str, dict] = {}
+    if args.only and target.exists():  # resume a long PDF run
+        with gzip.open(target, "rt", encoding="utf-8") as handle:
+            for line in handle:
+                doc = json.loads(line)
+                done[doc["id"]] = doc
+        rows = [row for row in rows if row["id"] not in done]
+        print(f"resuming, {len(rows)} left", file=sys.stderr)
+
+    results: list[dict] = list(done.values())
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        for number, doc in enumerate(pool.map(extract, rows), 1):
+            results.append(doc)
+            if args.only and doc["status"] == "ok":  # checkpoint every document
+                with gzip.open(target, "at", encoding="utf-8") as handle:
+                    handle.write(json.dumps(doc, ensure_ascii=False) + "\n")
+            if number % 5 == 0:
+                ok = sum(1 for d in results if d["status"] == "ok")
+                print(f"{number}/{len(rows)} ok={ok}", file=sys.stderr, flush=True)
+
+    ok_docs = sorted((d for d in results if d["status"] == "ok"),
+                     key=lambda item: (item["kind"], item["id"]))
+    failed = [d for d in results if d["status"] != "ok"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(target, "wt", encoding="utf-8") as handle:
+        for doc in ok_docs:
+            handle.write(json.dumps(doc, ensure_ascii=False) + "\n")
+    summary = {"file": str(target), "documents": len(ok_docs), "failed": len(failed),
+               "formulas": sum(d.get("formulas", 0) for d in ok_docs),
+               "tables": sum(d.get("tables", 0) for d in ok_docs),
+               "chars": sum(d.get("chars", 0) for d in ok_docs),
+               "by_format": {}, "failures": [{"id": d["id"], "status": d["status"]}
+                                             for d in failed[:50]]}
+    for doc in ok_docs:
+        summary["by_format"][doc["format"]] = summary["by_format"].get(doc["format"], 0) + 1
+    print(json.dumps(summary, ensure_ascii=False))
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

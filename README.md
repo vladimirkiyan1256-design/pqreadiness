@@ -129,17 +129,61 @@ CVE-ссылки на `nvd.nist.gov` сами по себе бесполезны
 
 ## Корпус по криптографии
 
-`data/crypto-corpus/` — полные тексты по прямому профилю сканера: 816 документов, около 37 млн символов, 9,6 МБ в gzip.
+`data/crypto-corpus/` — полные тексты по прямому профилю сканера: 816 документов, 34 млн символов.
 
-- `corpus.jsonl.gz` — документ на строку: `id`, `kind` (`rfc` / `standard` / `guidance`), `source`, `title`, `url`, `text`, `topics`, `chars`, `sha256`.
-- `index.csv` — оглавление без текста: id, вид, источник, заголовок, ссылка, размер, темы.
-- `stats.json` — сколько собрано, распределение по видам, источникам и темам, список отказов.
+- `corpus-v2.jsonl.gz` — машиночитаемый корпус (17 МБ): у каждого документа сохранены разделы, списки, ASCII-схемы (`artwork`), таблицы построчно и формулы в LaTeX.
+- `corpus.jsonl.gz` — прежняя плоская версия (10 МБ), тот же набор документов без структуры.
+- `index.csv` — оглавление: id, вид, источник, заголовок, ссылка, размер, темы.
+- `stats.json` / `stats-v2.json` — сводки по плоской и машиночитаемой версиям.
 
-Что внутри: 787 RFC (индекс `rfc-editor.org`, отбор по заголовку — TLS/SSL, X.509/PKIX, JOSE/COSE, CMS/S-MIME, OpenPGP, DNSSEC, IPsec, PKCS, AES/GCM/HMAC/SHA, PQC), 25 документов NIST (FIPS 203/204/205, 186-5, 180-4, 197, 198-1, 202; SP 800-131A, 800-57 pt1, 800-52, 800-56A/B/C, 800-67, 800-38D/G, 800-90A/B/C, 800-108, 800-133, 800-135, 800-185; IR 8547) и страница CISA про PQC. Темы размечены лексиконом: `md5`, `sha1`, `sha2`, `sha3`, `des`, `rc4`, `aes`, `rsa`, `ecc`, `pqc`, `tls1`, `tls13`, `certificate`, `keymgmt`, `prng`, `signature`, `aead`, `hmac`.
+Что внутри: 787 RFC (индекс `rfc-editor.org`, отбор по заголовку — TLS/SSL, X.509/PKIX, JOSE/COSE, CMS/S-MIME, OpenPGP, DNSSEC, IPsec, PKCS, AES/GCM/HMAC/SHA, PQC), 28 документов NIST (FIPS 203/204/205, 186-5, 180-4, 197, 198-1, 202; SP 800-131A, 800-57 pt1, 800-52, 800-56A/B/C, 800-67, 800-38D/G, 800-90A/B/C, 800-108, 800-133, 800-135, 800-185; IR 8547 и страницы проектов PQC) и страница CISA про PQC. Итог: 430 формул, 743 таблицы, 9 321 блок artwork.
 
-Сбор идёт с машины `traffic-sim-3` в instabox.sh: `csrc.nist.gov`, `nvlpubs.nist.gov` и `rfc-editor.org` не входят в allowlist этого рабочего пространства, а с удалённой машины открываются. Пересборка — `python3 scripts/collect_crypto_corpus.py --out data/crypto-corpus [--pages-out /tmp/pages.json.gz]` с машины, у которой есть выход на эти домены; для PDF нужен `pypdf` (иначе PDF-документы просто не попадут в корпус). Состав и порядок документов детерминированы: отбор по индексу и сортировка по `kind`/`id`, без случайных выборок.
+### Формат `corpus-v2.jsonl.gz`
 
-Корпус — справочная база, а не слой датасета: `--dataset` его не читает. Тексты можно положить в кэш страниц сканера через `--import-pages` (понимает и `.gz`), тогда они участвуют в поиске темы наравне со скачанными страницами.
+Одна строка — один документ:
+
+```json
+{"id": "rfc-8446", "kind": "rfc", "source": "rfc-editor",
+ "title": "The Transport Layer Security (TLS) Protocol Version 1.3",
+ "url": "https://www.rfc-editor.org/rfc/rfc8446.txt", "format": "rfcplain",
+ "fetched_from": "https://www.rfc-editor.org/rfc/rfc8446.txt",
+ "sections": [{"level": 1, "heading": "Introduction", "blocks": [
+    {"type": "para", "text": "..."},
+    {"type": "list", "ordered": false, "items": ["..."]},
+    {"type": "artwork", "name": "...", "text": "..."},
+    {"type": "table", "name": "...", "rows": [["Suite", "Status"]]},
+    {"type": "formula", "latex": "z \\leftarrow x + y"}]}],
+ "text": "плоское представление для поиска", "chars": 287083,
+ "formulas": 0, "tables": 0, "sha256": "...", "topics": ["tls13", "certificate"]}
+```
+
+Откуда берётся структура:
+
+- 202 RFC — из RFCXML (`rfc-editor.org/rfc/rfcNNNN.xml`): разделы, вложенность, `<ul>/<ol>`, `<artwork>`, `<table>`, `<dl>`.
+- 585 RFC — где XML нет, из plain-text рендеринга: заголовки разделов, списки, ASCII-схемы распознаются эвристикой, колонтитулы (`[Page 3]`, `RFC 9999 ... 2026`) выкидываются.
+- 25 PDF NIST — Docling (layout-модель + TableFormer + formula enrichment): заголовки разделов, таблицы как строки, формулы как LaTeX (`f = f_0 + f_1 X + \\cdots + f_{255} X^{255} \\in R_q`).
+- 4 HTML-страницы (CISA и проекты NIST) — разбор по `<h1..h6>` и абзацам.
+
+### Пересборка
+
+```bash
+# RFC (нужен только python3)
+python3 scripts/build_crypto_corpus_v2.py --out data/crypto-corpus --only rfc
+
+# PDF (нужен docling; модели качаются с Hugging Face при первом запуске)
+python3 scripts/build_crypto_corpus_v2.py --out data/crypto-corpus --only pdf --workers 1
+
+# склейка частей в corpus-v2.jsonl.gz (+ pages.json.gz для кэша сканера)
+python3 scripts/build_crypto_corpus_v2.py --out data/crypto-corpus \
+    --merge data/crypto-corpus/corpus-v2.rfc.jsonl.gz out/corpus-v2.pdf.jsonl.gz \
+    --pages-out /tmp/pages.json.gz
+```
+
+`--workers 1` для PDF не случайность: Docling грузит ~3 ГБ моделей на процесс, при четырёх потоках на 8-гиговой машине сборку убивает OOM. Долгий прогон можно прерывать — готовые документы дописываются в часть и при перезапуске не пересобираются.
+
+Сбор шёл с машины `traffic-sim-3` в instabox.sh: `csrc.nist.gov`, `nvlpubs.nist.gov` и `rfc-editor.org` не входят в allowlist этого рабочего пространства. Состав и порядок детерминированы: отбор по индексу и сортировка по `kind`/`id`.
+
+Корпус — справочная база, а не слой датасета: `--dataset` его не читает. Тексты кладутся в кэш страниц сканера через `--import-pages` (понимает `.gz`), после чего участвуют в поиске темы наравне со скачанными страницами.
 
 ## Агентный режим
 
