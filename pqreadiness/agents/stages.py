@@ -113,6 +113,20 @@ class CriticAgent(Agent):
         return Review(issues=tuple(issues))
 
 
+class MemoryAgent(Agent):
+    """Запоминает находки скана и сравнивает их с прошлыми сканами цели."""
+
+    name = "memory"
+
+    def __init__(self, memory, target: str, scan_id: str) -> None:
+        self.memory = memory
+        self.target = target
+        self.scan_id = scan_id
+
+    def run(self, findings: FindingSet):
+        return self.memory.remember_scan(self.scan_id, self.target, findings.findings)
+
+
 class ExplainerAgent(Agent):
     name = "explainer"
 
@@ -209,6 +223,7 @@ def _dump(payload: dict) -> str:
 __all__ = [
     "IntakeAgent",
     "DiscoveryAgent",
+    "MemoryAgent",
     "RiskAgent",
     "PlannerAgent",
     "CriticAgent",

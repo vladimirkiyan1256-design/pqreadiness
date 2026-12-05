@@ -98,3 +98,4 @@ class PipelineResult:
     artifacts: dict[str, str] = field(default_factory=dict)
     trace: list[TraceEvent] = field(default_factory=list)
     explanation_errors: tuple[str, ...] = ()
+    recall: Any = None

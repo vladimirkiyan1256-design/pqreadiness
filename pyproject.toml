@@ -13,6 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "jsonschema>=4", "cryptography>=42"]
+mempalace = ["mempalace>=3.12,<4"]
 
 [project.scripts]
 pqreadiness = "pqreadiness.cli:main"

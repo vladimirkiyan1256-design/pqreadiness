@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .base import Agent, AgentError, event
@@ -11,6 +12,7 @@ from .stages import (
     DiscoveryAgent,
     ExplainerAgent,
     IntakeAgent,
+    MemoryAgent,
     PlannerAgent,
     ReporterAgent,
     RiskAgent,
@@ -25,10 +27,12 @@ class Orchestrator:
     replayable, and the trace makes every decision auditable.
     """
 
-    def __init__(self, out_dir: str | Path, target: str, llm_client=None) -> None:
+    def __init__(self, out_dir: str | Path, target: str, llm_client=None,
+                 memory=None) -> None:
         self.out_dir = Path(out_dir)
         self.target = target
         self.llm_client = llm_client
+        self.memory = memory
         self.trace: list[TraceEvent] = []
 
     def _step(self, agent: Agent, payload, action: str):
@@ -54,6 +58,17 @@ class Orchestrator:
         findings = DiscoveryAgent.as_findings(scan)
         self.trace.append(event(discovery, "normalise findings", "ok",
                                 f"{len(findings.findings)} findings, {len(findings.errors)} errors"))
+
+        recall = None
+        if self.memory is not None:
+            scan_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            memory_agent = MemoryAgent(self.memory, self.target, scan_id)
+            recall = self._step(memory_agent, findings, "recall previous scans")
+            self.trace.append(event(
+                memory_agent, "compare with memory", "ok",
+                f"{len(recall.new)} new, {len(recall.reopened)} reopened, "
+                f"{len(recall.returning)} returning, {len(recall.changed)} changed, "
+                f"{len(recall.closed)} closed"))
 
         risk_agent = RiskAgent()
         risk = self._step(risk_agent, scan, "score risk")
@@ -99,4 +114,5 @@ class Orchestrator:
             artifacts=artifacts,
             trace=self.trace,
             explanation_errors=explanation_errors,
+            recall=recall,
         )

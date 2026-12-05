@@ -200,6 +200,36 @@ def build_parser() -> argparse.ArgumentParser:
     agent.add_argument("--explain", action="store_true",
                        help="write explanations.md/json; uses the LLM when "
                             "PQREADINESS_LLM_API_KEY is set, rules otherwise")
+    agent.add_argument("--memory", nargs="?", const="", metavar="PATH", default=None,
+                       help="remember this scan and compare with past scans "
+                            "(default file: pqreadiness-panel/memory.sqlite3)")
+
+    memory = sub.add_parser("memory", help="inspect what the agent remembers about a target")
+    memory.add_argument("--workdir", default="pqreadiness-panel",
+                        help="directory holding memory.sqlite3")
+    memory.add_argument("--target", help="limit to one scan target")
+    memory.add_argument("--as-of", metavar="DATE",
+                        help="what was true at this moment, e.g. 2026-11-20T00:00:00Z")
+    memory.add_argument("--history", metavar="FINGERPRINT",
+                        help="print every validity window of one finding")
+    memory.add_argument("--json", action="store_true", help="print as JSON")
+
+    recall = sub.add_parser(
+        "recall", help="semantic search over reports and notes via MemPalace (optional)")
+    recall_sub = recall.add_subparsers(dest="recall_command", required=True)
+    recall_index = recall_sub.add_parser("index", help="add files to the MemPalace store")
+    recall_index.add_argument("paths", nargs="+", help="files or directories to index")
+    recall_index.add_argument("--palace", metavar="PATH", help="MemPalace palace directory")
+    recall_index.add_argument("--wing", default=None,
+                              help="wing to file the texts under (default: pqreadiness)")
+    recall_search = recall_sub.add_parser("search", help="find relevant text")
+    recall_search.add_argument("query", help="what to look for")
+    recall_search.add_argument("--palace", metavar="PATH", help="MemPalace palace directory")
+    recall_search.add_argument("--wing", default=None,
+                               help="wing to search (default: pqreadiness)")
+    recall_search.add_argument("--limit", type=int, default=5, help="number of results")
+    recall_search.add_argument("--since", metavar="DATE", help="only text filed since this date")
+    recall_search.add_argument("--json", action="store_true", help="print as JSON")
 
     dataset = sub.add_parser("dataset", help="inspect a bankfin dataset and fetch linked pages")
     dataset.add_argument("path", help="dataset directory or its data/ subdirectory")
@@ -225,15 +255,24 @@ def build_parser() -> argparse.ArgumentParser:
 def run_agent_command(args) -> int:
     from .agents import AgentError, Orchestrator
     from .llm import client_from_env
+    from .memory import Memory
 
     endpoints = [parse_endpoint(value) for value in args.tls]
     target = ", ".join(args.paths)
     client = client_from_env() if getattr(args, "explain", False) else None
+    memory = None
+    if getattr(args, "memory", None) is not None:
+        memory_path = args.memory or str(Path("pqreadiness-panel") / "memory.sqlite3")
+        memory = Memory(memory_path)
     try:
-        pipeline = Orchestrator(args.out, target, client).run(args.paths, endpoints)
+        pipeline = Orchestrator(args.out, target, client, memory=memory).run(
+            args.paths, endpoints)
     except AgentError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    finally:
+        if memory is not None:
+            memory.close()
 
     if args.json:
         print(json.dumps({
@@ -247,6 +286,15 @@ def run_agent_command(args) -> int:
             "checks": [{"name": name, "ok": ok, "detail": detail}
                        for name, ok, detail in pipeline.verification.checks],
             "trace": [item.as_dict() for item in pipeline.trace],
+            "recall": None if pipeline.recall is None else {
+                "new": list(pipeline.recall.new),
+                "reopened": list(pipeline.recall.reopened),
+                "returning": list(pipeline.recall.returning),
+                "changed": list(pipeline.recall.changed),
+                "closed": list(pipeline.recall.closed),
+                "still_open": pipeline.recall.still_open,
+                "recorded_at": pipeline.recall.recorded_at,
+            },
             "artifacts": pipeline.artifacts,
         }, indent=2, ensure_ascii=False))
     else:
@@ -254,6 +302,11 @@ def run_agent_command(args) -> int:
               f"{len(pipeline.findings.findings)} findings, {len(pipeline.migration.steps)} waves")
         for item in pipeline.trace:
             print(f"  [{item.status}] {item.agent}: {item.action} {item.detail}".rstrip())
+        if pipeline.recall is not None and not pipeline.recall.empty:
+            recall = pipeline.recall
+            print(f"memory: {len(recall.new)} new, {len(recall.reopened)} reopened, "
+                  f"{len(recall.returning)} returning, {len(recall.changed)} changed, "
+                  f"{len(recall.closed)} closed since the last scan")
         if not pipeline.verification.passed:
             print("verification failed", file=sys.stderr)
 
@@ -399,6 +452,95 @@ def run_dataset_command(args) -> int:
     return 0 if fetched["ok"] or fetched["cached"] else 1
 
 
+def run_memory_command(args) -> int:
+    from .memory import Memory
+
+    db = Path(args.workdir) / "memory.sqlite3"
+    if not db.exists():
+        print(f"no memory recorded in {db}", file=sys.stderr)
+        return 1
+    memory = Memory(db)
+    try:
+        if args.history:
+            history = [fact for fact in memory.history(args.history) if fact.rel == "contains"]
+            if args.json:
+                print(json.dumps([
+                    {"from": fact.valid_at, "to": fact.invalid_at,
+                     "scan": fact.scan_id, **fact.props}
+                    for fact in history
+                ], indent=2, ensure_ascii=False))
+            elif not history:
+                print(f"nothing remembered for {args.history}")
+            else:
+                for fact in history:
+                    window = fact.invalid_at or "still true"
+                    print(f"{fact.valid_at} -> {window}  {fact.props.get('algorithm', fact.dst)}")
+            return 0
+
+        if args.as_of:
+            open_findings = memory.open_findings(args.target, as_of=args.as_of)
+        else:
+            open_findings = memory.open_findings(args.target)
+        summary = memory.summary(args.target)
+    finally:
+        memory.close()
+
+    if args.json:
+        print(json.dumps({
+            "summary": summary,
+            "as_of": args.as_of,
+            "findings": [
+                {"fingerprint": item.fingerprint, "name": item.name,
+                 "algorithm": item.algorithm, "severity": item.severity,
+                 "line": item.line, "valid_at": item.valid_at}
+                for item in open_findings
+            ],
+        }, indent=2, ensure_ascii=False))
+    else:
+        scope = args.target or "all targets"
+        when = f" as of {args.as_of}" if args.as_of else ""
+        print(f"memory {summary['path']}: {scope}{when}, "
+              f"open {len(open_findings)}, edges {summary['edges']}")
+        for item in open_findings:
+            line = f":{item.line}" if item.line else ""
+            print(f"  {item.severity:<8} {item.algorithm} {line} since {item.valid_at} "
+                  f"({item.fingerprint[:12]})")
+    return 0
+
+
+def run_recall_command(args) -> int:
+    from . import semantic
+
+    try:
+        if args.recall_command == "index":
+            results = semantic.index(args.paths, palace=args.palace, wing=args.wing)
+            print(f"indexed {len(results)} source(s) into the palace")
+            return 0
+        hits = semantic.search(args.query, palace=args.palace, wing=args.wing,
+                               limit=args.limit, since=args.since)
+    except semantic.SemanticUnavailable as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except semantic.SemanticError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(hits, indent=2, ensure_ascii=False))
+        return 0
+    if not hits:
+        print("nothing found")
+        return 0
+    for number, hit in enumerate(hits, start=1):
+        text = " ".join(str(hit.get("text") or "").split())
+        if len(text) > 300:
+            text = text[:300] + "..."
+        print(f"{number}. {hit.get('source_file') or hit.get('source_path') or '?'} "
+              f"(similarity {hit.get('similarity')})")
+        print(f"   {text}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -417,6 +559,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "history":
         return run_history_command(args)
+
+    if args.command == "memory":
+        return run_memory_command(args)
+
+    if args.command == "recall":
+        return run_recall_command(args)
 
     if args.command == "dataset":
         return run_dataset_command(args)
