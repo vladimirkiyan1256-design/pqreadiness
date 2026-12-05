@@ -11,6 +11,10 @@ on:
         type: choice
         default: F
         options: [A, B, C, D, E, F]
+      exclude:
+        description: "Space-separated path globs to skip, relative to the repository root"
+        type: string
+        default: "examples/** tests/**"
 
 permissions:
   contents: read
@@ -26,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FAIL_ON: ${{ inputs.fail-on || 'F' }}
+      EXCLUDE: ${{ inputs.exclude || 'examples/** tests/**' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,8 +47,11 @@ jobs:
         id: scan
         run: |
           mkdir -p pq-out
+          EXCLUDES=()
+          for glob in $EXCLUDE; do EXCLUDES+=(--exclude "$glob"); done
           pqreadiness scan . \
             --out pq-out \
+            "${EXCLUDES[@]}" \
             --fail-on "$FAIL_ON" \
             --git-history \
             --json > pq-out/summary.json

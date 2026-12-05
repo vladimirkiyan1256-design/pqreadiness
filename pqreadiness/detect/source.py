@@ -6,6 +6,7 @@ import os
 import re
 from pathlib import Path
 
+from .. import excludes
 from ..models import CryptoAsset, ScanResult
 from . import binary, config, patterns, python_ast
 from .der import DerError, parse_certificate
@@ -206,14 +207,18 @@ def _expires_soon(iso: str, now: datetime.datetime, days: int = 30) -> bool:
 
 
 def scan_path(root: str | Path, result: ScanResult | None = None, *,
-              exclude_tests: bool = False) -> ScanResult:
+              exclude_tests: bool = False, exclude=()) -> ScanResult:
     root_path = Path(root)
     if not root_path.exists():
         raise FileNotFoundError(f"path does not exist: {root}")
     result = result or ScanResult()
+    base = root_path if root_path.is_dir() else root_path.parent
     for path in _iter_files(root_path):
         extension = path.suffix.lower().lstrip(".")
         if extension in SKIP_EXTENSIONS:
+            continue
+        if excludes.matches(_relative(path, base), exclude):
+            result.excluded += 1
             continue
         if exclude_tests and looks_like_test(str(_relative(path, root_path if root_path.is_dir() else root_path.parent))):
             result.skipped_tests += 1

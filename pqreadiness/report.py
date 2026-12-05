@@ -58,6 +58,9 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         )
     if result.skipped_tests:
         lines.append(f"Пропущено тестовых файлов: {result.skipped_tests}")
+    if result.excluded:
+        patterns = ", ".join(f"`{item}`" for item in result.exclude_patterns)
+        lines.append(f"Исключено по --exclude: {result.excluded} файлов ({patterns})")
     for warning in result.warnings:
         lines.append(f"Внимание: {warning}")
     return lines

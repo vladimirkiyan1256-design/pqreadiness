@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import excludes
+
 MANIFEST_NAMES = {
     "requirements.txt": "pip",
     "requirements-dev.txt": "pip",
@@ -144,7 +146,7 @@ def parse(name: str, text: str, location: str) -> list[Dependency]:
     return parser(text, location) if parser else []
 
 
-def scan_path(root: str | Path, *, limit: int = 2000) -> list[Dependency]:
+def scan_path(root: str | Path, *, limit: int = 2000, exclude=()) -> list[Dependency]:
     """Read every manifest under root; duplicates by (name, version) collapse."""
     root_path = Path(root)
     if not root_path.exists():
@@ -159,6 +161,8 @@ def scan_path(root: str | Path, *, limit: int = 2000) -> list[Dependency]:
             if not path.is_file() or path.name not in MANIFEST_NAMES:
                 continue
             if SKIP_DIRS & set(path.relative_to(root_path).parts):
+                continue
+            if excludes.matches(str(path.relative_to(root_path)), exclude):
                 continue
             files.append(path)
     seen: set[tuple[str, str]] = set()

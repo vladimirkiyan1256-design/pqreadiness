@@ -30,11 +30,12 @@ def parse_endpoint(value: str) -> tuple[str, int]:
 
 
 def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
-             baseline=None, exclude_tests: bool = False) -> ScanResult:
+             baseline=None, exclude_tests: bool = False, exclude=()) -> ScanResult:
     result = ScanResult()
+    result.exclude_patterns = list(exclude or ())
     for path in paths:
-        source_detect.scan_path(path, result, exclude_tests=exclude_tests)
-        result.dependencies.extend(manifests.scan_path(path))
+        source_detect.scan_path(path, result, exclude_tests=exclude_tests, exclude=exclude)
+        result.dependencies.extend(manifests.scan_path(path, exclude=exclude))
     if endpoints:
         tls.probe_endpoints(endpoints, result, timeout)
     result.dedupe()
@@ -154,6 +155,10 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--exclude-tests", action="store_true",
                       help="skip test files and test directories; their legacy algorithms "
                            "are usually deliberate")
+    scan.add_argument("--exclude", action="append", default=[], metavar="GLOB",
+                      help="skip paths matching this glob, relative to each scan root and "
+                           "repeatable: 'examples/**', 'vendor', 'third_party/*.py'. Directories "
+                           "cover everything below them; ** crosses directories, * does not")
     scan.add_argument("--git-history", action="store_true",
                       help="write git-history.json: the commit that first introduced each finding")
     scan.add_argument("--import-cloud", action="append", default=[], metavar="FILE",
@@ -430,7 +435,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     try:
         result = run_scan(args.paths, endpoints, args.timeout, baseline,
-                          exclude_tests=getattr(args, "exclude_tests", False))
+                          exclude_tests=getattr(args, "exclude_tests", False),
+                          exclude=getattr(args, "exclude", []))
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -546,6 +552,8 @@ def main(argv: list[str] | None = None) -> int:
             "suppressed": result.suppressed,
             "hybrid_covered": result.hybrid_covered,
             "skipped_tests": result.skipped_tests,
+            "excluded": result.excluded,
+            "exclude": list(result.exclude_patterns),
             "warnings": result.warnings,
             "errors": result.errors,
             "outputs": {name: str(path) for name, path in written.items()},
@@ -562,6 +570,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  covered by hybrid ML-KEM exchange: {result.hybrid_covered}")
         if result.skipped_tests:
             print(f"  skipped test files: {result.skipped_tests}")
+        if result.excluded:
+            print(f"  excluded by --exclude: {result.excluded} files "
+                  f"({', '.join(result.exclude_patterns)})")
         for warning in result.warnings:
             print(f"  warning: {warning}")
         print(f"  report: {written['report.md']}")
