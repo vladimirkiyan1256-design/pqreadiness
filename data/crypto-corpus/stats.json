@@ -1,0 +1,37 @@
+{
+ "documents": 816,
+ "failed": 0,
+ "chars": 37134423,
+ "by_kind": {
+  "guidance": 4,
+  "rfc": 787,
+  "standard": 25
+ },
+ "by_source": {
+  "cisa": 1,
+  "nist": 28,
+  "rfc-editor": 787
+ },
+ "topics": {
+  "pqc": 50,
+  "signature": 317,
+  "aes": 215,
+  "ecc": 240,
+  "keymgmt": 460,
+  "prng": 96,
+  "certificate": 377,
+  "rsa": 311,
+  "md5": 147,
+  "des": 87,
+  "hmac": 242,
+  "sha1": 273,
+  "rc4": 32,
+  "tls1": 55,
+  "sha2": 263,
+  "aead": 118,
+  "tls13": 92,
+  "sha3": 40
+ },
+ "seconds": 56.8,
+ "failures": []
+}

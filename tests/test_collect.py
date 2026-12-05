@@ -182,3 +182,17 @@ def test_nvd_api_empty_record_is_not_ok(monkeypatch):
     from pqreadiness.collect import fetch_one_url
 
     assert fetch_one_url("https://nvd.nist.gov/vuln/detail/CVE-2024-9999").status == "error"
+
+
+def test_import_pages_reads_gzip(tmp_path):
+    import gzip
+
+    pages = tmp_path / "pages.json.gz"
+    with gzip.open(pages, "wt", encoding="utf-8") as handle:
+        json.dump([{"url": "https://www.rfc-editor.org/rfc/rfc8996.txt",
+                    "title": "Deprecating TLS 1.0 and TLS 1.1",
+                    "text": "TLS 1.0 and TLS 1.1 are deprecated."}], handle)
+    cache = PageCache()
+    assert import_pages(pages, cache) == 1
+    page = cache.get("https://www.rfc-editor.org/rfc/rfc8996.txt")
+    assert page is not None and page.ok and "deprecated" in page.text
