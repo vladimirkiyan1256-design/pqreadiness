@@ -99,3 +99,4 @@ class PipelineResult:
     trace: list[TraceEvent] = field(default_factory=list)
     explanation_errors: tuple[str, ...] = ()
     recall: Any = None
+    history: dict[str, tuple[str, ...]] = field(default_factory=dict)

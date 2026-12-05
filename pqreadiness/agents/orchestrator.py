@@ -14,6 +14,7 @@ from .stages import (
     IntakeAgent,
     MemoryAgent,
     PlannerAgent,
+    RecallAgent,
     ReporterAgent,
     RiskAgent,
     VerifierAgent,
@@ -28,11 +29,12 @@ class Orchestrator:
     """
 
     def __init__(self, out_dir: str | Path, target: str, llm_client=None,
-                 memory=None) -> None:
+                 memory=None, recall_search=None) -> None:
         self.out_dir = Path(out_dir)
         self.target = target
         self.llm_client = llm_client
         self.memory = memory
+        self.recall_search = recall_search
         self.trace: list[TraceEvent] = []
 
     def _step(self, agent: Agent, payload, action: str):
@@ -70,6 +72,17 @@ class Orchestrator:
                 f"{len(recall.returning)} returning, {len(recall.changed)} changed, "
                 f"{len(recall.closed)} closed"))
 
+        history: dict[str, tuple[str, ...]] = {}
+        if self.recall_search is not None:
+            recall_agent = RecallAgent(self.recall_search)
+            history = self._step(recall_agent, findings, "recall earlier reports")
+            found = sum(1 for snippets in history.values() if snippets)
+            if recall_agent.errors:
+                self.trace.append(event(recall_agent, "recall earlier reports", "warning",
+                                        recall_agent.errors[0]))
+            self.trace.append(event(recall_agent, "recall earlier reports", "ok",
+                                    f"{found} of {len(history)} algorithm(s) have history"))
+
         risk_agent = RiskAgent()
         risk = self._step(risk_agent, scan, "score risk")
 
@@ -84,7 +97,7 @@ class Orchestrator:
         reporter = ReporterAgent(self.out_dir, self.target)
         artifacts = self._step(reporter, scan, "write artifacts")
 
-        explainer = ExplainerAgent(self.out_dir, self.llm_client)
+        explainer = ExplainerAgent(self.out_dir, self.llm_client, history=history)
         explained, explanation_errors = self._step(explainer, findings, "explain findings")
         artifacts.update(explained)
         for message in explanation_errors:
@@ -115,4 +128,5 @@ class Orchestrator:
             trace=self.trace,
             explanation_errors=explanation_errors,
             recall=recall,
+            history=history,
         )

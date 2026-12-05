@@ -203,6 +203,9 @@ def build_parser() -> argparse.ArgumentParser:
     agent.add_argument("--memory", nargs="?", const="", metavar="PATH", default=None,
                        help="remember this scan and compare with past scans "
                             "(default file: pqreadiness-panel/memory.sqlite3)")
+    agent.add_argument("--recall", nargs="?", const="", metavar="PALACE", default=None,
+                       help="pull similar earlier reports and notes into the explanations "
+                            "(needs pqreadiness[mempalace]; default palace: ~/.mempalace)")
 
     memory = sub.add_parser("memory", help="inspect what the agent remembers about a target")
     memory.add_argument("--workdir", default="pqreadiness-panel",
@@ -213,6 +216,16 @@ def build_parser() -> argparse.ArgumentParser:
     memory.add_argument("--history", metavar="FINGERPRINT",
                         help="print every validity window of one finding")
     memory.add_argument("--json", action="store_true", help="print as JSON")
+    memory.add_argument("--dataset", metavar="DIR",
+                        help="link dataset records (CVE/vendor/product/topic) into memory")
+    memory.add_argument("--vendors", action="store_true",
+                        help="show vendors whose crypto defects repeat in the dataset")
+    memory.add_argument("--topic", action="append", metavar="NAME",
+                        help="limit --vendors to one dataset topic (md5, tls1, ...), repeatable")
+    memory.add_argument("--min-records", type=int, default=2,
+                        help="how many crypto records make a defect repeat (default 2)")
+    memory.add_argument("--limit", type=int, default=20,
+                        help="max vendors to show (default 20)")
 
     recall = sub.add_parser(
         "recall", help="semantic search over reports and notes via MemPalace (optional)")
@@ -264,9 +277,26 @@ def run_agent_command(args) -> int:
     if getattr(args, "memory", None) is not None:
         memory_path = args.memory or str(Path("pqreadiness-panel") / "memory.sqlite3")
         memory = Memory(memory_path)
+    recall_search = None
+    if getattr(args, "recall", None) is not None:
+        from . import semantic
+
+        if not semantic.available():
+            print("warning: recall needs pqreadiness[mempalace]; explanations use this scan only",
+                  file=sys.stderr)
+        else:
+            palace = args.recall or None
+            path = Path(palace) if palace else semantic.default_palace()
+            if not path.exists():
+                print(f"warning: recall: no palace at {path}; "
+                      f"explanations use this scan only", file=sys.stderr)
+            else:
+                def recall_search(query, limit=2):
+                    return semantic.search(query, palace=palace, limit=limit)
+
     try:
-        pipeline = Orchestrator(args.out, target, client, memory=memory).run(
-            args.paths, endpoints)
+        pipeline = Orchestrator(args.out, target, client, memory=memory,
+                                recall_search=recall_search).run(args.paths, endpoints)
     except AgentError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -295,6 +325,8 @@ def run_agent_command(args) -> int:
                 "still_open": pipeline.recall.still_open,
                 "recorded_at": pipeline.recall.recorded_at,
             },
+            "history": {algorithm: list(snippets)
+                        for algorithm, snippets in pipeline.history.items()},
             "artifacts": pipeline.artifacts,
         }, indent=2, ensure_ascii=False))
     else:
@@ -453,14 +485,50 @@ def run_dataset_command(args) -> int:
 
 
 def run_memory_command(args) -> int:
-    from .memory import Memory
+    from .memory import Memory, topic_label
 
     db = Path(args.workdir) / "memory.sqlite3"
-    if not db.exists():
+    if not db.exists() and not args.dataset:
         print(f"no memory recorded in {db}", file=sys.stderr)
         return 1
     memory = Memory(db)
     try:
+        linked = None
+        if args.dataset:
+            from .bankdata import BankDataset
+
+            try:
+                dataset = BankDataset.open(args.dataset)
+            except (FileNotFoundError, OSError) as exc:
+                print(f"error: dataset: {exc}", file=sys.stderr)
+                return 1
+            linked = memory.remember_records([ref for ref in dataset.refs if ref.topics])
+
+        if args.vendors:
+            if args.topic:
+                topics = [topic_label(topic) for topic in args.topic]
+            elif getattr(args, "target", None):
+                topics = memory.open_topics(args.target)
+            else:
+                topics = []
+            vendors = memory.vendors(min_records=args.min_records, topics=topics or None,
+                                     limit=args.limit)
+            memory.close()
+            if args.json:
+                print(json.dumps({"linked": linked, "vendors": [item.as_dict() for item in vendors]},
+                                 indent=2, ensure_ascii=False))
+            else:
+                if linked:
+                    print(f"linked {linked['records']} dataset records: {linked['vendors']} vendors, "
+                          f"{linked['products']} products, {linked['topics']} topics, {linked['kev']} kev")
+                if not vendors:
+                    print(f"no vendor with {args.min_records}+ crypto records")
+                for item in vendors:
+                    topics_text = ", ".join(f"{name} {count}" for name, count in item.topics)
+                    print(f"  {item.vendor:<24} {item.records:>4} defects  kev {item.kev}"
+                          f"  {topics_text}")
+            return 0
+
         if args.history:
             history = [fact for fact in memory.history(args.history) if fact.rel == "contains"]
             if args.json:

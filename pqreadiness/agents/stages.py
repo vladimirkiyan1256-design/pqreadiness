@@ -127,17 +127,57 @@ class MemoryAgent(Agent):
         return self.memory.remember_scan(self.scan_id, self.target, findings.findings)
 
 
+class RecallAgent(Agent):
+    """Ищет похожие прошлые отчёты и заметки под каждую находку.
+
+    Объяснения тогда опираются на историю, а не на один скан: в ``history``
+    для каждого алгоритма лежат найденные куски с похожестью не ниже порога.
+    """
+
+    name = "recall"
+
+    def __init__(self, search, *, limit: int = 2, min_similarity: float = 0.2) -> None:
+        self.search = search
+        self.limit = limit
+        self.min_similarity = min_similarity
+        self.errors: list[str] = []
+
+    def run(self, findings: FindingSet) -> dict[str, tuple[str, ...]]:
+        history: dict[str, tuple[str, ...]] = {}
+        for finding in findings.findings:
+            if finding.algorithm in history:
+                continue
+            query = f"{finding.algorithm} {finding.surface} weak cryptography finding"
+            snippets: list[str] = []
+            try:
+                results = self.search(query, limit=self.limit) or []
+            except Exception as exc:  # noqa: BLE001 - recall is best-effort, never fails the scan
+                self.errors.append(str(exc))
+                results = []
+            for item in results:
+                text = str(item.get("content") or item.get("text") or item.get("summary") or "").strip()
+                try:
+                    score = float(item.get("similarity", item.get("score", 0.0)) or 0.0)
+                except (TypeError, ValueError):
+                    score = 0.0
+                if text and score >= self.min_similarity:
+                    snippets.append(f"({score:.2f}) {' '.join(text.split())[:240]}")
+            history[finding.algorithm] = tuple(snippets)
+        return history
+
+
 class ExplainerAgent(Agent):
     name = "explainer"
 
-    def __init__(self, out_dir: Path, client=None) -> None:
+    def __init__(self, out_dir: Path, client=None, history=None) -> None:
         self.out_dir = out_dir
         self.client = client
+        self.history = history or {}
 
     def run(self, findings: FindingSet) -> tuple[dict[str, str], tuple[str, ...]]:
         from ..llm import explain, to_json, to_markdown
 
-        explanations, errors = explain(findings.findings, self.client)
+        explanations, errors = explain(findings.findings, self.client, history=self.history)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         written = {}
         for name, content in (("explanations.md", to_markdown(explanations, errors)),

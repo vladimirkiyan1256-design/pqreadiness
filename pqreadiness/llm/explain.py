@@ -10,7 +10,9 @@ SYSTEM_PROMPT = (
     "Answer with JSON only: an array of objects with keys key, summary, patch. "
     "summary explains the concrete risk in at most two sentences and may only use facts "
     "given in the input. patch is a short, concrete code change for the stated language. "
-    "Never invent algorithms, APIs or files. If the input is insufficient, return an empty patch."
+    "Never invent algorithms, APIs or files. If the input is insufficient, return an empty patch. "
+    "history holds excerpts from earlier reports and notes about the same algorithm: use them "
+    "only as context, never as facts beyond what they quote."
 )
 
 PATCH_HINTS = {
@@ -49,6 +51,7 @@ class Explanation:
     summary: str
     patch: str
     source: str
+    history: tuple[str, ...] = ()
 
 
 def language_of(location: str) -> str:
@@ -69,7 +72,14 @@ def language_of(location: str) -> str:
     }.get(suffix, "")
 
 
-def rule_explanation(finding) -> Explanation:
+def history_for(finding, history) -> tuple[str, ...]:
+    """Куски прошлых отчётов и заметок для алгоритма находки."""
+    if not history:
+        return ()
+    return tuple(history.get(finding.algorithm, ()))
+
+
+def rule_explanation(finding, history: tuple[str, ...] = ()) -> Explanation:
     family = _family(finding)
     replacement = finding.replacement or GENERIC_HINTS.get(family, "migrate to an approved algorithm")
     reasons: list[str] = []
@@ -86,7 +96,7 @@ def rule_explanation(finding) -> Explanation:
     hint = PATCH_HINTS.get(language_of(finding.location), {}).get(family) or GENERIC_HINTS.get(family, "")
     patch = f"{hint} (was: {finding.evidence.strip() or finding.algorithm})" if hint else ""
     return Explanation(key=finding.key, algorithm=finding.algorithm, summary=summary,
-                       patch=patch, source="rule")
+                       patch=patch, source="rule", history=history)
 
 
 def _family(finding) -> str:
@@ -102,11 +112,12 @@ def _family(finding) -> str:
     return "signature"
 
 
-def rule_explanations(findings) -> list[Explanation]:
-    return [rule_explanation(finding) for finding in findings]
+def rule_explanations(findings, history=None) -> list[Explanation]:
+    return [rule_explanation(finding, history_for(finding, history)) for finding in findings]
 
 
-def llm_explanations(findings, client: LLMClient) -> tuple[list[Explanation], list[str]]:
+def llm_explanations(findings, client: LLMClient,
+                     history=None) -> tuple[list[Explanation], list[str]]:
     payload = [
         {
             "key": finding.key,
@@ -117,6 +128,7 @@ def llm_explanations(findings, client: LLMClient) -> tuple[list[Explanation], li
             "line": finding.line,
             "replacement": finding.replacement,
             "evidence": finding.evidence,
+            "history": list(history_for(finding, history)),
         }
         for finding in findings
     ]
@@ -146,22 +158,25 @@ def llm_explanations(findings, client: LLMClient) -> tuple[list[Explanation], li
         if not summary:
             continue
         explained[key] = Explanation(key=key, algorithm=finding.algorithm,
-                                     summary=summary, patch=patch, source=f"llm:{client.model}")
+                                     summary=summary, patch=patch,
+                                     source=f"llm:{client.model}",
+                                     history=history_for(finding, history))
     missing = [key for key in by_key if key not in explained]
     if missing:
         errors.append(f"llm: {len(missing)} finding(s) not covered, filled from rules")
     return list(explained.values()), errors
 
 
-def explain(findings, client: LLMClient | None = None) -> tuple[list[Explanation], list[str]]:
+def explain(findings, client: LLMClient | None = None,
+            history=None) -> tuple[list[Explanation], list[str]]:
     findings = list(findings)
     if client is None:
-        return rule_explanations(findings), []
-    explained, errors = llm_explanations(findings, client)
+        return rule_explanations(findings, history), []
+    explained, errors = llm_explanations(findings, client, history)
     covered = {item.key for item in explained}
     for finding in findings:
         if finding.key not in covered:
-            explained.append(rule_explanation(finding))
+            explained.append(rule_explanation(finding, history_for(finding, history)))
     return explained, errors
 
 
@@ -177,6 +192,11 @@ def to_markdown(explanations: list[Explanation], errors: list[str]) -> str:
         if item.patch:
             lines.append("")
             lines.append(f"Патч: `{item.patch}`")
+        if item.history:
+            lines.append("")
+            lines.append("Из прошлых отчётов и заметок:")
+            for snippet in item.history:
+                lines.append(f"- {snippet}")
         lines.append("")
         lines.append(f"Источник: {item.source}")
         lines.append("")
@@ -193,7 +213,7 @@ def to_json(explanations: list[Explanation], errors: list[str]) -> str:
     return json.dumps({
         "explanations": [
             {"key": item.key, "algorithm": item.algorithm, "summary": item.summary,
-             "patch": item.patch, "source": item.source}
+             "patch": item.patch, "source": item.source, "history": list(item.history)}
             for item in explanations
         ],
         "errors": errors,

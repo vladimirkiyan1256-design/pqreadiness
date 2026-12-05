@@ -62,6 +62,50 @@ def _slug(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
 
 
+# Темы датасета (bankdata.TOPICS) и то, как они видны в находках сканера.
+ALGORITHM_TOPICS = (
+    ("md5", "md5"),
+    ("sha-1", "sha1"), ("sha1", "sha1"), ("sha 1", "sha1"),
+    ("tls 1.0", "tls1"), ("tls1.0", "tls1"), ("tls 1.1", "tls1"),
+    ("tlsv1", "tls1"), ("sslv", "tls1"), ("ssl 3", "tls1"),
+    ("3des", "des"), ("triple des", "des"), ("des", "des"),
+    ("rc4", "rc4"), ("arc4", "rc4"),
+    ("rsa-512", "weak-key"), ("rsa-1024", "weak-key"), ("weak key", "weak-key"),
+    ("x.509", "certificate"), ("certificate", "certificate"),
+)
+
+_UNKNOWN_NAMES = {"", "-", "n/a", "na", "none", "unknown", "нет данных"}
+
+
+def topic_for(algorithm: str, surface: str = "") -> str | None:
+    """Тема датасета для находки: md5, sha1, tls1, des, rc4, weak-key, certificate."""
+    label = f"{algorithm} {surface}".lower()
+    if surface in {"der", "x509"} and "certificate" not in label:
+        label += " certificate"
+    for needle, topic in ALGORITHM_TOPICS:
+        if needle in label:
+            return topic
+    return None
+
+
+def _known_name(value: str | None) -> str | None:
+    text = (value or "").strip()
+    return None if text.lower() in _UNKNOWN_NAMES else text
+
+
+def topic_label(topic: str) -> str:
+    from .bankdata import TOPICS
+
+    return TOPICS.get(topic, (topic,))[0]
+
+
+def _load_props(raw: str | None) -> dict:
+    try:
+        return json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        return {}
+
+
 @dataclass(frozen=True)
 class Fact:
     src: str
@@ -102,6 +146,24 @@ class Recall:
     @property
     def empty(self) -> bool:
         return not (self.new or self.reopened or self.returning or self.changed or self.closed)
+
+
+@dataclass(frozen=True)
+class VendorDefects:
+    """Вендор в датасете и его крипто-записи: у кого дефекты повторяются."""
+
+    vendor: str
+    records: int
+    kev: int
+    topics: tuple[tuple[str, int], ...] = ()
+    samples: tuple[str, ...] = ()
+
+    def as_dict(self) -> dict:
+        return {
+            "vendor": self.vendor, "records": self.records, "kev": self.kev,
+            "topics": [{"topic": name, "records": count} for name, count in self.topics],
+            "samples": list(self.samples),
+        }
 
 
 class Memory:
@@ -172,6 +234,12 @@ class Memory:
             self._ensure_entity(algorithm_id, "algorithm", algorithm, moment)
             if not self._open_edges(src=finding_id, rel="has_algorithm"):
                 self._add_edge(finding_id, "has_algorithm", algorithm_id, moment, scan_id)
+            topic = topic_for(algorithm, surface)
+            if topic:
+                topic_id = _entity_id("topic", topic)
+                self._ensure_entity(topic_id, "topic", topic_label(topic), moment)
+                if not self._open_edges(src=finding_id, rel="has_topic"):
+                    self._add_edge(finding_id, "has_topic", topic_id, moment, scan_id)
             seen.add(finding_id)
 
             existing = current.get(finding_id)
@@ -211,6 +279,64 @@ class Memory:
             still_open=len(seen),
             recorded_at=moment,
         )
+
+    # -- датасет --------------------------------------------------------
+
+    def remember_records(self, refs, *, created: str | None = None,
+                         scan_id: str = "dataset") -> dict[str, int]:
+        """Связывает записи датасета (CVE/GHSA/KEV) с вендором, продуктом и темой.
+
+        Факты датасета не зависят от цели скана, поэтому повторный импорт
+        рёбра не дублирует: оно добавляется, только если его ещё не было.
+        """
+        moment = created or now_utc()
+        seen_vendors: set[str] = set()
+        seen_products: set[str] = set()
+        seen_topics: set[str] = set()
+        counts = {"records": 0, "vendors": 0, "products": 0, "topics": 0, "kev": 0}
+
+        for ref in refs:
+            record_id = _entity_id("record", f"{ref.kind}:{ref.id}")
+            self._ensure_entity(record_id, "record", ref.id, moment)
+            counts["records"] += 1
+            props = {"kind": ref.kind, "title": ref.title, "date": ref.date,
+                     "score": ref.score, "url": ref.url, "kev": ref.kev}
+
+            vendor = _known_name(ref.vendor)
+            if vendor:
+                vendor_id = _entity_id("vendor", vendor.lower())
+                self._ensure_entity(vendor_id, "vendor", vendor, moment)
+                if not self._had_edge(record_id, "reported_by", vendor_id):
+                    self._add_edge(record_id, "reported_by", vendor_id, moment, scan_id, props=props)
+                seen_vendors.add(vendor_id)
+
+            product = _known_name(ref.product)
+            if product:
+                product_id = _entity_id("product", product.lower())
+                self._ensure_entity(product_id, "product", product, moment)
+                if not self._had_edge(record_id, "affects", product_id):
+                    self._add_edge(record_id, "affects", product_id, moment, scan_id, props=props)
+                seen_products.add(product_id)
+
+            for topic in ref.topics:
+                topic_id = _entity_id("topic", topic)
+                self._ensure_entity(topic_id, "topic", topic_label(topic), moment)
+                if not self._had_edge(record_id, "has_topic", topic_id):
+                    self._add_edge(record_id, "has_topic", topic_id, moment, scan_id)
+                seen_topics.add(topic_id)
+
+            if ref.kev:
+                kev_id = _entity_id("source", "kev")
+                self._ensure_entity(kev_id, "source", "CISA KEV", moment)
+                if not self._had_edge(record_id, "listed_in", kev_id):
+                    self._add_edge(record_id, "listed_in", kev_id, moment, scan_id)
+                counts["kev"] += 1
+
+        self._conn.commit()
+        counts["vendors"] = len(seen_vendors)
+        counts["products"] = len(seen_products)
+        counts["topics"] = len(seen_topics)
+        return counts
 
     def _ensure_entity(self, entity_id: str, kind: str, name: str, moment: str) -> None:
         self._conn.execute(
@@ -307,6 +433,70 @@ class Memory:
         )
         rows = cursor.fetchall()
         return rows[0][0] if len(rows) == 1 else key
+
+    def open_topics(self, target: str | None = None) -> list[str]:
+        """Темы крипто-дефектов, открытых у цели (или у всех целей)."""
+        query = (
+            "SELECT DISTINCT t.name FROM edges c "
+            "JOIN edges h ON h.src = c.dst AND h.rel = 'has_topic' AND h.invalid_at IS NULL "
+            "JOIN entities t ON t.id = h.dst "
+            "WHERE c.rel = 'contains' AND c.invalid_at IS NULL"
+        )
+        params: list[str] = []
+        if target is not None:
+            query += " AND c.src = ?"
+            params.append(self.target_id(target))
+        return [row[0] for row in self._conn.execute(query + " ORDER BY t.name", params)]
+
+    def vendors(self, *, min_records: int = 2, topics=None,
+                limit: int | None = None) -> list[VendorDefects]:
+        """У каких вендоров датасета крипто-дефекты повторяются.
+
+        ``topics`` — названия тем (как в :meth:`open_topics`); тогда считаются
+        только записи, совпадающие с тем, что открыто у проверяемой цели.
+        """
+        wanted = set(topics or ())
+        record_topics: dict[str, set[str]] = {}
+        for record_id, name in self._conn.execute(
+            "SELECT e.src, t.name FROM edges e JOIN entities t ON t.id = e.dst "
+            "WHERE e.rel = 'has_topic' AND e.invalid_at IS NULL"
+        ):
+            record_topics.setdefault(record_id, set()).add(name)
+        kev_records = {row[0] for row in self._conn.execute(
+            "SELECT src FROM edges WHERE rel = 'listed_in' AND invalid_at IS NULL")}
+
+        groups: dict[str, dict] = {}
+        for vendor_id, vendor, record_id, props in self._conn.execute(
+            "SELECT e.dst, v.name, e.src, e.props FROM edges e "
+            "JOIN entities v ON v.id = e.dst "
+            "WHERE e.rel = 'reported_by' AND e.invalid_at IS NULL"
+        ):
+            entry = groups.setdefault(vendor_id, {"vendor": vendor, "records": {}})
+            entry["records"].setdefault(record_id, _load_props(props))
+
+        found: list[VendorDefects] = []
+        for entry in groups.values():
+            records = entry["records"]
+            if wanted:
+                records = {rid: props for rid, props in records.items()
+                           if record_topics.get(rid, set()) & wanted}
+            if len(records) < max(1, min_records):
+                continue
+            topic_counts: dict[str, int] = {}
+            for record_id in records:
+                for name in record_topics.get(record_id, set()):
+                    topic_counts[name] = topic_counts.get(name, 0) + 1
+            ordered = sorted(records, key=lambda rid: (
+                rid not in kev_records, -(records[rid].get("score") or 0.0)))
+            found.append(VendorDefects(
+                vendor=entry["vendor"],
+                records=len(records),
+                kev=sum(1 for rid in records if rid in kev_records),
+                topics=tuple(sorted(topic_counts.items(), key=lambda item: (-item[1], item[0]))),
+                samples=tuple(self._entity_name(rid) or rid for rid in ordered[:3]),
+            ))
+        found.sort(key=lambda item: (-item.records, -item.kev, item.vendor.lower()))
+        return found[:limit] if limit else found
 
     def timeline(self, target: str) -> list[tuple[str, str, str]]:
         """События цели: (дата, что произошло, находка)."""
