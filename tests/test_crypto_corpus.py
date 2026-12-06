@@ -154,6 +154,39 @@ def test_plain_text_heading_with_single_space():
     assert headings == ["1 Introduction", "4.6.1 Variants"]
 
 
+def test_plain_text_hex_dump_is_artwork_not_headings():
+    body = b"""Header line
+
+1.  Certificate
+
+   An annotated hex dump follows.
+
+0000 30 82 02 b7  695: SEQUENCE
+0004 30 82 02 77  631: . SEQUENCE    tbscertificate
+0008 a0 03          3: . . [0]
+0010 02 01          1: . . . INTEGER 2
+                     : 02
+0016 30 09          9: . . SEQUENCE
+
+2.  Next section
+
+   Body text.
+
+1000 04   62: . . . .  OCTET STRING, encapsulates {
+1002 30   60: . . . . .  SEQUENCE {
+"""
+    parsed = v2.txt_structure(body)
+    assert parsed is not None
+    headings = [s["heading"] for s in parsed["sections"] if s["heading"]]
+    assert headings == ["1 Certificate", "2 Next section"]
+    artwork = [b["text"] for s in parsed["sections"] for b in s["blocks"]
+               if b["type"] == "artwork"]
+    assert len(artwork) == 2
+    assert artwork[0].splitlines()[0] == "0000 30 82 02 b7  695: SEQUENCE"
+    assert "0004 30 82 02 77" in artwork[0] and ": 02" in artwork[0]
+    assert artwork[1].startswith("1000 04   62:")
+
+
 def test_rfc_xml_keeps_abstract_sourcecode_blockquote_and_references():
     body = b"""<rfc><front><title>Doc</title>
       <abstract><t>Short abstract about TLS.</t></abstract></front>

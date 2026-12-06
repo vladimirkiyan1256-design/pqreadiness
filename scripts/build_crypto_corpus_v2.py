@@ -462,6 +462,11 @@ def html_structure(body: bytes) -> dict | None:
 
 RFC_HEADING = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(\S.*)$")
 RFC_APPENDIX = re.compile(r"^(Appendix\s+[A-Z][\w.]*)\.?\s{2,}(\S.*)$")
+# Annotated hex dumps of certificates (dumpasn1 `0000 30 82 02 b7  695: SEQUENCE`
+# and `openssl asn1parse` `1000 04   62: ...`) start in column 0, so without
+# these two patterns every one of their lines parses as a numbered heading.
+ASN1_DUMP = re.compile(r"^[0-9A-Fa-f]{4,8}\s+[0-9A-Fa-f]{2}(?:\s|:|$)")
+ASN1_DUMP_CONT = re.compile(r"^\s+(?::|[0-9A-Fa-f]{2}(?:\s|$))")
 RFC_NOISE = (
     re.compile(r"^RFC \d+\s+\S.*\d{4}$"),
     re.compile(r"^\s*\[Page \d+\]\s*$"),
@@ -514,8 +519,19 @@ def txt_structure(body: bytes) -> dict | None:
 
     sections: list[dict] = [{"level": 1, "heading": "", "blocks": []}]
     buffer: list[str] = []
+    dump: list[str] = []
+    in_dump = False
+
+    def flush_dump() -> None:
+        nonlocal in_dump
+        in_dump = False
+        block = "\n".join(line.rstrip() for line in dump).strip("\n")
+        dump.clear()
+        if block.strip():
+            sections[-1]["blocks"].append({"type": "artwork", "name": "", "text": block})
 
     def flush() -> None:
+        flush_dump()
         if not buffer:
             return
         kind = _block_kind(buffer)
@@ -541,6 +557,16 @@ def txt_structure(body: bytes) -> dict | None:
 
     for line in lines:
         if _looks_like_noise(line, title):
+            continue
+        if in_dump:
+            if ASN1_DUMP.match(line) or ASN1_DUMP_CONT.match(line):
+                dump.append(line)
+                continue
+            flush_dump()
+        if ASN1_DUMP.match(line):
+            flush()
+            dump.append(line)
+            in_dump = True
             continue
         match = RFC_HEADING.match(line) or RFC_APPENDIX.match(line)
         if match and not line.startswith((" ", "\t")):
