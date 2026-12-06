@@ -31,7 +31,7 @@ def parse_endpoint(value: str) -> tuple[str, int]:
 
 
 def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
-             baseline=None, exclude_tests: bool = False, exclude=(),
+             baseline=None, exclude_tests: bool = True, exclude=(),
              include_test_data: bool = False) -> ScanResult:
     result = ScanResult()
     patterns = list(exclude or ())
@@ -158,9 +158,12 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--import-cbom", action="append", default=[], metavar="FILE",
                       help="merge cryptographic assets from an external CycloneDX CBOM "
                            "(SonarQube sonar-cryptography, CBOMkit)")
-    scan.add_argument("--exclude-tests", action="store_true",
-                      help="skip test files and test directories; their legacy algorithms "
-                           "are usually deliberate")
+    scan.set_defaults(exclude_tests=True)
+    scan.add_argument("--include-tests", dest="exclude_tests", action="store_false",
+                      help="scan unit tests too: their legacy algorithms are usually "
+                           "deliberate and are skipped by default")
+    scan.add_argument("--exclude-tests", dest="exclude_tests", action="store_true",
+                      help="skip test files and test directories (the default)")
     scan.add_argument("--include-test-data", action="store_true",
                       help="scan test corpora too (testdata, benches/data, tests/fixtures): "
                            "they hold deliberately expired certificates and weak keys")
@@ -660,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     try:
         result = run_scan(args.paths, endpoints, args.timeout, baseline,
-                          exclude_tests=getattr(args, "exclude_tests", False),
+                          exclude_tests=getattr(args, "exclude_tests", True),
                           exclude=getattr(args, "exclude", []),
                           include_test_data=getattr(args, "include_test_data", False))
     except FileNotFoundError as exc:

@@ -399,6 +399,9 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     )
     doc.text(f"квантово-уязвимых {report.quantum_vulnerable}, устаревших {report.deprecated}",
              9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if result.skipped_tests:
+        doc.text(f"пропущено тестовых файлов: {result.skipped_tests} (в оценку не входят)",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
     if getattr(report, "dependency_total", 0):
         kev = f", KEV {report.dependency_kev}" if report.dependency_kev else ""
         doc.text(f"зависимости: {report.dependency_total} CVE{kev} "

@@ -62,7 +62,9 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
             f"{result.hybrid_covered}"
         )
     if result.skipped_tests:
-        lines.append(f"Пропущено тестовых файлов: {result.skipped_tests}")
+        lines.append(
+            f"Пропущено тестовых файлов (юнит-тесты, по умолчанию): {result.skipped_tests}"
+        )
     if result.excluded:
         user = ", ".join(f"`{item}`" for item in result.exclude_patterns)
         if user:

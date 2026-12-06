@@ -182,3 +182,23 @@ def test_layer_names_accept_plural_and_reject_typos():
         assert "pytest" in str(exc) and "regulator" in str(exc)
     else:
         raise AssertionError("unknown layer must raise")
+
+
+def test_cli_skips_unit_tests_by_default(tmp_path):
+    project = tmp_path / "proj"
+    (project / "src").mkdir(parents=True)
+    (project / "tests").mkdir()
+    (project / "src" / "app.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
+    (project / "tests" / "test_app.py").write_text("import hashlib\nhashlib.sha1(b'x')\n")
+
+    default_out = tmp_path / "default"
+    assert main(["scan", str(project), "--out", str(default_out)]) == 0
+    report = (default_out / "report.md").read_text()
+    assert "Пропущено тестовых файлов (юнит-тесты, по умолчанию): 1" in report
+    assert "tests/test_app.py" not in report
+
+    with_tests = tmp_path / "with-tests"
+    assert main(["scan", str(project), "--out", str(with_tests), "--include-tests"]) == 0
+    report = (with_tests / "report.md").read_text()
+    assert "Пропущено тестовых файлов" not in report
+    assert "tests/test_app.py" in report
