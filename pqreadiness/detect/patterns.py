@@ -107,12 +107,25 @@ def _cipher_name(match: re.Match[str]) -> list[AlgorithmInfo]:
     return found
 
 
+def _cffi_symbol(match: re.Match[str]) -> list[AlgorithmInfo]:
+    """Символ libcrypto в python-обёртке: `_lib.RSA_generate_key_ex`, `_lib.EVP_PKEY_EC`."""
+    if match.group(2):
+        return _native_key(match.group(2))
+    symbol = match.group(1)
+    if symbol.startswith("RSA_"):
+        return _native_key("rsa")
+    if symbol.startswith("DSA_"):
+        return _native_key("dsa")
+    return _native_key("ecdsa")
+
+
 def _native_key(name: str) -> list[AlgorithmInfo]:
     """Имя из нативного API (rsa::, crypto/ecdsa, forge.pki.rsa) → алгоритм."""
     key = {
         "rsa": "rsa", "ecc": "ecdsa", "ec": "ecdsa", "ecp": "ecdsa", "ecdsa": "ecdsa", "dsa": "dsa",
         "ed25519": "ed25519", "ed25519_dalek": "ed25519",
         "p256": "ecdsa", "p384": "ecdsa", "p521": "ecdsa", "k256": "ecdsa",
+        "dh": "dh", "ecdh": "ecdh",
     }.get(name.lower())
     return [a for a in (registry.lookup(key),) if a] if key else []
 
@@ -296,6 +309,17 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"py"}),
         re.compile(r'\bhashes\.(MD5|SHA1)\b|\b(?:MD5|SHA1)\(\)'),
         lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a] if m.group(1) else [],
+    ),
+    (
+        frozenset({"py"}),
+        re.compile(
+            r'\b(?:_lib|lib|libcrypto|ffi)\.'
+            r'(EVP_PKEY_(RSA|EC|DSA|DH)'
+            r'|RSA_(?:generate_key|new|check_key)\w*'
+            r'|EC_KEY_(?:new_by_curve_name|generate_key)'
+            r'|DSA_(?:new|generate_key)\w*)\b'
+        ),
+        _cffi_symbol,
     ),
     (
         frozenset({"rs"}),

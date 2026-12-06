@@ -95,3 +95,22 @@ def test_broken_python_falls_back_to_patterns(tmp_path):
     source.scan_path(project, result)
     assert "MD5" in {asset.algorithm.label for asset in result.assets}
     assert any("parse failed" in error for error in result.errors)
+
+
+def test_cffi_libcrypto_constants_are_detected():
+    code = (
+        "TYPE_RSA = _lib.EVP_PKEY_RSA\n"
+        "TYPE_DSA = _lib.EVP_PKEY_DSA\n"
+        "TYPE_DH = _lib.EVP_PKEY_DH\n"
+        "TYPE_EC = _lib.EVP_PKEY_EC\n"
+    )
+    assert {"RSA", "DSA", "DH", "ECDSA"} <= labels(code)
+
+
+def test_cffi_libcrypto_calls_are_detected():
+    code = "key = _lib.RSA_new()\n_lib.EC_KEY_new_by_curve_name(nid)\n"
+    assert {"RSA", "ECDSA"} <= labels(code)
+
+
+def test_cffi_non_crypto_symbols_are_ignored():
+    assert labels("if ptr == _lib.NULL:\n    _lib.ERR_clear_error()\n") == set()

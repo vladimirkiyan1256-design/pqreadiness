@@ -165,6 +165,29 @@ def _rule_call(dotted: str, call: ast.Call, source: ast.AST) -> list[AlgorithmIn
     return []
 
 
+_LIBCRYPTO_BASE = {"_lib", "lib", "libcrypto", "ffi", "_ffi"}
+
+
+def _libcrypto_symbol(dotted: str) -> list[AlgorithmInfo]:
+    """Символ libcrypto в cffi-обёртке: `_lib.RSA_new`, `_lib.EVP_PKEY_EC`."""
+    base, _, symbol = dotted.rpartition(".")
+    if base.rsplit(".", 1)[-1] not in _LIBCRYPTO_BASE:
+        return []
+    key = None
+    if symbol.startswith("EVP_PKEY_"):
+        key = {"RSA": "rsa", "EC": "ecdsa", "DSA": "dsa", "DH": "dh"}.get(
+            symbol[len("EVP_PKEY_"):]
+        )
+    elif symbol.startswith("RSA_"):
+        key = "rsa"
+    elif symbol.startswith("DSA_"):
+        key = "dsa"
+    elif symbol.startswith("EC_KEY_"):
+        key = "ecdsa"
+    info = registry.lookup(key) if key else None
+    return [info] if info else []
+
+
 def _flag_false(call: ast.Call, name: str) -> bool:
     value = _kwarg(call, name)
     return isinstance(value, ast.Constant) and value.value is False
@@ -205,6 +228,9 @@ def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
                 key = PROTOCOL_ATTRS[node.attr]
                 info = registry.lookup(key)
                 if info:
+                    emit(info, node)
+            if dotted:
+                for info in _libcrypto_symbol(dotted):
                     emit(info, node)
         if isinstance(node, ast.keyword) and node.arg == "algorithm":
             if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
