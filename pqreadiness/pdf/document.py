@@ -45,6 +45,8 @@ SEVERITY_COLOR = {
     "info": GRAY,
 }
 SURFACE_RU = {"source": "код", "config": "конфиг", "tls": "TLS", "certificate": "сертификат"}
+GRADE_COLORS = {"A": (0.17, 0.54, 0.24), "B": (0.17, 0.54, 0.24),
+                "C": (0.72, 0.53, 0.07), "D": ORANGE, "F": RED}
 
 COLUMNS = (66.0, 150.0, 84.0, 60.0)
 COLUMN_TITLES = ("Поверхность", "Где", "Алгоритм", "Риск")
@@ -291,6 +293,74 @@ def _compliance_pdf(doc: "Document", result: ScanResult, font: TtfFont, usable: 
             doc.y -= 13.0
 
 
+def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
+    """Отдельный лист с расшифровкой шкалы: без него буквы A–F ничего не говорят."""
+    doc.new_page()
+    doc.text("Градации оценки", 17.0)
+    doc.gap(4)
+    doc.text(
+        "Обе шкалы — от 0 до 100, буква одна и та же: "
+        "A — 85–100, B — 70–84, C — 55–69, D — 40–54, F — 0–39.",
+        9.0, color=GRAY, width=usable,
+    )
+    doc.gap(12)
+    doc.text(f"В этом отчёте: риск сегодня {report.grade} ({report.score} из 100), "
+             f"PQ-готовность {report.pq_grade} ({report.pq_score} из 100).", 9.0)
+    doc.gap(16)
+
+    doc.text("Риск сегодня", 11.0)
+    doc.gap(4)
+    doc.text("Насколько криптография в коде сломана уже сейчас: устаревшие и слабые алгоритмы, "
+             "их использование в защищённых протоколах и сертификатах, уязвимые зависимости.",
+             8.5, color=GRAY, width=usable)
+    doc.gap(6)
+    risk_rows = (
+        ("A", "85–100", "сломанной криптографии не найдено"),
+        ("B", "70–84", "единичные слабые места, не критичные"),
+        ("C", "55–69", "заметные слабости: устаревшие режимы, короткие ключи"),
+        ("D", "40–54", "много устаревших алгоритмов или слабая подпись/сертификаты"),
+        ("F", "0–39", "MD5/SHA-1 в подписи, TLS 1.0/1.1, RSA/ECC в защите — ломается сегодня"),
+    )
+    doc.gap(2)
+    for letter, points, meaning in risk_rows:
+        doc._room(LINE)
+        doc.draw(letter, 9.5, MARGIN, color=GRADE_COLORS[letter])
+        doc.text(f"{points} — {meaning}", 8.5, x=MARGIN + 24, width=usable - 24)
+        doc.gap(1)
+    doc.gap(16)
+
+    doc.text("PQ-готовность", 11.0)
+    doc.gap(4)
+    doc.text("Насколько далеко до перехода на постквантовые алгоритмы: доля квантово-уязвимых "
+             "мест, наличие гибридных схем и PQC-библиотек.", 8.5, color=GRAY, width=usable)
+    doc.gap(6)
+    pq_rows = (
+        ("A", "85–100", "PQC или гибриды уже в деле"),
+        ("B", "70–84", "есть поддержка PQC, но покрыто не всё"),
+        ("C", "55–69", "зависимости готовы, код — нет"),
+        ("D", "40–54", "переход начат точечно, основная криптография классическая"),
+        ("F", "0–39", "только классическая криптография, миграция не начата"),
+    )
+    doc.gap(2)
+    for letter, points, meaning in pq_rows:
+        doc._room(LINE)
+        doc.draw(letter, 9.5, MARGIN, color=GRADE_COLORS[letter])
+        doc.text(f"{points} — {meaning}", 8.5, x=MARGIN + 24, width=usable - 24)
+        doc.gap(1)
+    doc.gap(16)
+
+    doc.text("Как считается", 11.0)
+    doc.gap(4)
+    doc.text("Оценка детерминированная: находка снимает баллы по своей серьёзности "
+             "(критично 22, высоко 12, средне 6, низко 2), вес зависит от поверхности "
+             "(TLS 1,3; сертификат 1,2; конфиг 1,1; код 1,0), повтор одного алгоритма "
+             "штрафуется всё слабее (100%, 50%, 25%, дальше 10%), один актив снимает "
+             "не больше 30 баллов, шкала целиком — не больше 85 по риску и 75 по PQ. "
+             "Уязвимые зависимости снимают до 24 баллов. Критичная находка ограничивает "
+             "оценку буквой D, высокая — буквой B.",
+             8.5, color=GRAY, width=usable)
+
+
 def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: TtfFont,
                context: list | None = None, compliance: bool = False, scope=None) -> bytes:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -306,8 +376,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc.gap(14)
 
     doc._room(44)
-    colors = {"A": (0.17, 0.54, 0.24), "B": (0.17, 0.54, 0.24), "C": (0.72, 0.53, 0.07),
-              "D": ORANGE, "F": RED}
+    colors = GRADE_COLORS
     doc.cs.fill_rect(MARGIN, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
     doc.draw(report.grade, 22.0, MARGIN + 12, color=colors.get(report.grade, GRAY))
     doc.cs.fill_rect(MARGIN + 46, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
@@ -402,6 +471,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc.rule()
     doc.text("Оценка детерминированная. Отсутствие находки не доказывает отсутствие проблемы.",
              7.5, color=GRAY)
+    _grades_page(doc, report, usable)
 
     total_pages = len(doc.pages)
     for index, page in enumerate(doc.pages, start=1):

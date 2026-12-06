@@ -126,6 +126,26 @@ def test_grade_badge_box_covers_its_glyph(result):
     assert box_bottom < glyph_baseline < box_bottom + 34
 
 
+def test_pdf_has_a_grades_page(result, font):
+    """Отдельный лист с расшифровкой A–F: буквы в сводке должны быть объяснены."""
+    import re
+    import zlib
+
+    report = score(result)
+    pdf = render(result, report, target="demo", font_path=None)
+    pages = pdf.count(b"/Type /Page")
+    assert pages >= 2
+    content = b""
+    for chunk in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+        try:
+            content += zlib.decompress(chunk)
+        except zlib.error:
+            continue
+    for text in ("Градации оценки", "Риск сегодня", "PQ-готовность",
+                 "85–100", f"{report.grade} ({report.score} из 100)"):
+        assert encode_text(text, font).encode() in content
+
+
 def test_pdf_prints_the_standard_citation(result, font):
     """Рядом с находкой в PDF стоит та же цитата, что в markdown и html."""
     from pqreadiness.corpus import citation_for
