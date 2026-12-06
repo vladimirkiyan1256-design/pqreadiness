@@ -84,7 +84,8 @@ pqreadiness scan . --requirements --scope scope.yaml --pdf
 
 Раздел «Версии зависимостей» отвечает на другой вопрос: не «какой алгоритм вызывается», а «какая версия библиотеки у нас стоит и попадает ли она в известный диапазон». Манифесты читаются при каждом скане: `requirements*.txt`, `constraints.txt`, `pyproject.toml`, `Pipfile`, `package.json`, `go.mod`, `pom.xml`, `Gemfile`, `composer.json` (каталоги `node_modules`, `vendor`, `.venv` пропускаются).
 
-- `pqreadiness/manifests.py` — разбор манифестов в список `Dependency(name, version, ecosystem, location, line)`; версия берётся из точной или нижней границы (`==`, `>=`, `~=`), диапазоны `^1.2.3` в `package.json` дают 1.2.3.
+- `pqreadiness/manifests.py` — разбор манифестов в список `Dependency(name, version, ecosystem, location, line)`; версия берётся из точной или нижней границы (`==`, `>=`, `~=`), диапазоны `^1.2.3` в `package.json` дают 1.2.3. Для Rust читаются `Cargo.toml` (секции зависимостей, версия-ограничение) и `Cargo.lock` (точная версия); при совпадении имени побеждает `Cargo.lock`.
+- Rust-крейт `openssl` не сверяется с CVE библиотеки OpenSSL: это обёртка со своей нумерацией версий.
 - `pqreadiness/versions.py` — сравнение версий с формулировками из описаний CVE: `before`, `prior to`, `X and earlier`, `through`, `X and later`, `from A to before B`, и особая форма `0.9.7 before 0.9.7l` (ограничивает свою линию выпуска, а не всё, что ниже). Если диапазон в тексте не назван, запись не засчитывается.
 - `pqreadiness/bankdata.py` — `version_contexts()`: продукт из манифеста ищется по `product`/`vendor` во всех записях датасета, включая те, что не попали в индекс крипто-тем.
 - `pqreadiness/cbom.py` — зависимости попадают в CBOM компонентами `type: library` с `purl`, манифестом и строкой.

@@ -25,6 +25,8 @@ MANIFEST_NAMES = {
     "pom.xml": "maven",
     "Gemfile": "gem",
     "composer.json": "composer",
+    "Cargo.toml": "cargo",
+    "Cargo.lock": "cargo",
 }
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist",
@@ -127,6 +129,42 @@ def _pom(text: str, location: str) -> list[Dependency]:
     return found
 
 
+CARGO_LOCK_RE = re.compile(
+    r'\[\[package\]\]\s*\nname\s*=\s*"([^"]+)"\s*\nversion\s*=\s*"([^"]+)"'
+)
+CARGO_SECTIONS = {"dependencies", "dev-dependencies", "build-dependencies"}
+CARGO_TOML_RE = re.compile(
+    r'^\s*([A-Za-z0-9_-]+)\s*=\s*(?:"([^"]*)"|\{[^}]*?version\s*=\s*"([^"]*)")'
+)
+
+
+def _cargo_lock(text: str, location: str) -> list[Dependency]:
+    return [Dependency(match.group(1), match.group(2), "cargo", location,
+                       _line_of(text, match.start()))
+            for match in CARGO_LOCK_RE.finditer(text)]
+
+
+def _cargo_toml(text: str, location: str) -> list[Dependency]:
+    found = []
+    section = ""
+    for number, line in enumerate(text.splitlines(), start=1):
+        header = re.match(r"\s*\[([^\]]+)\]", line)
+        if header:
+            section = header.group(1).strip()
+            continue
+        if section.split(".")[-1] not in CARGO_SECTIONS:
+            continue
+        match = CARGO_TOML_RE.match(line)
+        if not match:
+            continue
+        version = match.group(2) or match.group(3) or ""
+        version = re.sub(r"^[~^>=<\s]*", "", version).split(",")[0].strip()
+        if re.match(r"^[0-9]", version):
+            found.append(Dependency(match.group(1), version, "cargo", location, number,
+                                    exact=line.strip().startswith(("'=", '"='))))
+    return found
+
+
 PARSERS = {
     "requirements.txt": _pip,
     "requirements-dev.txt": _pip,
@@ -138,6 +176,8 @@ PARSERS = {
     "pom.xml": _pom,
     "Gemfile": _gem,
     "composer.json": _npm,
+    "Cargo.toml": _cargo_toml,
+    "Cargo.lock": _cargo_lock,
 }
 
 
@@ -166,6 +206,7 @@ def scan_path(root: str | Path, *, limit: int = 2000, exclude=()) -> list[Depend
                 continue
             files.append(path)
     seen: set[tuple[str, str]] = set()
+    cargo: dict[str, int] = {}
     found: list[Dependency] = []
     for path in files:
         try:
@@ -173,9 +214,20 @@ def scan_path(root: str | Path, *, limit: int = 2000, exclude=()) -> list[Depend
         except OSError:
             continue
         for dep in parse(path.name, text, str(path.relative_to(base))):
-            if (dep.name.lower(), dep.version) in seen:
+            key = (dep.name.lower(), dep.version)
+            if key in seen:
                 continue
-            seen.add((dep.name.lower(), dep.version))
+            if dep.ecosystem == "cargo":
+                # Cargo.lock pins the version Cargo.toml only constrains.
+                index = cargo.get(dep.name.lower())
+                if index is not None:
+                    if dep.exact and not found[index].exact:
+                        seen.discard((found[index].name.lower(), found[index].version))
+                        found[index] = dep
+                        seen.add(key)
+                    continue
+                cargo[dep.name.lower()] = len(found)
+            seen.add(key)
             found.append(dep)
             if len(found) >= limit:
                 return found

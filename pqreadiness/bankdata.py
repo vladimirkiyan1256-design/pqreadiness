@@ -425,7 +425,8 @@ class BankDataset:
 
     def version_findings(self, dependencies, *, max_products: int = 12):
         """Yield (dependency, ref) for every version inside a stated CVE range."""
-        dep_keys = [(dep, _dependency_keys(dep.name)) for dep in dependencies]
+        dep_keys = [(dep, _dependency_keys(dep.name, getattr(dep, "ecosystem", "")))
+                    for dep in dependencies]
         all_keys = set().union(*(keys for _, keys in dep_keys)) if dep_keys else set()
         extra = self._db_product_refs(all_keys)
         return match_versions(list(self.refs) + extra, dependencies,
@@ -469,7 +470,14 @@ def _product_keys(ref: Ref) -> set[str]:
     return keys
 
 
-def _dependency_keys(name: str) -> set[str]:
+C_LIBRARY_PRODUCTS = {
+    "openssl", "libressl", "boringssl", "mbedtls", "wolfssl", "gnutls",
+    "libgcrypt", "libssh", "libssh2", "nss",
+}
+C_LIBRARY_SHADOWED_BY = {"cargo"}
+
+
+def _dependency_keys(name: str, ecosystem: str = "") -> set[str]:
     """openssl, github.com/lib/pq -> pq, @scope/pkg -> pkg."""
     base = name.lower().strip()
     keys = {_norm_name(base)}
@@ -477,6 +485,10 @@ def _dependency_keys(name: str) -> set[str]:
     keys.add(_norm_name(tail))
     if tail.startswith("python-"):
         keys.add(_norm_name(tail[len("python-"):]))
+    if ecosystem in C_LIBRARY_SHADOWED_BY:
+        # The `openssl` crate is a binding, not the OpenSSL C library: their
+        # versions live in different numbering and CVE ranges do not apply.
+        keys -= C_LIBRARY_PRODUCTS
     return {key for key in keys if len(key) >= 3}
 
 
@@ -495,7 +507,8 @@ def match_versions(refs, dependencies, *, max_products: int = 12):
     Shared by the dataset index and the offline snapshot, so both answer the
     same way for the same records.
     """
-    dep_keys = [(dep, _dependency_keys(dep.name)) for dep in dependencies]
+    dep_keys = [(dep, _dependency_keys(dep.name, getattr(dep, "ecosystem", "")))
+                for dep in dependencies]
     found = []
     for dep, keys in dep_keys:
         seen: set[str] = set()

@@ -91,3 +91,35 @@ def test_lower_bound_is_not_reported_as_installed_version():
     assert deps[0].label == "cryptography ≥ 42"
     assert pinned[0].exact is True
     assert pinned[0].label == "cryptography 41.0.2"
+
+
+def test_cargo_lock_pins_versions():
+    text = (
+        'version = 3\n\n[[package]]\nname = "ring"\nversion = "0.17.8"\n\n'
+        '[[package]]\nname = "rustls"\nversion = "0.23.5"\n'
+    )
+    deps = parse("Cargo.lock", text, "Cargo.lock")
+
+    assert [(d.name, d.version, d.ecosystem, d.exact) for d in deps] == [
+        ("ring", "0.17.8", "cargo", True), ("rustls", "0.23.5", "cargo", True)]
+
+
+def test_cargo_toml_reads_dependency_sections_only():
+    text = (
+        '[package]\nname = "demo"\nversion = "1.0.0"\n\n'
+        '[dependencies]\nring = "0.17"\nserde = { version = "1.0", features = ["derive"] }\n'
+        'local = { path = "../local" }\n\n'
+        '[dev-dependencies]\nzeroize = "1.7"\n'
+    )
+    deps = parse("Cargo.toml", text, "Cargo.toml")
+
+    assert [(d.name, d.version) for d in deps] == [("ring", "0.17"), ("serde", "1.0"),
+                                                   ("zeroize", "1.7")]
+
+
+def test_scan_prefers_the_lock_over_the_manifest(tmp_path):
+    (tmp_path / "Cargo.toml").write_text('[dependencies]\nring = "0.17"\n')
+    (tmp_path / "Cargo.lock").write_text('[[package]]\nname = "ring"\nversion = "0.17.8"\n')
+    deps = scan_path(tmp_path)
+
+    assert [(d.name, d.version, d.exact) for d in deps] == [("ring", "0.17.8", True)]

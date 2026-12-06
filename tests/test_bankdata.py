@@ -210,3 +210,19 @@ def test_version_context_skips_unknown_products(dataset_dir):
 
     dataset = BankDataset.open(dataset_dir)
     assert dataset.version_contexts([Dependency("totally-unrelated", "1.0", "npm", "package.json")]) == []
+
+
+def test_cargo_binding_is_not_the_c_library(dataset_dir):
+    from pqreadiness.manifests import Dependency
+
+    write_csv(dataset_dir / "data" / "bankfin-cve-2016.csv", CVE_HEADER, [
+        row("CVE-2016-0001", "HIGH", "7.5", "", "0", "openssl", "openssl",
+            "OpenSSL before 1.1.0f mishandles a malformed certificate"),
+    ])
+    dataset = BankDataset.open(dataset_dir)
+
+    binding = Dependency("openssl", "0.10.82", "cargo", "Cargo.lock", 12)
+    assert dataset.version_contexts([binding]) == []
+
+    library = Dependency("openssl", "1.0.2", "native", "system", None)
+    assert [ctx.label for ctx in dataset.version_contexts([library])] == ["openssl 1.0.2"]

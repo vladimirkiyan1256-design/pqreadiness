@@ -413,6 +413,9 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         doc.text(f"зависимости: {report.dependency_total} CVE{kev} "
                  f"(−{report.dependency_penalties:g} к оценке)",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
+    elif getattr(report, "dependency_count", 0) and report.dependencies_checked:
+        doc.text(f"зависимости: {report.dependency_count} в манифестах, уязвимых версий нет",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
     doc.gap(16)
 
     doc.text("Что делать в первую очередь", 11.0)
