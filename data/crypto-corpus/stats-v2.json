@@ -1,6 +1,6 @@
 {
  "documents": 816,
- "chars": 37324138,
+ "chars": 39284213,
  "formulas": 430,
  "tables": 743,
  "by_kind": {
@@ -20,23 +20,23 @@
   "docling": 25
  },
  "topics": {
-  "keymgmt": 471,
-  "certificate": 378,
-  "signature": 329,
-  "rsa": 309,
-  "sha1": 277,
-  "sha2": 266,
-  "ecc": 243,
-  "hmac": 237,
-  "aes": 216,
-  "md5": 152,
-  "aead": 120,
-  "prng": 109,
-  "tls13": 89,
+  "keymgmt": 494,
+  "certificate": 397,
+  "signature": 369,
+  "rsa": 331,
+  "sha1": 297,
+  "sha2": 273,
+  "ecc": 262,
+  "hmac": 255,
+  "aes": 222,
+  "md5": 168,
+  "aead": 131,
+  "prng": 114,
+  "tls13": 99,
   "des": 88,
-  "tls1": 50,
-  "pqc": 49,
-  "sha3": 40,
-  "rc4": 33
+  "tls1": 57,
+  "pqc": 52,
+  "sha3": 44,
+  "rc4": 34
  }
 }

@@ -52,6 +52,32 @@ def source_text(row: dict) -> str:
     return "\n".join(page.extract_text() or "" for page in reader.pages)
 
 
+FURNITURE = re.compile(
+    r"(status of this memo|full copyright statement|copyright notice|"
+    r"this document is subject to bcp 78|ietf trust|all rights reserved|"
+    r"internet engineering task force \(ietf\)|request for comments:|"
+    r"this document is a product of the internet|simplified bsd license)", re.IGNORECASE)
+TOC_ENTRY = re.compile(r"^\s*\d+(\.\d+)*\.?\s+\S.*\.{2,}\s*\d+\s*$")
+
+
+def strip_furniture(text: str) -> str:
+    """Drop table-of-contents blocks and the boilerplate every RFC repeats."""
+    paragraphs = text.split("\n\n")
+    kept: list[str] = []
+    for paragraph in paragraphs:
+        lines = [line for line in paragraph.splitlines() if line.strip()]
+        if not lines:
+            continue
+        if any(line.strip().lower() == "table of contents" for line in lines):
+            continue
+        if all(TOC_ENTRY.match(line) for line in lines):
+            continue
+        if FURNITURE.search(paragraph[:400]):
+            continue
+        kept.append(paragraph)
+    return "\n\n".join(kept)
+
+
 def words(text: str) -> set[str]:
     return {word.lower() for word in WORD.findall(text)}
 
@@ -63,6 +89,7 @@ def audit(row: dict, doc: dict) -> dict:
         return {"id": row["id"], "status": f"source error: {exc}"}
     src_words = words(src)
     doc_words = words(doc.get("text", ""))
+    body_words = words(strip_furniture(src))
     if not src_words:
         return {"id": row["id"], "status": "no source words"}
     missing = src_words - doc_words
@@ -70,10 +97,12 @@ def audit(row: dict, doc: dict) -> dict:
                     if HEADING.match(line) and not line.startswith((" ", "\t"))]
     have = " ".join(section["heading"] for section in doc.get("sections", [])).lower()
     headings_missing = [h for h in headings_src if h.lower()[:40] not in have]
+    body_missing = body_words - doc_words
     return {
         "id": row["id"],
         "status": "ok",
         "recall": round(1 - len(missing) / len(src_words), 4),
+        "recall_body": round(1 - len(body_missing) / len(body_words), 4) if body_words else None,
         "words_missing": len(missing),
         "sample_missing": sorted(missing)[:12],
         "headings_src": len(headings_src),
@@ -105,14 +134,18 @@ def main() -> int:
 
     ok = [r for r in results if r.get("status") == "ok"]
     failed = [r for r in results if r.get("status") != "ok"]
-    ok.sort(key=lambda r: r["recall"])
-    low = [r for r in ok if r["recall"] < args.min_recall]
+    ok.sort(key=lambda r: (r["recall_body"] if r["recall_body"] is not None else r["recall"]))
+    low = [r for r in ok if (r["recall_body"] if r["recall_body"] is not None else r["recall"])
+           < args.min_recall]
     summary = {
         "documents": len(results),
         "audited": len(ok),
         "source_errors": failed[:10],
         "below_threshold": len(low),
         "mean_recall": round(sum(r["recall"] for r in ok) / len(ok), 4) if ok else None,
+        "mean_recall_body": round(sum(r["recall_body"] for r in ok
+                                      if r["recall_body"] is not None)
+                                  / max(1, sum(1 for r in ok if r["recall_body"] is not None)), 4),
         "worst": ok[:15],
         "worst_headings": sorted(ok, key=lambda r: -r["headings_missing"])[:10],
     }
