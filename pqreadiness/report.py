@@ -11,8 +11,10 @@ from .findings import (
     PROBLEM_LIMIT,
     SURFACE_RU,
     is_code,
+    merged_groups,
     position_label,
     problem_groups,
+    repeat_label,
     replacement_ru,
     snippet,
     target_label,
@@ -62,8 +64,14 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
     if result.skipped_tests:
         lines.append(f"Пропущено тестовых файлов: {result.skipped_tests}")
     if result.excluded:
-        patterns = ", ".join(f"`{item}`" for item in result.exclude_patterns)
-        lines.append(f"Исключено по --exclude: {result.excluded} файлов ({patterns})")
+        user = ", ".join(f"`{item}`" for item in result.exclude_patterns)
+        if user:
+            lines.append(f"Исключено по --exclude: {result.excluded} файлов ({user})")
+        else:
+            lines.append(
+                f"Исключено по умолчанию: {result.excluded} файлов "
+                f"(тестовые корпуса по умолчанию)"
+            )
     for warning in result.warnings:
         lines.append(f"Внимание: {warning}")
     return lines
@@ -340,17 +348,17 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         lines.append("Миграция не требуется по текущим найденным активам.")
 
     lines += ["## Проблемные места", ""]
-    groups, total_problems = problem_groups(result)
+    groups, total_problems = merged_groups(result)
     if groups:
         lines.append("Показаны находки с риском выше информационного: файл, строка, "
                      "фрагмент кода и замена. Дальше по убыванию риска.")
         lines.append("")
-        for location, assets in groups:
+        for location, rows in groups:
             lines += [f"### {location}", ""]
-            for asset in assets:
+            for asset, occurrences in rows:
                 head = " · ".join(part for part in (
                     SURFACE_RU.get(asset.surface, asset.surface),
-                    position_label(asset),
+                    repeat_label(occurrences) or position_label(asset),
                     asset.algorithm.label,
                     SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
                 ) if part)
@@ -428,10 +436,10 @@ def _asset_row(asset: CryptoAsset) -> str:
     )
 
 
-def _place_card(asset: CryptoAsset) -> str:
+def _place_card(asset: CryptoAsset, occurrences: list[int] | None = None) -> str:
     head = " · ".join(part for part in (
         SURFACE_RU.get(asset.surface, asset.surface),
-        position_label(asset),
+        repeat_label(occurrences or []) or position_label(asset),
         asset.algorithm.label,
         SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
     ) if part)
@@ -456,14 +464,14 @@ def _place_card(asset: CryptoAsset) -> str:
 
 
 def _places_html(result: ScanResult) -> str:
-    groups, total_problems = problem_groups(result)
+    groups, total_problems = merged_groups(result)
     if not groups:
         return "<p>Проблемных мест выше информационного уровня не найдено.</p>"
     cards = "".join(
         f"<article><h3><code>{html.escape(location)}</code></h3>"
-        + "".join(_place_card(asset) for asset in assets)
+        + "".join(_place_card(asset, occurrences) for asset, occurrences in rows)
         + "</article>"
-        for location, assets in groups
+        for location, rows in groups
     )
     note = ""
     if total_problems > PROBLEM_LIMIT:

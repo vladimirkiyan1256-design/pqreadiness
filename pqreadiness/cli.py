@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from . import deps
+from . import excludes
 from . import manifests
 from .cbom import build_cbom
 from .detect import source as source_detect
@@ -30,12 +31,17 @@ def parse_endpoint(value: str) -> tuple[str, int]:
 
 
 def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
-             baseline=None, exclude_tests: bool = False, exclude=()) -> ScanResult:
+             baseline=None, exclude_tests: bool = False, exclude=(),
+             include_test_data: bool = False) -> ScanResult:
     result = ScanResult()
-    result.exclude_patterns = list(exclude or ())
+    patterns = list(exclude or ())
+    defaults = [] if include_test_data else list(excludes.DEFAULT_PATTERNS)
+    scan_patterns = [p for p in defaults if p not in patterns] + patterns
+    result.exclude_patterns = patterns
+    result.default_exclude = defaults
     for path in paths:
-        source_detect.scan_path(path, result, exclude_tests=exclude_tests, exclude=exclude)
-        result.dependencies.extend(manifests.scan_path(path, exclude=exclude))
+        source_detect.scan_path(path, result, exclude_tests=exclude_tests, exclude=scan_patterns)
+        result.dependencies.extend(manifests.scan_path(path, exclude=scan_patterns))
     if endpoints:
         tls.probe_endpoints(endpoints, result, timeout)
     result.dedupe()
@@ -155,6 +161,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--exclude-tests", action="store_true",
                       help="skip test files and test directories; their legacy algorithms "
                            "are usually deliberate")
+    scan.add_argument("--include-test-data", action="store_true",
+                      help="scan test corpora too (testdata, benches/data, tests/fixtures): "
+                           "they hold deliberately expired certificates and weak keys")
     scan.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                       help="skip paths matching this glob, relative to each scan root and "
                            "repeatable: 'examples/**', 'vendor', 'third_party/*.py'. Directories "
@@ -652,7 +661,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = run_scan(args.paths, endpoints, args.timeout, baseline,
                           exclude_tests=getattr(args, "exclude_tests", False),
-                          exclude=getattr(args, "exclude", []))
+                          exclude=getattr(args, "exclude", []),
+                          include_test_data=getattr(args, "include_test_data", False))
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -770,6 +780,7 @@ def main(argv: list[str] | None = None) -> int:
             "skipped_tests": result.skipped_tests,
             "excluded": result.excluded,
             "exclude": list(result.exclude_patterns),
+            "exclude_default": list(result.default_exclude),
             "warnings": result.warnings,
             "errors": result.errors,
             "outputs": {name: str(path) for name, path in written.items()},
@@ -787,8 +798,8 @@ def main(argv: list[str] | None = None) -> int:
         if result.skipped_tests:
             print(f"  skipped test files: {result.skipped_tests}")
         if result.excluded:
-            print(f"  excluded by --exclude: {result.excluded} files "
-                  f"({', '.join(result.exclude_patterns)})")
+            skipped = ", ".join(result.exclude_patterns) or "тестовые корпуса по умолчанию"
+            print(f"  excluded: {result.excluded} files ({skipped})")
         for warning in result.warnings:
             print(f"  warning: {warning}")
         print(f"  report: {written['report.md']}")

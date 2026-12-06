@@ -47,6 +47,7 @@ class ScanResult:
     skipped_tests: int = 0
     excluded: int = 0
     exclude_patterns: list = field(default_factory=list)
+    default_exclude: list = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     dependencies: list = field(default_factory=list)
 

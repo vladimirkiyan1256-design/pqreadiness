@@ -92,3 +92,62 @@ def test_cli_without_exclude_counts_nothing(tmp_path, capsys):
     assert code == 0
     summary = json.loads(capsys.readouterr().out)
     assert summary["excluded"] == 0 and summary["exclude"] == []
+
+
+@pytest.mark.parametrize("path", [
+    "programs/fuzz/corpuses/client",
+    "programs/fuzz/corpus/client",
+    "test-ca/ecdsa-p256/client.der",
+    "bogo/keys/rsa_1024_cert.pem",
+])
+def test_unnamed_test_corpora_variants_are_skipped(path):
+    assert excludes.matches(path, excludes.DEFAULT_PATTERNS) is True
+
+
+def test_test_corpora_are_skipped_by_default(tmp_path, capsys):
+    root = tmp_path / "repo"
+    (root / "rustls-test" / "benches" / "data").mkdir(parents=True)
+    (root / "rustls-test" / "benches" / "data" / "cert.pem").write_text(
+        "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")
+    (root / "testdata").mkdir()
+    (root / "testdata" / "weak.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
+    (root / "service.py").write_text("import hashlib\nhashlib.sha1(b'x')\n")
+
+    code = main(["scan", str(root), "--out", str(tmp_path / "out"), "--json"])
+
+    assert code == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["excluded"] == 2
+    assert summary["exclude"] == []
+    assert "**/benches/data" in summary["exclude_default"]
+    assert summary["assets"] == 1
+
+
+def test_include_test_data_scans_corpora(tmp_path, capsys):
+    root = tmp_path / "repo"
+    (root / "testdata").mkdir(parents=True)
+    (root / "testdata" / "weak.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
+    (root / "service.py").write_text("import hashlib\nhashlib.sha1(b'x')\n")
+
+    code = main(["scan", str(root), "--out", str(tmp_path / "out"),
+                 "--include-test-data", "--json"])
+
+    assert code == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["excluded"] == 0 and summary["exclude_default"] == []
+    assert summary["assets"] >= 2
+
+
+def test_report_names_default_excludes_without_a_flag(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "benches" / "data").mkdir(parents=True)
+    (root / "benches" / "data" / "ca.pem").write_text("x")
+    (root / "service.py").write_text("import hashlib\nhashlib.sha1(b'x')\n")
+    out = tmp_path / "out"
+
+    code = main(["scan", str(root), "--out", str(out)])
+
+    assert code == 0
+    markdown = (out / "report.md").read_text(encoding="utf-8")
+    assert "Исключено по умолчанию: 1 файлов (тестовые корпуса по умолчанию)" in markdown

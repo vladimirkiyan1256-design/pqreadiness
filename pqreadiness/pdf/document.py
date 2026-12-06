@@ -6,11 +6,14 @@ from ..findings import (
     INVENTORY_LIMIT,
     PROBLEM_LIMIT,
     is_code,
+    merged_groups,
     problem_assets,
+    repeat_label,
     replacement_ru,
     snippet,
     target_label,
     where_label,
+    where_lines,
     why_ru,
 )
 from ..bankdata import KIND_RU
@@ -147,13 +150,17 @@ def _clip_tail(font: TtfFont, value: str, size: float, width: float) -> str:
     return _clip(font, "…/" + tail, size, width)
 
 
-def _place_blocks(doc: "Document", assets, font: TtfFont, usable: float) -> None:
-    """One self-contained block per asset: location, risk, code fragment, reason, replacement."""
-    for asset in assets:
+def _place_blocks(doc: "Document", rows, font: TtfFont, usable: float) -> None:
+    """One self-contained block per finding: location, risk, code fragment, reason, replacement.
+
+    ``rows`` holds (asset, line numbers); repeats of one algorithm in one file arrive as a
+    single row so a generated file does not print the same block two hundred times.
+    """
+    for asset, occurrences in rows:
         doc.gap(6)
         doc._room(LINE * 6)
         head = " · ".join(part for part in (
-            where_label(asset),
+            where_lines(asset, occurrences),
             asset.algorithm.label,
             SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
         ) if part)
@@ -436,9 +443,10 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc.text("Файл, строка, фрагмент кода и замена для находок с риском выше информационного.",
              8.5, color=GRAY)
     doc.gap(6)
-    assets, total_problems = problem_assets(result)
-    if assets:
-        _place_blocks(doc, assets, font, usable)
+    groups, total_problems = merged_groups(result)
+    rows = [row for _, file_rows in groups for row in file_rows]
+    if rows:
+        _place_blocks(doc, rows, font, usable)
     else:
         doc.text("Проблемных мест выше информационного уровня не найдено.", 9.0, color=GRAY)
     if total_problems > PROBLEM_LIMIT:
@@ -454,7 +462,8 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc.gap(16)
     doc.text("Полный инвентарь", 11.0)
     doc.gap(2)
-    shown, total_assets = problem_assets(result, INVENTORY_LIMIT, include_info=True)
+    inv_groups, total_assets = merged_groups(result, INVENTORY_LIMIT, include_info=True)
+    shown = [row for _, file_rows in inv_groups for row in file_rows]
     doc.text(f"Все найденные активы: {total_assets}. Место, фрагмент, риск и замена по каждому.",
              8.5, color=GRAY)
     doc.gap(6)

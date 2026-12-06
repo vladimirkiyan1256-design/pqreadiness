@@ -107,6 +107,16 @@ def _cipher_name(match: re.Match[str]) -> list[AlgorithmInfo]:
     return found
 
 
+def _native_key(name: str) -> list[AlgorithmInfo]:
+    """Имя из нативного API (rsa::, crypto/ecdsa, forge.pki.rsa) → алгоритм."""
+    key = {
+        "rsa": "rsa", "ecc": "ecdsa", "ec": "ecdsa", "ecp": "ecdsa", "ecdsa": "ecdsa", "dsa": "dsa",
+        "ed25519": "ed25519", "ed25519_dalek": "ed25519",
+        "p256": "ecdsa", "p384": "ecdsa", "p521": "ecdsa", "k256": "ecdsa",
+    }.get(name.lower())
+    return [a for a in (registry.lookup(key),) if a] if key else []
+
+
 def _digest_of_java_signature(match: re.Match[str]) -> list[AlgorithmInfo]:
     spec = match.group(1).lower()
     found: list[AlgorithmInfo] = []
@@ -265,6 +275,99 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"py"}),
         re.compile(r'\bhashlib\.(md5|sha1|sha256|sha512|sha3_256)\b'),
         lambda m: [a for a in (algorithm_by_name(m.group(1).replace("_", "-")),) if a],
+    ),
+    (
+        frozenset({"py"}),
+        re.compile(r'\bCrypto\.PublicKey\.(RSA|ECC|DSA)\b|\bfrom\s+Crypto\.PublicKey\s+import\s+(?:[^"\n]*,\s*)?(RSA|ECC|DSA)\b'),
+        lambda m: _native_key(m.group(1) or m.group(2)),
+    ),
+    (
+        frozenset({"py"}),
+        re.compile(r'cryptography\.hazmat\.primitives\.asymmetric\.(rsa|ec|dsa|ed25519)\b'
+                   r'|from\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+(?:[^\n]*,\s*)?(rsa|ec|dsa|ed25519)\b'),
+        lambda m: _native_key(m.group(1) or m.group(2)),
+    ),
+    (
+        frozenset({"py"}),
+        re.compile(r'\b(rsa|ec|dsa|ed25519)\.generate_private_key\b'),
+        lambda m: _native_key(m.group(1)),
+    ),
+    (
+        frozenset({"py"}),
+        re.compile(r'\bhashes\.(MD5|SHA1)\b|\b(?:MD5|SHA1)\(\)'),
+        lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a] if m.group(1) else [],
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(r'\b(rsa|ecdsa|ed25519_dalek|dsa)::|\b(p256|p384|p521|k256)::'),
+        lambda m: _native_key(m.group(1) or m.group(2)),
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(r'\bRsa(?:Private|Public)Key\b|\bpkcs1v15\b|\bpss::'),
+        lambda m: [a for a in (registry.lookup("rsa"),) if a],
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(r'\b(sha1|md5)::(?:Sha1|Md5|Digest)\b'),
+        lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a],
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(r'\b(RSA_PKCS1|RSA_PSS|ECDSA_P\d+)\w*\b'),
+        lambda m: _native_key("rsa" if m.group(1).startswith("RSA") else "ecdsa"),
+    ),
+    (
+        frozenset({"go"}),
+        re.compile(r'"crypto/(rsa|ecdsa|ed25519|dsa)"'),
+        lambda m: _native_key(m.group(1)),
+    ),
+    (
+        frozenset({"go"}),
+        re.compile(r'\b(rsa|ecdsa|ed25519|dsa)\.(?:Sign\w*|Verify\w*|Encrypt\w*|Decrypt\w*|GenerateKey\w*|New\w*Key)\b'),
+        lambda m: _native_key(m.group(1)),
+    ),
+    (
+        frozenset({"js", "ts", "jsx", "tsx"}),
+        re.compile(r'\bforge\.pki\.(rsa|ecdsa|ed25519|dsa)\b'),
+        lambda m: _native_key(m.group(1)),
+    ),
+    (
+        frozenset({"js", "ts", "jsx", "tsx"}),
+        re.compile(r'\bgenerateKeyPair(?:Sync)?\(\s*[\'"](rsa|ec|dsa|ed25519)[\'"]'),
+        lambda m: _native_key(m.group(1)),
+    ),
+    (
+        frozenset({"js", "ts", "jsx", "tsx"}),
+        re.compile(r'[\'"](RSASSA-PKCS1-v1_5|RSA-PSS|RSA-OAEP|ECDSA|Ed25519)[\'"]'),
+        lambda m: [a for a in (algorithm_by_name(
+            {"RSASSA-PKCS1-v1_5": "rsa", "RSA-PSS": "rsa", "RSA-OAEP": "rsa",
+             "ECDSA": "ecdsa", "Ed25519": "ed25519"}[m.group(1)]),) if a],
+    ),
+    (
+        frozenset({"c", "h", "cc", "cpp", "hpp"}),
+        re.compile(r'\bmbedtls_(rsa|ecdsa|ecp|dsa)_\w+\b'),
+        lambda m: _native_key(m.group(1)),
+    ),
+    (
+        frozenset({"c", "h", "cc", "cpp", "hpp"}),
+        re.compile(r'\bwolfSSL_(RSA|ECC|ECDSA|DSA)\w*\b'),
+        lambda m: _native_key(m.group(1)),
+    ),
+    (
+        frozenset({"c", "h", "cc", "cpp", "hpp"}),
+        re.compile(r'\bEVP_PKEY_CTX_new_id\(\s*EVP_PKEY_(RSA|EC|DSA)\b'),
+        lambda m: _native_key(m.group(1)),
+    ),
+    (
+        frozenset({"c", "h", "cc", "cpp", "hpp"}),
+        re.compile(r'\b(EC_KEY_new_by_curve_name|EC_KEY_generate_key)\b'),
+        lambda m: [a for a in (registry.lookup("ecdsa"),) if a],
+    ),
+    (
+        frozenset({"c", "h", "cc", "cpp", "hpp"}),
+        re.compile(r'\bDSA_generate_parameters_ex\b'),
+        lambda m: [a for a in (registry.lookup("dsa"),) if a],
     ),
 ]
 

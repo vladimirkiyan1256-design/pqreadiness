@@ -16,7 +16,36 @@ from __future__ import annotations
 
 import fnmatch
 
-__all__ = ["matches"]
+__all__ = ["DEFAULT_PATTERNS", "matches"]
+
+# Тестовые корпуса: сертификаты, векторы и фикстуры с заведомо просроченными или
+# слабыми ключами. Они дают находки, которых нет в рабочем коде (rustls: 12 таких
+# сертификатов в benches/data занижали оценку), поэтому по умолчанию не сканируются.
+# Отключается флагом --include-test-data.
+DEFAULT_PATTERNS = (
+    "testdata",
+    "test-data",
+    "test_data",
+    "testvectors",
+    "test-vectors",
+    "test_vectors",
+    "vectors",
+    "test-ca",
+    "test-certs",
+    "test-keys",
+    "**/testdata",
+    "**/test-data",
+    "**/test_data",
+    "**/testvectors",
+    "**/test-vectors",
+    "**/test_vectors",
+    "**/vectors",
+    "**/benches/data",
+    "**/tests/data",
+    "**/tests/fixtures",
+    "**/fuzz/corpus*",
+    "**/bogo/keys",
+)
 
 
 def _match_segments(parts: list[str], pattern_parts: list[str]) -> bool:

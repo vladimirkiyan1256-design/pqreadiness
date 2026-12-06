@@ -110,3 +110,62 @@ def test_java_constant_ignores_jwk_type_literal():
 
 def test_java_eddsa_identifier_constant():
     assert "Ed25519" in labels('private static final String ID = "EdDSA";', "java")
+
+
+def test_rust_native_rsa_crate():
+    # RustCrypto/RSA: реализация на чистом Rust не зовёт OpenSSL, а раньше давала 0 находок.
+    found = labels("use rsa::{RsaPrivateKey, RsaPublicKey};", "rs")
+    assert "RSA" in found
+    assert "RSA" in labels("let key = RsaPrivateKey::new(&mut rng, 2048)?;", "rs")
+    assert "RSA" in labels("use rsa::pkcs1v15::SigningKey;", "rs")
+
+
+def test_rust_provider_signature_schemes():
+    # rustls/ring: схема подписи приходит из провайдера, без вызова примитивов напрямую.
+    assert "RSA" in labels("use SignatureScheme::RSA_PKCS1_SHA256;", "rs")
+    assert "ECDSA" in labels("let s = ECDSA_P256_SHA256;", "rs")
+
+
+def test_rust_native_elliptic_curves():
+    assert "ECDSA" in labels("use p256::ecdsa::SigningKey;", "rs")
+    assert "ECDSA" in labels("use ecdsa::SigningKey;", "rs")
+    assert "Ed25519" in labels("use ed25519_dalek::SigningKey;", "rs")
+
+
+def test_rust_ignores_unrelated_module_names():
+    assert labels("use serde::Serialize;", "rs") == set()
+    assert labels("mod pkcs1v15_tests;", "rs") == set()
+
+
+def test_go_native_asymmetric_packages():
+    assert "RSA" in labels('import "crypto/rsa"', "go")
+    assert "ECDSA" in labels('import "crypto/ecdsa"', "go")
+    assert "RSA" in labels("rsa.SignPKCS1v15(rand.Reader, key, hash, digest)", "go")
+    assert "ECDSA" in labels("ecdsa.Verify(pub, digest, r, s)", "go")
+
+
+def test_python_native_key_packages():
+    assert "RSA" in labels("from Crypto.PublicKey import RSA", "py")
+    assert "ECDSA" in labels("from Crypto.PublicKey import ECC", "py")
+    assert "RSA" in labels("from cryptography.hazmat.primitives.asymmetric import rsa", "py")
+    assert "ECDSA" in labels("ec.generate_private_key(ec.SECP256R1())", "py")
+    assert "DSA" in labels("dsa.generate_private_key(1024)", "py")
+
+
+def test_python_weak_hash_primitives():
+    assert "MD5" in labels("from cryptography.hazmat.primitives import hashes; hashes.MD5()", "py")
+    assert "SHA-1" in labels("hashes.SHA1()", "py")
+
+
+def test_c_embedded_tls_libraries():
+    assert "RSA" in labels("mbedtls_rsa_init(&ctx, MBEDTLS_RSA_PKCS_V15, 0);", "c")
+    assert "ECDSA" in labels("mbedtls_ecp_group_load(&grp, MBEDTLS_ECP_DP_SECP256R1);", "c")
+    assert "RSA" in labels("wolfSSL_RSA_new();", "c")
+    assert "RSA" in labels("pk = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);", "c")
+    assert "ECDSA" in labels("EVP_PKEY_CTX_new_id(EVP_PKEY_EC, NULL);", "c")
+
+
+def test_js_native_key_generation():
+    assert "RSA" in labels("forge.pki.rsa.generateKeyPair({bits: 2048})", "js")
+    assert "ECDSA" in labels('crypto.generateKeyPairSync("ec", {})', "js")
+    assert "RSA" in labels('subtle.generateKey({name: "RSASSA-PKCS1-v1_5"}, true, [])', "js")

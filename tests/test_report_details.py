@@ -118,3 +118,43 @@ def test_pdf_full_inventory_with_code_spans_pages():
     pdf = render(scan, score(scan), target="demo", font_path=None)
     pages = int(re.search(rb"/Type /Pages /Count (\d+)", pdf).group(1))
     assert pages > 1
+
+
+def test_repeats_of_one_algorithm_in_a_file_collapse_to_one_row():
+    from pqreadiness.findings import merged_groups, repeat_label
+
+    scan = ScanResult(scanned_files=1)
+    for line in range(36, 43):
+        scan.add(CryptoAsset(registry.lookup("rsa"), "source", "bogo/src/main.rs", line,
+                             "SignatureScheme::RSA_PKCS1_SHA256"))
+    scan.add(CryptoAsset(registry.lookup("sha1"), "source", "bogo/src/main.rs", 90, "SHA1"))
+
+    groups, total = merged_groups(scan)
+    assert total == 2
+    [(location, rows)] = groups
+    assert location == "bogo/src/main.rs"
+    assert len(rows) == 2
+    assert repeat_label(rows[0][1]) == "строки 36–42 (7 вхождений)"
+    assert "7 вхождений" in to_markdown(scan, score(scan), target=".")
+
+
+def test_merged_rows_keep_separate_files_apart():
+    from pqreadiness.findings import merged_groups
+
+    scan = ScanResult(scanned_files=2)
+    for name in ("a/crypto.rs", "b/crypto.rs"):
+        scan.add(CryptoAsset(registry.lookup("rsa"), "source", name, 5, "rsa::RsaPrivateKey"))
+
+    groups, total = merged_groups(scan)
+    assert total == 2
+    assert [location for location, _ in groups] == ["a/crypto.rs", "b/crypto.rs"]
+
+
+def test_repeat_label_plural_forms():
+    from pqreadiness.findings import repeat_label
+
+    cases = {2: "вхождения", 3: "вхождения", 4: "вхождения",
+             5: "вхождений", 11: "вхождений", 21: "вхождение"}
+    for count, word in cases.items():
+        label = repeat_label(list(range(1, count + 1)))
+        assert label.endswith(f"({count} {word})")

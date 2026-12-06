@@ -112,3 +112,54 @@ def problem_groups(result: ScanResult, limit: int = PROBLEM_LIMIT,
     for asset in assets:
         groups.setdefault(asset.location, []).append(asset)
     return list(groups.items()), total
+
+
+def merged_groups(result: ScanResult, limit: int = PROBLEM_LIMIT,
+                  *, include_info: bool = False) -> tuple[list[tuple[str, list[tuple[CryptoAsset, list[int]]]]], int]:
+    """Like problem_groups, but repeats of one algorithm in one file collapse into one row.
+
+    A generated source file calling RSA on twenty consecutive lines is one problem with
+    twenty places, not twenty problems; the per-occurrence rows made a 108-page PDF.
+    """
+    problems = [asset for asset in result.assets
+                if include_info or asset.algorithm.severity != "info"]
+    problems.sort(key=_order)
+    groups: dict[str, list[tuple[CryptoAsset, list[int]]]] = {}
+    total = 0
+    for asset in problems:
+        rows = groups.setdefault(asset.location, [])
+        for row in rows:
+            if row[0].algorithm.label == asset.algorithm.label:
+                if asset.line is not None:
+                    row[1].append(asset.line)
+                break
+        else:
+            total += 1
+            rows.append((asset, [asset.line] if asset.line is not None else []))
+    kept = []
+    shown = 0
+    for location, rows in groups.items():
+        room = limit - shown
+        if room <= 0:
+            break
+        take = rows[:room]
+        shown += len(take)
+        kept.append((location, take))
+    return kept, total
+
+
+def repeat_label(lines: list[int]) -> str:
+    """Line list for a merged row: one line as-is, several as a range with a count."""
+    if not lines:
+        return ""
+    if len(lines) == 1:
+        return f"строка {lines[0]}"
+    count = len(lines)
+    word = "вхождение" if count % 10 == 1 and count % 100 != 11 else (
+        "вхождения" if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14 else "вхождений")
+    return f"строки {min(lines)}–{max(lines)} ({count} {word})"
+
+
+def where_lines(asset: CryptoAsset, lines: list[int]) -> str:
+    label = repeat_label(lines)
+    return f"{asset.location}: {label}" if label else where_label(asset)
