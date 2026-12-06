@@ -22,6 +22,7 @@ import csv
 import gzip
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -36,6 +37,9 @@ TIMEOUT = 60
 RETRIES = 2
 MAX_TEXT = 1_500_000
 WORKERS = 4
+
+# Куда складывать скачанные исходники: повторный пересбор не должен ходить в сеть.
+SOURCE_CACHE: Path | None = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:  # the same topic lexicon as the v1 collector
@@ -63,6 +67,20 @@ def fetch(url: str) -> tuple[str, bytes]:
             last = exc
         time.sleep(1.5 * (attempt + 1))
     raise last if last else RuntimeError("fetch failed")
+
+
+def cached_fetch(url: str) -> tuple[str, bytes]:
+    """Скачать один раз: исходник остаётся на диске, повторный пересбор его берёт оттуда."""
+    if SOURCE_CACHE is None:
+        return fetch(url)
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", url)[-180:]
+    path = SOURCE_CACHE / name
+    if path.exists():
+        return "", path.read_bytes()
+    _, body = fetch(url)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(body)
+    return "", body
 
 
 # ------------------------------------------------------------ RFC XML -> JSON
@@ -601,6 +619,21 @@ def pdf_structure(path: Path) -> dict | None:
 # ------------------------------------------------------------------ driver
 
 
+def merge_into_corpus(ok_docs: list[dict], corpus_path: Path, part_path: Path) -> tuple[list[dict], int]:
+    """Пересобранные документы заменяют старые в корпусе, остальные остаются как были."""
+    merged: dict[str, dict] = {}
+    if corpus_path.exists():
+        with gzip.open(corpus_path, "rt", encoding="utf-8") as handle:
+            for line in handle:
+                doc = json.loads(line)
+                merged[doc["id"]] = doc
+    replaced = len(merged)
+    for doc in ok_docs:
+        merged[doc["id"]] = doc
+    part_path.unlink(missing_ok=True)  # чекпоинт больше не нужен
+    return sorted(merged.values(), key=lambda item: (item["kind"], item["id"])), replaced
+
+
 def rfc_sources(rfc_id: str) -> list[tuple[str, str]]:
     number = rfc_id.split("-", 1)[1]
     base = f"https://www.rfc-editor.org/rfc/rfc{number}"
@@ -617,7 +650,7 @@ def extract(row: dict) -> dict:
             structure, origin, fmt = None, "", ""
             for url, fmt_name in rfc_sources(row["id"]):
                 try:
-                    _, body = fetch(url)
+                    _, body = cached_fetch(url)
                 except Exception:  # noqa: BLE001
                     continue
                 if fmt_name == "rfcxml":
@@ -681,13 +714,23 @@ def main() -> int:
     parser.add_argument("--only", choices=["rfc", "pdf"], default="")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--ids", nargs="*", default=[],
-                        help="rebuild only these document ids")
+                        help="rebuild only these document ids and merge them into the corpus")
     parser.add_argument("--workers", type=int, default=WORKERS)
+    parser.add_argument("--source-cache", default="",
+                        help="keep downloaded sources here (default: $CRYPTO_SOURCE_CACHE)")
     parser.add_argument("--pages-out", default="",
                         help="write pages.json.gz ({url,title,text}) for --import-pages")
     parser.add_argument("--merge", nargs="*", default=[],
                         help="merge already built corpus-v2 parts into corpus-v2.jsonl.gz")
     args = parser.parse_args()
+    if args.ids and args.only:
+        parser.error("--ids и --only вместе не используются")
+
+    global SOURCE_CACHE
+    cache_dir = args.source_cache or os.environ.get("CRYPTO_SOURCE_CACHE", "")
+    if cache_dir:
+        SOURCE_CACHE = Path(cache_dir)
+        SOURCE_CACHE.mkdir(parents=True, exist_ok=True)
 
     if args.merge:
         docs: dict[str, dict] = {}
@@ -727,11 +770,12 @@ def main() -> int:
     print(f"{len(rows)} documents", file=sys.stderr)
 
     target = Path(args.out) / (f"corpus-v2.{args.only}.jsonl.gz" if args.only
+                               else "corpus-v2.ids.jsonl.gz" if args.ids
                                else "corpus-v2.jsonl.gz")
     target.parent.mkdir(parents=True, exist_ok=True)
 
     done: dict[str, dict] = {}
-    if args.only and target.exists():  # resume a long PDF run
+    if (args.only or args.ids) and target.exists():  # resume a long run
         with gzip.open(target, "rt", encoding="utf-8") as handle:
             for line in handle:
                 doc = json.loads(line)
@@ -743,7 +787,7 @@ def main() -> int:
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
         for number, doc in enumerate(pool.map(extract, rows), 1):
             results.append(doc)
-            if args.only and doc["status"] == "ok":  # checkpoint every document
+            if (args.only or args.ids) and doc["status"] == "ok":  # checkpoint every document
                 with gzip.open(target, "at", encoding="utf-8") as handle:
                     handle.write(json.dumps(doc, ensure_ascii=False) + "\n")
             if number % 5 == 0:
@@ -753,6 +797,12 @@ def main() -> int:
     ok_docs = sorted((d for d in results if d["status"] == "ok"),
                      key=lambda item: (item["kind"], item["id"]))
     failed = [d for d in results if d["status"] != "ok"]
+    if args.ids:  # пересбор нескольких документов не должен затирать корпус
+        corpus_path = Path(args.out) / "corpus-v2.jsonl.gz"
+        ok_docs, replaced = merge_into_corpus(ok_docs, corpus_path, target)
+        target = corpus_path
+        print(f"merged: было {replaced}, пересобрано {len(results)}, стало {len(ok_docs)}",
+              file=sys.stderr)
     target.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(target, "wt", encoding="utf-8") as handle:
         for doc in ok_docs:

@@ -135,6 +135,9 @@ def main() -> int:
     parser.add_argument("--min-recall", type=float, default=0.90)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--json", default="")
+    parser.add_argument("--state", default="data/crypto-corpus/audit-state.json")
+    parser.add_argument("--changed-only", action="store_true",
+                        help="audit only documents whose sha256 changed since the previous run")
     args = parser.parse_args()
 
     rows = list(csv.DictReader(open(args.index, encoding="utf-8")))
@@ -143,6 +146,19 @@ def main() -> int:
     rows = [row for row in rows if row["id"] in docs]
     if args.limit:
         rows = rows[:args.limit]
+
+    state: dict[str, str] = {}
+    if args.changed_only:
+        state_path = Path(args.state)
+        if state_path.exists():
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+        before = len(rows)
+        rows = [row for row in rows if state.get(row["id"]) != docs[row["id"]].get("sha256")]
+        print(f"changed: {len(rows)} из {before}", file=sys.stderr)
+        if not rows:
+            print(json.dumps({"changed": 0, "audited": 0, "below_threshold": 0,
+                              "source_errors": []}, ensure_ascii=False))
+            return 0
 
     results = []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -156,6 +172,7 @@ def main() -> int:
            < args.min_recall]
     summary = {
         "documents": len(results),
+        "changed": len(rows) if args.changed_only else len(results),
         "audited": len(ok),
         "source_errors": failed[:10],
         "below_threshold": len(low),
@@ -167,6 +184,13 @@ def main() -> int:
         "worst_headings": sorted(ok, key=lambda r: -r["headings_missing"])[:10],
     }
     print(json.dumps(summary, indent=1, ensure_ascii=False))
+    if args.changed_only:
+        for result in results:
+            if result.get("status") == "ok":
+                state[result["id"]] = docs[result["id"]].get("sha256")
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n",
+                              encoding="utf-8")
     if args.json:
         Path(args.json).write_text(json.dumps(results, ensure_ascii=False, indent=1))
     return 0 if not low and not failed else 1
