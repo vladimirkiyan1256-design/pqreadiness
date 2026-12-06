@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import lru_cache
 
+from ..corpus import Citation, citations_for_algorithm, format_citation
 from .client import LLMClient, LLMError
 
 SYSTEM_PROMPT = (
@@ -12,7 +14,9 @@ SYSTEM_PROMPT = (
     "given in the input. patch is a short, concrete code change for the stated language. "
     "Never invent algorithms, APIs or files. If the input is insufficient, return an empty patch. "
     "history holds excerpts from earlier reports and notes about the same algorithm: use them "
-    "only as context, never as facts beyond what they quote."
+    "only as context, never as facts beyond what they quote. "
+    "references holds verbatim sentences from RFCs, FIPS and NIST/CISA guidance about the "
+    "algorithm: prefer them over general knowledge and never contradict them."
 )
 
 PATCH_HINTS = {
@@ -52,6 +56,13 @@ class Explanation:
     patch: str
     source: str
     history: tuple[str, ...] = ()
+    citations: tuple[Citation, ...] = ()
+
+
+@lru_cache(maxsize=512)
+def citations_of(algorithm: str) -> tuple[Citation, ...]:
+    """Дословные фразы стандартов про алгоритм (пусто, если корпуса нет)."""
+    return citations_for_algorithm(algorithm, limit=2)
 
 
 def language_of(location: str) -> str:
@@ -96,7 +107,8 @@ def rule_explanation(finding, history: tuple[str, ...] = ()) -> Explanation:
     hint = PATCH_HINTS.get(language_of(finding.location), {}).get(family) or GENERIC_HINTS.get(family, "")
     patch = f"{hint} (was: {finding.evidence.strip() or finding.algorithm})" if hint else ""
     return Explanation(key=finding.key, algorithm=finding.algorithm, summary=summary,
-                       patch=patch, source="rule", history=history)
+                       patch=patch, source="rule", history=history,
+                       citations=citations_of(finding.algorithm))
 
 
 def _family(finding) -> str:
@@ -129,6 +141,10 @@ def llm_explanations(findings, client: LLMClient,
             "replacement": finding.replacement,
             "evidence": finding.evidence,
             "history": list(history_for(finding, history)),
+            "references": [
+                {"document": citation.label(), "quote": citation.quote, "url": citation.url}
+                for citation in citations_of(finding.algorithm)
+            ],
         }
         for finding in findings
     ]
@@ -160,7 +176,8 @@ def llm_explanations(findings, client: LLMClient,
         explained[key] = Explanation(key=key, algorithm=finding.algorithm,
                                      summary=summary, patch=patch,
                                      source=f"llm:{client.model}",
-                                     history=history_for(finding, history))
+                                     history=history_for(finding, history),
+                                     citations=citations_of(finding.algorithm))
     missing = [key for key in by_key if key not in explained]
     if missing:
         errors.append(f"llm: {len(missing)} finding(s) not covered, filled from rules")
@@ -197,6 +214,11 @@ def to_markdown(explanations: list[Explanation], errors: list[str]) -> str:
             lines.append("Из прошлых отчётов и заметок:")
             for snippet in item.history:
                 lines.append(f"- {snippet}")
+        if item.citations:
+            lines.append("")
+            lines.append("Первоисточник:")
+            for citation in item.citations:
+                lines.append(f"- «{citation.quote}» — {format_citation(citation)}")
         lines.append("")
         lines.append(f"Источник: {item.source}")
         lines.append("")
@@ -213,7 +235,12 @@ def to_json(explanations: list[Explanation], errors: list[str]) -> str:
     return json.dumps({
         "explanations": [
             {"key": item.key, "algorithm": item.algorithm, "summary": item.summary,
-             "patch": item.patch, "source": item.source, "history": list(item.history)}
+             "patch": item.patch, "source": item.source, "history": list(item.history),
+             "citations": [
+                 {"document": citation.label(), "section": citation.section,
+                  "doc": citation.doc_id, "url": citation.url, "quote": citation.quote}
+                 for citation in item.citations
+             ]}
             for item in explanations
         ],
         "errors": errors,
