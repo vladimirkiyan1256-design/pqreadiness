@@ -237,6 +237,21 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         lambda m: [a for a in (registry.lookup("ed25519"),) if a],
     ),
     (
+        frozenset({"go"}),
+        re.compile(r'^package (rsa|ecdsa|ed25519|dsa)\b', re.M),
+        lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a],
+    ),
+    (
+        frozenset({"go"}),
+        re.compile(r'cs\.opensource\.google/go/go/[^\s]*[:/]src/crypto/(rsa|ecdsa|ed25519|dsa|md5|sha1)\b'),
+        lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a],
+    ),
+    (
+        frozenset({"go"}),
+        re.compile(r'\bRistretto255\b'),
+        lambda m: [a for a in (registry.lookup("ristretto255"),) if a],
+    ),
+    (
         frozenset({"rs"}),
         re.compile(r'\bx25519::|\buse\b[^;\n]*\bx25519\b'),
         lambda m: [a for a in (registry.lookup("x25519"),) if a],

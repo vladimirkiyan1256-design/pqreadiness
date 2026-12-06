@@ -94,6 +94,13 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         note="Hybrid deployment is a configuration change on modern OpenSSL, not a rewrite.",
     ),
     "x448": _a("x448", "X448", "key-agreement", "key-agree", "high", "ML-KEM-768 (hybrid)", quantum=True),
+    "ristretto255": _a(
+        "ristretto255", "Ristretto255", "key-agreement", "key-agree", "high",
+        "no PQ group yet: rework the protocol on ML-KEM",
+        quantum=True,
+        note="Prime-order group over Curve25519: sound classically, but the discrete logarithm "
+             "falls to Shor's algorithm.",
+    ),
     "ecdh": _a(
         "ecdh", "ECDH", "key-agreement", "key-agree", "high",
         "X25519MLKEM768 (hybrid)",

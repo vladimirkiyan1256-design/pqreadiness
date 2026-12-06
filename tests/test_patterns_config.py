@@ -185,3 +185,20 @@ def test_js_native_key_generation():
     assert "RSA" in labels("forge.pki.rsa.generateKeyPair({bits: 2048})", "js")
     assert "ECDSA" in labels('crypto.generateKeyPairSync("ec", {})', "js")
     assert "RSA" in labels('subtle.generateKey({name: "RSASSA-PKCS1-v1_5"}, true, [])', "js")
+
+
+def test_go_own_scheme_implementation():
+    assert "Ed25519" in labels("package ed25519\n\nfunc Sign(k PrivateKey, m []byte) []byte {}", "go")
+    assert "RSA" in labels("package rsa\n", "go")
+    assert "Ed25519" not in labels("package ed25519_test\n", "go")
+    assert labels("package main\n", "go") == set()
+
+
+def test_go_vendored_stdlib_copy():
+    assert "RSA" in labels(
+        "// https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/rsa/rsa.go", "go"
+    )
+
+
+def test_go_ristretto255():
+    assert "Ristretto255" in labels("var g group.Ristretto255", "go")
