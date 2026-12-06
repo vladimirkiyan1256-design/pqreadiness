@@ -232,6 +232,17 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     ),
     (
         frozenset({"go"}),
+        re.compile(r'\bedwards25519\.(?:Point|Scalar|NewIdentityPoint)\b'
+                   r'|"filippo\.io/edwards25519"'),
+        lambda m: [a for a in (registry.lookup("ed25519"),) if a],
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(r'\bx25519::|\buse\b[^;\n]*\bx25519\b'),
+        lambda m: [a for a in (registry.lookup("x25519"),) if a],
+    ),
+    (
+        frozenset({"go"}),
         re.compile(r'\b(aes|des|rc4)\.New(?:Cipher|CipherGCM|CipherCBC|TripleDESCipher)\b'),
         lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a],
     ),

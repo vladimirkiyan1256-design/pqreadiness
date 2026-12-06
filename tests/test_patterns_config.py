@@ -47,6 +47,16 @@ def test_go_curve25519():
     assert "X25519" not in labels("curve25519.foo()", "go")
 
 
+def test_go_edwards25519():
+    assert "Ed25519" in labels("p := new(edwards25519.Point)", "go")
+    assert "Ed25519" in labels('import "filippo.io/edwards25519"', "go")
+
+
+def test_rust_x25519():
+    assert "X25519" in labels("use crate::backend::{ec, x25519};", "rs")
+    assert "X25519" in labels("x25519::SecretKey::random(rng)", "rs")
+
+
 def test_go_x509_signature_algorithms():
     assert "SHA-1" in labels("x509.SHA1WithRSA", "go")
     assert "MD5" in labels("x509.MD5WithRSA", "go")
