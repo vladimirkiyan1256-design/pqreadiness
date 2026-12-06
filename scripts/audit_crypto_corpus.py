@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
+import html
 import json
 import re
 import sys
@@ -37,13 +38,25 @@ def fetch(url: str) -> bytes:
         return response.read()
 
 
+def visible_html(text: str) -> str:
+    """What a reader sees on an HTML page: no markup, scripts or styles."""
+    head = text[:2000].lower()
+    if "<html" not in head and "<!doctype html" not in head:
+        return text
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    text = re.sub(r"<(script|style|noscript)\b[^>]*>.*?</\1>", " ", text,
+                  flags=re.S | re.IGNORECASE)
+    text = re.sub(r"<[^>]+>", "\n", text)
+    return html.unescape(text)
+
+
 def source_text(row: dict) -> str:
     if row["kind"] == "rfc":
         return fetch(row["url"]).decode("utf-8", "replace")
     path = Path("/data/home/pdf-cache") / f"{row['id']}.pdf"
     body = path.read_bytes() if path.exists() else fetch(row["url"])
     if not body.startswith(b"%PDF"):
-        return body.decode("utf-8", "replace")
+        return visible_html(body.decode("utf-8", "replace"))
     import io
 
     import pypdf
@@ -56,7 +69,11 @@ FURNITURE = re.compile(
     r"(status of this memo|full copyright statement|copyright notice|"
     r"this document is subject to bcp 78|ietf trust|all rights reserved|"
     r"internet engineering task force \(ietf\)|request for comments:|"
-    r"this document is a product of the internet|simplified bsd license)", re.IGNORECASE)
+    r"this document is a product of the internet|simplified bsd license|"
+    r"information about the current status of this document|"
+    r"not an internet standards track specification|internet official protocol standards|"
+    r"internet-drafts are draft documents|shadow directories|approved for publication)",
+    re.IGNORECASE)
 TOC_ENTRY = re.compile(r"^\s*\d+(\.\d+)*\.?\s+\S.*\.{2,}\s*\d+\s*$")
 
 

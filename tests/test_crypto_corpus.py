@@ -255,3 +255,87 @@ def test_references_inside_a_body_section_are_kept():
     text = v2.flatten(parsed["sections"])
     assert "Normative References" in text and "RFC 8314" in text
     assert "Cleartext Considered Obsolete" in text
+
+
+def test_html_text_above_the_first_heading_is_kept():
+    body = b"""<html><head><title>PQC page</title><style>body{color:red}</style></head>
+      <body><p>Lede paragraph before any heading.</p>
+      <h1>Standards</h1><p>FIPS 203 and FIPS 204.</p>
+      <p>Footer note after the last heading.</p></body></html>"""
+    parsed = v2.html_structure(body)
+    assert parsed is not None
+    sections = parsed["sections"]
+    assert sections[0]["blocks"][0]["text"] == "Lede paragraph before any heading."
+    text = v2.flatten(sections)
+    assert "FIPS 203 and FIPS 204." in text
+    assert "Footer note after the last heading." in text
+    assert "color:red" not in text
+
+
+def test_audit_compares_html_pages_by_visible_text():
+    import audit_crypto_corpus as audit
+
+    page = ('<html><head><style>.nav{display:none}</style>'
+            '<script>var config={themeClass:"dark"};</script></head>'
+            '<body><h1>PQC</h1><p>NIST published FIPS 203.</p></body></html>')
+    text = audit.visible_html(page)
+    assert "FIPS 203" in text
+    assert "themeClass" not in text and "display:none" not in text
+    plain = "already plain text"
+    assert audit.visible_html(plain) == plain
+
+
+def test_blockquote_carrying_its_own_text_is_kept():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>Updates</name>
+      <t>OLD:</t>
+      <blockquote>As soon as practicable, MSPs <bcp14>SHOULD</bcp14> transition to TLS 1.2.</blockquote>
+      </section></middle></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    text = v2.flatten(parsed["sections"])
+    assert "MSPs SHOULD transition to TLS 1.2." in text
+
+
+def test_reference_url_from_the_target_attribute_is_kept():
+    body = b"""<rfc><front><title>t</title></front><back><references><name>References</name>
+      <reference anchor="GBT.32907-2016"
+        target="http://www.gmbz.org.cn/upload/2018-04-04/1522788048733065051.pdf">
+        <front><title>SM4 block cipher algorithm</title><date year="2017"/></front>
+      </reference></references></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    text = v2.flatten(parsed["sections"])
+    assert "1522788048733065051.pdf" in text
+
+
+def test_audit_ignores_html_comments_entities_and_scripts():
+    import audit_crypto_corpus as audit
+
+    page = ("<html><body><p>Live text&nbsp;here</p>"
+            "<!-- hidden note: NIST IR 8545 -->"
+            "<script>var x = 'not content';</script></body></html>")
+    text = audit.visible_html(page)
+    assert "Live text" in text and "8545" not in text
+    assert "&nbsp;" not in text and "not content" not in text
+
+
+def test_contact_fullname_attribute_is_kept_in_paragraph():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>Acknowledgements</name>
+      <t>The following individuals also contributed:
+        <contact fullname="Aaron Parecki"/>, <contact fullname="Robert Sparks"/>.</t>
+      </section></middle></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    text = v2.flatten(parsed["sections"])
+    assert "Aaron Parecki" in text and "Robert Sparks" in text
+
+
+def test_reference_month_attribute_is_kept():
+    body = b"""<rfc><front><title>t</title></front><back><references><name>References</name>
+      <reference anchor="W3C.DID"><front><title>Decentralized Identifiers</title>
+        <date month="August" year="2021"/></front>
+        <seriesInfo name="W3C" value="PR-did-core"/></reference>
+      </references></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    assert "August 2021" in v2.flatten(parsed["sections"])

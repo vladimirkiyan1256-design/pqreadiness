@@ -1,6 +1,6 @@
 {
  "documents": 816,
- "chars": 39284213,
+ "chars": 39673808,
  "formulas": 430,
  "tables": 743,
  "by_kind": {
@@ -14,10 +14,10 @@
   "rfc-editor": 787
  },
  "by_format": {
+  "docling": 25,
   "html": 4,
   "rfcplain": 585,
-  "rfcxml": 202,
-  "docling": 25
+  "rfcxml": 202
  },
  "topics": {
   "keymgmt": 494,
@@ -32,7 +32,7 @@
   "md5": 168,
   "aead": 131,
   "prng": 114,
-  "tls13": 99,
+  "tls13": 100,
   "des": 88,
   "tls1": 57,
   "pqc": 52,

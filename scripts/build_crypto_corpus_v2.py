@@ -82,6 +82,12 @@ def _inline_text(element: ET.Element) -> str:
             text = "".join(node.itertext()).strip() or (node.get("derivedContent") or "").strip()
             parts.append(text or f"[{node.get('target', '')}]")
             return
+        if name in {"contact", "author", "person"} and not "".join(node.itertext()).strip():
+            # <contact fullname="..."/> carries the name only as an attribute
+            fullname = (node.get("fullname") or "").strip()
+            if fullname:
+                parts.append(fullname)
+            return
         if name == "br":
             parts.append("\n")
         if node.text:
@@ -98,14 +104,17 @@ def _inline_text(element: ET.Element) -> str:
 def _reference_text(ref: ET.Element) -> str:
     """A bibliography entry: text plus the data RFCXML keeps in attributes."""
     parts = [_inline_text(ref)]
+    if ref.get("target"):  # the txt rendering prints the reference URL itself
+        parts.append(ref.get("target", ""))
     for node in ref.iter():
         name = _local(node.tag)
         if name == "author" and node.get("fullname"):
             parts.append(node.get("fullname", ""))
         elif name == "seriesInfo":
             parts.append(" ".join(filter(None, [node.get("name", ""), node.get("value", "")])))
-        elif name == "date" and node.get("year"):
-            parts.append(node.get("year", ""))
+        elif name == "date" and (node.get("year") or node.get("month")):
+            # the txt renders "Month Year": both live in attributes
+            parts.append(" ".join(filter(None, [node.get("month", ""), node.get("year", "")])))
         elif name == "format" and node.get("target"):
             parts.append(node.get("target", ""))
     return " ".join(part for part in parts if part.strip())
@@ -221,6 +230,10 @@ def _rfc_blocks(container: ET.Element, out: list[dict]) -> None:
         elif name == "blockquote":
             inner: list[dict] = []
             _rfc_blocks(child, inner)
+            if not inner:  # the quote itself carries the text, without a <t> wrapper
+                text = _inline_text(child)
+                if text:
+                    inner = [{"type": "para", "text": text}]
             out.extend(inner)
         elif name == "aside":
             caption = ""
@@ -380,16 +393,22 @@ def html_structure(body: bytes) -> dict | None:
             self.sections: list[dict] = []
             self.stack: list[str] = []
             self.skip = 0
+            self.title = ""
+            self.in_title = False
 
         def handle_starttag(self, tag, attrs):
             if tag in {"script", "style"}:
                 self.skip += 1
+            if tag == "title":
+                self.in_title = True
             if re.fullmatch(r"h[1-6]", tag):
                 self.stack.append(tag)
 
         def handle_endtag(self, tag):
             if tag in {"script", "style"} and self.skip:
                 self.skip -= 1
+            if tag == "title":
+                self.in_title = False
             if re.fullmatch(r"h[1-6]", tag) and self.stack:
                 self.stack.pop()
 
@@ -399,11 +418,17 @@ def html_structure(body: bytes) -> dict | None:
             text = data.strip()
             if not text:
                 return
+            if self.in_title:
+                self.title = self.title or text
+                return
             if self.stack:
                 self.sections.append({"level": int(self.stack[-1][1]), "heading": text,
                                       "blocks": []})
             elif self.sections:
                 self.sections[-1]["blocks"].append({"type": "para", "text": text})
+            else:  # text above the first heading still belongs to the page
+                self.sections.append({"level": 0, "heading": "", "blocks":
+                                      [{"type": "para", "text": text}]})
 
     parser = Parser()
     try:
@@ -412,7 +437,7 @@ def html_structure(body: bytes) -> dict | None:
         return None
     if not parser.sections:
         return None
-    return {"title": "", "sections": parser.sections}
+    return {"title": parser.title, "sections": parser.sections}
 
 
 # ------------------------------------------------------- plain-text fallback
@@ -579,7 +604,8 @@ def pdf_structure(path: Path) -> dict | None:
 def rfc_sources(rfc_id: str) -> list[tuple[str, str]]:
     number = rfc_id.split("-", 1)[1]
     base = f"https://www.rfc-editor.org/rfc/rfc{number}"
-    return [(base + ".xml", "rfcxml"), (base + ".html", "rfchtml"), (base + ".txt", "rfcplain")]
+    # XML is structured, TXT is the canonical rendering; the HTML view is a last resort
+    return [(base + ".xml", "rfcxml"), (base + ".txt", "rfcplain"), (base + ".html", "rfchtml")]
 
 
 def extract(row: dict) -> dict:
@@ -654,6 +680,8 @@ def main() -> int:
     parser.add_argument("--out", default="data/crypto-corpus")
     parser.add_argument("--only", choices=["rfc", "pdf"], default="")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--ids", nargs="*", default=[],
+                        help="rebuild only these document ids")
     parser.add_argument("--workers", type=int, default=WORKERS)
     parser.add_argument("--pages-out", default="",
                         help="write pages.json.gz ({url,title,text}) for --import-pages")
@@ -694,6 +722,8 @@ def main() -> int:
         rows = [r for r in rows if r["kind"] != "rfc"]
     if args.limit:
         rows = rows[:args.limit]
+    if args.ids:
+        rows = [row for row in rows if row["id"] in set(args.ids)]
     print(f"{len(rows)} documents", file=sys.stderr)
 
     target = Path(args.out) / (f"corpus-v2.{args.only}.jsonl.gz" if args.only
