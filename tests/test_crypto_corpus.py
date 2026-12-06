@@ -203,3 +203,55 @@ def test_nested_reference_groups_are_kept():
     section = next(s for s in parsed["sections"] if s["heading"] == "References")
     text = v2.flatten([section])
     assert "Normative References" in text and "RFC 1111" in text and "Alpha" in text
+
+
+def test_author_addresses_reach_the_corpus():
+    body = b"""<rfc><front><title>t</title>
+      <author fullname="Daniel Kahn Gillmor"><organization>Crypto Nerd</organization>
+        <address><postal><street>123 Main Avenue</street><city>Seattle</city>
+          <code>98101</code><country>US</country></postal>
+          <email>dkg@example.org</email></address></author>
+      </front><middle><section><name>S</name><t>x</t></section></middle></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    section = next(s for s in parsed["sections"] if s["heading"] == "Authors' Addresses")
+    text = v2.flatten([section])
+    for token in ("Daniel Kahn Gillmor", "Crypto Nerd", "123 Main Avenue",
+                  "Seattle", "98101", "dkg@example.org"):
+        assert token in text
+
+
+def test_v2_lists_texttables_asides_and_figure_notes_are_kept():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name>
+      <list style="symbols"><t>alpha item</t><t>beta item</t></list>
+      <texttable title="Suites"><preamble>Before the table.</preamble>
+        <ttcol>Cipher</ttcol><ttcol>Status</ttcol>
+        <c>TLS_RSA_WITH_RC4_128_SHA</c><c>deprecated</c>
+        <c>TLS_AES_128_GCM_SHA256</c><c>current</c>
+        <postamble>After the table.</postamble></texttable>
+      <figure><preamble>Figure lead-in.</preamble>
+        <artwork>key ----&gt; cert</artwork>
+        <postamble>Figure follow-up.</postamble></figure>
+      <aside><t>Implementation note.</t></aside>
+      </section></middle></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    text = v2.flatten([next(s for s in parsed["sections"] if s["heading"] == "S")])
+    for token in ("alpha item", "beta item", "TLS_RSA_WITH_RC4_128_SHA",
+                  "TLS_AES_128_GCM_SHA256", "Before the table.", "After the table.",
+                  "Figure lead-in.", "Figure follow-up.", "Implementation note."):
+        assert token in text
+
+
+def test_references_inside_a_body_section_are_kept():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>Updates</name>
+      <t>Body text.</t>
+      <references><name>Normative References</name>
+        <reference anchor="RFC8314"><front><title>Cleartext Considered Obsolete</title>
+          <date year="2018"/></front><seriesInfo name="RFC" value="8314"/></reference>
+      </references></section></middle></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    text = v2.flatten(parsed["sections"])
+    assert "Normative References" in text and "RFC 8314" in text
+    assert "Cleartext Considered Obsolete" in text

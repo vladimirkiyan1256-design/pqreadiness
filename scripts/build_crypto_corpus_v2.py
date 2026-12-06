@@ -111,6 +111,45 @@ def _reference_text(ref: ET.Element) -> str:
     return " ".join(part for part in parts if part.strip())
 
 
+def _address_text(node: ET.Element) -> str:
+    """Authors' addresses: postal lines, phone, email and URI, which only live in the XML."""
+    labels = {"street": "", "city": "", "region": "", "code": "", "country": "",
+              "phone": "Phone: ", "email": "Email: ", "uri": "URI: "}
+    parts: list[str] = []
+    for part in node.iter():
+        name = _local(part.tag)
+        if name not in labels:
+            continue
+        text = " ".join("".join(part.itertext()).split())
+        if text:
+            parts.append(labels[name] + text)
+    return ", ".join(parts)
+
+
+def _author_blocks(front: ET.Element) -> list[dict]:
+    blocks: list[dict] = []
+    for author in front:
+        if _local(author.tag) != "author":
+            continue
+        name = author.get("fullname") or " ".join(
+            filter(None, [author.get("initials", ""), author.get("surname", "")]))
+        parts = [name.strip()]
+        for node in author.iter():
+            if _local(node.tag) == "organization":
+                text = " ".join("".join(node.itertext()).split())
+                if text:
+                    parts.append(text)
+        address = next((child for child in author if _local(child.tag) == "address"), None)
+        if address is not None:
+            text = _address_text(address)
+            if text:
+                parts.append(text)
+        text = ", ".join(part for part in parts if part)
+        if text:
+            blocks.append({"type": "para", "text": text})
+    return blocks
+
+
 def _references_blocks(node: ET.Element) -> list[dict]:
     """Reference groups nest (Normative/Informative), so recurse."""
     blocks: list[dict] = []
@@ -166,10 +205,15 @@ def _rfc_blocks(container: ET.Element, out: list[dict]) -> None:
             caption = ""
             body = ""
             for part in child:
-                if _local(part.tag) == "name":
+                kind = _local(part.tag)
+                if kind == "name":
                     caption = _inline_text(part)
-                elif _local(part.tag) in {"artwork", "sourcecode"}:
+                elif kind in {"artwork", "sourcecode"}:
                     body = "".join(part.itertext()).strip("\n")
+                elif kind == "preamble" and _inline_text(part):
+                    out.append({"type": "para", "text": _inline_text(part)})
+                elif kind == "postamble" and _inline_text(part):
+                    out.append({"type": "para", "text": _inline_text(part)})
             if not body.strip():  # a bare <sourcecode> carries its own text
                 body = "".join(child.itertext()).strip("\n")
             if body.strip():
@@ -178,6 +222,51 @@ def _rfc_blocks(container: ET.Element, out: list[dict]) -> None:
             inner: list[dict] = []
             _rfc_blocks(child, inner)
             out.extend(inner)
+        elif name == "aside":
+            caption = ""
+            for part in child:
+                if _local(part.tag) == "name":
+                    caption = _inline_text(part)
+            if caption:
+                out.append({"type": "para", "text": caption})
+            _rfc_blocks(child, out)
+        elif name in {"address", "contact", "postal"}:
+            text = _address_text(child)
+            if text:
+                out.append({"type": "para", "text": text})
+        elif name == "list":  # RFCXML v2 lists carry <t> items, v3 uses <li>
+            items = []
+            for entry in child:
+                if _local(entry.tag) in {"t", "li"}:
+                    item = _inline_text(entry)
+                    if item:
+                        items.append(item)
+            if items:
+                ordered = (child.get("style") or "") in {"numbers", "letters"}
+                out.append({"type": "list", "ordered": ordered, "items": items})
+        elif name == "texttable":  # RFCXML v2 tables: <ttcol> headers, <c> cells
+            columns = [_inline_text(col) for col in child if _local(col.tag) == "ttcol"]
+            cells = [_inline_text(cell) for cell in child if _local(cell.tag) == "c"]
+            for part in child:
+                if _local(part.tag) == "preamble" and _inline_text(part):
+                    out.append({"type": "para", "text": _inline_text(part)})
+            rows = [columns] if any(column.strip() for column in columns) else []
+            width = max(len(columns), 1)
+            rows.extend(cells[start:start + width] for start in range(0, len(cells), width))
+            rows = [row for row in rows if any(cell.strip() for cell in row)]
+            if rows:
+                out.append({"type": "table", "name": child.get("title") or "", "rows": rows})
+            for part in child:
+                if _local(part.tag) == "postamble" and _inline_text(part):
+                    out.append({"type": "para", "text": _inline_text(part)})
+        elif name == "references":  # a reference group inside a body section
+            heading = ""
+            for part in child:
+                if _local(part.tag) == "name":
+                    heading = _inline_text(part)
+            if heading:
+                out.append({"type": "para", "text": heading})
+            out.extend(_references_blocks(child))
         elif name == "table":
             rows = []
             caption = ""
@@ -232,6 +321,10 @@ def rfc_structure(body: bytes) -> dict | None:
                 _rfc_blocks(part, blocks)
                 if blocks:
                     sections.append({"level": 1, "heading": "Abstract", "blocks": blocks})
+        authors = _author_blocks(front)
+        if authors:  # the txt rendering repeats authors at the end of every RFC
+            sections.append({"level": 1, "heading": "Authors' Addresses",
+                             "blocks": authors})
     for tag in ("middle", "back"):
         node = next((c for c in root if _local(c.tag) == tag), None)
         if node is None:
