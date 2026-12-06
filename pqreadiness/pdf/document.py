@@ -17,6 +17,7 @@ from ..bankdata import KIND_RU
 from ..corpus import citation_for, format_citation
 from ..models import ScanResult
 from ..planning import migration_steps
+from ..report import repo_origin
 from ..score import ScoreReport, top_findings
 from .fonts import TtfFont, build_pdf, encode_text, text_width, wrap_text
 
@@ -299,6 +300,9 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc.text("Готовность к постквантовой миграции", 17.0)
     doc.gap(2)
     doc.text(f"{target_label(target)} · {stamp}", 8.0, color=GRAY)
+    origin = repo_origin(target)
+    if origin:
+        doc.text(f"Источник: {origin}", 8.0, color=GRAY)
     doc.gap(14)
 
     doc._room(44)

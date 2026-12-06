@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import html
+import subprocess
 from datetime import datetime, timezone
+from pathlib import Path
 
 from .bankdata import KIND_RU
 from .corpus import citation_for, format_citation
@@ -277,14 +279,38 @@ def _compliance_html(result: ScanResult, scope=None) -> str:
             "на требование, а не вердикт о соответствии.</p>" + "".join(cards))
 
 
+def repo_origin(target: str) -> str | None:
+    """Адрес репозитория для отчёта: по отчёту видно, что именно сканировали."""
+    path = Path(target)
+    if not path.is_dir():
+        return None
+    try:
+        out = subprocess.run(["git", "-C", str(path), "config", "--get", "remote.origin.url"],
+                             capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    url = out.stdout.strip()
+    if out.returncode != 0 or not url:
+        return None
+    if url.startswith("git@"):
+        host, _, repo = url[4:].partition(":")
+        url = f"https://{host}/{repo}"
+    return url.removesuffix(".git")
+
+
 def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 context: list | None = None, compliance: bool = False, scope=None) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    origin = repo_origin(target)
     lines = [
         f"# Отчёт о готовности к постквантовой миграции: {target_label(target)}",
         "",
         f"Дата: {stamp}. Инструмент: pqreadiness.",
         "",
+    ]
+    if origin:
+        lines += [f"Источник: {origin}", ""]
+    lines += [
         "## Сводка",
         "",
     ]
@@ -449,6 +475,9 @@ def _places_html(result: ScanResult) -> str:
 def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             context: list | None = None, compliance: bool = False, scope=None) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    origin = repo_origin(target)
+    origin_html = (f' · <a href="{html.escape(origin)}">{html.escape(origin)}</a>'
+                   if origin else "")
     summary = "".join(f"<li>{html.escape(line)}</li>" for line in _summary_lines(result, score))
     rows = "".join(_asset_row(asset) for asset in sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0)))
     waves_html = "".join(
@@ -513,7 +542,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 }}
 </style></head><body>
 <h1>Готовность к постквантовой миграции</h1>
-<div class="meta">{html.escape(target_label(target))} · {stamp}</div>
+<div class="meta">{html.escape(target_label(target))}{origin_html} · {stamp}</div>
 <div class="panel"><div class="scores">
 <div class="grade"><span class="grade-label">Риск сегодня</span>{html.escape(score.grade)}</div>
 <div class="grade pq"><span class="grade-label">PQ-готовность</span>{html.escape(score.pq_grade)}</div>
