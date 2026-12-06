@@ -34,6 +34,8 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
              baseline=None, exclude_tests: bool = True, exclude=(),
              include_test_data: bool = False) -> ScanResult:
     result = ScanResult()
+    if include_test_data:
+        exclude_tests = False
     patterns = list(exclude or ())
     defaults = [] if include_test_data else list(excludes.DEFAULT_PATTERNS)
     scan_patterns = [p for p in defaults if p not in patterns] + patterns
@@ -165,8 +167,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--exclude-tests", dest="exclude_tests", action="store_true",
                       help="skip test files and test directories (the default)")
     scan.add_argument("--include-test-data", action="store_true",
-                      help="scan test corpora too (testdata, benches/data, tests/fixtures): "
-                           "they hold deliberately expired certificates and weak keys")
+                      help="scan test corpora and unit tests too (testdata, tests/fixtures, "
+                           "*_test.go): they hold deliberately expired certificates and weak keys")
     scan.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                       help="skip paths matching this glob, relative to each scan root and "
                            "repeatable: 'examples/**', 'vendor', 'third_party/*.py'. Directories "

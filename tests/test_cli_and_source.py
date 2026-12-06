@@ -202,3 +202,13 @@ def test_cli_skips_unit_tests_by_default(tmp_path):
     report = (with_tests / "report.md").read_text()
     assert "Пропущено тестовых файлов" not in report
     assert "tests/test_app.py" in report
+
+
+def test_test_harness_paths_are_treated_as_tests():
+    looks = source.looks_like_test
+    assert looks("bogo/src/main.rs")
+    assert looks("rustls-test/src/lib.rs")
+    assert looks("authority/testdata/ca.pem")
+    assert looks("fuzz/fuzzers/client.rs")
+    assert not looks("rustls/src/crypto/ring/mod.rs")
+    assert not looks("examples/demo.js")

@@ -142,9 +142,20 @@ TEST_PATTERNS = (
 )
 
 
+_TEST_DIRS = {
+    "tests", "test", "__tests__", "spec", "specs",
+    "testdata", "test-data", "test-vectors", "testvectors",
+    "bogo", "bogo_shim", "fuzz", "fuzzers", "fuzzing",
+}
+
+
+def _is_test_dir(name: str) -> bool:
+    return name in _TEST_DIRS or name.endswith(("-test", "_test", "-tests", "_tests"))
+
+
 def looks_like_test(relative: str) -> bool:
     parts = relative.replace("\\", "/").split("/")
-    if any(part in {"tests", "test", "__tests__", "spec", "specs"} for part in parts[:-1]):
+    if any(_is_test_dir(part) for part in parts[:-1]):
         return True
     name = parts[-1]
     return (
