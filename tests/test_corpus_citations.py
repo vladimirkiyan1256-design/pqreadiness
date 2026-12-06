@@ -10,7 +10,20 @@ from pqreadiness.corpus import Citation, citations_for_algorithm, doc_label, for
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "scripts" / "build_corpus_citations.py"
+CORPUS = ROOT / "data" / "crypto-corpus" / "corpus-v2.jsonl.gz"
 REAL_INDEX = ROOT / "data" / "crypto-corpus" / "citations-v2.json.gz"
+
+
+def _real_index_path(tmp_path):
+    """Индекс в репозитории; если его нет — собрать из корпуса тут же."""
+    if REAL_INDEX.exists():
+        return None
+    payload = _builder().build(CORPUS)
+    out = tmp_path / "citations-real.json.gz"
+    with gzip.open(out, "wt", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False)
+    corpus._load.cache_clear()
+    return out
 
 
 def _builder():
@@ -168,19 +181,17 @@ def test_markdown_and_json_carry_the_citation(monkeypatch):
     assert cited["quote"] == citation.quote
 
 
-@pytest.mark.skipif(not REAL_INDEX.exists(), reason="корпус собран без индекса цитат")
-def test_real_corpus_cites_rfc_8996_for_tls_1_0():
+def test_real_corpus_cites_rfc_8996_for_tls_1_0(tmp_path):
     corpus._load.cache_clear()
-    found = citations_for_algorithm("TLS 1.0", limit=2)
+    found = citations_for_algorithm("TLS 1.0", limit=2, path=_real_index_path(tmp_path))
     assert found, "для TLS 1.0 должен найтись первоисточник"
     assert found[0].doc_id == "rfc-8996"
     assert "MUST NOT" in found[0].quote
 
 
-@pytest.mark.skipif(not REAL_INDEX.exists(), reason="корпус собран без индекса цитат")
-def test_real_corpus_cites_a_standard_for_3des():
+def test_real_corpus_cites_a_standard_for_3des(tmp_path):
     corpus._load.cache_clear()
-    found = citations_for_algorithm("3DES", limit=2)
+    found = citations_for_algorithm("3DES", limit=2, path=_real_index_path(tmp_path))
     assert found
     assert found[0].doc_id in {"nist-sp-800-67-r2", "nist-sp-800-131a-r2", "rfc-4772"}
     assert "des" in found[0].quote.lower()
