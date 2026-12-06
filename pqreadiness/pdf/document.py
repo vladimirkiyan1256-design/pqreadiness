@@ -14,6 +14,7 @@ from ..findings import (
     why_ru,
 )
 from ..bankdata import KIND_RU
+from ..corpus import citation_for, format_citation
 from ..models import ScanResult
 from ..planning import migration_steps
 from ..score import ScoreReport, top_findings
@@ -166,6 +167,10 @@ def _place_blocks(doc: "Document", assets, font: TtfFont, usable: float) -> None
             doc.text(reason, 8.0, x=MARGIN + 8, color=GRAY, width=usable - 12)
         doc.text(f"Замена: {replacement_ru(asset)}", 8.0, x=MARGIN + 8,
                  color=GRAY, width=usable - 12)
+        citation = citation_for(asset.algorithm.label)
+        if citation:
+            doc.text(f"Первоисточник: «{citation.quote}» — {format_citation(citation)}",
+                     8.0, x=MARGIN + 8, color=GRAY, width=usable - 12)
 
 
 def _external_pdf(doc: "Document", contexts, font: TtfFont, usable: float) -> None:

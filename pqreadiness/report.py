@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import html
 from datetime import datetime, timezone
-from functools import lru_cache
 
 from .bankdata import KIND_RU
-from .corpus import Citation, citations_for_algorithm, format_citation
+from .corpus import citation_for, format_citation
 from .findings import (
     PROBLEM_LIMIT,
     SURFACE_RU,
@@ -28,13 +27,6 @@ SEVERITY_RU = {
     "low": "низкий",
     "info": "информационно",
 }
-
-
-@lru_cache(maxsize=256)
-def _source(algorithm: str) -> Citation | None:
-    """Одна фраза первоисточника на алгоритм; без корпуса — None."""
-    found = citations_for_algorithm(algorithm, limit=1)
-    return found[0] if found else None
 
 
 def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
@@ -341,7 +333,7 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 if reason:
                     lines += [f"Причина: {reason}", ""]
                 lines += [f"Замена: {replacement_ru(asset)}", ""]
-                citation = _source(asset.algorithm.label)
+                citation = citation_for(asset.algorithm.label)
                 if citation:
                     lines += [f"Первоисточник: «{citation.quote}» — {format_citation(citation)}", ""]
                 evidence = snippet(asset)
@@ -428,7 +420,7 @@ def _place_card(asset: CryptoAsset) -> str:
         else:
             parts.append(f"<p class='observation'>Наблюдение: {html.escape(evidence)}</p>")
     parts.append(f"<p class='replacement'>Замена: {html.escape(replacement_ru(asset))}</p>")
-    citation = _source(asset.algorithm.label)
+    citation = citation_for(asset.algorithm.label)
     if citation:
         label = html.escape(citation.label())
         if citation.url:

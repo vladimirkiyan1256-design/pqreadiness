@@ -329,6 +329,13 @@ def citations_for(finding, limit: int = 2, *, path: Path | None = None) -> tuple
     return citations_for_algorithm(algorithm, limit, path=path)
 
 
+@lru_cache(maxsize=512)
+def citation_for(algorithm: str) -> Citation | None:
+    """Одна фраза первоисточника на алгоритм для отчёта; без корпуса — None."""
+    found = citations_for_algorithm(algorithm, limit=1)
+    return found[0] if found else None
+
+
 def format_citation(citation: Citation) -> str:
     head = citation.label()
     if citation.url:

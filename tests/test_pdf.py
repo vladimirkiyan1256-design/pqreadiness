@@ -1,4 +1,5 @@
 import re
+import zlib
 
 import pytest
 
@@ -123,3 +124,21 @@ def test_grade_badge_box_covers_its_glyph(result):
     assert rect is not None and text is not None
     box_bottom, glyph_baseline = float(rect.group(2)), float(text.group(2))
     assert box_bottom < glyph_baseline < box_bottom + 34
+
+
+def test_pdf_prints_the_standard_citation(result, font):
+    """Рядом с находкой в PDF стоит та же цитата, что в markdown и html."""
+    from pqreadiness.corpus import citation_for
+
+    citation = citation_for("MD5")
+    assert citation is not None, "без индекса цитат проверять нечего"
+
+    pdf = render(result, score(result), target="demo", font_path=None)
+    content = b""
+    for chunk in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+        try:
+            content += zlib.decompress(chunk)
+        except zlib.error:
+            continue
+    assert encode_text("Первоисточник: «", font).encode() in content
+    assert encode_text(citation.label(), font).encode() in content
