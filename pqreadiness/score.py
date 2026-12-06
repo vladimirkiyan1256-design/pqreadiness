@@ -34,6 +34,7 @@ class ScoreReport:
     dependency_kev: int = 0
     dependency_count: int = 0
     dependencies_checked: bool = False
+    dependency_base: str = ""
     penalties: list[tuple[str, float]] = field(default_factory=list)
 
     @property
@@ -80,7 +81,7 @@ def damped_total(penalties: list[float]) -> float:
 
 
 def score(result: ScanResult, dependency_findings=None, *,
-          dependencies_checked: bool = False) -> ScoreReport:
+          dependencies_checked: bool = False, dependency_base: str = "") -> ScoreReport:
     counts: dict[str, int] = {key: 0 for key in ("critical", "high", "medium", "low", "info")}
     by_surface: dict[str, int] = {}
     penalties: list[tuple[str, float]] = []
@@ -169,6 +170,7 @@ def score(result: ScanResult, dependency_findings=None, *,
         dependency_kev=dep_kev,
         dependency_count=len(getattr(result, "dependencies", []) or []),
         dependencies_checked=dependencies_checked,
+        dependency_base=dependency_base,
         penalties=sorted(penalties, key=lambda item: -item[1])[:10],
     )
 

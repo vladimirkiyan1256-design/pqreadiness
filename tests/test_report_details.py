@@ -158,3 +158,16 @@ def test_repeat_label_plural_forms():
     for count, word in cases.items():
         label = repeat_label(list(range(1, count + 1)))
         assert label.endswith(f"({count} {word})")
+
+
+def test_zero_dependency_findings_says_which_base_was_checked():
+    from pqreadiness.manifests import Dependency
+
+    base = "OSV, срез 2026-12-06: 8 экосистем, 292277 записей"
+    scan = ScanResult(scanned_files=1,
+                      dependencies=[Dependency("rustls", "0.23.5", "cargo",
+                                               "Cargo.lock", 12)])
+    report = score(scan, dependencies_checked=True, dependency_base=base)
+    markdown = to_markdown(scan, report, target="demo")
+    assert "уязвимых версий не найдено" in markdown
+    assert base in markdown

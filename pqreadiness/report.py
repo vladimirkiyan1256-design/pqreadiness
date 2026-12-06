@@ -56,13 +56,17 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Уязвимых версий в манифестах: {score.dependency_total}{kev} "
             f"(−{score.dependency_penalties:g} к оценке)")
+    base = getattr(score, "dependency_base", "")
     if getattr(score, "dependency_count", 0) and not getattr(score, "dependencies_checked", False):
         lines.append(
             f"Зависимостей в манифестах: {score.dependency_count} — версии не сверены "
             f"с базой CVE (датасет не подключён)")
     elif getattr(score, "dependency_count", 0) and not getattr(score, "dependency_total", 0):
         lines.append(
-            f"Зависимостей в манифестах: {score.dependency_count} — уязвимых версий не найдено")
+            f"Зависимостей в манифестах: {score.dependency_count} — уязвимых версий не найдено"
+            + (f" (сверено по: {base})" if base else ""))
+    elif base and getattr(score, "dependency_total", 0):
+        lines.append(f"Сверено по: {base}")
     if result.suppressed:
         lines.append(f"Подавлено по базе исключений: {result.suppressed}")
     if result.hybrid_covered:
@@ -121,7 +125,9 @@ def _versions_md(versions) -> list[str]:
         "## Версии зависимостей",
         "",
         "Здесь связь не по словам, а по продукту и версии: версия из манифеста попадает "
-        "в диапазон, указанный в описании CVE. Записи без явного диапазона не в счёт.",
+        "в диапазон, указанный в CVE или в записи OSV. Записи без явного диапазона не в счёт. "
+        "Пакетные экосистемы (crates.io, PyPI, npm, Go и другие) сверяются по офлайн-срезу "
+        "базы OSV, который поставляется вместе со сканером.",
         "",
     ]
     for ctx in versions:
@@ -161,7 +167,8 @@ def _versions_html(versions) -> str:
         )
     return ("<h2>Версии зависимостей</h2>"
             "<p class='note'>Связь по продукту и версии: версия из манифеста попадает "
-            "в диапазон, указанный в описании CVE.</p>"
+            "в диапазон, указанный в CVE или в записи OSV. Пакетные экосистемы сверяются "
+            "по офлайн-срезу базы OSV, который поставляется вместе со сканером.</p>"
             + "".join(cards))
 
 

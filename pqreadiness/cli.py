@@ -76,7 +76,8 @@ def _resolve_layers(names: str | None, available) -> set[str]:
 def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool = False,
                   pdf_font: str | None = None, dataset: str | None = None,
                   compliance: bool = False, scope=None, dep_findings=None,
-                  dependencies_checked: bool | None = None) -> dict[str, Path]:
+                  dependencies_checked: bool | None = None,
+                  dependency_base: str | None = None) -> dict[str, Path]:
     from . import deps as _deps
 
     check = _deps.collect(result, dataset) if dep_findings is None else None
@@ -84,8 +85,11 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
         dep_findings = check.findings
     if dependencies_checked is None:
         dependencies_checked = check.checked if check is not None else bool(dataset)
-    report = score(result, dep_findings, dependencies_checked=dependencies_checked)
-    context = build_context(result, dataset)
+    if dependency_base is None:
+        dependency_base = _deps.describe_base(check) if check is not None else ""
+    report = score(result, dep_findings, dependencies_checked=dependencies_checked,
+                   dependency_base=dependency_base)
+    context = build_context(result, dataset, dep_findings)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
     payloads = {
@@ -113,20 +117,83 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
     return written
 
 
-def build_context(result: ScanResult, dataset: str | None) -> dict | None:
+def build_context(result: ScanResult, dataset: str | None, dependency_findings=None) -> dict | None:
     from .bankdata import BankDataset, PageLookup
     from .collect import PageCache
     from .findings import problem_assets
 
-    if not dataset:
+    versions = []
+    topics = []
+    if dataset:
+        assets, _ = problem_assets(result)
+        pages = PageLookup(PageCache())
+        bank = BankDataset.open(dataset, pages=pages)
+        topics = bank.contexts(assets)
+        versions = bank.version_contexts(result.dependencies)
+    versions = _merge_versions(versions, _finding_contexts(dependency_findings or []))
+    if not dataset and not versions:
         return None
-    assets, _ = problem_assets(result)
-    pages = PageLookup(PageCache())
-    bank = BankDataset.open(dataset, pages=pages)
-    return {
-        "topics": bank.contexts(assets),
-        "versions": bank.version_contexts(result.dependencies),
-    }
+    return {"topics": topics, "versions": versions}
+
+
+def _finding_contexts(findings, *, limit: int = 3) -> list:
+    """Version findings as report contexts, so every base renders the same way."""
+    from .bankdata import FindingContext, Ref
+
+    grouped: dict[tuple[str, str, str], FindingContext] = {}
+    for finding in findings:
+        key = (finding.dependency, finding.version, finding.location)
+        ctx = grouped.get(key)
+        if ctx is None:
+            ctx = FindingContext(
+                where=finding.location,
+                places=[f"{finding.location}:{finding.line}" if finding.line else finding.location],
+                label=finding.label,
+                topic="version",
+                total=0,
+                kev=0,
+                refs=[],
+            )
+            grouped[key] = ctx
+        ctx.total += 1
+        ctx.kev += int(finding.kev)
+        if len(ctx.refs) >= limit or any(ref.id == finding.ref_id for ref in ctx.refs):
+            continue
+        description = finding.title
+        if finding.fixed:
+            description = f"{description}. Исправлено в {finding.fixed}" if description \
+                else f"Исправлено в {finding.fixed}"
+        ctx.refs.append(Ref(
+            id=finding.ref_id,
+            kind="osv" if finding.source == "osv" else "cve",
+            title=finding.title,
+            vendor="",
+            product=finding.dependency,
+            severity=finding.severity,
+            score=finding.cvss,
+            date="",
+            url=finding.url,
+            kev=finding.kev,
+            description=description,
+        ))
+    return list(grouped.values())
+
+
+def _merge_versions(*groups) -> list:
+    """One context per manifest line, whichever base found the record."""
+    merged: dict[tuple[str, str], object] = {}
+    for group in groups:
+        for ctx in group:
+            key = (ctx.where, ctx.label)
+            known = merged.get(key)
+            if known is None:
+                merged[key] = ctx
+                continue
+            known.total += ctx.total
+            known.kev += ctx.kev
+            ids = {ref.id for ref in known.refs}
+            known.refs += [ref for ref in ctx.refs if ref.id not in ids]
+    return list(merged.values())
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -730,12 +797,14 @@ def main(argv: list[str] | None = None) -> int:
 
     dep_check = deps.collect(result, dataset)
     dep_findings = dep_check.findings
-    report = score(result, dep_findings, dependencies_checked=dep_check.checked)
+    report = score(result, dep_findings, dependencies_checked=dep_check.checked,
+                   dependency_base=deps.describe_base(dep_check))
     try:
         written = write_outputs(result, out_dir, target, pdf=args.pdf, pdf_font=args.pdf_font,
                                 dataset=dataset, compliance=args.requirements, scope=scope,
                                 dep_findings=dep_findings,
-                                dependencies_checked=dep_check.checked)
+                                dependencies_checked=dep_check.checked,
+                                dependency_base=deps.describe_base(dep_check))
     except FileNotFoundError as exc:
         print(f"error: dataset: {exc}", file=sys.stderr)
         return 2
@@ -815,11 +884,20 @@ def main(argv: list[str] | None = None) -> int:
         elif report.dependency_count and not report.dependencies_checked:
             print(f"  dependency CVEs: not checked (no --dataset, "
                   f"{report.dependency_count} dependencies in manifests)")
-        elif report.dependency_count and dep_check.source == "snapshot":
-            from . import snapshot as _snapshot
+        elif report.dependency_count and dep_check is not None and dep_check.checked:
+            bases = []
+            if dep_check.source.startswith("snapshot"):
+                from . import snapshot as _snapshot
 
+                bases.append(f"offline snapshot: {_snapshot.describe().get('count', 0)} crypto CVE ranges")
+            if dep_check.base:
+                from . import ecosystems as _osv
+
+                counted = ", ".join(f"{name} {meta['count']}"
+                                    for name, meta in dep_check.base.items())
+                bases.append(f"OSV: {counted} (slice {_osv.slice_date()})")
             print(f"  dependency CVEs: 0 of {report.dependency_count} dependencies in manifests"
-                  f" (offline snapshot: {_snapshot.describe().get('count', 0)} crypto CVE ranges)")
+                  f" ({'; '.join(bases)})")
         if result.errors:
             print(f"  warnings: {len(result.errors)} (see report)")
 

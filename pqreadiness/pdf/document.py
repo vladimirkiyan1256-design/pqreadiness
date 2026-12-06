@@ -185,14 +185,15 @@ def _place_blocks(doc: "Document", rows, font: TtfFont, usable: float) -> None:
                      8.0, x=MARGIN + 8, color=GRAY, width=usable - 12)
 
 
-def _external_pdf(doc: "Document", contexts, font: TtfFont, usable: float) -> None:
+def _external_pdf(doc: "Document", contexts, font: TtfFont, usable: float,
+                  base: str = "") -> None:
     if not contexts:
         return
     topics, versions = _split_context(contexts)
     if topics:
         _topics_pdf(doc, topics, font, usable)
     if versions:
-        _versions_pdf(doc, versions, font, usable)
+        _versions_pdf(doc, versions, font, usable, base)
 
 
 def _split_context(context):
@@ -201,13 +202,17 @@ def _split_context(context):
     return list(context or []), []
 
 
-def _versions_pdf(doc: "Document", versions, font: TtfFont, usable: float) -> None:
+def _versions_pdf(doc: "Document", versions, font: TtfFont, usable: float,
+                  base: str = "") -> None:
     doc.gap(16)
     doc._room(LINE * 5)
     doc.text("Версии зависимостей", 11.0)
     doc.gap(2)
-    doc.text("Связь по продукту и версии: версия из манифеста попадает в диапазон, "
-             "указанный в описании CVE. Записи без явного диапазона не в счёт.", 8.5, color=GRAY)
+    doc.text("Связь по продукту и версии: версия из манифеста попадает в диапазон CVE или "
+             "в запись OSV для своей экосистемы. Записи без явного диапазона не в счёт.", 8.5, color=GRAY)
+    if base:
+        doc.text(f"Сверено по: {base}. Ноль здесь означает «нет в этой базе», "
+                 f"а не «уязвимостей нет вообще».", 8.0, color=GRAY, width=usable - 10)
     doc.gap(6)
     for ctx in versions:
         doc.gap(6)
@@ -416,6 +421,10 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     elif getattr(report, "dependency_count", 0) and report.dependencies_checked:
         doc.text(f"зависимости: {report.dependency_count} в манифестах, уязвимых версий нет",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
+    base = getattr(report, "dependency_base", "")
+    if base and getattr(report, "dependency_count", 0) and report.dependencies_checked:
+        doc.text(f"сверено по: {base}", 8.0, x=summary_x, color=GRAY,
+                 width=usable - 106)
     doc.gap(16)
 
     doc.text("Что делать в первую очередь", 11.0)
@@ -468,7 +477,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
                  "полный перечень — в CBOM.", 8.0, color=GRAY)
 
     doc.gap(16)
-    _external_pdf(doc, context, font, usable)
+    _external_pdf(doc, context, font, usable, getattr(report, "dependency_base", ""))
     if compliance:
         _compliance_pdf(doc, result, font, usable, scope)
 
