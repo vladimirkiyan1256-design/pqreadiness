@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import html
 from datetime import datetime, timezone
+from functools import lru_cache
 
 from .bankdata import KIND_RU
+from .corpus import Citation, citations_for_algorithm, format_citation
 from .findings import (
     PROBLEM_LIMIT,
     SURFACE_RU,
@@ -26,6 +28,13 @@ SEVERITY_RU = {
     "low": "низкий",
     "info": "информационно",
 }
+
+
+@lru_cache(maxsize=256)
+def _source(algorithm: str) -> Citation | None:
+    """Одна фраза первоисточника на алгоритм; без корпуса — None."""
+    found = citations_for_algorithm(algorithm, limit=1)
+    return found[0] if found else None
 
 
 def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
@@ -332,6 +341,9 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 if reason:
                     lines += [f"Причина: {reason}", ""]
                 lines += [f"Замена: {replacement_ru(asset)}", ""]
+                citation = _source(asset.algorithm.label)
+                if citation:
+                    lines += [f"Первоисточник: «{citation.quote}» — {format_citation(citation)}", ""]
                 evidence = snippet(asset)
                 if evidence:
                     if is_code(asset):
@@ -416,6 +428,12 @@ def _place_card(asset: CryptoAsset) -> str:
         else:
             parts.append(f"<p class='observation'>Наблюдение: {html.escape(evidence)}</p>")
     parts.append(f"<p class='replacement'>Замена: {html.escape(replacement_ru(asset))}</p>")
+    citation = _source(asset.algorithm.label)
+    if citation:
+        label = html.escape(citation.label())
+        if citation.url:
+            label = f"<a href='{html.escape(citation.url)}'>{label}</a>"
+        parts.append(f"<p class='source'>Первоисточник: «{html.escape(citation.quote)}» — {label}</p>")
     return "<div class='place'>" + "".join(parts) + "</div>"
 
 
@@ -481,6 +499,8 @@ pre {{ margin:6px 0; padding:10px 12px; background:rgba(127,127,127,.10); border
   overflow-x:auto; }}
 pre code {{ font-size:12.5px; white-space:pre; }}
 .observation {{ color:var(--muted); }} .replacement {{ color:var(--muted); }}
+.source {{ color:var(--muted); font-size:13px; overflow-wrap:anywhere; }}
+.source a {{ overflow-wrap:anywhere; }}
 ul.refs {{ margin:6px 0; padding-left:20px; font-size:14px; }}
 ul.refs li {{ margin:4px 0; }}
 ul.refs a {{ overflow-wrap:anywhere; }}

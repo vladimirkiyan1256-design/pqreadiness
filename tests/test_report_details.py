@@ -34,6 +34,19 @@ def test_markdown_points_at_file_line_and_snippet():
     assert "Замена: SHA-256 or SHA-3" in section
 
 
+def test_report_cites_the_standard_next_to_the_finding():
+    result = vulnerable()
+    markdown = problem_section(to_markdown(result, score(result), target="demo"))
+    assert "Первоисточник:" in markdown
+    assert "RFC 6151" in markdown
+    assert "www.rfc-editor.org" in markdown
+
+    page = to_html(result, score(result), target="demo")
+    assert "class='source'" in page
+    assert "Первоисточник: «" in page
+    assert "RFC 6151" in page
+
+
 def test_informational_assets_stay_out_of_problem_list():
     text = to_markdown(vulnerable(), score(vulnerable()), target="demo")
     assert "app/cipher.py" not in problem_section(text)
