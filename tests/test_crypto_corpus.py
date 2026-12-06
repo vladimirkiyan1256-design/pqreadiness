@@ -122,3 +122,84 @@ def test_html_structure_reads_headings():
     parsed = v2.html_structure(body)
     assert parsed is not None
     assert [s["heading"] for s in parsed["sections"]] == ["Intro", "Detail"]
+
+
+def test_xref_without_text_keeps_derived_content():
+    body = b"""<rfc><front><title>t</title></front><middle>
+      <section><name>Intro</name>
+        <t>RFC 8314 <xref derivedContent="RFC 8314" target="rfc8314"/> defines the minimum.</t>
+        <ul><li><t><xref derivedContent="OLD:" target="x"/></t></li></ul>
+      </section></middle></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    blocks = parsed["sections"][0]["blocks"]
+    assert "RFC 8314 defines the minimum" in blocks[0]["text"]
+    assert blocks[1]["items"] == ["OLD:"]
+
+
+def test_plain_text_heading_with_single_space():
+    body = b"""Header line
+
+1. Introduction
+
+   Body text.
+
+4.6.1. Variants
+
+   More text.
+"""
+    parsed = v2.txt_structure(body)
+    assert parsed is not None
+    headings = [s["heading"] for s in parsed["sections"] if s["heading"]]
+    assert headings == ["1 Introduction", "4.6.1 Variants"]
+
+
+def test_rfc_xml_keeps_abstract_sourcecode_blockquote_and_references():
+    body = b"""<rfc><front><title>Doc</title>
+      <abstract><t>Short abstract about TLS.</t></abstract></front>
+      <middle><section><name>Body</name>
+        <sourcecode type="json">{"kty":"RSA","n":"0vx"}</sourcecode>
+        <blockquote><t>Quoted guidance about keys.</t></blockquote>
+      </section></middle>
+      <back><references><name>References</name>
+        <reference><title>RFC 8446</title></reference>
+      </references></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    heads = [s["heading"] for s in parsed["sections"]]
+    assert "Abstract" in heads and "References" in heads
+    text = v2.flatten(parsed["sections"])
+    assert '"kty":"RSA"' in text
+    assert "Quoted guidance about keys." in text
+    assert "RFC 8446" in text
+
+
+def test_reference_entries_keep_series_year_and_author_attributes():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name>
+      <t>x</t></section></middle><back><references><name>References</name>
+      <reference anchor="RFC2119">
+        <front><title>Key words for use in RFCs</title>
+          <author fullname="S. Bradner"/><date year="1997" month="March"/></front>
+        <seriesInfo name="RFC" value="2119"/>
+        <seriesInfo name="DOI" value="10.17487/RFC2119"/>
+      </reference></references></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    entry = next(s for s in parsed["sections"] if s["heading"] == "References")["blocks"][0]["items"][0]
+    for token in ("RFC 2119", "1997", "S. Bradner", "10.17487/RFC2119"):
+        assert token in entry
+
+
+def test_nested_reference_groups_are_kept():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name><t>x</t></section></middle>
+      <back><references><name>References</name>
+        <references><name>Normative References</name>
+          <reference anchor="A"><front><title>Alpha</title><date year="2020"/></front>
+            <seriesInfo name="RFC" value="1111"/></reference>
+        </references>
+      </references></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    section = next(s for s in parsed["sections"] if s["heading"] == "References")
+    text = v2.flatten([section])
+    assert "Normative References" in text and "RFC 1111" in text and "Alpha" in text

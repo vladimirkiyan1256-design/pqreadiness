@@ -34,7 +34,7 @@ from pathlib import Path
 UA = "pqreadiness-corpus/2.0 (+https://github.com/; crypto readiness scanner)"
 TIMEOUT = 60
 RETRIES = 2
-MAX_TEXT = 400_000
+MAX_TEXT = 1_500_000
 WORKERS = 4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -78,7 +78,9 @@ def _inline_text(element: ET.Element) -> str:
     def walk(node: ET.Element) -> None:
         name = _local(node.tag)
         if name in {"xref", "eref"}:
-            parts.append("".join(node.itertext()).strip())
+            # RFCXML often keeps the rendered text in derivedContent, with no child text
+            text = "".join(node.itertext()).strip() or (node.get("derivedContent") or "").strip()
+            parts.append(text or f"[{node.get('target', '')}]")
             return
         if name == "br":
             parts.append("\n")
@@ -93,6 +95,42 @@ def _inline_text(element: ET.Element) -> str:
     return re.sub(r"[ \t]+", " ", "".join(parts)).strip()
 
 
+def _reference_text(ref: ET.Element) -> str:
+    """A bibliography entry: text plus the data RFCXML keeps in attributes."""
+    parts = [_inline_text(ref)]
+    for node in ref.iter():
+        name = _local(node.tag)
+        if name == "author" and node.get("fullname"):
+            parts.append(node.get("fullname", ""))
+        elif name == "seriesInfo":
+            parts.append(" ".join(filter(None, [node.get("name", ""), node.get("value", "")])))
+        elif name == "date" and node.get("year"):
+            parts.append(node.get("year", ""))
+        elif name == "format" and node.get("target"):
+            parts.append(node.get("target", ""))
+    return " ".join(part for part in parts if part.strip())
+
+
+def _references_blocks(node: ET.Element) -> list[dict]:
+    """Reference groups nest (Normative/Informative), so recurse."""
+    blocks: list[dict] = []
+    entries = [_reference_text(child) for child in node if _local(child.tag) == "reference"]
+    entries = [entry for entry in entries if entry]
+    if entries:
+        blocks.append({"type": "list", "ordered": False, "items": entries})
+    for child in node:
+        if _local(child.tag) != "references":
+            continue
+        title = ""
+        for sub in child:
+            if _local(sub.tag) == "name":
+                title = _inline_text(sub)
+        if title:
+            blocks.append({"type": "para", "text": title})
+        blocks.extend(_references_blocks(child))
+    return blocks
+
+
 def _rfc_blocks(container: ET.Element, out: list[dict]) -> None:
     for child in container:
         name = _local(child.tag)
@@ -105,7 +143,9 @@ def _rfc_blocks(container: ET.Element, out: list[dict]) -> None:
             for li in child:
                 if _local(li.tag) != "li":
                     continue
-                items.append(" ".join(filter(None, (_inline_text(t) for t in li))))
+                item = _inline_text(li)
+                if item:
+                    items.append(item)
             if items:
                 out.append({"type": "list", "ordered": name == "ol", "items": items})
         elif name == "dl":
@@ -130,8 +170,14 @@ def _rfc_blocks(container: ET.Element, out: list[dict]) -> None:
                     caption = _inline_text(part)
                 elif _local(part.tag) in {"artwork", "sourcecode"}:
                     body = "".join(part.itertext()).strip("\n")
+            if not body.strip():  # a bare <sourcecode> carries its own text
+                body = "".join(child.itertext()).strip("\n")
             if body.strip():
                 out.append({"type": "artwork", "name": caption, "text": body})
+        elif name == "blockquote":
+            inner: list[dict] = []
+            _rfc_blocks(child, inner)
+            out.extend(inner)
         elif name == "table":
             rows = []
             caption = ""
@@ -179,10 +225,29 @@ def rfc_structure(body: bytes) -> dict | None:
         for part in front:
             if _local(part.tag) == "title":
                 title = _inline_text(part)
+    if front is not None:
+        for part in front:
+            if _local(part.tag) == "abstract":
+                blocks: list[dict] = []
+                _rfc_blocks(part, blocks)
+                if blocks:
+                    sections.append({"level": 1, "heading": "Abstract", "blocks": blocks})
     for tag in ("middle", "back"):
         node = next((c for c in root if _local(c.tag) == tag), None)
-        if node is not None:
-            walk(node, 1)
+        if node is None:
+            continue
+        for part in node:
+            name = _local(part.tag)
+            if name == "references":
+                heading = ""
+                for sub in part:
+                    if _local(sub.tag) == "name":
+                        heading = _inline_text(sub)
+                blocks = _references_blocks(part)
+                if blocks:
+                    sections.append({"level": 1, "heading": heading or "References",
+                                     "blocks": blocks})
+        walk(node, 1)
     return {"title": title, "sections": sections}
 
 
@@ -259,7 +324,7 @@ def html_structure(body: bytes) -> dict | None:
 
 # ------------------------------------------------------- plain-text fallback
 
-RFC_HEADING = re.compile(r"^(\d+(?:\.\d+)*)\.?\s{2,}(\S.*)$")
+RFC_HEADING = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(\S.*)$")
 RFC_APPENDIX = re.compile(r"^(Appendix\s+[A-Z][\w.]*)\.?\s{2,}(\S.*)$")
 RFC_NOISE = (
     re.compile(r"^RFC \d+\s+\S.*\d{4}$"),
