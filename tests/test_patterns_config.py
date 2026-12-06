@@ -41,6 +41,12 @@ def test_go_key_generation_and_ciphers():
     assert "DES" in labels("des.NewTripleDESCipher(key)", "go")
 
 
+def test_go_curve25519():
+    assert "X25519" in labels("curve25519.X25519(priv, curve25519.Basepoint)", "go")
+    assert "X25519" in labels('import "golang.org/x/crypto/curve25519"', "go")
+    assert "X25519" not in labels("curve25519.foo()", "go")
+
+
 def test_go_x509_signature_algorithms():
     assert "SHA-1" in labels("x509.SHA1WithRSA", "go")
     assert "MD5" in labels("x509.MD5WithRSA", "go")
