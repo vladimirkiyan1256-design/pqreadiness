@@ -627,15 +627,53 @@ def balanced_braces(text: str) -> bool:
     return depth == 0
 
 
+def apply_formula_fixes(docs: list[dict], fixes_path: Path) -> int:
+    """Правки отдельных формул, сверенные с исходным PDF (formula-fixes.json)."""
+    if not fixes_path.exists():
+        return 0
+    fixes = json.loads(fixes_path.read_text(encoding="utf-8"))
+    changed = 0
+    for doc in docs:
+        for section in walk_sections(doc.get("sections") or []):
+            kept = []
+            for block in section.get("blocks") or []:
+                fix = None
+                latex = ""
+                if block.get("type") == "formula":
+                    latex = (block.get("latex") or "").strip()
+                    for candidate in fixes:
+                        if candidate["doc"] == doc.get("id") and latex.startswith(candidate["old"]):
+                            fix = candidate
+                            break
+                if fix is None:
+                    kept.append(block)
+                    continue
+                changed += 1
+                replacement = ""
+                if fix["action"] == "artwork":
+                    block.clear()
+                    block.update({"type": "artwork", "name": "", "text": fix["text"]})
+                    replacement = fix["text"]
+                elif fix["action"] != "drop":
+                    block["latex"] = fix["new"]
+                    replacement = fix["new"]
+                if doc.get("text"):
+                    doc["text"] = doc["text"].replace(latex, replacement)
+                if fix["action"] != "drop":
+                    kept.append(block)
+            section["blocks"] = kept
+    return changed
+
+
 def repair_formulas(corpus_path: Path) -> int:
     """Приводит формулы уже собранного корпуса к нормализованному виду."""
     docs: list[dict] = []
-    changed = 0
     with gzip.open(corpus_path, "rt", encoding="utf-8") as handle:
         for line in handle:
             if not line.strip():
                 continue
             docs.append(json.loads(line))
+    changed = apply_formula_fixes(docs, corpus_path.with_name("formula-fixes.json"))
     for doc in docs:
         for section in walk_sections(doc.get("sections") or []):
             for block in section.get("blocks") or []:

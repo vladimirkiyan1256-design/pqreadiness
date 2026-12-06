@@ -1,0 +1,43 @@
+[
+ {
+  "doc": "nist-fips-197",
+  "old": "\\begin{array} {",
+  "action": "drop",
+  "note": "пустой артефакт разбора, FIPS 197 A.2 (с. 37): реальные формулы w_0…w_3 идут отдельными блоками"
+ },
+ {
+  "doc": "nist-fips-180-4",
+  "old": "\\underbrace { \\, \\ the message \\, length",
+  "action": "artwork",
+  "text": "                               423      64\n                             _______ __________\n01100001 01100010 01100011 1 00...00 00..011000\n   \"a\"      \"b\"      \"c\"              ℓ = 24",
+  "note": "FIPS 180-4 5.1.1 (с. 18): это рисунок выравнивания, а не формула"
+ },
+ {
+  "doc": "nist-fips-203",
+  "old": "\\ D e c { \\text {compress} _ { d }",
+  "new": "\\text {Decompress} _ { d } \\colon \\mathbb { Z } _ { 2 ^ { d } } \\longrightarrow \\mathbb { Z } _ { q } , \\quad y \\longmapsto \\lceil ( q / 2 ^ { d } ) \\cdot y \\rceil .",
+  "note": "FIPS 203 (4.8), с. 30",
+  "action": "replace"
+ },
+ {
+  "doc": "nist-fips-204",
+  "old": "\\frac { \\text {Algorithm 35 Power2Round(r)} }",
+  "new": "\\begin{array} { l } \\text {Algorithm 35 Power2Round} ( r ) \\\\ \\text {Decomposes } r \\text { into } ( r _ { 1 } , r _ { 0 } ) \\text { such that } r \\equiv r _ { 1 } 2 ^ { d } + r _ { 0 } \\bmod q . \\\\ \\text {Input: } r \\in \\mathbb { Z } _ { q } . \\\\ \\text {Output: Integers } ( r _ { 1 } , r _ { 0 } ) . \\\\ 1 \\colon r ^ { + } \\leftarrow r \\bmod q \\\\ 2 \\colon r _ { 0 } \\leftarrow r ^ { + } \\bmod ^ { \\pm } 2 ^ { d } \\\\ 3 \\colon \\text {return } ( ( r ^ { + } - r _ { 0 } ) / 2 ^ { d } , r _ { 0 } ) \\end{array}",
+  "note": "FIPS 204 Algorithm 35, с. 40: Docling завернул алгоритм в дробь",
+  "action": "replace"
+ },
+ {
+  "doc": "nist-sp-800-56b-r2",
+  "old": "E = \\frac { 1 . 9 2 3 \\times \\sqrt { ( n B i t s \\times \\ln 2 )",
+  "new": "E = \\frac { 1.923 \\times \\sqrt [ 3 ] { ( nBits \\times \\ln 2 ) } \\times \\sqrt [ 3 ] { [ \\ln ( nBits \\times \\ln 2 ) ] ^ { 2 } - 4.69 } } { \\ln 2 } .",
+  "note": "SP 800-56B Rev. 2, приложение D (с. 127): корни кубические, деление на ln 2",
+  "action": "replace"
+ },
+ {
+  "doc": "nist-sp-800-90b",
+  "old": "\\begin{array} { r l } { \\mathrm d e n o m",
+  "new": "\\begin{array} { r l } { W _ { k } ( P ^ { \\prime } ) = \\frac { k p _ { 1 } \\left ( \\frac { 1 } { p _ { 1 } } - \\frac { k - 1 } { 2 } \\right ) } { k p _ { 1 } } } & { = \\frac { 1 } { p _ { 1 } } - \\frac { k - 1 } { 2 } , } \\\\ & { \\geq \\frac { 1 } { p _ { 1 } } - \\frac { 1 } { 2 } \\left ( \\left \\lfloor \\frac { 1 } { p _ { 1 } } \\right \\rfloor - 1 \\right ) , } \\\\ & { \\geq \\frac { 1 } { p _ { 1 } } - \\frac { 1 } { 2 } \\left ( \\frac { 1 } { p _ { 1 } } - 1 \\right ) , } \\\\ & { \\geq \\frac { 1 } { 2 p _ { 1 } } + \\frac { 1 } { 2 } . } \\end{array}",
+  "note": "SP 800-90B, с. 70: первый член вывода W_k(P') и последняя строка потеряны при разборе",
+  "action": "replace"
+ }
+]

@@ -1,5 +1,9 @@
+import gzip
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -122,6 +126,52 @@ def test_normalize_latex_repairs_docling_artifacts():
     assert v2.normalize_latex("S _ { _ { A } }") == "S _{ A }"
     matrix = "f = \\left \\{ \\begin{matrix} 1 \\end{matrix}"
     assert v2.normalize_latex(matrix).endswith("\\right.")
+
+
+def test_formula_fixes_repair_replace_and_drop(tmp_path):
+    corpus = tmp_path / "corpus-v2.jsonl.gz"
+    doc = {
+        "id": "demo",
+        "text": "\\frac { bad } keep \\begin{array} {",
+        "chars": 0,
+        "sections": [{"heading": "1", "blocks": [
+            {"type": "formula", "latex": "\\frac { bad }"},
+            {"type": "para", "text": "keep"},
+            {"type": "formula", "latex": "\\begin{array} {"},
+        ]}],
+    }
+    with gzip.open(corpus, "wt", encoding="utf-8") as handle:
+        handle.write(json.dumps(doc, ensure_ascii=False) + "\n")
+    (tmp_path / "formula-fixes.json").write_text(json.dumps([
+        {"doc": "demo", "old": "\\frac { bad }", "action": "replace", "new": "\\frac { good }"},
+        {"doc": "demo", "old": "\\begin{array} {", "action": "drop"},
+    ]), encoding="utf-8")
+
+    assert v2.repair_formulas(corpus) == 2
+    with gzip.open(corpus, "rt", encoding="utf-8") as handle:
+        fixed = json.loads(handle.readline())
+    blocks = fixed["sections"][0]["blocks"]
+    assert [b.get("latex") or b.get("text") for b in blocks] == ["\\frac { good }", "keep"]
+    assert "\\frac { good } keep" in fixed["text"]
+    assert fixed["chars"] == len(fixed["text"])
+
+
+def test_formula_fixes_already_applied():
+    fixes_path = Path(__file__).resolve().parents[1] / "data/crypto-corpus/formula-fixes.json"
+    corpus_path = fixes_path.with_name("corpus-v2.jsonl.gz")
+    if not corpus_path.exists():
+        pytest.skip("корпус не собран")
+    fixes = json.loads(fixes_path.read_text(encoding="utf-8"))
+    latex = {}
+    with gzip.open(corpus_path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            doc = json.loads(line)
+            latex[doc["id"]] = [b.get("latex", "").strip()
+                                for s in doc["sections"] for b in s["blocks"]
+                                if b["type"] == "formula"]
+    pending = [f for f in fixes
+               if any(t.startswith(f["old"]) for t in latex.get(f["doc"], []))]
+    assert pending == [], f"правки не применены к корпусу: {pending}"
 
 
 def test_normalize_latex_keeps_valid_latex():
