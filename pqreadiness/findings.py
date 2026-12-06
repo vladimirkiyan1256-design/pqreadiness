@@ -148,16 +148,26 @@ def merged_groups(result: ScanResult, limit: int = PROBLEM_LIMIT,
     return kept, total
 
 
+def plural_ru(count: int, one: str, few: str, many: str) -> str:
+    """Russian numeral agreement: 1 вхождение, 2 вхождения, 11 вхождений, 21 вхождение."""
+    text = str(count)
+    if text.endswith(("11", "12", "13", "14")):
+        return many
+    if text.endswith("1"):
+        return one
+    if text.endswith(("2", "3", "4")):
+        return few
+    return many
+
+
 def repeat_label(lines: list[int]) -> str:
     """Line list for a merged row: one line as-is, several as a range with a count."""
     if not lines:
         return ""
     if len(lines) == 1:
         return f"строка {lines[0]}"
-    count = len(lines)
-    word = "вхождение" if count % 10 == 1 and count % 100 != 11 else (
-        "вхождения" if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14 else "вхождений")
-    return f"строки {min(lines)}–{max(lines)} ({count} {word})"
+    word = plural_ru(len(lines), "вхождение", "вхождения", "вхождений")
+    return f"строки {min(lines)}–{max(lines)} ({len(lines)} {word})"
 
 
 def where_lines(asset: CryptoAsset, lines: list[int]) -> str:
