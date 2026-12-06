@@ -65,6 +65,11 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Зависимостей в манифестах: {score.dependency_count} — уязвимых версий не найдено"
             + (f" (сверено по: {base})" if base else ""))
+    elif (not getattr(score, "dependency_count", 0) and not getattr(score, "dependency_total", 0)
+          and getattr(score, "manifest_count", 0)):
+        read = ", ".join(getattr(result, "manifest_files", [])[:4]) or "манифесты"
+        lines.append(
+            f"Зависимостей в манифестах: 0 (прочитано: {read}) — внешних зависимостей нет")
     elif base and getattr(score, "dependency_total", 0):
         lines.append(f"Сверено по: {base}")
     if result.suppressed:

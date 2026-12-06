@@ -20,6 +20,8 @@ MANIFEST_NAMES = {
     "constraints.txt": "pip",
     "pyproject.toml": "pip",
     "Pipfile": "pip",
+    "setup.py": "pip",
+    "setup.cfg": "pip",
     "package.json": "npm",
     "go.mod": "golang",
     "pom.xml": "maven",
@@ -86,6 +88,67 @@ def _pip_toml(text: str, location: str) -> list[Dependency]:
         found.append(Dependency(match.group(1), match.group(2), "pip", location,
                                 _line_of(text, match.start()), exact=False))
     return found
+
+
+def _bracketed(text: str, index: int) -> str | None:
+    """The `[...]` literal that starts at or after ``index``; stops at its `]`."""
+    start = text.find("[", index)
+    if start < 0:
+        return None
+    depth = 0
+    for position in range(start, len(text)):
+        char = text[position]
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth -= 1
+            if depth == 0:
+                return text[start:position + 1]
+    return None
+
+
+SETUP_KEY_RE = re.compile(r"^\s*install_requires\s*[=:]", re.MULTILINE)
+
+
+def _setup_py(text: str, location: str) -> list[Dependency]:
+    """`install_requires=[...]` in setup.py — the deps older packages ship with.
+
+    Only the runtime list: ``extras_require`` holds test and docs tooling, which
+    the project does not ship to its users.
+    """
+    found = []
+    for match in SETUP_KEY_RE.finditer(text):
+        block = _bracketed(text, match.end())
+        if not block:
+            continue
+        base = _line_of(text, match.end())
+        # Quotes and commas separate entries inside the Python list; blank them
+        # so each dependency reads as one line, lengths kept for the line number.
+        flat = re.sub(r"""["',]""", " ", block)
+        for dep in _pip(flat, location):
+            found.append(Dependency(dep.name, dep.version, dep.ecosystem, dep.location,
+                                    base + (dep.line or 1) - 1, dep.exact))
+    return found
+
+
+def _setup_cfg(text: str, location: str) -> list[Dependency]:
+    """`[options] install_requires =` as a line list; blank line ends the value."""
+    match = re.search(r"^\s*install_requires\s*=\s*\n", text, re.MULTILINE)
+    if not match:
+        return []
+    block = []
+    for line in text[match.end():].splitlines():
+        if not line.strip():
+            break
+        if not line.startswith((" ", "\t")):
+            break
+        block.append(line)
+    if not block:
+        return []
+    base = _line_of(text, match.end())
+    return [Dependency(dep.name, dep.version, dep.ecosystem, dep.location,
+                       base + (dep.line or 1) - 1, dep.exact)
+            for dep in _pip("\n".join(block), location)]
 
 
 def _npm(text: str, location: str) -> list[Dependency]:
@@ -171,6 +234,8 @@ PARSERS = {
     "constraints.txt": _pip,
     "Pipfile": _pip_toml,
     "pyproject.toml": _pip_toml,
+    "setup.py": _setup_py,
+    "setup.cfg": _setup_cfg,
     "package.json": _npm,
     "go.mod": _go,
     "pom.xml": _pom,
@@ -186,25 +251,30 @@ def parse(name: str, text: str, location: str) -> list[Dependency]:
     return parser(text, location) if parser else []
 
 
-def scan_path(root: str | Path, *, limit: int = 2000, exclude=()) -> list[Dependency]:
-    """Read every manifest under root; duplicates by (name, version) collapse."""
+def manifest_files(root: str | Path, *, exclude=()) -> list[Path]:
+    """Every manifest under root, so a zero count can say what it read."""
     root_path = Path(root)
     if not root_path.exists():
         return []
-    files = []
     if root_path.is_file():
-        files = [root_path] if root_path.name in MANIFEST_NAMES else []
-        base = root_path.parent
-    else:
-        base = root_path
-        for path in sorted(root_path.rglob("*")):
-            if not path.is_file() or path.name not in MANIFEST_NAMES:
-                continue
-            if SKIP_DIRS & set(path.relative_to(root_path).parts):
-                continue
-            if excludes.matches(str(path.relative_to(root_path)), exclude):
-                continue
-            files.append(path)
+        return [root_path] if root_path.name in MANIFEST_NAMES else []
+    files = []
+    for path in sorted(root_path.rglob("*")):
+        if not path.is_file() or path.name not in MANIFEST_NAMES:
+            continue
+        if SKIP_DIRS & set(path.relative_to(root_path).parts):
+            continue
+        if excludes.matches(str(path.relative_to(root_path)), exclude):
+            continue
+        files.append(path)
+    return files
+
+
+def scan_path(root: str | Path, *, limit: int = 2000, exclude=()) -> list[Dependency]:
+    """Read every manifest under root; duplicates by (name, version) collapse."""
+    root_path = Path(root)
+    files = manifest_files(root_path, exclude=exclude)
+    base = root_path.parent if root_path.is_file() else root_path
     seen: set[tuple[str, str]] = set()
     cargo: dict[str, int] = {}
     found: list[Dependency] = []

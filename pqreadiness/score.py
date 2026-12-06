@@ -33,6 +33,7 @@ class ScoreReport:
     dependency_total: int = 0
     dependency_kev: int = 0
     dependency_count: int = 0
+    manifest_count: int = 0
     dependencies_checked: bool = False
     dependency_base: str = ""
     penalties: list[tuple[str, float]] = field(default_factory=list)
@@ -169,6 +170,7 @@ def score(result: ScanResult, dependency_findings=None, *,
         dependency_total=dep_total,
         dependency_kev=dep_kev,
         dependency_count=len(getattr(result, "dependencies", []) or []),
+        manifest_count=len(getattr(result, "manifest_files", []) or []),
         dependencies_checked=dependencies_checked,
         dependency_base=dependency_base,
         penalties=sorted(penalties, key=lambda item: -item[1])[:10],

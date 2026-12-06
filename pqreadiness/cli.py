@@ -44,6 +44,9 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
     for path in paths:
         source_detect.scan_path(path, result, exclude_tests=exclude_tests, exclude=scan_patterns)
         result.dependencies.extend(manifests.scan_path(path, exclude=scan_patterns))
+        base = Path(path).parent if Path(path).is_file() else Path(path)
+        for manifest in manifests.manifest_files(path, exclude=scan_patterns):
+            result.manifest_files.append(str(manifest.relative_to(base)))
     if endpoints:
         tls.probe_endpoints(endpoints, result, timeout)
     result.dedupe()

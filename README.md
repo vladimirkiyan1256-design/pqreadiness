@@ -82,7 +82,7 @@ pqreadiness scan . --requirements --scope scope.yaml --pdf
 
 ### Версии зависимостей
 
-Раздел «Версии зависимостей» отвечает на другой вопрос: не «какой алгоритм вызывается», а «какая версия библиотеки у нас стоит и попадает ли она в известный диапазон». Манифесты читаются при каждом скане: `requirements*.txt`, `constraints.txt`, `pyproject.toml`, `Pipfile`, `package.json`, `go.mod`, `pom.xml`, `Gemfile`, `composer.json` (каталоги `node_modules`, `vendor`, `.venv` пропускаются).
+Раздел «Версии зависимостей» отвечает на другой вопрос: не «какой алгоритм вызывается», а «какая версия библиотеки у нас стоит и попадает ли она в известный диапазон». Манифесты читаются при каждом скане: `requirements*.txt`, `constraints.txt`, `pyproject.toml`, `Pipfile`, `setup.py` и `setup.cfg` (только `install_requires`), `package.json`, `go.mod`, `pom.xml`, `Gemfile`, `composer.json` (каталоги `node_modules`, `vendor`, `.venv` пропускаются).
 
 - `pqreadiness/manifests.py` — разбор манифестов в список `Dependency(name, version, ecosystem, location, line)`; версия берётся из точной или нижней границы (`==`, `>=`, `~=`), диапазоны `^1.2.3` в `package.json` дают 1.2.3. Для Rust читаются `Cargo.toml` (секции зависимостей, версия-ограничение) и `Cargo.lock` (точная версия); при совпадении имени побеждает `Cargo.lock`.
 - Rust-крейт `openssl` не сверяется с CVE библиотеки OpenSSL: это обёртка со своей нумерацией версий.

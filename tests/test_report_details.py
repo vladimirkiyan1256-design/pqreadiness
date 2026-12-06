@@ -171,3 +171,20 @@ def test_zero_dependency_findings_says_which_base_was_checked():
     markdown = to_markdown(scan, report, target="demo")
     assert "уязвимых версий не найдено" in markdown
     assert base in markdown
+
+
+def test_zero_dependencies_names_the_manifests_it_read():
+    scan = ScanResult(scanned_files=1, manifest_files=["go.mod"])
+    report = score(scan, dependencies_checked=True)
+
+    markdown = to_markdown(scan, report, target="demo")
+
+    assert "Зависимостей в манифестах: 0 (прочитано: go.mod)" in markdown
+
+
+def test_no_manifests_means_no_dependency_line():
+    scan = ScanResult(scanned_files=1)
+
+    markdown = to_markdown(scan, score(scan, dependencies_checked=True), target="demo")
+
+    assert "Зависимостей в манифестах" not in markdown

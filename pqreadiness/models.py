@@ -51,6 +51,7 @@ class ScanResult:
     default_exclude: list = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     dependencies: list = field(default_factory=list)
+    manifest_files: list[str] = field(default_factory=list)
 
     def add(self, asset: CryptoAsset) -> None:
         self.assets.append(asset)

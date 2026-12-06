@@ -123,3 +123,48 @@ def test_scan_prefers_the_lock_over_the_manifest(tmp_path):
     deps = scan_path(tmp_path)
 
     assert [(d.name, d.version, d.exact) for d in deps] == [("ring", "0.17.8", True)]
+
+
+def test_setup_py_reads_install_requires_not_extras():
+    text = (
+        "from setuptools import setup\n\n"
+        "setup(\n"
+        "    name='pyopenssl',\n"
+        "    install_requires=[\n"
+        "        'cryptography>=49.0.0,<52',\n"
+        '        "typing-extensions>=4.9; python_version < \'3.13\'",\n'
+        "    ],\n"
+        "    extras_require={\n"
+        '        "test": ["pytest-rerunfailures", "pretend"],\n'
+        "    },\n"
+        ")\n"
+    )
+    deps = parse("setup.py", text, "setup.py")
+
+    assert [(d.name, d.version, d.line) for d in deps] == [
+        ("cryptography", "49.0.0", 6), ("typing-extensions", "4.9", 7)]
+
+
+def test_setup_cfg_reads_install_requires_block():
+    text = (
+        "[metadata]\nname = demo\n\n"
+        "[options]\ninstall_requires =\n"
+        "    cryptography>=49.0.0\n"
+        "    typing-extensions>=4.9\n"
+        "\n[options.extras_require]\ndocs =\n    sphinx\n"
+    )
+    deps = parse("setup.cfg", text, "setup.cfg")
+
+    assert [(d.name, d.version, d.line) for d in deps] == [
+        ("cryptography", "49.0.0", 6), ("typing-extensions", "4.9", 7)]
+
+
+def test_manifest_files_names_what_a_zero_read(tmp_path):
+    from pqreadiness.manifests import manifest_files
+
+    (tmp_path / "go.mod").write_text("module example.com/demo\n\ngo 1.21\n")
+    (tmp_path / "vendor").mkdir()
+    (tmp_path / "vendor" / "go.mod").write_text("module example.com/other\n")
+
+    assert [str(p.relative_to(tmp_path)) for p in manifest_files(tmp_path)] == ["go.mod"]
+    assert scan_path(tmp_path) == []
