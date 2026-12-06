@@ -26,9 +26,16 @@ DEFAULT_CORPUS = ROOT / "data" / "crypto-corpus" / "corpus-v2.jsonl.gz"
 DEFAULT_BASELINE = ROOT / "data" / "crypto-corpus" / "formulas-broken.json"
 
 
+_ESCAPED_BRACE = re.compile(r"\\[{}]")
+# скрипт, который начинается с самого себя: s^{^{\prime}}, S_{_{A}} — артефакт Docling.
+# Вложенный индекс вида x_{a_{b}} валиден и сюда не попадает.
+_HIDDEN_SCRIPT = re.compile(r"\\[_^]")
+_NESTED_SCRIPT = re.compile(r"([_^])(?:\s*\{\s*\1|\1)")
+
+
 def balanced(latex: str) -> bool:
     depth = 0
-    for char in latex:
+    for char in _ESCAPED_BRACE.sub("", latex):
         if char == "{":
             depth += 1
         elif char == "}":
@@ -49,7 +56,7 @@ def problem(latex: str) -> str | None:
         return "несбалансированные скобки"
     if "??" in text or "□□" in text:
         return "нераспознанные символы"
-    if re.search(r"\^\s*\{?[^}]{0,3}\}?\s*\^", text) or re.search(r"_\s*\{?[^}]{0,3}\}?\s*_", text):
+    if _NESTED_SCRIPT.search(_HIDDEN_SCRIPT.sub("", _ESCAPED_BRACE.sub("", text))):
         return "двойная степень или индекс"
     if len(re.sub(r"\\[a-z]+|\s", "", text)) < 3:
         return "почти пустая"
@@ -107,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     known_keys = {key(item) for item in known}
     new = [item for item in broken if key(item) not in known_keys]
     fixed = [item for item in known if key(item) not in {key(other) for other in broken}]
-    print(f"битых формул: {len(broken)} (известных {len(known)}, новых {len(new)}, исправлено {len(fixed)})")
+    print(f"битых формул: {len(broken)} (в базе {len(known)}, новых {len(new)}, снято {len(fixed)})")
     for item in new:
         print(f"  новая: {item['doc']} — {item['reason']}: {item['latex'][:120]}")
     return 1 if new else 0

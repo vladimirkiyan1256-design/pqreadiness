@@ -6,38 +6,8 @@
  },
  {
   "doc": "nist-fips-197",
-  "latex": "\\tilde { b } = \\begin{cases} \\{ 0 0 \\} & \\text {if $b=0$} \\} \\\\ b ^ { - 1 } & \\text {if $b \\neq \\{0 0\\}$} . \\end{cases}",
-  "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-fips-197",
-  "latex": "\\begin{bmatrix} s _ { 0 , c } ^ { ^ { \\prime } } \\\\ s _ { 1 , c } ^ { ^ { \\prime } } \\\\ s _ { 2 , c } ^ { ^ { \\prime } } \\\\ s _ { 3 , c } ^ { ^ { \\prime } } \\end{bmatrix} = \\begin{bmatrix} 0 2 & 0 3 & 0 1 & 0 1 \\\\ 0 1 & 0 2 & 0 3 & 0 1 \\\\ 0 1 & 0 1 & 0 2 & 0 3 \\\\ 0 3 & 0 1 & 0 1 & 0 2 \\end{bmatrix} \\begin{bmatrix} s _ { 0 , c } \\\\ s _ { 1 , c } \\\\ s _ { 2 , c } \\\\ s _ { 3 , c } \\end{bmatrix} \\quad \\text {for } 0 \\leq c < 4 ,",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-fips-197",
   "latex": "\\begin{array} {",
   "reason": "обрезана"
- },
- {
-  "doc": "nist-fips-203",
-  "latex": "\\hat { h } \\leftarrow \\tilde { f } \\times _ { T _ { q } } \\hat { g } \\quad \\text {means} \\quad \\hat { h } \\leftarrow \\text {MultiplyNTT} s ( \\hat { f } , \\hat { g } ) \\, .",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-fips-203",
-  "latex": "\\hat { w } \\leftarrow \\hat { A } \\circ \\hat { u } & & \\hat { w } [ i ] = \\sum _ { j = 0 } ^ { k - 1 } \\hat { A } [ i , j ] \\times _ { T _ { q } } \\hat { u } [ j ] \\\\",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-fips-203",
-  "latex": "\\hat { y } \\leftarrow \\hat { A } ^ { \\top } \\circ \\hat { u } & & \\hat { y } [ i ] = \\sum _ { j = 0 } ^ { k - 1 } \\hat { A } [ j , i ] \\times _ { T _ { q } } \\hat { u } [ j ] \\\\",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-fips-203",
-  "latex": "\\hat { z } \\leftarrow \\hat { u } ^ { \\top } \\circ \\hat { v } & & \\hat { z } = \\sum _ { j = 0 } ^ { k - 1 } \\hat { u } [ j ] \\times _ { T _ { q } } \\hat { v } [ j ]",
-  "reason": "двойная степень или индекс"
  },
  {
   "doc": "nist-fips-203",
@@ -45,54 +15,9 @@
   "reason": "несбалансированные скобки"
  },
  {
-  "doc": "nist-fips-203",
-  "latex": "f \\times _ { R _ { q } } g = N T T ^ { - 1 } ( \\hat { f } \\times _ { T _ { q } } \\hat { g } ) ,",
-  "reason": "двойная степень или индекс"
- },
- {
   "doc": "nist-fips-204",
   "latex": "\\frac { \\text {Algorithm 35 Power2Round(r)} } { \\text {Decomposes r into (r_1, r_0) such that r \\equiv r _ { 1 } 2 ^ { d } + r _ { 0 } \\bmod q . } \\\\ \\text {Input: } r \\in \\mathbb { Z } _ { q } . \\\\ \\text {Output: Integers (r_1, r _ { 0 } ) .} \\\\ 1 \\colon r ^ { + } \\leftarrow r \\bmod q \\\\ 2 \\colon r _ { 0 } \\leftarrow r ^ { + } \\bmod ^ { \\pm } 2 ^ { d } \\\\ 3 \\colon \\text {return } ( ( r ^ { + } - r _ { 0 } ) / 2 ^ { d } , r _ { 0 } )",
   "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-fips-205",
-  "latex": "Z [ i ] = \\left \\{ \\begin{array} { l l } { X [ i ] } & { i f 0 \\leq i < \\ell _ { x } } \\\\ { Y [ i - \\ell _ { x } ] } & { i f \\ell _ { x } \\leq i < \\ell _ { x } + \\ell _ { y } . } \\end{array}",
-  "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-sp-800-56a-r3",
-  "latex": "3 . \\ S _ { _ { A } } = ( r _ { _ { A } } + T _ { _ { A } } x _ { _ { A } } ) \\bmod q \\, .",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-sp-800-56a-r3",
-  "latex": "M a c D a t a _ { U } = \\mathring { \\ } ^ { \\circ } K C \\_ 1 \\_ U ^ { \\prime } \\, \\left \\| \\, I D _ { U } \\, \\right \\| \\, I D _ { V } \\, \\right \\| \\, E p h e m P u b K e y _ { U } \\, \\right \\| \\, N o n c e _ { V } \\, \\left \\{ \\left \\| \\, T e x t _ { U } \\right \\} .",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-sp-800-56a-r3",
-  "latex": "M a c D a t a _ { V } = \\ddot { \\ } K C _ { - } 1 _ { - } V ^ { \\prime } \\left \\| \\, I D _ { V } \\right \\| I D _ { U } \\left \\| \\, N u l l \\left \\| \\, E p h e m P u b K e y _ { U } \\left \\{ \\left \\| \\, T e x t _ { V } \\right \\} \\right \\} .",
-  "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-sp-800-56a-r3",
-  "latex": "M a c D a t _ { V } = \\L ^ { \\text {C} } \\L _ { - } V ^ { \\prime } \\left \\| \\, I D _ { V } \\left \\| \\, I D _ { U } \\left \\| \\, N u l l \\, \\left \\| \\, N o n c e _ { U } \\left \\{ \\left \\| \\, T e x t _ { V } \\right \\} \\right \\} .",
-  "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-sp-800-56a-r3",
-  "latex": "M a c D a t a _ { V } = \\L ^ { \\text {C} } K C _ { \\_ } 2 \\, V ^ { \\prime } \\, \\| \\, I D _ { V } \\| \\, I D _ { U } \\, \\| \\, N o n c e _ { V } \\| \\, N o n c e _ { U } \\, \\{ \\| \\, T e x t _ { V } \\} .",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-sp-800-56b-r2",
-  "latex": "M a c D a t a _ { V } = \\stackrel { \\ll } { K C } \\_ 1 \\_ V ^ { \\prime } \\, \\| \\, I D _ { V } \\, \\| \\, I D _ { U } \\, \\| \\, C _ { V } \\, \\| \\, C _ { U } \\{ \\| \\, T e x t _ { V } \\} .",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-sp-800-56b-r2",
-  "latex": "M a c D a t a _ { V } = \\mathring { \\ } K C \\_ 1 _ { - } V ^ { \\prime } \\, \\| \\, I D _ { V } \\, \\| \\, I D _ { U } \\, \\| \\, N u l l \\, \\| \\, C \\{ \\, \\| \\, T e x t _ { V } \\} .",
-  "reason": "двойная степень или индекс"
  },
  {
   "doc": "nist-sp-800-56b-r2",
@@ -101,32 +26,7 @@
  },
  {
   "doc": "nist-sp-800-90b",
-  "latex": "s _ { i } ^ { \\prime } = \\left \\{ \\begin{matrix} - 1 , & \\text {if } s _ { i } > s _ { i + 1 } \\\\ + 1 , & \\text {if } s _ { i } \\leq s _ { i + 1 } \\end{matrix}",
-  "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-sp-800-90b",
-  "latex": "s _ { i } ^ { \\prime } = \\left \\{ \\begin{matrix} - 1 , & \\text {if } s _ { i } > s _ { i + 1 } \\\\ + 1 , & \\text {if } s _ { i } \\leq s _ { i + 1 } \\end{matrix}",
-  "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-sp-800-90b",
-  "latex": "s _ { i } ^ { \\prime } = \\left \\{ \\begin{matrix} - 1 , & \\text {if } s _ { i } > s _ { i + 1 } \\\\ + 1 , & \\text {if } s _ { i } \\leq s _ { i + 1 } \\end{matrix}",
-  "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-sp-800-90b",
   "latex": "\\begin{array} { r l } { \\mathrm d e n o m { n } { a r } } & { = k p _ { 1 } . \\text { Then,} } \\\\ & { \\geq \\frac { k p _ { 1 } \\left ( \\frac { 1 } { p _ { 1 } } - \\frac { k - 1 } { 2 } \\right ) } { 1 } - \\frac { 1 } { 2 } \\frac { k - 1 } { 2 } , } \\\\ & { \\geq \\frac { 1 } { p _ { 1 } } - \\frac { 1 } { 2 } \\left ( \\left | \\frac { 1 } { p _ { 1 } } \\right | - 1 \\right ) , } \\\\ & { \\geq \\frac { 1 } { p _ { 1 } } - \\frac { 1 } { 2 } \\left ( \\frac { 1 } { p _ { 1 } } - 1 \\right ) ,",
   "reason": "несбалансированные скобки"
- },
- {
-  "doc": "nist-sp-800-90c",
-  "latex": "( s t a t u s , \\, R B G I _ { \\_ } D R B G I _ { \\_ } s t a t e _ { \\_ } h a n d l e ) =",
-  "reason": "двойная степень или индекс"
- },
- {
-  "doc": "nist-sp-800-90c",
-  "latex": "( s t a t u s , R B G I _ { \\_ } D R B G _ { \\_ } s t a t e _ { \\_ } h a n d l e ) =",
-  "reason": "двойная степень или индекс"
  }
 ]

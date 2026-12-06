@@ -587,6 +587,110 @@ def txt_structure(body: bytes) -> dict | None:
     return {"title": title, "sections": sections}
 
 
+# --------------------------------------------------------- formula cleanup
+
+
+_NESTED_SCRIPT = re.compile(r"([_^])\s*\{\s*\1\s*\{([^{}]*)\}\s*\}")
+_ESCAPED_BRACE = re.compile(r"\\[{}]")
+
+
+def normalize_latex(latex: str) -> str:
+    """Чинит артефакты Docling, не меняя смысла формулы.
+
+    Docling иногда вставляет надстрочный/подстрочный индекс прямо внутри
+    другого индекса (``s_{0,c}^{^{\\prime}}``, ``S_{_{A}}``) — это
+    невалидный LaTeX. Второй артефакт — незакрытый ``\\left``: формула
+    обрывается на ``\\end{matrix}`` без ``\\right.``.
+    """
+    text = latex or ""
+    while True:
+        fixed = _NESTED_SCRIPT.sub(lambda m: f"{m.group(1)}{{{m.group(2)}}}", text)
+        if fixed == text:
+            break
+        text = fixed
+    left = len(re.findall(r"\\left\b", text))
+    right = len(re.findall(r"\\right\b", text))
+    if left > right and balanced_braces(_ESCAPED_BRACE.sub("", text)):
+        text = text.rstrip() + " \\right." * (left - right)
+    return text
+
+
+def balanced_braces(text: str) -> bool:
+    depth = 0
+    for char in text:
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
+def repair_formulas(corpus_path: Path) -> int:
+    """Приводит формулы уже собранного корпуса к нормализованному виду."""
+    docs: list[dict] = []
+    changed = 0
+    with gzip.open(corpus_path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            docs.append(json.loads(line))
+    for doc in docs:
+        for section in walk_sections(doc.get("sections") or []):
+            for block in section.get("blocks") or []:
+                if block.get("type") != "formula":
+                    continue
+                old = block.get("latex") or ""
+                new = normalize_latex(old)
+                if new != old:
+                    block["latex"] = new
+                    if doc.get("text"):
+                        doc["text"] = doc["text"].replace(old, new)
+                    changed += 1
+    dirty = changed > 0
+    for doc in docs:
+        text = doc.get("text") or ""
+        if doc.get("chars") != len(text):
+            doc["chars"] = len(text)
+            dirty = True
+    if dirty:
+        tmp = corpus_path.with_suffix(corpus_path.suffix + ".tmp")
+        with gzip.open(tmp, "wt", encoding="utf-8") as handle:
+            for doc in docs:
+                handle.write(json.dumps(doc, ensure_ascii=False) + "\n")
+        tmp.replace(corpus_path)
+        write_stats(corpus_path.with_name("stats-v2.json"), docs)
+    return changed
+
+
+def write_stats(path: Path, docs: list[dict]) -> None:
+    """Сводка по корпусу — те же поля, что в stats-v2.json."""
+    stats: dict = {"documents": len(docs), "chars": 0, "formulas": 0, "tables": 0,
+                   "by_kind": {}, "by_source": {}, "by_format": {}, "topics": {}}
+    for doc in docs:
+        stats["chars"] += doc.get("chars") or 0
+        blocks = [b for s in walk_sections(doc.get("sections") or [])
+                  for b in s.get("blocks") or []]
+        stats["formulas"] += sum(1 for b in blocks if b.get("type") == "formula")
+        stats["tables"] += sum(1 for b in blocks if b.get("type") == "table")
+        for field in ("kind", "source", "format"):
+            key = doc.get(field)
+            if key:
+                bucket = stats[f"by_{field}"]
+                bucket[key] = bucket.get(key, 0) + 1
+        for topic in doc.get("topics") or []:
+            stats["topics"][topic] = stats["topics"].get(topic, 0) + 1
+    stats["topics"] = dict(sorted(stats["topics"].items(), key=lambda kv: -kv[1]))
+    path.write_text(json.dumps(stats, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def walk_sections(sections: list[dict]):
+    for section in sections:
+        yield section
+        yield from walk_sections(section.get("sections") or [])
+
+
 # ------------------------------------------------------------ PDF via Docling
 
 
@@ -633,7 +737,8 @@ def pdf_structure(path: Path) -> dict | None:
             if rows:
                 sections[-1]["blocks"].append({"type": "table", "name": "", "rows": rows})
         elif label == "formula":
-            sections[-1]["blocks"].append({"type": "formula", "latex": item.text})
+            sections[-1]["blocks"].append({"type": "formula",
+                                           "latex": normalize_latex(item.text)})
         elif label == "list_item":
             sections[-1]["blocks"].append({"type": "list", "ordered": False,
                                            "items": [item.text]})
@@ -748,6 +853,8 @@ def main() -> int:
                         help="write pages.json.gz ({url,title,text}) for --import-pages")
     parser.add_argument("--merge", nargs="*", default=[],
                         help="merge already built corpus-v2 parts into corpus-v2.jsonl.gz")
+    parser.add_argument("--repair-formulas", action="store_true",
+                        help="normalize Docling LaTeX artifacts in the corpus in place")
     args = parser.parse_args()
     if args.ids and args.only:
         parser.error("--ids и --only вместе не используются")
@@ -757,6 +864,12 @@ def main() -> int:
     if cache_dir:
         SOURCE_CACHE = Path(cache_dir)
         SOURCE_CACHE.mkdir(parents=True, exist_ok=True)
+
+    if args.repair_formulas:
+        corpus = Path(args.out) / "corpus-v2.jsonl.gz"
+        changed = repair_formulas(corpus)
+        print(f"{corpus}: нормализовано формул — {changed}", file=sys.stderr)
+        return 0
 
     if args.merge:
         docs: dict[str, dict] = {}

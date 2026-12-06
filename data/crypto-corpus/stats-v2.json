@@ -1,6 +1,6 @@
 {
  "documents": 816,
- "chars": 39676820,
+ "chars": 39677044,
  "formulas": 430,
  "tables": 743,
  "by_kind": {
@@ -14,10 +14,10 @@
   "rfc-editor": 787
  },
  "by_format": {
-  "docling": 25,
   "html": 4,
   "rfcplain": 585,
-  "rfcxml": 202
+  "rfcxml": 202,
+  "docling": 25
  },
  "topics": {
   "keymgmt": 494,

@@ -117,6 +117,33 @@ def test_flatten_renders_headings_tables_and_formulas():
     assert "m^e" in flat
 
 
+def test_normalize_latex_repairs_docling_artifacts():
+    assert v2.normalize_latex("s _ { 0 , c } ^ { ^ { \\prime } }") == "s _ { 0 , c } ^{ \\prime }"
+    assert v2.normalize_latex("S _ { _ { A } }") == "S _{ A }"
+    matrix = "f = \\left \\{ \\begin{matrix} 1 \\end{matrix}"
+    assert v2.normalize_latex(matrix).endswith("\\right.")
+
+
+def test_normalize_latex_keeps_valid_latex():
+    for latex in (
+        "\\times _ { T _ { q } }",
+        "x _ { a _ { b } }",
+        "K C \\_ 1 \\_ U ^ { \\prime }",
+        "c = m^e \\bmod n",
+    ):
+        assert v2.normalize_latex(latex) == latex
+
+
+def test_formula_audit_ignores_escaped_braces_and_nested_scripts():
+    import audit_corpus_formulas as formulas
+
+    assert formulas.problem("\\{ a , b \\}") is None
+    assert formulas.problem("\\times _ { T _ { q } }") is None
+    assert formulas.problem("V ^ { \\prime }") is None
+    assert formulas.problem("\\underbrace { \\, \\ the message") == "несбалансированные скобки"
+    assert formulas.problem("s ^ { ^ { \\prime } }") == "двойная степень или индекс"
+
+
 def test_html_structure_reads_headings():
     body = b"<html><body><h1>Intro</h1><p>Hello</p><h2>Detail</h2><p>More</p></body></html>"
     parsed = v2.html_structure(body)
