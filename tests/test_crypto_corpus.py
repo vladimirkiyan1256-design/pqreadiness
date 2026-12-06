@@ -3,8 +3,6 @@ import json
 import sys
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import build_crypto_corpus_v2 as v2  # noqa: E402
@@ -159,8 +157,6 @@ def test_formula_fixes_repair_replace_and_drop(tmp_path):
 def test_formula_fixes_already_applied():
     fixes_path = Path(__file__).resolve().parents[1] / "data/crypto-corpus/formula-fixes.json"
     corpus_path = fixes_path.with_name("corpus-v2.jsonl.gz")
-    if not corpus_path.exists():
-        pytest.skip("корпус не собран")
     fixes = json.loads(fixes_path.read_text(encoding="utf-8"))
     latex = {}
     with gzip.open(corpus_path, "rt", encoding="utf-8") as handle:
