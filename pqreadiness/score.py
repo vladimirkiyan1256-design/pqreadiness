@@ -25,6 +25,7 @@ class ScoreReport:
     by_surface: dict[str, int] = field(default_factory=dict)
     quantum_vulnerable: int = 0
     deprecated: int = 0
+    vendored: int = 0
     risk_penalties: float = 0.0
     pq_penalties: float = 0.0
     dependency_penalties: float = 0.0
@@ -88,11 +89,15 @@ def score(result: ScanResult, dependency_findings=None, *,
     quantum = 0
     deprecated = 0
 
+    vendored = 0
     for asset in result.assets:
         info = asset.algorithm
         axis = axis_for(asset)
-        counts[info.severity] = counts.get(info.severity, 0) + 1
         by_surface[asset.surface] = by_surface.get(asset.surface, 0) + 1
+        if asset.vendored:
+            vendored += 1
+            continue
+        counts[info.severity] = counts.get(info.severity, 0) + 1
         if info.quantum_vulnerable:
             quantum += 1
         if info.deprecated:
@@ -155,6 +160,7 @@ def score(result: ScanResult, dependency_findings=None, *,
         by_surface=by_surface,
         quantum_vulnerable=quantum,
         deprecated=deprecated,
+        vendored=vendored,
         risk_penalties=round(totals["risk"], 1),
         pq_penalties=round(totals["pq"], 1),
         dependency_penalties=round(dep_total_penalty, 1),
@@ -174,4 +180,5 @@ def top_findings(result: ScanResult, limit: int = 10) -> list[CryptoAsset]:
                            asset.algorithm.quantum_vulnerable,
                            asset.location),
     )
-    return [asset for asset in ranked if asset.algorithm.severity != "info"][:limit]
+    return [asset for asset in ranked
+            if not asset.vendored and asset.algorithm.severity != "info"][:limit]

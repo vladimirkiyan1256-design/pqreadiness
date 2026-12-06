@@ -212,3 +212,23 @@ def test_test_harness_paths_are_treated_as_tests():
     assert looks("fuzz/fuzzers/client.rs")
     assert not looks("rustls/src/crypto/ring/mod.rs")
     assert not looks("examples/demo.js")
+
+
+def test_vendored_code_is_scanned_but_not_penalised(tmp_path):
+    project = tmp_path / "proj"
+    (project / "src").mkdir(parents=True)
+    (project / "vendor" / "lib").mkdir(parents=True)
+    (project / "src" / "app.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
+    (project / "vendor" / "lib" / "copy.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
+
+    out = tmp_path / "out"
+    assert main(["scan", str(project), "--out", str(out)]) == 0
+    report = (out / "report.md").read_text()
+    assert "Вендорный код: 1 актив" in report
+    assert "код (вендор) | vendor/lib/copy.py" in report
+    assert "критично 1" in report
+
+    bom = json.loads((out / "cbom.json").read_text())
+    vendored = [c for c in bom["components"]
+                if {"name": "pqreadiness:vendored", "value": "true"} in (c.get("properties") or [])]
+    assert len(vendored) == 1

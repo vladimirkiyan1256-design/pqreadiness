@@ -7,6 +7,7 @@ from ..findings import (
     PROBLEM_LIMIT,
     is_code,
     merged_groups,
+    plural_ru,
     problem_assets,
     repeat_label,
     replacement_ru,
@@ -161,6 +162,7 @@ def _place_blocks(doc: "Document", rows, font: TtfFont, usable: float) -> None:
         doc._room(LINE * 6)
         head = " · ".join(part for part in (
             where_lines(asset, occurrences),
+            "вендорный код" if asset.vendored else "",
             asset.algorithm.label,
             SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
         ) if part)
@@ -401,6 +403,10 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
              9.0, x=summary_x, color=GRAY, width=usable - 106)
     if result.skipped_tests:
         doc.text(f"пропущено тестовых файлов: {result.skipped_tests} (в оценку не входят)",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if report.vendored:
+        word = plural_ru(report.vendored, "актив", "актива", "активов")
+        doc.text(f"вендорный код: {report.vendored} {word} (в инвентаре, не в оценке)",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
     if getattr(report, "dependency_total", 0):
         kev = f", KEV {report.dependency_kev}" if report.dependency_kev else ""

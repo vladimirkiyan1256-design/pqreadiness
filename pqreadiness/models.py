@@ -27,6 +27,7 @@ class CryptoAsset:
     evidence: str = ""
     host: Optional[str] = None
     port: Optional[int] = None
+    vendored: bool = False
 
     @property
     def asset_id(self) -> str:

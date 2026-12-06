@@ -100,7 +100,8 @@ def problem_assets(result: ScanResult, limit: int = PROBLEM_LIMIT,
                    *, include_info: bool = False) -> tuple[list[CryptoAsset], int]:
     """Findings worst first (all of them with include_info) plus the untruncated total."""
     problems = [asset for asset in result.assets
-                if include_info or asset.algorithm.severity != "info"]
+                if not asset.vendored
+                and (include_info or asset.algorithm.severity != "info")]
     problems.sort(key=_order)
     return problems[:limit], len(problems)
 

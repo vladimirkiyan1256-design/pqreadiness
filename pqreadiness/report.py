@@ -12,6 +12,7 @@ from .findings import (
     SURFACE_RU,
     is_code,
     merged_groups,
+    plural_ru,
     position_label,
     problem_groups,
     repeat_label,
@@ -31,6 +32,11 @@ SEVERITY_RU = {
     "low": "низкий",
     "info": "информационно",
 }
+
+
+def _surface(asset) -> str:
+    label = SURFACE_RU.get(asset.surface, asset.surface)
+    return f"{label} (вендор)" if asset.vendored else label
 
 
 def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
@@ -60,6 +66,12 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Классическая половина гибридного ML-KEM (не считается отдельным риском): "
             f"{result.hybrid_covered}"
+        )
+    if score.vendored:
+        word = plural_ru(score.vendored, "актив", "актива", "активов")
+        lines.append(
+            f"Вендорный код: {score.vendored} {word} — в инвентаре, но в оценку не входят "
+            f"(vendor/, third_party/)"
         )
     if result.skipped_tests:
         lines.append(
@@ -359,7 +371,7 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
             lines += [f"### {location}", ""]
             for asset, occurrences in rows:
                 head = " · ".join(part for part in (
-                    SURFACE_RU.get(asset.surface, asset.surface),
+                    _surface(asset),
                     repeat_label(occurrences) or position_label(asset),
                     asset.algorithm.label,
                     SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
@@ -391,7 +403,7 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         lines += ["| Поверхность | Расположение | Строка | Алгоритм | Риск |", "|---|---|---|---|---|"]
         for asset in assets:
             lines.append(
-                f"| {SURFACE_RU.get(asset.surface, asset.surface)} | {asset.location} | "
+                f"| {_surface(asset)} | {asset.location} | "
                 f"{asset.line or ''} | {asset.algorithm.label} | "
                 f"{SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity)} |"
             )
@@ -416,6 +428,8 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         "- Источники: статический анализ кода, конфигураций и живая TLS-проба эндпоинтов.",
         "- Не проверяются: ключевой материал, HSM, прошивки устройств, трафик внутри шифрованных каналов.",
         "- Отсутствие находки не доказывает отсутствие проблемы: правила покрывают известные API и шаблоны.",
+        "- Код в каталогах vendor/ и third_party/ помечен как вендорный: он есть в инвентаре, "
+        "но не снижает оценку — его чинят обновлением зависимости, а не правкой у себя.",
     ]
     if result.errors:
         lines += ["", "## Ошибки и пропуски", ""]
@@ -428,7 +442,7 @@ def _asset_row(asset: CryptoAsset) -> str:
     where = f"{asset.location}:{asset.line}" if asset.line else asset.location
     return (
         "<tr>"
-        f"<td data-label='Поверхность'>{html.escape(SURFACE_RU.get(asset.surface, asset.surface))}</td>"
+        f"<td data-label='Поверхность'>{html.escape(_surface(asset))}</td>"
         f"<td data-label='Где'><code>{html.escape(where)}</code></td>"
         f"<td data-label='Алгоритм'>{html.escape(asset.algorithm.label)}</td>"
         f"<td data-label='Риск' class='sev-{html.escape(asset.algorithm.severity)}'>"
@@ -440,7 +454,7 @@ def _asset_row(asset: CryptoAsset) -> str:
 
 def _place_card(asset: CryptoAsset, occurrences: list[int] | None = None) -> str:
     head = " · ".join(part for part in (
-        SURFACE_RU.get(asset.surface, asset.surface),
+        _surface(asset),
         repeat_label(occurrences or []) or position_label(asset),
         asset.algorithm.label,
         SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),

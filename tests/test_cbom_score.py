@@ -147,3 +147,20 @@ def test_cbom_protocol_asset_shape():
     assert protocol
     assert protocol[0]["cryptoProperties"]["protocolProperties"]["version"] == "1.2"
     assert protocol[0]["cryptoProperties"]["protocolProperties"]["type"] == "tls"
+
+
+def test_vendored_assets_are_inventory_only():
+    mixed = ScanResult(assets=[asset("md5", "src/app.py"), asset("md5", "vendor/lib/x.py", vendored=True)])
+    only_own = ScanResult(assets=[asset("md5", "src/app.py")])
+    report = score(mixed)
+    assert report.vendored == 1
+    assert report.counts.get("critical", 0) == 1
+    assert report.counts.get("high", 0) == 0
+    assert (report.score, report.pq_score) == (score(only_own).score, score(only_own).pq_score)
+
+    bom = build_cbom(mixed, report, target="demo")
+    props = [
+        c.get("properties") for c in bom["components"]
+        if c.get("evidence", {}).get("occurrences", [{}])[0].get("location", "").startswith("vendor/")
+    ]
+    assert props and props[0] == [{"name": "pqreadiness:vendored", "value": "true"}]

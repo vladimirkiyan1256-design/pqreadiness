@@ -15,7 +15,7 @@ from .tls import certificate_assets
 SKIP_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv",
     "dist", "build", ".tox", ".mypy_cache", ".pytest_cache", "target",
-    "vendor", ".idea", ".gradle", "site-packages",
+    ".idea", ".gradle", "site-packages",
 }
 
 CODE_EXTENSIONS = {
@@ -149,6 +149,13 @@ _TEST_DIRS = {
 }
 
 
+_VENDORED_DIRS = {"vendor", "third_party", "third-party", "vendored"}
+
+
+def looks_vendored(relative: str) -> bool:
+    return any(part in _VENDORED_DIRS for part in relative.replace("\\", "/").split("/")[:-1])
+
+
 def _is_test_dir(name: str) -> bool:
     return name in _TEST_DIRS or name.endswith(("-test", "_test", "-tests", "_tests"))
 
@@ -240,6 +247,11 @@ def scan_path(root: str | Path, result: ScanResult | None = None, *,
                     and not config.looks_like_config(str(path), "")):
                 continue
         result.scanned_files += 1
-        scan_file(path, root_path if root_path.is_dir() else root_path.parent, result)
+        base_for_scan = root_path if root_path.is_dir() else root_path.parent
+        before = len(result.assets)
+        scan_file(path, base_for_scan, result)
+        if looks_vendored(_relative(path, base_for_scan)):
+            for asset in result.assets[before:]:
+                asset.vendored = True
     result.dedupe()
     return result

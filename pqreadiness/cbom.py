@@ -76,6 +76,8 @@ def _algorithm_component(asset: CryptoAsset, index: int) -> dict:
     if asset.evidence:
         occurrence["additionalContext"] = asset.evidence
     component["evidence"] = {"occurrences": [occurrence]}
+    if asset.vendored:
+        component["properties"] = [{"name": "pqreadiness:vendored", "value": "true"}]
     return component
 
 
@@ -95,6 +97,8 @@ def _protocol_component(asset: CryptoAsset, index: int) -> dict:
     if asset.evidence:
         occurrence["additionalContext"] = asset.evidence
     component["evidence"] = {"occurrences": [occurrence]}
+    if asset.vendored:
+        component["properties"] = [{"name": "pqreadiness:vendored", "value": "true"}]
     return component
 
 
