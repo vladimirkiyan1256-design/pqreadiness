@@ -441,6 +441,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
 
     doc.gap(16)
 
+    doc._room(170)
     doc.text("Проблемные места", 11.0)
     doc.gap(2)
     doc.text("Файл, строка, фрагмент кода и замена для находок с риском выше информационного.",
