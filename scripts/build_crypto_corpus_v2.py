@@ -689,9 +689,19 @@ def repair_formulas(corpus_path: Path) -> int:
     dirty = changed > 0
     for doc in docs:
         text = doc.get("text") or ""
-        if doc.get("chars") != len(text):
-            doc["chars"] = len(text)
-            dirty = True
+        # Repairs rewrite the text, so every field derived from it moves too.
+        expected = {
+            "chars": len(text),
+            "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "formulas": sum(1 for s in walk_sections(doc.get("sections") or [])
+                            for b in (s.get("blocks") or []) if b.get("type") == "formula"),
+            "tables": sum(1 for s in walk_sections(doc.get("sections") or [])
+                          for b in (s.get("blocks") or []) if b.get("type") == "table"),
+        }
+        for field, value in expected.items():
+            if doc.get(field) != value:
+                doc[field] = value
+                dirty = True
     if dirty:
         tmp = corpus_path.with_suffix(corpus_path.suffix + ".tmp")
         with gzip.open(tmp, "wt", encoding="utf-8") as handle:

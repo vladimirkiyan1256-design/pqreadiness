@@ -79,3 +79,33 @@ def test_source_cache_fills_itself(tmp_path, monkeypatch):
     _, body = builder.cached_fetch(url)
     assert body == b"fresh"
     assert len(list(tmp_path.iterdir())) == 1
+
+
+def test_formula_repair_refreshes_every_derived_field(tmp_path):
+    """Правка формул меняет текст — chars, sha256 и счётчики обязаны ехать вместе."""
+    builder = _builder()
+    corpus = tmp_path / "corpus-v2.jsonl.gz"
+    body = "Инструкция к хешу.\n\n$h = H(x)$\n\nКонец."
+    sections = [{
+        "title": "1 Введение",
+        "blocks": [
+            {"type": "para", "text": "Инструкция к хешу."},
+            {"type": "formula", "latex": "$h = H(x)$"},
+        ],
+        "sections": [{
+            "title": "1.1 Детали",
+            "blocks": [{"type": "formula", "latex": "$c = E(k)$"}],
+        }],
+    }]
+    _write(corpus, [{
+        "id": "rfc-1", "kind": "rfc", "text": body, "sections": sections,
+        "chars": 1, "sha256": "устаревший", "formulas": 1, "tables": 3,
+    }])
+
+    builder.repair_formulas(corpus)
+
+    doc = _read(corpus)[0]
+    assert doc["chars"] == len(body)
+    assert doc["sha256"] == builder.hashlib.sha256(body.encode("utf-8")).hexdigest()
+    assert doc["formulas"] == 2, "формула из подраздела тоже считается"
+    assert doc["tables"] == 0

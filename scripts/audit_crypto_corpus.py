@@ -32,10 +32,27 @@ WORD = re.compile(r"[a-zа-я0-9]{3,}", re.IGNORECASE)
 HEADING = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+\S")
 
 
+def cached(url: str) -> bytes | None:
+    """Text the collector already downloaded for this URL, if it kept it."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from pqreadiness.collect import PageCache
+
+    page = PageCache(ttl_days=0).get(url)
+    if page is None or not page.text.strip():
+        return None
+    return page.text.encode("utf-8")
+
+
 def fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return response.read()
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+    except Exception:  # noqa: BLE001 - offline audit runs from the page cache
+        body = cached(url)
+        if body is not None:
+            return body
+        raise
 
 
 def visible_html(text: str) -> str:

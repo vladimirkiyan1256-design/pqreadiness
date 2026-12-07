@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:cacf3f40-8246-4fa9-8a00-719da00e5a65",
+  "serialNumber": "urn:uuid:bdb5d3b4-6897-4d7f-9b97-1f0e6e290397",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-04T15:34:27Z",
+    "timestamp": "2026-12-07T08:43:56Z",
     "tools": {
       "components": [
         {
@@ -172,11 +172,11 @@
   "properties": [
     {
       "name": "pqreadiness:grade",
-      "value": "D"
+      "value": "F"
     },
     {
       "name": "pqreadiness:score",
-      "value": "45.0"
+      "value": "39.7"
     },
     {
       "name": "pqreadiness:pq_grade",

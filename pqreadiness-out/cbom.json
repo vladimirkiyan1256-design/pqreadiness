@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:8a801376-f676-44bc-a2bc-408796807672",
+  "serialNumber": "urn:uuid:fce746b1-36ff-4918-9605-a17ca1515bdd",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-04T15:34:30Z",
+    "timestamp": "2026-12-07T08:52:36Z",
     "tools": {
       "components": [
         {
@@ -16,13 +16,13 @@
     },
     "component": {
       "type": "application",
-      "name": "."
+      "name": "examples/demo-app, examples/demo-app"
     }
   },
   "components": [
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:9e509d82-1e8c-5e75-ad89-4fc0c4ce852c",
+      "bom-ref": "urn:uuid:5d63c1e3-c57d-52cd-a98d-fdb5711c2ade",
       "name": "RSA-1024",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -36,7 +36,7 @@
       "evidence": {
         "occurrences": [
           {
-            "location": "examples/demo-app/app.py",
+            "location": "app.py",
             "line": 20,
             "additionalContext": "return rsa.generate_private_key(public_exponent=65537, key_size=1024)"
           }
@@ -45,7 +45,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:055e43fd-380f-57c1-9e49-dac33462d4a6",
+      "bom-ref": "urn:uuid:2ee6ebc3-42a5-5098-bb1c-f3bd5a5bb5b8",
       "name": "TLS 1.0",
       "cryptoProperties": {
         "assetType": "protocol",
@@ -57,7 +57,7 @@
       "evidence": {
         "occurrences": [
           {
-            "location": "examples/demo-app/app.py",
+            "location": "app.py",
             "additionalContext": "return ssl.SSLContext(ssl.PROTOCOL_TLSv1)"
           }
         ]
@@ -65,7 +65,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:73b81419-0fd8-53b5-8338-72b378404fb4",
+      "bom-ref": "urn:uuid:7ab3497b-6e7e-526b-9721-bb419e3801a4",
       "name": "MD5",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -77,7 +77,7 @@
       "evidence": {
         "occurrences": [
           {
-            "location": "examples/demo-app/app.py",
+            "location": "app.py",
             "line": 8,
             "additionalContext": "return hashlib.md5(data).hexdigest()"
           }
@@ -86,7 +86,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:6dfc8fcc-f14a-5fac-a3c4-7efb80166556",
+      "bom-ref": "urn:uuid:0336555c-2bc9-5751-89b2-530071dcf20b",
       "name": "SHA-1",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -98,384 +98,9 @@
       "evidence": {
         "occurrences": [
           {
-            "location": "examples/demo-app/app.py",
+            "location": "app.py",
             "line": 12,
             "additionalContext": "return hashlib.sha1(data).hexdigest()"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:54d06c07-6b5a-5916-9d05-038bb64d8df4",
-      "name": "MD5",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-go/server.go",
-            "line": 4,
-            "additionalContext": "\"crypto/md5\""
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:93e065a4-82c5-56c4-8170-59513701e320",
-      "name": "DES",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "block-cipher",
-          "classicalSecurityLevel": 56
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-go/server.go",
-            "line": 5,
-            "additionalContext": "\"crypto/des\""
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:518c373a-34ce-536e-b0dc-fc18967ab88b",
-      "name": "TLS 1.0",
-      "cryptoProperties": {
-        "assetType": "protocol",
-        "protocolProperties": {
-          "type": "tls",
-          "version": "1.0"
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-go/server.go",
-            "additionalContext": "return &tls.Config{MinVersion: tls.VersionTLS10}"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:5cca9993-bc32-5160-a0e4-7b2024d4e616",
-      "name": "MD5",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-go/server.go",
-            "line": 16,
-            "additionalContext": "sum := md5.Sum(data)"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:705a051f-9020-558c-ac47-de42681fdaa6",
-      "name": "RSA",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "signature",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-go/server.go",
-            "line": 25,
-            "additionalContext": "return rsa.GenerateKey(nil, 2048)"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:fd00690b-bfa0-547f-8db6-ac2a6c6069d0",
-      "name": "DES",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "block-cipher",
-          "classicalSecurityLevel": 56
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-go/server.go",
-            "line": 21,
-            "additionalContext": "return des.NewTripleDESCipher(key)"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:a19fab17-eafd-53db-afd5-1b0bd0370c27",
-      "name": "SHA-1",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 80
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-go/server.go",
-            "line": 29,
-            "additionalContext": "return x509.SHA1WithRSA"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:818064e6-80a5-5bec-b2cc-1aea9a22ebfb",
-      "name": "MD5",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java",
-            "line": 10,
-            "additionalContext": "MessageDigest md = MessageDigest.getInstance(\"MD5\");"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:658c6c5d-fd41-5164-bd5a-d15005ca2db5",
-      "name": "SHA-1",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 80
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java",
-            "line": 21,
-            "additionalContext": "return Signature.getInstance(\"SHA1withRSA\");"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:a43c2333-660c-5525-b658-8828e36d161a",
-      "name": "RSA",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "signature",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java",
-            "line": 21,
-            "additionalContext": "return Signature.getInstance(\"SHA1withRSA\");"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:9a6a068c-6828-5975-9209-57e9ccc37fb2",
-      "name": "DES",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "block-cipher",
-          "classicalSecurityLevel": 56
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java",
-            "line": 15,
-            "additionalContext": "Cipher cipher = Cipher.getInstance(\"DES/ECB/PKCS5Padding\");"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:ed62fd73-0101-5182-9175-a023cd7fa14a",
-      "name": "DES-ECB",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "block-cipher"
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java",
-            "line": 15,
-            "additionalContext": "Cipher cipher = Cipher.getInstance(\"DES/ECB/PKCS5Padding\");"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:6e808916-cfef-5c22-8b66-95b9cb9032e8",
-      "name": "TLS 1.0",
-      "cryptoProperties": {
-        "assetType": "protocol",
-        "protocolProperties": {
-          "type": "tls",
-          "version": "1.0"
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/legacy-java/src/main/java/com/example/legacy/LegacyCrypto.java",
-            "additionalContext": "return SSLContext.getInstance(\"TLSv1\");"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:0d591a94-0c05-5231-afa3-31d1e820ba2c",
-      "name": "SHA-1",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 80
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/collect.py",
-            "line": 210,
-            "additionalContext": "return self.root / (hashlib.sha1(url.encode()).hexdigest() + \".json\")"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:ac870bc6-4fcc-5a6d-97af-2152c6cc5cc0",
-      "name": "SHA-1",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 80
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/bankdata.py",
-            "line": 326,
-            "additionalContext": "digest = hashlib.sha1()"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:174123d1-c625-52c0-89c9-46e4d609f926",
-      "name": "SHA-256",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 128
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/waivers.py",
-            "line": 20,
-            "additionalContext": "return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:3166fdd6-4259-52d0-8fd8-e3ea7034967e",
-      "name": "SHA-256",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 128
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/cloud_live.py",
-            "line": 82,
-            "additionalContext": "payload_hash = hashlib.sha256(body).hexdigest()"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:ea47271d-5aae-5afb-bd98-3afa163a4756",
-      "name": "SHA-256",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "hash",
-          "classicalSecurityLevel": 128
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/cloud_live.py",
-            "line": 108,
-            "additionalContext": "hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),"
           }
         ]
       }
@@ -493,7 +118,7 @@
         },
         {
           "name": "pqreadiness:manifest",
-          "value": "examples/demo-app/requirements.txt"
+          "value": "requirements.txt"
         },
         {
           "name": "pqreadiness:line",
@@ -514,7 +139,7 @@
         },
         {
           "name": "pqreadiness:manifest",
-          "value": "examples/demo-app/requirements.txt"
+          "value": "requirements.txt"
         },
         {
           "name": "pqreadiness:line",
@@ -535,7 +160,7 @@
         },
         {
           "name": "pqreadiness:manifest",
-          "value": "examples/demo-app/requirements.txt"
+          "value": "requirements.txt"
         },
         {
           "name": "pqreadiness:line",
@@ -546,9 +171,9 @@
     {
       "type": "library",
       "bom-ref": "dependency-3",
-      "name": "setuptools",
-      "version": "68",
-      "purl": "pkg:pip/setuptools@68",
+      "name": "cryptography",
+      "version": "3.3.2",
+      "purl": "pkg:pip/cryptography@3.3.2",
       "properties": [
         {
           "name": "pqreadiness:ecosystem",
@@ -556,7 +181,28 @@
         },
         {
           "name": "pqreadiness:manifest",
-          "value": "pyproject.toml"
+          "value": "requirements.txt"
+        },
+        {
+          "name": "pqreadiness:line",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency-4",
+      "name": "pyOpenSSL",
+      "version": "20.0.1",
+      "purl": "pkg:pip/pyOpenSSL@20.0.1",
+      "properties": [
+        {
+          "name": "pqreadiness:ecosystem",
+          "value": "pip"
+        },
+        {
+          "name": "pqreadiness:manifest",
+          "value": "requirements.txt"
         },
         {
           "name": "pqreadiness:line",
@@ -566,31 +212,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency-4",
-      "name": "pytest",
-      "version": "8",
-      "purl": "pkg:pip/pytest@8",
-      "properties": [
-        {
-          "name": "pqreadiness:ecosystem",
-          "value": "pip"
-        },
-        {
-          "name": "pqreadiness:manifest",
-          "value": "pyproject.toml"
-        },
-        {
-          "name": "pqreadiness:line",
-          "value": "15"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "dependency-5",
-      "name": "jsonschema",
-      "version": "4",
-      "purl": "pkg:pip/jsonschema@4",
+      "name": "requests",
+      "version": "2.25.1",
+      "purl": "pkg:pip/requests@2.25.1",
       "properties": [
         {
           "name": "pqreadiness:ecosystem",
@@ -598,32 +223,11 @@
         },
         {
           "name": "pqreadiness:manifest",
-          "value": "pyproject.toml"
+          "value": "requirements.txt"
         },
         {
           "name": "pqreadiness:line",
-          "value": "15"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "dependency-6",
-      "name": "cryptography",
-      "version": "42",
-      "purl": "pkg:pip/cryptography@42",
-      "properties": [
-        {
-          "name": "pqreadiness:ecosystem",
-          "value": "pip"
-        },
-        {
-          "name": "pqreadiness:manifest",
-          "value": "pyproject.toml"
-        },
-        {
-          "name": "pqreadiness:line",
-          "value": "15"
+          "value": "3"
         }
       ]
     }
@@ -635,27 +239,27 @@
     },
     {
       "name": "pqreadiness:score",
-      "value": "4.5"
+      "value": "39.7"
     },
     {
       "name": "pqreadiness:pq_grade",
-      "value": "C"
+      "value": "B"
     },
     {
       "name": "pqreadiness:pq_score",
-      "value": "69.0"
+      "value": "78.0"
     },
     {
       "name": "pqreadiness:critical",
-      "value": "9"
+      "value": "2"
     },
     {
       "name": "pqreadiness:high",
-      "value": "10"
+      "value": "2"
     },
     {
       "name": "pqreadiness:quantum_vulnerable",
-      "value": "3"
+      "value": "1"
     }
   ]
 }
