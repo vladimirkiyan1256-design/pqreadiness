@@ -39,6 +39,28 @@ def test_version_order(left, right, expected):
     assert ecosystems.compare(right, left) == -expected
 
 
+@pytest.mark.parametrize("left,right,expected", [
+    ("2.0.0-2", "2.0.0", -1),
+    ("1.0.0-1", "1.0.0-2", -1),
+    ("0.0.0-20240101120000-abc", "0.0.0", -1),
+    ("1.0.dev1", "1.0a1", -1),
+    ("1.0a1", "1.0b1", -1),
+    ("1.0b1", "1.0rc1", -1),
+    ("1.0rc1", "1.0", -1),
+    ("1.0", "1.0.post1", -1),
+])
+def test_prerelease_naming_is_not_release_numbers(left, right, expected):
+    """2.0.0-2 is a prerelease of 2.0.0, and .dev sorts below alpha."""
+    assert ecosystems.compare(left, right) == expected
+    assert ecosystems.compare(right, left) == -expected
+
+
+def test_digit_prerelease_stays_inside_the_advisory_window():
+    """A false negative here reports a vulnerable peer as safe."""
+    window = (["introduced", "1.0.0"], ["fixed", "2.0.0"])
+    assert ecosystems.inside(window, "2.0.0-2")
+
+
 def test_osv_events_close_the_window():
     window = (["introduced", "0"], ["fixed", "1.2.0"])
     assert ecosystems.inside(window, "1.1.9")

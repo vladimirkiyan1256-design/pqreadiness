@@ -35,6 +35,10 @@ OSV_TO_MANIFEST = {osv: name for name, osv in MANIFEST_TO_OSV.items()}
 ECOSYSTEMS = tuple(MANIFEST_TO_OSV.values())
 
 POST_RELEASE = {"post", "rev", "r"}
+# PEP 440 orders the spelled-out stages: .dev < a/alpha < b/beta < rc < release < post
+STAGE_RANK = {"dev": -5, "a": -4, "alpha": -4, "b": -3, "beta": -3,
+              "c": -2, "rc": -2, "pre": -2, "preview": -2,
+              "post": 1, "rev": 1, "r": 1}
 _TOKEN = re.compile(r"\d+|[a-zA-Z]+")
 _cache: dict[str, dict | None] = {}
 
@@ -202,6 +206,11 @@ def compare(left: str, right: str) -> int:
         if kind_a == kind_b:
             if value_a == value_b:
                 continue
+            if kind_a == "s":
+                rank_a = STAGE_RANK.get(value_a)
+                rank_b = STAGE_RANK.get(value_b)
+                if rank_a is not None and rank_b is not None and rank_a != rank_b:
+                    return 1 if rank_a > rank_b else -1
             return 1 if value_a > value_b else -1
         # a number outranks a word: 1.0.rc1.1 > 1.0.rc1
         return 1 if kind_a == "n" else -1
@@ -239,14 +248,18 @@ def _parts(text: str) -> tuple[int, tuple, tuple]:
         head, _, rest = raw.partition("!")
         if head.isdigit():
             epoch, raw = int(head), rest
+    # a dash ends the release: 2.0.0-2 is a prerelease of 2.0.0, not release 2.0.0.2
+    core, dash, pre = raw.partition("-")
     release: list[int] = []
     suffix: list[tuple[str, object]] = []
-    for chunk in _TOKEN.findall(raw):
+    for chunk in _TOKEN.findall(core):
         token = ("n", int(chunk)) if chunk.isdigit() else ("s", chunk)
         if not suffix and token[0] == "n":
             release.append(token[1])
         else:
             suffix.append(token)
+    for chunk in _TOKEN.findall(pre):
+        suffix.append(("n", int(chunk)) if chunk.isdigit() else ("s", chunk))
     while release and release[-1] == 0:
         release.pop()
     return epoch, tuple(release), tuple(suffix)

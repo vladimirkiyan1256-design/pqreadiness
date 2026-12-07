@@ -40,7 +40,11 @@ def parse_version(text: str) -> tuple[int, ...] | None:
             parts.append(int(digits.group(1)))
         suffix = re.search(r"([a-z]+)(\d*)$", chunk, re.IGNORECASE)
         if suffix:
-            parts.append(ord(suffix.group(1)[0].lower()) - ord("a") + 1)
+            # letters are a base-26 stage code: z < za < zb, as OpenSSL orders them
+            stage = 0
+            for char in suffix.group(1).lower():
+                stage = stage * 26 + (ord(char) - ord("a") + 1)
+            parts.append(stage)
             parts.append(int(suffix.group(2) or 0))
     return tuple(parts)
 

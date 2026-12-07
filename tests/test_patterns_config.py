@@ -171,6 +171,8 @@ def test_python_native_key_packages():
 def test_python_weak_hash_primitives():
     assert "MD5" in labels("from cryptography.hazmat.primitives import hashes; hashes.MD5()", "py")
     assert "SHA-1" in labels("hashes.SHA1()", "py")
+    assert "MD5" in labels("from Crypto.Hash import MD5; MD5.new(b'x')", "py")
+    assert "SHA-1" in labels("from Crypto.Hash import SHA1; SHA1.new()", "py")
 
 
 def test_c_embedded_tls_libraries():

@@ -36,7 +36,7 @@ SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "d
 
 REQ_RE = re.compile(r"^\s*([A-Za-z0-9_.\-\[\]]+)\s*(?:\[[^\]]*\])?\s*([=<>!~]=?|===)\s*([0-9][\w.\-+]*)",
                     re.MULTILINE)
-TOML_DEP_RE = re.compile(r"""["']([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\])?\s*(?:==|>=|~=)\s*([0-9][\w.\-]*)""")
+TOML_DEP_RE = re.compile(r"""["']([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\])?\s*(==|>=|~=)\s*([0-9][\w.\-]*)""")
 GO_RE = re.compile(r"^\s*([\w.\-/]+\.[\w.\-/]+)\s+v([0-9][\w.\-+]*)", re.MULTILINE)
 GEM_RE = re.compile(r"""^\s*gem\s+["']([^"']+)["']\s*,\s*["'][~>=<]*\s*([0-9][\w.\-]*)""", re.MULTILINE)
 POM_RE = re.compile(r"<dependency>(.*?)</dependency>", re.DOTALL)
@@ -85,8 +85,9 @@ def _pip(text: str, location: str) -> list[Dependency]:
 def _pip_toml(text: str, location: str) -> list[Dependency]:
     found = []
     for match in TOML_DEP_RE.finditer(text):
-        found.append(Dependency(match.group(1), match.group(2), "pip", location,
-                                _line_of(text, match.start()), exact=False))
+        found.append(Dependency(match.group(1), match.group(3), "pip", location,
+                                _line_of(text, match.start()),
+                                exact=match.group(2) == "=="))
     return found
 
 

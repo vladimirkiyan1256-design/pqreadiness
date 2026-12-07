@@ -339,8 +339,8 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     ),
     (
         frozenset({"py"}),
-        re.compile(r'\bhashes\.(MD5|SHA1)\b|\b(?:MD5|SHA1)\(\)'),
-        lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a] if m.group(1) else [],
+        re.compile(r'\bhashes\.(MD5|SHA1)\b|\b(?:MD5|SHA1)\(\)|\b(MD5|SHA1)\.new\('),
+        lambda m: [a for a in (algorithm_by_name(m.group(1) or m.group(2)),) if a],
     ),
     (
         frozenset({"py"}),

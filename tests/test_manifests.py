@@ -53,6 +53,14 @@ def test_version_suffixes_sort_after_the_release():
     assert parse_version("0.9.6d") > parse_version("0.9.6")
 
 
+def test_two_letter_openssl_suffixes_keep_their_order():
+    assert parse_version("0.9.8za") > parse_version("0.9.8z")
+    assert parse_version("0.9.8zb") > parse_version("0.9.8za")
+    assert parse_version("0.9.8zh") > parse_version("0.9.8zg")
+    assert affected("issues in 0.9.8za and earlier", "0.9.8zb") is False
+    assert affected("issues in 0.9.8za and earlier", "0.9.8a") is True
+
+
 def test_affected_reads_the_common_phrasings():
     assert affected("OpenSSL before 1.1.1k has a flaw", "1.1.1j") is True
     assert affected("OpenSSL before 1.1.1k has a flaw", "1.1.1m") is False
@@ -168,3 +176,16 @@ def test_manifest_files_names_what_a_zero_read(tmp_path):
 
     assert [str(p.relative_to(tmp_path)) for p in manifest_files(tmp_path)] == ["go.mod"]
     assert scan_path(tmp_path) == []
+
+
+def test_pyproject_keeps_pins_and_floors_apart(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\ndependencies = ["cryptography==44.0.0", "requests>=2.31"]\n',
+        encoding="utf-8")
+
+    deps = {dep.name: dep for dep in scan_path(tmp_path)}
+
+    assert deps["cryptography"].exact is True
+    assert deps["cryptography"].label == "cryptography 44.0.0"
+    assert deps["requests"].exact is False
+    assert deps["requests"].label == "requests ≥ 2.31"
