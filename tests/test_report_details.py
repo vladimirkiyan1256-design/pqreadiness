@@ -188,3 +188,26 @@ def test_no_manifests_means_no_dependency_line():
     markdown = to_markdown(scan, score(scan, dependencies_checked=True), target="demo")
 
     assert "Зависимостей в манифестах" not in markdown
+
+
+def test_strengths_section_lists_only_safe_algorithms_with_citation(tmp_path):
+    """AES-256 попадает в «Сильные стороны» с цитатой; уязвимые алгоритмы — нет."""
+    from pqreadiness.models import AlgorithmInfo, CryptoAsset, ScanResult
+    from pqreadiness.report import strengths_rows, to_markdown
+    from pqreadiness.score import ScoreReport
+
+    def asset(label):
+        return CryptoAsset(
+            surface="source", location="a.py", line=1,
+            algorithm=AlgorithmInfo(key=label.lower().replace("-", ""), label=label, family="symmetric", primitive="aead", severity="info"),
+        )
+
+    result = ScanResult(assets=[asset("AES-256"), asset("RSA-1024"), asset("MD5")])
+    rows = strengths_rows(result)
+    assert [label for label, _ in rows] == ["AES-256"]
+    assert rows[0][1].doc_id == "rfc-6188"
+
+    markdown = to_markdown(result, ScoreReport(score=0.0, grade="A"), target="x")
+    assert "## Сильные стороны" in markdown
+    assert "AES-256" in markdown
+    assert "RSA-1024" not in markdown.split("## Сильные стороны")[1].split("##")[0]

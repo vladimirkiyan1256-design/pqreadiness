@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import subprocess
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from .findings import (
     why_ru,
 )
 from .models import CryptoAsset, ScanResult
+from .registry import ALGORITHMS
 from .planning import migration_steps
 from .score import ScoreReport, top_findings
 
@@ -335,6 +337,43 @@ def repo_origin(target: str) -> str | None:
     return url.removesuffix(".git")
 
 
+SAFE_LABELS = {"AES-256", "AES-128", "ChaCha20", "SHA-256", "SHA-384", "SHA-512",
+               "SHA-3", "BLAKE2", "ML-KEM", "ML-DSA", "SLH-DSA", "X25519", "Ed25519",
+               "AES-GCM"}
+# Цитаты-«сильные стороны»: фраза должна утверждать стойкость, а не касаться
+# протокола. Слабые цитаты вроде SHA-384 «SHOULD be from the following»
+# не проходят фильтр STRENGTH_RE.
+STRENGTH_RE = re.compile(
+    r"\b(secure|approved|recommended|resistant|infeasible|no practical|"
+    r"conservative strategy|alternatives to the SHA-2|regarded as being secure)\b",
+    re.IGNORECASE)
+# Ложные «стойкости»: упоминание алгоритма в служебном контексте.
+STRENGTH_REJECT = re.compile(
+    r"\b(SHOULD|SHALL)\b|security considerations concerning", re.IGNORECASE)
+
+
+def strengths_rows(result: ScanResult) -> list[tuple[str, object]]:
+    """Современные алгоритмы из находок с цитатой первоисточника; по одному на алгоритм."""
+    seen: dict[str, object] = {}
+    order: list[str] = []
+    for asset in result.assets:
+        label = asset.algorithm.label
+        base = label.split()[0]
+        # «AES» без размера маппится на AES-256, для которого есть фраза о
+        # стойкости; сам AES-цитата — служебная (про security considerations).
+        if label == "AES":
+            label = "AES-256"
+        if base not in SAFE_LABELS and label not in SAFE_LABELS:
+            continue
+        if label in seen:
+            continue
+        citation = citation_for(label)
+        if citation and STRENGTH_RE.search(citation.quote) and not STRENGTH_REJECT.search(citation.quote):
+            seen[label] = citation
+            order.append(label)
+    return [(label, seen[label]) for label in order]
+
+
 def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 context: list | None = None, compliance: bool = False, scope=None) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -365,6 +404,14 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
             )
     else:
         lines.append("Значимых находок нет.")
+
+    strengths = strengths_rows(result)
+    if strengths:
+        lines += ["", "## Сильные стороны", "",
+                  "Современные алгоритмы, которые можно не трогать при миграции.", ""]
+        for label, citation in strengths:
+            lines.append(f"- **{label}** — «{citation.quote}» — {format_citation(citation)}")
+        lines.append("")
 
     lines += ["", "## План миграции", ""]
     waves = migration_steps(result.assets)
@@ -519,6 +566,21 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
                    if origin else "")
     summary = "".join(f"<li>{html.escape(line)}</li>" for line in _summary_lines(result, score))
     rows = "".join(_asset_row(asset) for asset in sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0)))
+    strengths_html = ""
+    if strengths_rows(result):
+        def _item(pair):
+            label, citation = pair
+            cite_label = html.escape(citation.label())
+            if citation.url:
+                cite_label = f"<a href='{html.escape(citation.url)}'>{cite_label}</a>"
+            return (f"<li><strong>{html.escape(label)}</strong> — "
+                    f"«{html.escape(citation.quote)}» — {cite_label}</li>")
+        items = "".join(_item(pair) for pair in strengths_rows(result))
+        strengths_html = (
+            "<h2>Сильные стороны</h2>"
+            "<p class='meta'>Современные алгоритмы, которые можно не трогать при миграции.</p>"
+            f"<ul class='refs'>{items}</ul>"
+        )
     waves_html = "".join(
         f"<section><h3>{html.escape(step.title)}</h3><p>{html.escape(step.rationale)}</p><ul>"
         + "".join(f"<li>{html.escape(action)}</li>" for action in step.actions)
@@ -594,6 +656,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {_places_html(result)}
 {_external_html(context)}
 {_compliance_html(result, scope) if compliance else ''}
+{strengths_html}
 <h2>План миграции</h2>{waves_html or '<p>Миграция не требуется по текущим найденным активам.</p>'}
 <footer>Отчёт сформирован pqreadiness. Оценка детерминированная; отсутствие находки не доказывает отсутствие проблемы.</footer>
 </body></html>

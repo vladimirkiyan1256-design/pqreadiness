@@ -20,6 +20,7 @@ from ..findings import (
 from ..bankdata import KIND_RU
 from ..corpus import citation_for, format_citation
 from ..models import ScanResult
+from ..report import strengths_rows
 from ..planning import migration_steps
 from ..report import repo_origin
 from ..score import ScoreReport, top_findings
@@ -459,6 +460,20 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
             doc._room(LINE)
             doc.draw("—", 8.5, MARGIN, color=GRAY)
             doc.text(action, 8.5, x=MARGIN + 12, width=usable - 12)
+        doc.gap(8)
+
+    strengths = strengths_rows(result)
+    if strengths:
+        doc.gap(16)
+        doc._room(120)
+        doc.text("Сильные стороны", 11.0)
+        doc.gap(2)
+        doc.text("Современные алгоритмы, которые можно не трогать при миграции.",
+                 8.5, color=GRAY)
+        for label, citation in strengths:
+            doc._room(LINE * 3)
+            doc.text(f"• {label} — «{citation.quote}» — {format_citation(citation)}",
+                     8.5, x=MARGIN, width=usable, color=GRAY)
         doc.gap(8)
 
     doc.gap(16)
