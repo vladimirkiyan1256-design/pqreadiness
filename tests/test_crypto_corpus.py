@@ -105,6 +105,27 @@ def test_plain_text_structure_separates_prose_artwork_and_drops_page_furniture()
     assert lists and lists[0]["items"][0].startswith("first reason")
 
 
+def test_plain_text_paragraph_before_a_list_is_kept():
+    body = b"""Network Working Group                                         A. Author
+Request for Comments: 9999                                         Example
+Category: Standards Track                                    January 2024
+
+
+Deprecating Old Ciphers
+
+1.  Introduction
+
+   The reasons are listed below:
+   o  first reason
+   o  second reason
+"""
+    parsed = v2.txt_structure(body)
+    section = next(s for s in parsed["sections"] if s["heading"].startswith("1 Introduction"))
+    assert [b["type"] for b in section["blocks"]] == ["para", "list"]
+    assert "The reasons are listed below" in section["blocks"][0]["text"]
+    assert section["blocks"][1]["items"][0] == "first reason"
+
+
 def test_flatten_renders_headings_tables_and_formulas():
     sections = [
         {"level": 1, "heading": "Scope", "blocks": [

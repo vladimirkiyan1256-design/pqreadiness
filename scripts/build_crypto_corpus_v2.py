@@ -537,6 +537,7 @@ def txt_structure(body: bytes) -> dict | None:
         kind = _block_kind(buffer)
         if kind == "list":
             items: list[str] = []
+            lead: list[str] = []
             for line in buffer:
                 if not line.strip():
                     continue
@@ -544,6 +545,12 @@ def txt_structure(body: bytes) -> dict | None:
                     items.append(LIST_ITEM.sub("", line.strip(), count=1))
                 elif items:
                     items[-1] = f"{items[-1]} {line.strip()}"
+                else:
+                    lead.append(line.strip())
+            if lead:
+                text = re.sub(r"\s+", " ", " ".join(lead)).strip()
+                if text:
+                    sections[-1]["blocks"].append({"type": "para", "text": text})
             sections[-1]["blocks"].append({"type": "list", "ordered": False, "items": items})
         elif kind == "artwork":
             block = "\n".join(line.rstrip() for line in buffer).strip("\n")

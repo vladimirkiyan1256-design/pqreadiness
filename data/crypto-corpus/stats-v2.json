@@ -1,6 +1,6 @@
 {
  "documents": 816,
- "chars": 39677302,
+ "chars": 39714044,
  "formulas": 428,
  "tables": 743,
  "by_kind": {
@@ -22,7 +22,7 @@
  "topics": {
   "keymgmt": 494,
   "certificate": 397,
-  "signature": 369,
+  "signature": 370,
   "rsa": 331,
   "sha1": 297,
   "sha2": 273,

@@ -86,7 +86,8 @@ def letter_defects(source_run: list[str], doc_run: list[str], limit: int = 8) ->
     return out
 
 
-def audit_doc(doc: dict, row: dict, max_samples: int = 6) -> dict:
+def audit_doc(doc: dict, row: dict, max_samples: int = 6,
+              letter_limit: int = 8) -> dict:
     try:
         raw = source_text(row)
     except Exception as exc:  # noqa: BLE001
@@ -114,7 +115,7 @@ def audit_doc(doc: dict, row: dict, max_samples: int = 6) -> dict:
             if len(deleted_runs) < max_samples:
                 deleted_runs.append({"words": i2 - i1, "text": " ".join(src[i1:i2])[:240],
                                      "became": " ".join(got[j1:j2])[:240]})
-            lettered.extend(letter_defects(src[i1:i2], got[j1:j2]))
+            lettered.extend(letter_defects(src[i1:i2], got[j1:j2], limit=letter_limit))
         elif tag == "insert":
             inserted += j2 - j1
 
@@ -136,6 +137,7 @@ def audit_doc(doc: dict, row: dict, max_samples: int = 6) -> dict:
         "lettered": letters,
         "deleted_samples": deleted_runs,
         "letter_samples": lettered[:8],
+        "letter_all": lettered if len(lettered) > 8 else [],
         "tail_checked": tail_checked,
         "tail_doc": " ".join(got[-12:]) if tail_checked else "",
         "tail_src": " ".join(src[-12:]) if tail_checked else "",
@@ -152,6 +154,8 @@ def main() -> int:
     parser.add_argument("--json", default="")
     parser.add_argument("--max-deleted", type=float, default=0.01)
     parser.add_argument("--max-lettered", type=int, default=3)
+    parser.add_argument("--full", action="store_true",
+                        help="keep every deleted run and letter pair, not just samples")
     args = parser.parse_args()
 
     rows = {row["id"]: row for row in csv.DictReader(open(args.index, encoding="utf-8"))}
@@ -165,7 +169,13 @@ def main() -> int:
 
     results = []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        for result in pool.map(lambda d: audit_doc(d, rows[d["id"]]), docs):
+        sample_cap = 10**6 if args.full else 6
+        letter_cap = 10**6 if args.full else 8
+        for result in pool.map(
+            lambda d: audit_doc(d, rows[d["id"]], max_samples=sample_cap,
+                                letter_limit=letter_cap),
+            docs,
+        ):
             results.append(result)
 
     ok = [r for r in results if r.get("status") == "ok"]
