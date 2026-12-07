@@ -38,7 +38,7 @@ CRYPTO = re.compile(
     r"deprecat|forbid|disallow|shall not|must not|no longer|not approved|prohibit)",
     re.IGNORECASE,
 )
-SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\"'])")
+SENTENCE = re.compile(r"(?<=[.!?])(?=[)\"']?\s+[A-Z0-9(\"'])")
 SPACES = re.compile(r"\s+")
 MAX_SENTENCES = 6
 MAX_SENTENCE_CHARS = 400
@@ -82,6 +82,10 @@ def section_sentences(section: dict) -> list[str]:
         return []
     kept: list[str] = []
     for sentence in SENTENCE.split(text):
+        sentence = sentence.strip()
+        # «algorithm.) SHA-256 …»: закрывающая скобка принадлежит прошлому предложению
+        while sentence[:1] in (")", '"', "'"):
+            sentence = sentence[1:].strip()
         if not CRYPTO.search(sentence):
             continue
         # Строка таблицы («Bits of Security | RSA or DH | ...») — не цитата,

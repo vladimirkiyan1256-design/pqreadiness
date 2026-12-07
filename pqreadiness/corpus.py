@@ -33,6 +33,21 @@ NORMATIVE = re.compile(
 )
 # Строки структур и ASN.1 из спецификаций: формально текст, для цитаты — мусор.
 _NOISE = re.compile(r"(\bstruct\b|\benum\b|[{}]|;\s*\w+;|<[a-z_]+>)")
+# Заголовок раздела, вклеенный в текст при извлечении: «[4] Cryptographic negotiation:: …».
+_HEADING_RESIDUE = re.compile(r"\[\d+\]\s+\w[\w \-]{0,40}::")
+# Оговорки в скобках: упомянутый там алгоритм — не тема фразы. Счётчик глубины,
+# а не регулярка: у предложения, обрезанного по лимиту, скобка остаётся открытой.
+def _outside_parens(text: str) -> str:
+    out: list[str] = []
+    depth = 0
+    for char in text:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        else:
+            out.append(char if not depth else " ")
+    return "".join(out)
 # Фраза годится в цитату, только если говорит о статусе алгоритма.
 RISK = re.compile(
     r"\b(must not|shall not|no longer|not approved|deprecat|disallow|transition|mitigat|"
@@ -228,6 +243,12 @@ class _Index:
             score += sum(self.idf.get(term, 1.0) for term in terms) * 0.8
         best_quote, best = "", -1.0
         for sentence in section.sentences:
+            # Хвост с вклеенным заголовком — «… TLS 1.3. [4] Negotiation:: …» — отрезаем.
+            residue = _HEADING_RESIDUE.search(sentence)
+            if residue:
+                sentence = sentence[: residue.start()].rstrip(" ;:")
+                if len(sentence) < 40:
+                    continue
             lowered = _norm_text(sentence)
             if _NOISE.search(sentence):
                 continue
@@ -245,8 +266,12 @@ class _Index:
             if NORMATIVE.search(sentence):
                 value += 1.0
             # Фраза про сам алгоритм, а не про его более слабого соседа.
+            exact_hit = any(_word_re(term).search(_outside_parens(lowered)) for term in exact)
             if any(_word_re(term).search(lowered) for term in exact):
                 value += 1.5
+                # Алгоритм назван только в оговорке в скобках — фраза не о нём.
+                if not exact_hit and not any(_word_re(term).search(heading) for term in exact):
+                    continue
             # «RSA-1024» должен цитировать фразу про 1024, а не про модуль вообще.
             if any(_word_re(number).search(lowered) for number in numbers):
                 value += 1.5
@@ -290,7 +315,10 @@ def _terms_for(algorithm: str) -> tuple[list[str], list[str], tuple[str, ...]]:
     for token in full:
         parts.extend(part for part in re.findall(r"[a-zа-я]+|\d+", token) if len(part) >= 2)
     # Обязательны только «буквенные» части: по «768» без «kyber» цитировать нечего.
-    required = [term for term in full + parts if re.search(r"[a-zа-я]", term)]
+    # Короткая часть («sha» из «sha-256», «des» из «3des») называет семейство, а не
+    # алгоритм: с ней цитата про SHA-1 годится для находки SHA-256.
+    identifying = [part for part in parts if len(part) >= 4]
+    required = [term for term in full + identifying if re.search(r"[a-zа-я]", term)]
     canon: list[str] = []
     extra: list[str] = []
     for pattern, words, docs in RULES:

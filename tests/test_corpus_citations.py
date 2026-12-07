@@ -195,3 +195,29 @@ def test_real_corpus_cites_a_standard_for_3des(tmp_path):
     assert found
     assert found[0].doc_id in {"nist-sp-800-67-r2", "nist-sp-800-131a-r2", "rfc-4772"}
     assert "des" in found[0].quote.lower()
+
+
+def test_parenthetical_mention_does_not_make_the_quote(tmp_path):
+    """Фраза о SHA-1 со «(… SHA-256 …)» в скобках — не цитата для SHA-256."""
+    line = _corpus_line(sections=[
+        {"heading": "2.3 Downgrade", "level": 2, "blocks": [
+            {"type": "para", "text": "SHA-1 is still widely used, but it MUST NOT be used for new "
+                                     "records (see the note on upgrading from the SHA-1 to SHA-256 algorithm)."},
+        ]},
+        {"heading": "4.1 Hash choice", "level": 2, "blocks": [
+            {"type": "para", "text": "SHA-256 is widely used and MUST NOT be replaced by a "
+                                     "shorter digest for new records."},
+        ]},
+    ])
+    corpus_path = tmp_path / "corpus.jsonl.gz"
+    with gzip.open(corpus_path, "wt", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+    index_path = tmp_path / "index.json.gz"
+    with gzip.open(index_path, "wt", encoding="utf-8") as handle:
+        json.dump(_builder().build(corpus_path), handle, ensure_ascii=False)
+    corpus._load.cache_clear()
+
+    found = citations_for_algorithm("SHA-256", limit=1, path=index_path)
+
+    assert found and "SHA-256" in found[0].quote
+    assert "SHA-1 is still widely used" not in found[0].quote

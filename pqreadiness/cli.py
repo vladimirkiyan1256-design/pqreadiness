@@ -355,7 +355,7 @@ def run_agent_command(args) -> int:
     from .memory import Memory
 
     endpoints = [parse_endpoint(value) for value in args.tls]
-    target = ", ".join(args.paths)
+    target = ", ".join(dict.fromkeys(args.paths))
     client = client_from_env() if getattr(args, "explain", False) else None
     memory = None
     if getattr(args, "memory", None) is not None:
@@ -785,7 +785,7 @@ def main(argv: list[str] | None = None) -> int:
         result.dedupe()
 
     dataset = args.dataset or os.environ.get("PQREADINESS_DATASET")
-    target = ", ".join(args.paths)
+    target = ", ".join(dict.fromkeys(args.paths))
     out_dir = Path(args.out)
     from .pdf import FontError
     from .scope import load as load_scope

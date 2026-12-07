@@ -1,6 +1,6 @@
-# Отчёт о готовности к постквантовой миграции: examples/demo-app, examples/demo-app
+# Отчёт о готовности к постквантовой миграции: examples/demo-app
 
-Дата: 2026-12-07 08:52 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-07 09:13 UTC. Инструмент: pqreadiness.
 
 ## Сводка
 
@@ -51,7 +51,7 @@
 
 Замена: Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures
 
-Первоисточник: «RSA and DSA keys of less than 1024 bits are now considered by many experts to be cryptographically insecure (due to advances in computing power), and should no longer be used to sign certificates or CRLs.» — RFC 5750, § 5 Security Considerations — https://www.rfc-editor.org/rfc/rfc5750.txt
+Первоисточник: «Weak algorithms such as 3DES, CBC mode, RC4, SHA-1, MD5, P-192, and RSA-1024 have not been registered for use in TLS 1.3.» — RFC 9190, § Security Claims — https://www.rfc-editor.org/rfc/rfc9190.txt
 
 ```
 return rsa.generate_private_key(public_exponent=65537, key_size=1024)
