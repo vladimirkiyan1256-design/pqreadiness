@@ -317,6 +317,20 @@ def test_reference_entries_keep_series_year_and_author_attributes():
         assert token in entry
 
 
+def test_reference_authors_keep_initials_and_surname_without_fullname():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name>
+      <t>x</t></section></middle><back><references><name>References</name>
+      <reference anchor="WEAKDH">
+        <front><title>Imperfect Forward Secrecy</title>
+          <author initials="D." surname="Adrian"><organization/></author>
+          <author initials="K." surname="Bhargavan"><organization/></author>
+        </front></reference></references></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    entry = next(s for s in parsed["sections"] if s["heading"] == "References")["blocks"][0]["items"][0]
+    assert "D. Adrian" in entry and "K. Bhargavan" in entry
+
+
 def test_nested_reference_groups_are_kept():
     body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name><t>x</t></section></middle>
       <back><references><name>References</name>
@@ -330,6 +344,50 @@ def test_nested_reference_groups_are_kept():
     section = next(s for s in parsed["sections"] if s["heading"] == "References")
     text = v2.flatten([section])
     assert "Normative References" in text and "RFC 1111" in text and "Alpha" in text
+
+
+def test_referencegroup_entries_are_kept():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name><t>x</t></section></middle>
+      <back><references><name>References</name>
+        <referencegroup anchor="BCP195"><name>BCP 195</name>
+          <reference anchor="R"><front><title>Alpha</title>
+            <author initials="A." surname="Bee"/></front>
+            <seriesInfo name="RFC" value="2222"/></reference>
+        </referencegroup>
+      </references></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    section = next(s for s in parsed["sections"] if s["heading"] == "References")
+    text = v2.flatten([section])
+    for token in ("BCP 195", "Alpha", "A. Bee", "RFC 2222"):
+        assert token in text
+
+
+def test_bare_artset_keeps_every_artwork():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name>
+      <t>Struct:</t>
+      <artset>
+        <artwork type="svg"><svg><text>uint16 field</text></svg></artwork>
+        <artwork type="ascii-art">+--------+\n| opaque |\n+--------+</artwork>
+      </artset></section></middle></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    text = v2.flatten(parsed["sections"])
+    assert "uint16 field" in text and "opaque" in text
+
+
+def test_contact_affiliation_and_name_reach_the_corpus():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name><t>x</t></section></middle>
+      <back><section><name>Authors' Addresses</name>
+        <contact fullname="Zhi Guan"><organization>Peking University</organization>
+          <address><email>guan@pku.edu.cn</email></address></contact>
+      </section></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    section = next(s for s in parsed["sections"] if s["heading"] == "Authors' Addresses")
+    text = v2.flatten([section])
+    for token in ("Zhi Guan", "Peking University", "guan@pku.edu.cn"):
+        assert token in text
 
 
 def test_author_addresses_reach_the_corpus():
@@ -466,3 +524,31 @@ def test_reference_month_attribute_is_kept():
     parsed = v2.rfc_structure(body)
     assert parsed is not None
     assert "August 2021" in v2.flatten(parsed["sections"])
+
+
+def test_rebuild_without_topic_lexicon_keeps_topics_from_corpus(monkeypatch):
+    """Удалённая пересборка без collect_crypto_corpus.py не должна обнулять темы."""
+    old = {"id": "rfc-9999", "kind": "rfc", "title": "t", "text": "x", "topics": ["rsa", "sha2"]}
+    doc = {"id": "rfc-9999", "kind": "rfc", "title": "t", "text": "y"}
+    monkeypatch.setattr(v2, "TOPICS_AVAILABLE", False)
+    v2.assign_topics(doc, old)
+    assert doc["topics"] == ["rsa", "sha2"]
+    fresh = {"id": "rfc-9998", "kind": "rfc", "title": "t", "text": "y"}
+    v2.assign_topics(fresh)
+    assert fresh["topics"] == []
+
+
+def test_nested_postal_lines_and_free_text_address_survive():
+    body = b"""<rfc><front><title>t</title></front><middle><section><name>S</name><t>x</t></section></middle>
+      <back><section><name>Authors' Addresses</name>
+        <address><postal><street>1 Main St</street><city>Springfield</city>
+          <postalLine>Attn: lab</postalLine><country>US</country></postal>
+          <phone>+1 555</phone></address>
+        <address><postal>Free text address line</postal></address>
+      </section></back></rfc>"""
+    parsed = v2.rfc_structure(body)
+    assert parsed is not None
+    section = next(s for s in parsed["sections"] if s["heading"] == "Authors' Addresses")
+    text = v2.flatten([section])
+    for token in ("1 Main St", "Attn: lab", "US", "Free text address line"):
+        assert token in text

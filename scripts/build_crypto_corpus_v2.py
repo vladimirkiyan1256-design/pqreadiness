@@ -42,11 +42,30 @@ WORKERS = 4
 SOURCE_CACHE: Path | None = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+TOPICS_AVAILABLE = True
 try:  # the same topic lexicon as the v1 collector
     from collect_crypto_corpus import topics_of
 except Exception:  # noqa: BLE001 - keep v2 usable on its own
+    TOPICS_AVAILABLE = False
+
     def topics_of(text: str) -> list[str]:
         return []
+
+
+def assign_topics(doc: dict, previous: dict | None = None) -> None:
+    """Темы документа по той же лексике, что у v1.
+
+    Если общий сборщик рядом не лежит (так было на удалённой машине при
+    пересборке), `topics_of` — заглушка на пустой список.  Тогда не затираем
+    темы прошлой сборки: пустой список не значит «тем нет».
+    """
+    if not TOPICS_AVAILABLE:
+        if previous is not None and previous.get("topics"):
+            doc["topics"] = list(previous["topics"])
+            return
+        doc.setdefault("topics", [])
+        return
+    doc["topics"] = topics_of(doc.get("title", "") + "\n" + doc.get("text", ""))
 
 # ------------------------------------------------------------------ fetching
 
@@ -126,8 +145,12 @@ def _reference_text(ref: ET.Element) -> str:
         parts.append(ref.get("target", ""))
     for node in ref.iter():
         name = _local(node.tag)
-        if name == "author" and node.get("fullname"):
-            parts.append(node.get("fullname", ""))
+        if name == "author":
+            # RFCXML keeps the name either in fullname or in initials + surname
+            fullname = node.get("fullname") or " ".join(
+                filter(None, [node.get("initials", ""), node.get("surname", "")]))
+            if fullname.strip():
+                parts.append(fullname)
         elif name == "seriesInfo":
             parts.append(" ".join(filter(None, [node.get("name", ""), node.get("value", "")])))
         elif name == "date" and (node.get("year") or node.get("month")):
@@ -139,17 +162,28 @@ def _reference_text(ref: ET.Element) -> str:
 
 
 def _address_text(node: ET.Element) -> str:
-    """Authors' addresses: postal lines, phone, email and URI, which only live in the XML."""
+    """Authors' addresses: name, affiliation and contact lines, which only live in the XML."""
     labels = {"street": "", "city": "", "region": "", "code": "", "country": "",
-              "phone": "Phone: ", "email": "Email: ", "uri": "URI: "}
+              "postalline": "", "phone": "Phone: ", "email": "Email: ", "uri": "URI: "}
     parts: list[str] = []
+    name = node.get("fullname") or " ".join(
+        filter(None, [node.get("initials", ""), node.get("surname", "")]))
+    if name.strip():
+        parts.append(name)
     for part in node.iter():
-        name = _local(part.tag)
-        if name not in labels:
-            continue
-        text = " ".join("".join(part.itertext()).split())
-        if text:
-            parts.append(labels[name] + text)
+        if _local(part.tag) == "organization":
+            text = " ".join("".join(part.itertext()).split())
+            if text:
+                parts.append(text)
+    for part in node.iter():
+        name = _local(part.tag).lower()
+        if name in labels:
+            text = " ".join("".join(part.itertext()).split())
+            if text:
+                parts.append(labels[name] + text)
+        elif name in {"postal", "address"} and (part.text or "").strip():
+            # the tag may carry the address itself, without child lines
+            parts.append(" ".join((part.text or "").split()))
     return ", ".join(parts)
 
 
@@ -178,14 +212,14 @@ def _author_blocks(front: ET.Element) -> list[dict]:
 
 
 def _references_blocks(node: ET.Element) -> list[dict]:
-    """Reference groups nest (Normative/Informative), so recurse."""
+    """Reference groups nest (Normative/Informative, referencegroup), so recurse."""
     blocks: list[dict] = []
     entries = [_reference_text(child) for child in node if _local(child.tag) == "reference"]
     entries = [entry for entry in entries if entry]
     if entries:
         blocks.append({"type": "list", "ordered": False, "items": entries})
     for child in node:
-        if _local(child.tag) != "references":
+        if _local(child.tag) not in {"references", "referencegroup"}:
             continue
         title = ""
         for sub in child:
@@ -228,19 +262,22 @@ def _rfc_blocks(container: ET.Element, out: list[dict]) -> None:
             text = "".join(child.itertext()).strip("\n")
             if text.strip():
                 out.append({"type": "artwork", "name": child.get("name") or "", "text": text})
-        elif name in {"figure", "sourcecode"}:
+        elif name in {"figure", "sourcecode", "artset"}:
             caption = ""
-            body = ""
+            bodies: list[str] = []
             for part in child:
                 kind = _local(part.tag)
                 if kind == "name":
                     caption = _inline_text(part)
-                elif kind in {"artwork", "sourcecode"}:
-                    body = "".join(part.itertext()).strip("\n")
+                elif kind in {"artwork", "sourcecode", "artset"}:
+                    text = "".join(part.itertext()).strip("\n")
+                    if text.strip():
+                        bodies.append(text)
                 elif kind == "preamble" and _inline_text(part):
                     out.append({"type": "para", "text": _inline_text(part)})
                 elif kind == "postamble" and _inline_text(part):
                     out.append({"type": "para", "text": _inline_text(part)})
+            body = "\n\n".join(bodies)
             if not body.strip():  # a bare <sourcecode> carries its own text
                 body = "".join(child.itertext()).strip("\n")
             if body.strip():
@@ -815,6 +852,7 @@ def merge_into_corpus(ok_docs: list[dict], corpus_path: Path, part_path: Path) -
                 merged[doc["id"]] = doc
     replaced = len(merged)
     for doc in ok_docs:
+        assign_topics(doc, merged.get(doc["id"]))
         merged[doc["id"]] = doc
     part_path.unlink(missing_ok=True)  # чекпоинт больше не нужен
     return sorted(merged.values(), key=lambda item: (item["kind"], item["id"])), replaced
@@ -884,7 +922,7 @@ def extract(row: dict) -> dict:
                               if b["type"] == "formula")
         doc["tables"] = sum(1 for s in doc["sections"] for b in s["blocks"]
                             if b["type"] == "table")
-        doc["topics"] = topics_of(doc["title"] + "\n" + text)
+        assign_topics(doc)
         doc["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
         doc["status"] = "ok"
     except Exception as exc:  # noqa: BLE001
@@ -911,6 +949,9 @@ def main() -> int:
     parser.add_argument("--repair-formulas", action="store_true",
                         help="normalize Docling LaTeX artifacts in the corpus in place")
     args = parser.parse_args()
+    if not TOPICS_AVAILABLE:
+        print("внимание: collect_crypto_corpus.py рядом нет — темы берутся из прошлой сборки, "
+              "новые документы останутся без тем", file=sys.stderr)
     if args.ids and args.only:
         parser.error("--ids и --only вместе не используются")
 
@@ -932,7 +973,7 @@ def main() -> int:
             with gzip.open(part, "rt", encoding="utf-8") as handle:
                 for line in handle:
                     doc = json.loads(line)
-                    doc["topics"] = topics_of(doc.get("title", "") + "\n" + doc.get("text", ""))
+                    assign_topics(doc, docs.get(doc["id"]))
                     docs[doc["id"]] = doc
         ordered = sorted(docs.values(), key=lambda item: (item["kind"], item["id"]))
         target = Path(args.out) / "corpus-v2.jsonl.gz"
