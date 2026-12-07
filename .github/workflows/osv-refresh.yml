@@ -1,0 +1,59 @@
+name: Refresh OSV slice
+
+on:
+  schedule:
+    - cron: "0 5 1 * *"
+  workflow_dispatch:
+    inputs:
+      ecosystems:
+        description: "Space-separated OSV ecosystems (empty means all)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: osv-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Rebuild the offline OSV extract
+        env:
+          ECOSYSTEMS: ${{ inputs.ecosystems }}
+        run: |
+          if [ -n "$ECOSYSTEMS" ]; then
+            python scripts/fetch_osv.py --ecosystems $ECOSYSTEMS
+          else
+            python scripts/fetch_osv.py
+          fi
+
+      - name: Open a pull request when the slice changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- pqreadiness/data/osv; then
+            echo "OSV slice is unchanged."
+            exit 0
+          fi
+          branch="chore/osv-refresh"
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git checkout -b "$branch"
+          git add pqreadiness/data/osv
+          git commit -m "OSV: refresh the offline vulnerability slice"
+          git push --force origin "$branch"
+          gh pr create --base "${{ github.event.repository.default_branch }}" \
+            --head "$branch" --fill \
+            --title "OSV: refresh the offline vulnerability slice" \
+            || gh pr edit "$branch" --title "OSV: refresh the offline vulnerability slice"

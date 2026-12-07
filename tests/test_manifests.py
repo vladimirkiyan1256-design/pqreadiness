@@ -189,3 +189,11 @@ def test_pyproject_keeps_pins_and_floors_apart(tmp_path):
     assert deps["cryptography"].label == "cryptography 44.0.0"
     assert deps["requests"].exact is False
     assert deps["requests"].label == "requests ≥ 2.31"
+
+
+def test_prerelease_suffixes_sort_before_the_release():
+    assert parse_version("3.0.0-rc1")[3] < 0
+    assert parse_version("3.0.0-alpha1")[3] < parse_version("3.0.0-beta1")[3]
+    assert parse_version("3.0.0.dev0")[3] < parse_version("3.0.0rc1")[3]
+    assert affected("OpenSSL before 3.0.0 has a flaw", "3.0.0-rc1") is True
+    assert affected("OpenSSL before 3.0.0 has a flaw", "3.0.0") is False

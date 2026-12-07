@@ -28,8 +28,14 @@ _AT_LEAST = re.compile(
     rf"v?({VERSION_RE})\s+(?:and later|or later|and above)", re.IGNORECASE)
 
 
+_PRE = re.compile(r"[-_.]?(dev|alpha|beta|pre|rc)(\d*)$", re.IGNORECASE)
+# Предрелизные стадии: отрицательные, чтобы rc/alpha были ниже релиза.
+_PRE_STAGE = {"dev": -6, "alpha": -5, "beta": -4, "pre": -3, "rc": -2}
+
+
 def parse_version(text: str) -> tuple[int, ...] | None:
-    """1.1.1k -> (1, 1, 1, 11); a letter suffix sorts after the release itself."""
+    """1.1.1k -> (1, 1, 1, 11); a letter suffix sorts after the release itself,
+    while -rc/-alpha/-beta sort before it."""
     match = re.match(rf"^v?({VERSION_RE})$", str(text).strip(), re.IGNORECASE)
     if not match:
         return None
@@ -38,6 +44,11 @@ def parse_version(text: str) -> tuple[int, ...] | None:
         digits = re.match(r"(\d+)", chunk)
         if digits:
             parts.append(int(digits.group(1)))
+        early = _PRE.search(chunk)
+        if early:
+            parts.append(_PRE_STAGE[early.group(1).lower()])
+            parts.append(int(early.group(2) or 0))
+            continue
         suffix = re.search(r"([a-z]+)(\d*)$", chunk, re.IGNORECASE)
         if suffix:
             # letters are a base-26 stage code: z < za < zb, as OpenSSL orders them

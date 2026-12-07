@@ -52,9 +52,30 @@ def _outside_parens(text: str) -> str:
 RISK = re.compile(
     r"\b(must not|shall not|no longer|not approved|deprecat|disallow|transition|mitigat|"
     r"replaced? by|insecure|weak|broken|attack|attacks|collision|infeasible|insufficient|"
-    r"vulnerab|obsolete|inappropriate)\b",
+    r"vulnerab|obsolete|inappropriate|break(s|ing|able)?)\b",
     re.IGNORECASE,
 )
+# Фраза о самой слабости алгоритма, а не об ограничении на его применение:
+# «MAY be used with X» и «MUST NOT be used with Y» — про совместимость.
+WEAKNESS = re.compile(
+    r"(\bno longer\b|\bdeprecat|\binsecure\b|\bbroken\b|\binfeasible\b|"
+    r"\binsufficient\b|\bvulnerab|\bobsolete\b|\binappropriate\b|"
+    r"\bcan be broken\b|\bbreak (many|the|it)\b|\bbreak\w* (of )?the public key\b)",
+    re.IGNORECASE,
+)
+# Похвала алгоритму («advantages…», «resilient to attacks») — не довод о риске.
+ADVANTAGE = re.compile(r"\b(advantages?|benefits?|resilient|resistant)\b", re.IGNORECASE)
+QUANTUM = re.compile(r"\b(quantum|CRQC|CRQCs|post-quantum)\b", re.IGNORECASE)
+RESTRICTION = re.compile(
+    r"\b(must not|shall not)\b[^.]{0,60}\b(used|sent|created|accepted|sent)\b",
+    re.IGNORECASE,
+)
+# Синонимы семейства: корпус называет Ed25519 через EdDSA, поэтому поиск
+# по одному имени пропускает фразы о квантовой угрозе.
+ALIASES: dict[str, tuple[str, ...]] = {
+    "ed25519": ("eddsa",),
+    "ed448": ("eddsa",),
+}
 
 # (шаблон алгоритма, дополнительные слова запроса, канонические документы).
 # Канонические документы — те, что говорят про алгоритм по существу;
@@ -194,6 +215,21 @@ class _Index:
             if score > 0:
                 scored.append((score, number, quote))
         scored.sort(reverse=True)
+        # У публичных алгоритмов главный довод — квантовая угроза. Если он
+        # есть в корпусе, он и цитируется, даже когда раздел с ним набрал
+        # меньше баллов из-за повторов имени алгоритма в другом разделе.
+        quantum = [
+            item
+            for item in scored
+            if WEAKNESS.search(item[2])
+            and QUANTUM.search(item[2])
+            and (
+                not numbers
+                or any(_word_re(str(number)).search(_norm_text(item[2])) for number in numbers)
+            )
+        ]
+        if quantum:
+            scored = quantum
         result: list[Citation] = []
         seen_docs: set[str] = set()
         for score, number, quote in scored:
@@ -263,10 +299,24 @@ class _Index:
             # «RSA: видит модуль n» рядом с находкой бесполезно.
             if not RISK.search(sentence):
                 continue
+            # Фраза о слабости алгоритма полезнее запрета на совместное
+            # использование: «MUST NOT be used with ECDSA» ничего не говорит
+            # о стойкости самого Ed25519.
+            if ADVANTAGE.search(sentence) and not WEAKNESS.search(sentence):
+                continue
+            if WEAKNESS.search(sentence):
+                value += 3.0
+            if QUANTUM.search(sentence):
+                value += 2.0
+            elif RESTRICTION.search(sentence):
+                value -= 1.0
             if NORMATIVE.search(sentence):
                 value += 1.0
             # Фраза про сам алгоритм, а не про его более слабого соседа.
-            exact_hit = any(_word_re(term).search(_outside_parens(lowered)) for term in exact)
+            inside_parentheses = " ".join(re.findall(r"\(([^)]{1,30})\)", lowered))
+            exact_hit = any(_word_re(term).search(_outside_parens(lowered)) for term in exact) or any(
+                _word_re(term).search(inside_parentheses) for term in exact
+            )
             if any(_word_re(term).search(lowered) for term in exact):
                 value += 1.5
                 # Алгоритм назван только в оговорке в скобках — фраза не о нём.
@@ -318,7 +368,12 @@ def _terms_for(algorithm: str) -> tuple[list[str], list[str], tuple[str, ...]]:
     # Короткая часть («sha» из «sha-256», «des» из «3des») называет семейство, а не
     # алгоритм: с ней цитата про SHA-1 годится для находки SHA-256.
     identifying = [part for part in parts if len(part) >= 4]
-    required = [term for term in full + identifying if re.search(r"[a-zа-я]", term)]
+    aliases: list[str] = []
+    for term in full:
+        aliases.extend(ALIASES.get(term, ()))
+    required = [
+        term for term in full + identifying + aliases if re.search(r"[a-zа-я]", term)
+    ]
     canon: list[str] = []
     extra: list[str] = []
     for pattern, words, docs in RULES:
@@ -327,8 +382,13 @@ def _terms_for(algorithm: str) -> tuple[list[str], list[str], tuple[str, ...]]:
             canon.extend(docs)
     if not canon:
         canon.extend(("nist-ir-8547", "cisa-pqc"))
-    terms = list(dict.fromkeys(full + parts + extra))
-    numbers = [term for term in full + parts if term.isdigit()]
+    terms = list(dict.fromkeys(full + parts + extra + aliases))
+    # Размер — это отделённое число (RSA-1024, SHA-256), а не цифры внутри
+    # имени семейства: «Ed25519» не требует упоминания 25519 в цитате.
+    numbers = [
+        token for token in re.findall(r"(?:^|[-_ ])(\d+(?:\.\d+)*)\b", algorithm)
+    ]
+    numbers.extend(term for term in full if term.isdigit())
     return (
         terms,
         list(dict.fromkeys(required)),

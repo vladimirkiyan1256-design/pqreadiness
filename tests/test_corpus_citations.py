@@ -221,3 +221,13 @@ def test_parenthetical_mention_does_not_make_the_quote(tmp_path):
 
     assert found and "SHA-256" in found[0].quote
     assert "SHA-1 is still widely used" not in found[0].quote
+
+
+def test_ed25519_quote_is_about_the_quantum_break_not_key_separation(tmp_path):
+    """Ed25519 цитируется фразой о квантовом взломе (EdDSA), а не запретом ECDSA."""
+    corpus._load.cache_clear()
+    found = citations_for_algorithm("Ed25519", limit=2, path=_real_index_path(tmp_path))
+    assert found
+    assert found[0].doc_id == "rfc-9814"
+    assert "break" in found[0].quote.lower()
+    assert "MUST NOT be used with ECDSA" not in found[0].quote

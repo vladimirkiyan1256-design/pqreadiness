@@ -120,6 +120,10 @@ def audit_doc(doc: dict, row: dict, max_samples: int = 6) -> dict:
 
     letters = sum(1 for _ in lettered)
     total = len(src)
+    # Сравнивать хвост можно, только если источник не короче документа:
+    # прокси-фетч отдаёт усечённую страницу, и её конец — не конец RFC.
+    tail_common = len(set(got[-12:]) & set(src[-12:]))
+    tail_checked = len(got) <= len(src) / 0.9 and tail_common >= 4
     return {
         "id": doc["id"],
         "status": "ok",
@@ -132,8 +136,9 @@ def audit_doc(doc: dict, row: dict, max_samples: int = 6) -> dict:
         "lettered": letters,
         "deleted_samples": deleted_runs,
         "letter_samples": lettered[:8],
-        "tail_doc": " ".join(got[-12:]),
-        "tail_src": " ".join(src[-12:]),
+        "tail_checked": tail_checked,
+        "tail_doc": " ".join(got[-12:]) if tail_checked else "",
+        "tail_src": " ".join(src[-12:]) if tail_checked else "",
     }
 
 
@@ -178,6 +183,11 @@ def main() -> int:
         "deleted_share": round(total_del / total_src, 6) if total_src else None,
         "lettered_total": sum(r["lettered"] for r in ok),
         "over_threshold": len(bad),
+        "tail_checked": sum(1 for r in ok if r.get("tail_checked")),
+        "tail_skipped_short_source": sum(1 for r in ok if not r.get("tail_checked")),
+        "tail_mismatch": sum(
+            1 for r in ok if r.get("tail_checked") and r["tail_doc"] != r["tail_src"]
+        ),
         "worst": ok[:20],
     }
     print(json.dumps(summary, ensure_ascii=False, indent=1))
