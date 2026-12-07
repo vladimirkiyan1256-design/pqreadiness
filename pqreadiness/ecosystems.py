@@ -3,8 +3,11 @@
 NVD describes C libraries. It has almost nothing on a crate or a Python
 package, so "no vulnerable versions" there really meant "not in that base".
 This module answers the same question for package ecosystems from an offline
-extract of the OSV database (osv.dev): is this exact version inside a
-published advisory range, and which version fixes it.
+extract of the OSV database (osv.dev): is the version the manifest states
+inside a published advisory range, and which version fixes it. A `==` pin is
+that version; a `>=` floor is only a lower bound, so its answer is labelled
+`≥` in the report and means "this floor is inside the range", not "the
+resolved build is".
 
 The extract ships with the package (``data/osv/<ecosystem>.json.gz``) and is
 rebuilt with ``scripts/fetch_osv.py``. Every answer carries the extract date,

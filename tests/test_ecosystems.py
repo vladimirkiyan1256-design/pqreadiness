@@ -202,3 +202,12 @@ def test_describe_base_names_the_slice_behind_a_zero():
     assert "2 экосистем, 200 записей" in text
     assert describe_base(None) == ""
     assert describe_base(DependencyCheck(checked=False)) == ""
+
+
+def test_a_floor_dependency_is_still_checked_and_labelled():
+    """Документированное поведение: >= сверяется как нижняя граница, с пометкой ≥."""
+    floor = Dependency("rsa", "0.9.6", "cargo", "Cargo.toml", 3, exact=False)
+    found = ecosystems.findings([floor])
+    assert found, "нижняя граница тоже сверяется с базой"
+    assert floor.label == "rsa ≥ 0.9.6"
+    assert floor.exact is False and floor.label.startswith("rsa ≥ ")

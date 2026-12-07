@@ -22,6 +22,7 @@ li { display:flex; gap:12px; align-items:flex-start; padding:14px 0; border-bott
 li:last-child { border-bottom:0; }
 .badge { flex:0 0 auto; width:40px; height:40px; border-radius:10px; border:2px solid #c1121f;
   color:#c1121f; display:grid; place-items:center; font-weight:700; font-size:17px; }
+.badge.pq { border-color:var(--accent); color:var(--accent); }
 .meta { flex:1; min-width:0; }
 .meta code { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .meta span { color:var(--muted); font-size:13px; display:block; margin-top:2px; }
@@ -37,6 +38,7 @@ a { color:var(--accent); }
   <ul>
     <li>
       <div class="badge">F</div>
+      <div class="badge pq" title="PQ-готовность">B</div>
       <div class="meta">
         <code>examples/demo-app</code>
         <span>4 находки · риск сегодня 39.7/100 · PQ-готовность 78.0/100 · MD5, SHA-1, TLS 1.0, RSA-1024 · 17 уязвимых версий в манифестах</span>
