@@ -93,6 +93,15 @@ def test_wrap_text_respects_width(font):
     assert " ".join(lines).split() == text.split()
 
 
+def test_wrap_text_breaks_a_token_longer_than_the_column(font):
+    from pqreadiness.pdf.fonts import text_width
+    token = "https://example.org/" + "x" * 120
+    lines = wrap_text(font, "см. " + token, 8.0, 200.0)
+    assert len(lines) > 1
+    assert all(text_width(font, line, 8.0) <= 200.0 for line in lines)
+    assert "".join(lines).replace(" ", "") == "см." + token
+
+
 def test_missing_font_table_raises_font_error(tmp_path):
     broken = tmp_path / "broken.ttf"
     broken.write_bytes(b"\x00\x01\x00\x00garbage")

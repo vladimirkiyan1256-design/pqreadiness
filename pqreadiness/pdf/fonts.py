@@ -191,8 +191,28 @@ def text_width(font: TtfFont, text: str, size: float) -> float:
     return total * font.scale * size / 1000.0
 
 
+def _hard_split(font: TtfFont, word: str, size: float, max_width: float) -> list[str]:
+    """Break a word that is wider than the column into character chunks."""
+    if text_width(font, word, size) <= max_width:
+        return [word]
+    chunks: list[str] = []
+    current = ""
+    for char in word:
+        candidate = current + char
+        if current and text_width(font, candidate, size) > max_width:
+            chunks.append(current)
+            current = char
+        else:
+            current = candidate
+    if current:
+        chunks.append(current)
+    return chunks
+
+
 def wrap_text(font: TtfFont, text: str, size: float, max_width: float) -> list[str]:
-    words = text.split()
+    words: list[str] = []
+    for word in text.split():
+        words.extend(_hard_split(font, word, size, max_width))
     if not words:
         return [""]
     lines: list[str] = []
