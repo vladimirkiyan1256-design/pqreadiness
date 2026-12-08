@@ -100,10 +100,11 @@ pqreadiness scan . --requirements --scope scope.yaml --pdf
 
 #### Офлайн-снимок CVE
 
-Без `--dataset` версии сравниваются не «в никуда», а с поставляемым снимком `pqreadiness/data/cve-ranges.json.gz`: 404 крипто-записи с продуктом и машинно-читаемым диапазоном, 40 КБ gzip. Поэтому CI-гейт ловит уязвимые версии и без датасета, а в отчёте вместо «версии не сверены» появляется число найденных CVE.
+Без `--dataset` версии сравниваются не «в никуда», а с поставляемым снимком NVD `pqreadiness/data/cve-nvd-full.json.gz`: продукт из CPE, границы версий, KEV и EPSS. Поэтому CI-гейт ловит уязвимые версии и без датасета, а в отчёте вместо «версии не сверены» появляется число найденных CVE.
 
-- `scripts/fetch_nvd.py` — собирает **полный снимок NVD**: годовые фиды CVE 2.0 за 2002–2026, CISA KEV и EPSS. Итог — `pqreadiness/data/cve-nvd-full.json.gz`: 468 268 записей (440 422 CVE), из них 188 836 с машинными границами `versionStartIncluding`/`versionEndExcluding`, 49 782 с диапазоном из описания, 16,1 МБ gzip, 1 815 эксплуатируемых CVE.
-- Полный снимок включается флагом `--nvd-full`. По умолчанию он выключен намеренно: сопоставление идёт по имени продукта, а имена сталкиваются между экосистемами — crate `rsa` ловит CVE «RSA Netwitness», `driver` — драйвер NVIDIA, `semver` — npm-пакет. Поэтому курированный снимок из 404 записей остаётся базой по умолчанию, а полный — для разбора.
+- `scripts/fetch_nvd.py` — собирает **полный снимок NVD**: годовые фиды CVE 2.0 за 2002–2026, CISA KEV и EPSS. Итог — `pqreadiness/data/cve-nvd-full.json.gz`: 468 268 записей (440 422 CVE), из них 188 836 с машинными границами `versionStartIncluding`/`versionEndExcluding`, 49 782 с диапазоном из описания, 16,2 МБ gzip, 1 815 эксплуатируемых CVE. Это база по умолчанию.
+- Экосистема: у каждой записи есть `eco` (rust, npm, pypi, go, maven, …), выведенная из вендора CPE и фразы описания («for Rust», «npm», «Python»); всё неопознанное считается «c». Матчер не сравнивает список зависимостей пакетного менеджера с записью другой экосистемы, поэтому crate `rsa` больше не ловит CVE «RSA Netwitness», а `semver` из cargo — npm-пакет.
+- `--cve-base curated` возвращает старый курированный снимок `cve-ranges.json.gz` (404 записи) — для сравнения и отладки.
 - `pqreadiness/snapshot.py` — `load()` отдаёт записи как обычные `Ref` с полем `bounds`; `build()` собирает снимок по датасету `bankfin-*`.
 - Пересборка: `.venv/bin/python scripts/fetch_nvd.py --refresh` (годы кэшируются в `~/.cache/pqreadiness/nvd`). Запись детерминирована (mtime 0, сортировка по id и продукту), кроме поля `generated`.
 
@@ -111,7 +112,7 @@ pqreadiness scan . --requirements --scope scope.yaml --pdf
 
 #### База OSV для пакетных экосистем
 
-Снимок CVE описывает C-библиотеки, и для крейта или Python-пакета «уязвимых версий не найдено» означало лишь «их нет в этой базе». Поэтому рядом лежит офлайн-срез [OSV](https://osv.dev): `pqreadiness/data/osv/<экосистема>.json.gz` для crates.io, PyPI, npm, Go, Maven, RubyGems, Packagist и NuGet — 8,8 МБ gzip, 292 744 записи на срез 2026-12-08.
+Снимок NVD описывает продукты по CPE, и для пакета из реестра «уязвимых версий не найдено» означало бы лишь «их нет в этой базе». Поэтому рядом лежит офлайн-срез [OSV](https://osv.dev): `pqreadiness/data/osv/<экосистема>.json.gz` для crates.io, PyPI, npm, Go, Maven, RubyGems, Packagist и NuGet — 8,8 МБ gzip, 292 744 записи на срез 2026-12-08.
 
 - `pqreadiness/ecosystems.py` — сверка версии с диапазоном OSV (`introduced`/`fixed`/`last_affected`/`limit`), сравнение версий под semver, PEP 440, Go-псевдоверсии и ведущую `v`; `fix_for()` называет ближайшую исправленную версию.
 - Алиасы схлопнуты при сборке: GHSA, PYSEC и GO-запись одного и того же дефекта — одна строка с CVE в качестве идентификатора, остальные номера остаются в `aliases`. Отозванные (`withdrawn`) и информационные (`informational: unmaintained`) записи в базу не попадают.

@@ -91,6 +91,7 @@ class Ref:
     topics: tuple[str, ...] = field(default=(), repr=False, compare=False)
     description: str = ""
     bounds: tuple[dict, ...] = field(default=(), repr=False, compare=False)
+    eco: str = field(default="", compare=False)
     epss: float | None = field(default=None, compare=False)
 
     def _order(self) -> tuple:
@@ -102,7 +103,7 @@ class Ref:
             "product": self.product, "severity": self.severity, "score": self.score,
             "date": self.date, "url": self.url, "kev": self.kev, "topics": list(self.topics),
             "description": self.description, "bounds": list(self.bounds),
-            "epss": self.epss,
+            "epss": self.epss, "eco": self.eco,
         }
 
 
@@ -533,6 +534,12 @@ def match_versions(refs, dependencies, *, max_products: int = 12):
         for ref in candidates:
             if ref.id in seen or not (keys & _product_keys(ref)):
                 continue
+            ref_eco = (ref.eco or "").lower()
+            dep_eco = (getattr(dep, "ecosystem", "") or "").lower()
+            if ref_eco and dep_eco and ref_eco != dep_eco:
+                continue  # same product name in another ecosystem: npm semver vs cargo semver
+            if ref_eco and ref_eco != "c" and not dep_eco:
+                continue  # the package ecosystem is unknown: do not guess
             if _version_hit(ref, dep.version) is True:
                 seen.add(ref.id)
                 hits.append(ref)

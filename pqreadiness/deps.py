@@ -112,7 +112,7 @@ def describe_base(check: DependencyCheck | None) -> str:
         from . import snapshot
 
         count = snapshot.describe().get("count", 0)
-        parts.append(f"снимок CVE: {count} диапазонов")
+        parts.append(f"снимок CVE: {count} записей")
     if check.base:
         from . import ecosystems
 

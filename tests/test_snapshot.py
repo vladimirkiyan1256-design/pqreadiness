@@ -97,6 +97,27 @@ def test_full_nvd_extract_ships_with_bounds_and_kev():
     assert meta["kev_catalog"] > 1_000
 
 
+def test_bounds_from_another_ecosystem_do_not_match(tmp_path, monkeypatch):
+    built = tmp_path / "snapshot.json.gz"
+    record = {
+        "id": "CVE-2024-0002", "title": "npm semver ReDoS", "vendor": "npmjs",
+        "product": "semver", "severity": "high", "cvss": 7.5, "date": "2024-01-02",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-0002", "kev": False,
+        "ranges": [{"ee": "7.5.2"}], "eco": "npm",
+    }
+    with gzip.open(built, "wt", encoding="utf-8") as handle:
+        json.dump({"schema": 2, "count": 1, "records": [record]}, handle)
+    monkeypatch.setattr(snapshot, "SNAPSHOT", built)
+    cargo = ScanResult(scanned_files=1)
+    cargo.dependencies = [Dependency("semver", "1.0.28", "cargo", "Cargo.toml", 3)]
+    npm = ScanResult(scanned_files=1)
+    npm.dependencies = [Dependency("semver", "1.0.28", "npm", "package.json", 3)]
+
+    assert [f.ref_id for f in deps.collect(cargo).findings if f.source == "cve"] == []
+    ids = [f.ref_id for f in deps.collect(npm).findings if f.source == "cve"]
+    assert ids == ["CVE-2024-0002"]
+
+
 def test_explicit_bounds_decide_inside_and_outside_the_span(tmp_path, monkeypatch):
     built = tmp_path / "snapshot.json.gz"
     document = {
@@ -111,6 +132,8 @@ def test_explicit_bounds_decide_inside_and_outside_the_span(tmp_path, monkeypatc
     }
     with gzip.open(built, "wt", encoding="utf-8") as handle:
         json.dump(document, handle)
+    monkeypatch.setattr(snapshot, "SNAPSHOT", built)
+    monkeypatch.setattr(snapshot, "SNAPSHOT", built)
     monkeypatch.setattr(snapshot, "SNAPSHOT", built)
     inside = ScanResult(scanned_files=1)
     inside.dependencies = [Dependency("openssl", "1.1.1j", "pypi", "requirements.txt", 1)]

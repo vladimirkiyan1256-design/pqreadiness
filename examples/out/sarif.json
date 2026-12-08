@@ -88,32 +88,6 @@
               }
             },
             {
-              "id": "PQ-DEP-CVE-2023-38325",
-              "name": "CVE-2023-38325",
-              "shortDescription": {
-                "text": "cryptography 3.3.2 is in range for CVE-2023-38325"
-              },
-              "fullDescription": {
-                "text": "The cryptography package before 41.0.2 for Python mishandles SSH certificates that have critical options."
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://nvd.nist.gov/vuln/detail/CVE-2023-38325",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "severity": "high",
-                "cvss": 7.5,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
               "id": "PQ-DEP-CVE-2023-49083",
               "name": "CVE-2023-49083",
               "shortDescription": {
@@ -671,37 +645,6 @@
           },
           "partialFingerprints": {
             "pqreadinessDependency": "CVE-2026-26007:cryptography 3.3.2"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2023-38325",
-          "level": "error",
-          "message": {
-            "text": "cryptography 3.3.2 is affected by CVE-2023-38325 (CVSS 7.5): The cryptography package before 41.0.2 for Python mishandles SSH certificates that have critical options."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "requirements.txt"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "3.3.2",
-            "ecosystem": "pip",
-            "cvss": 7.5,
-            "kev": false,
-            "url": "https://nvd.nist.gov/vuln/detail/CVE-2023-38325",
-            "security-severity": "7.5"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-38325:cryptography 3.3.2"
           }
         },
         {

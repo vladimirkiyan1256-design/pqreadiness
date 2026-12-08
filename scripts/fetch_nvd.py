@@ -106,6 +106,40 @@ def score_of(cve: dict) -> tuple[float | None, str]:
     return None, ""
 
 
+ECO_RULES = (
+    ("rust", r"\bfor Rust\b|Rust crate|\bcrate for Rust\b|rustsec|RustCrypto"),
+    ("npm", r"\bnpm\b|Node\.js package|npmjs"),
+    ("pypi", r"\bPyPI\b|Python package|for Python|Python-RSA"),
+    ("go", r"\bGo module\b|Go package|Golang"),
+    ("maven", r"\bMaven\b|Java package|for Java"),
+    ("rubygems", r"Ruby gem|RubyGems|for Ruby"),
+    ("perl", r"\bPerl\b"),
+    ("php", r"\bPHP\b"),
+)
+ECO_VENDORS = {
+    "npmjs": "npm", "python": "pypi", "pyca": "pypi", "golang": "go",
+    "rustcrypto": "rust", "rubygems": "rubygems",
+}
+
+
+def eco_of(vendor: str, title: str) -> str:
+    """Which package ecosystem the CVE talks about, as far as NVD says.
+
+    The CPE vendor and the description sentence name it often enough to keep a
+    name match from crossing ecosystems (crate rsa vs RSA Netwitness). Anything
+    the sentence and the vendor do not pin down is treated as a C system
+    library, so it cannot match a package-manager dependency.
+    """
+    for eco, pattern in ECO_RULES:
+        if re.search(pattern, title or "", re.IGNORECASE):
+            return eco
+    lowered = (vendor or "").lower()
+    for marker, eco in ECO_VENDORS.items():
+        if marker in lowered:
+            return eco
+    return "c"
+
+
 def summary(text: str, limit: int = 180) -> str:
     text = " ".join((text or "").split())
     sentence = re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0]
@@ -176,7 +210,8 @@ def build(years: list[int], cache: Path, *, refresh: bool = False) -> dict:
             else:
                 stats["skipped"] += 1
             for (vendor, product), bounds in grouped.items():
-                record = {**common, "vendor": vendor, "product": product}
+                record = {**common, "vendor": vendor, "product": product,
+                          "eco": eco_of(vendor, common["title"])}
                 if bounds:
                     record["ranges"] = bounds
                 elif prose:

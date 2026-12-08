@@ -76,12 +76,14 @@ def _resolve_layers(names: str | None, available) -> set[str]:
     return wanted
 
 
-def nvd_full_path(args) -> Path | None:
-    """The full NVD extract is opt-in: name collisions across ecosystems make it
-    too loose for the default gate."""
-    from .snapshot import FULL
+def cve_base_path(args) -> Path | None:
+    """The full NVD extract is the default; --cve-base curated picks the older
+    hand-checked crypto snapshot."""
+    from . import snapshot
 
-    return FULL if getattr(args, "nvd_full", False) else None
+    if getattr(args, "cve_base", "full") == "curated":
+        return snapshot.CURATED
+    return snapshot.SNAPSHOT
 
 
 def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool = False,
@@ -241,9 +243,9 @@ def build_parser() -> argparse.ArgumentParser:
                       help="merge cryptographic assets from an external CycloneDX CBOM "
                            "(SonarQube sonar-cryptography, CBOMkit)")
     scan.set_defaults(exclude_tests=True)
-    scan.add_argument("--nvd-full", action="store_true",
-                      help="match versions against the full offline NVD extract "
-                           "(440k CVEs) instead of the curated crypto snapshot")
+    scan.add_argument("--cve-base", choices=("full", "curated"), default="full",
+                      help="offline CVE base: the full NVD extract (default) or "
+                           "the older curated crypto snapshot")
     scan.add_argument("--include-tests", dest="exclude_tests", action="store_false",
                       help="scan unit tests too: their legacy algorithms are usually "
                            "deliberate and are skipped by default")
@@ -811,7 +813,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: scope: {exc}", file=sys.stderr)
             return 2
 
-    dep_check = deps.collect(result, dataset, snapshot_path=nvd_full_path(args))
+    dep_check = deps.collect(result, dataset, snapshot_path=cve_base_path(args))
     dep_findings = dep_check.findings
     report = score(result, dep_findings, dependencies_checked=dep_check.checked,
                    dependency_base=deps.describe_base(dep_check))
@@ -821,7 +823,7 @@ def main(argv: list[str] | None = None) -> int:
                                 dep_findings=dep_findings,
                                 dependencies_checked=dep_check.checked,
                                 dependency_base=deps.describe_base(dep_check),
-                                snapshot_path=nvd_full_path(args))
+                                snapshot_path=cve_base_path(args))
     except FileNotFoundError as exc:
         print(f"error: dataset: {exc}", file=sys.stderr)
         return 2
