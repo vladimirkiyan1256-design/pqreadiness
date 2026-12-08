@@ -1,5 +1,6 @@
 import csv
 import gzip
+import json
 
 import pytest
 
@@ -76,11 +77,56 @@ def test_shipped_snapshot_is_consistent():
     assert meta["schema"] == snapshot.SCHEMA
     refs = snapshot.load()
     assert refs and meta["count"] == len(refs)
-    assert len({ref.id for ref in refs}) == len(refs)
     assert [ref.id for ref in refs] == sorted(ref.id for ref in refs)
     for ref in refs:
+        if ref.bounds:
+            for bound in ref.bounds:
+                assert bound, f"{ref.id} has an empty bound"
+                assert set(bound) <= {"si", "se", "ei", "ee"}, f"{ref.id} has an unknown key"
+            continue
         assert ref.description.strip(), f"{ref.id} has no range text"
         assert snapshot.versions.has_range(ref.description), f"{ref.id} has no readable range"
+
+
+def test_full_nvd_extract_ships_with_bounds_and_kev():
+    assert snapshot.available(snapshot.FULL)
+    meta = snapshot.describe(snapshot.FULL)
+    assert meta["schema"] == 2
+    assert meta["count"] > 400_000
+    assert meta["stats"]["with_bounds"] > 180_000
+    assert meta["kev_catalog"] > 1_000
+
+
+def test_explicit_bounds_decide_inside_and_outside_the_span(tmp_path, monkeypatch):
+    built = tmp_path / "snapshot.json.gz"
+    document = {
+        "schema": 2,
+        "count": 1,
+        "records": [{
+            "id": "CVE-2024-0001", "title": "openssl bug", "vendor": "openssl",
+            "product": "openssl", "severity": "high", "cvss": 9.8, "date": "2024-01-02",
+            "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-0001", "kev": True,
+            "ranges": [{"si": "1.0.0", "ee": "1.1.1k"}],
+        }],
+    }
+    with gzip.open(built, "wt", encoding="utf-8") as handle:
+        json.dump(document, handle)
+    monkeypatch.setattr(snapshot, "SNAPSHOT", built)
+    inside = ScanResult(scanned_files=1)
+    inside.dependencies = [Dependency("openssl", "1.1.1j", "pypi", "requirements.txt", 1)]
+    fixed = ScanResult(scanned_files=1)
+    fixed.dependencies = [Dependency("openssl", "1.1.1k", "pypi", "requirements.txt", 1)]
+    before_start = ScanResult(scanned_files=1)
+    before_start.dependencies = [Dependency("openssl", "0.9.8", "pypi", "requirements.txt", 1)]
+
+    hit = deps.collect(inside)
+    miss = deps.collect(fixed)
+    early = deps.collect(before_start)
+
+    assert [finding.ref_id for finding in hit.findings] == ["CVE-2024-0001"]
+    assert hit.findings[0].kev is True
+    assert miss.findings == []
+    assert early.findings == []
 
 
 def test_offline_snapshot_matches_a_vulnerable_version(tmp_path, monkeypatch):

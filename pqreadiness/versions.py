@@ -116,6 +116,40 @@ def has_range(description: str) -> bool:
     return affected(description, "0") is not None
 
 
+def in_bounds(version: str, bounds) -> bool | None:
+    """True when the version sits inside any published CPE bound.
+
+    NVD states the affected span as versionStartIncluding / versionEndExcluding
+    pairs; unlike prose this is exact, so it answers without guessing. None when
+    the version cannot be parsed or no bound is usable.
+    """
+    own = parse_version(version)
+    if own is None:
+        return None
+    verdicts: list[bool] = []
+    for bound in bounds or ():
+        if not isinstance(bound, dict):
+            continue
+        checks: list[bool] = []
+        low = parse_version(bound.get("si") or "")
+        if low is not None:
+            checks.append(_cmp(own, low) >= 0)
+        low = parse_version(bound.get("se") or "")
+        if low is not None:
+            checks.append(_cmp(own, low) > 0)
+        high = parse_version(bound.get("ei") or "")
+        if high is not None:
+            checks.append(_cmp(own, high) <= 0)
+        high = parse_version(bound.get("ee") or "")
+        if high is not None:
+            checks.append(_cmp(own, high) < 0)
+        if checks:
+            verdicts.append(all(checks))
+    if not verdicts:
+        return None
+    return any(verdicts)
+
+
 def mentions(description: str, version: str) -> bool:
     """The exact version string appears in the text (weak but honest evidence)."""
     if not description or not version:

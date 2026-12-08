@@ -20,7 +20,11 @@ from . import versions
 from .bankdata import Ref, _number, _ref, _truthy
 
 SNAPSHOT = Path(__file__).with_name("data") / "cve-ranges.json.gz"
-SCHEMA = 1
+# Full NVD extract (440k CVEs, KEV and EPSS): opt-in via --nvd-full, because
+# matching by product name alone collides across ecosystems (crate rsa vs RSA
+# Netwitness, cargo semver vs the npm package).
+FULL = Path(__file__).with_name("data") / "cve-nvd-full.json.gz"
+SCHEMA = 2
 TEXT_LIMIT = 600
 _SENTENCE = re.compile(r"(?<=[.;!?])\s+")
 
@@ -156,6 +160,9 @@ def load(path: Path | None = None) -> list[Ref]:
             url=str(record.get("url") or ""),
             kev=_truthy(record.get("kev")),
             description=str(record.get("range") or ""),
+            bounds=tuple(bound for bound in (record.get("ranges") or ())
+                         if isinstance(bound, dict)),
+            epss=_number(record.get("epss")),
         ))
     return refs
 

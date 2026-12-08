@@ -49,7 +49,8 @@ class DependencyCheck:
     base: dict = field(default_factory=dict)
 
 
-def collect(result, dataset=None, *, offline: bool = True) -> DependencyCheck:
+def collect(result, dataset=None, *, offline: bool = True,
+            snapshot_path=None) -> DependencyCheck:
     """Every dependency whose version falls inside a stated range.
 
     With a dataset, C-library ranges come from it; without one, from the
@@ -70,8 +71,8 @@ def collect(result, dataset=None, *, offline: bool = True) -> DependencyCheck:
     if dataset:
         pairs = BankDataset.open(dataset).version_findings(dependencies)
         source, checked = "dataset", True
-    elif offline and snapshot.available():
-        pairs = match_versions(snapshot.load(), dependencies)
+    elif offline and snapshot.available(snapshot_path):
+        pairs = match_versions(snapshot.load(snapshot_path), dependencies)
         source, checked = "snapshot", True
 
     findings = [_finding(dep, ref) for dep, ref in pairs]

@@ -90,6 +90,8 @@ class Ref:
     kev: bool
     topics: tuple[str, ...] = field(default=(), repr=False, compare=False)
     description: str = ""
+    bounds: tuple[dict, ...] = field(default=(), repr=False, compare=False)
+    epss: float | None = field(default=None, compare=False)
 
     def _order(self) -> tuple:
         return (-int(self.kev), -(self.score or 0.0), self.date)
@@ -99,7 +101,8 @@ class Ref:
             "id": self.id, "kind": self.kind, "title": self.title, "vendor": self.vendor,
             "product": self.product, "severity": self.severity, "score": self.score,
             "date": self.date, "url": self.url, "kev": self.kev, "topics": list(self.topics),
-            "description": self.description,
+            "description": self.description, "bounds": list(self.bounds),
+            "epss": self.epss,
         }
 
 
@@ -497,6 +500,10 @@ def _norm_name(value: str) -> str:
 
 
 def _version_hit(ref: Ref, version: str):
+    if ref.bounds:
+        explicit = versions.in_bounds(version, ref.bounds)
+        if explicit is not None:
+            return explicit
     text = ref.description or ref.title or ""
     return versions.affected(text, version)
 
@@ -509,15 +516,25 @@ def match_versions(refs, dependencies, *, max_products: int = 12):
     """
     dep_keys = [(dep, _dependency_keys(dep.name, getattr(dep, "ecosystem", "")))
                 for dep in dependencies]
+    index = None
+    if len(refs) > 5000:  # a full NVD snapshot: bucket by product once, not per dependency
+        index = {}
+        for ref in refs:
+            for key in _product_keys(ref):
+                index.setdefault(key, []).append(ref)
     found = []
     for dep, keys in dep_keys:
         seen: set[str] = set()
         hits = []
-        for ref in refs:
+        if index is not None:
+            candidates = {id(ref): ref for key in keys for ref in index.get(key, ())}.values()
+        else:
+            candidates = refs
+        for ref in candidates:
             if ref.id in seen or not (keys & _product_keys(ref)):
                 continue
-            seen.add(ref.id)
             if _version_hit(ref, dep.version) is True:
+                seen.add(ref.id)
                 hits.append(ref)
         hits.sort(key=lambda ref: (-int(ref.kev), -(ref.score or 0.0), ref.date))
         found.extend((dep, ref) for ref in hits)

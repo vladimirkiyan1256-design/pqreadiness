@@ -18,7 +18,7 @@
 |---|---|---|
 | Детект | `detect/patterns.py`, `detect/python_ast.py`, `detect/source.py`, `detect/config.py`, `detect/der.py`, `detect/tls.py`, `detect/binary.py` | Правила для исходников (Rust/Go/JS/Python/C), AST-разбор Python (включая cffi-обёртки libcrypto), конфиги nginx/Java, DER-сертификаты, TLS-рукопожатие, бинарные строки |
 | Модель и оценка | `models.py`, `registry.py`, `findings.py`, `score.py`, `cbom.py` | Алгоритмы и уровни стойкости, дедупликация находок, шкала A–F для риска и PQ-готовности, CycloneDX 1.6 CBOM |
-| Зависимости | `manifests.py`, `deps.py`, `ecosystems.py`, `versions.py`, `data/osv/*.json.gz`, `scripts/fetch_osv.py` | `Cargo.toml`/`Cargo.lock`, `go.mod`, `requirements`/`pyproject.toml`/`setup.py`/`setup.cfg`, диапазоны версий NVD и офлайн-срез OSV (8 экосистем, 292 744 записи) |
+| Зависимости | `manifests.py`, `deps.py`, `ecosystems.py`, `versions.py`, `data/osv/*.json.gz`, `scripts/fetch_osv.py` | `Cargo.toml`/`Cargo.lock`, `go.mod`, `requirements`/`pyproject.toml`/`setup.py`/`setup.cfg`, курированный офлайн-снимок CVE (404 записи) по умолчанию, полный снимок NVD (468 268 записей, 440 422 CVE, KEV и EPSS) по флагу `--nvd-full`, офлайн-срез OSV (8 экосистем, 292 744 записи) |
 | Отчёты | `report.py`, `web.py`, `pdf/document.py`, `pdf/fonts.py` | Markdown, адаптивный HTML, PDF без внешних зависимостей (свой TrueType-рендер), SARIF, план миграции, цитаты первоисточников |
 | Соответствие | `requirements.py`, `scope.py` | PCI DSS 4.0.1 и DORA, привязка только к релевантным находкам, вердикты «применяется / вне охвата / нужно решение» |
 | Внешний контекст | `bankdata.py`, `collect.py` | Банковский датасет CVE/KEV/инцидентов, кэш страниц, сверка по темам и CWE |
