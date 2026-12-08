@@ -18,7 +18,7 @@
 |---|---|---|
 | Детект | `detect/patterns.py`, `detect/python_ast.py`, `detect/source.py`, `detect/config.py`, `detect/der.py`, `detect/tls.py`, `detect/binary.py` | Правила для исходников (Rust/Go/JS/Python/C), AST-разбор Python (включая cffi-обёртки libcrypto), конфиги nginx/Java, DER-сертификаты, TLS-рукопожатие, бинарные строки |
 | Модель и оценка | `models.py`, `registry.py`, `findings.py`, `score.py`, `cbom.py` | Алгоритмы и уровни стойкости, дедупликация находок, шкала A–F для риска и PQ-готовности, CycloneDX 1.6 CBOM |
-| Зависимости | `manifests.py`, `deps.py`, `ecosystems.py`, `versions.py`, `data/osv/*.json.gz`, `scripts/fetch_osv.py` | `Cargo.toml`/`Cargo.lock`, `go.mod`, `requirements`/`pyproject.toml`/`setup.py`/`setup.cfg`, диапазоны версий NVD и офлайн-срез OSV (8 экосистем, 292 277 записей) |
+| Зависимости | `manifests.py`, `deps.py`, `ecosystems.py`, `versions.py`, `data/osv/*.json.gz`, `scripts/fetch_osv.py` | `Cargo.toml`/`Cargo.lock`, `go.mod`, `requirements`/`pyproject.toml`/`setup.py`/`setup.cfg`, диапазоны версий NVD и офлайн-срез OSV (8 экосистем, 292 744 записи) |
 | Отчёты | `report.py`, `web.py`, `pdf/document.py`, `pdf/fonts.py` | Markdown, адаптивный HTML, PDF без внешних зависимостей (свой TrueType-рендер), SARIF, план миграции, цитаты первоисточников |
 | Соответствие | `requirements.py`, `scope.py` | PCI DSS 4.0.1 и DORA, привязка только к релевантным находкам, вердикты «применяется / вне охвата / нужно решение» |
 | Внешний контекст | `bankdata.py`, `collect.py` | Банковский датасет CVE/KEV/инцидентов, кэш страниц, сверка по темам и CWE |
@@ -64,7 +64,7 @@
 |---|---|
 | `examples/out/*` устарели с 2026-12-04 (2 версии против 17, без цитат) | Закрыто: примеры пересобраны (`442c624`); сейчас 17 уязвимых версий и 4 цитаты первоисточников |
 | 10 PDF в `oss-reports/` собраны до правки цитат | Закрыто: пересобраны, изменился только `certificates.pdf` (RFC 9190 вместо неточного RFC 5750), `0d85e89` |
-| Срез OSV зафиксирован на 2026-12-06 | Автоматизировано: `.github/workflows/osv-refresh.yml` пересобирает срез ежемесячно и открывает PR; в отчёте база и дата среза печатаются |
+| Срез OSV зафиксирован на 2026-12-06 | Автоматизировано: `.github/workflows/osv-refresh.yml` пересобирает срез ежемесячно и открывает PR; в отчёте база и дата среза печатаются. Срез обновлён до 2026-12-08: 292 744 записи (было 292 277) |
 | У безопасных алгоритмов нет цитаты | Открыто по замыслу: цитаты стоят только у находок-проблем; в отчёте нет раздела «сильные стороны» |
 | 144 документа с отличающимся хвостом | Закрыто: причина — прокси-фетч обрезает страницы (~10 КБ) или теряет списки имён. Аудит теперь сравнивает хвост только при полном источнике: проверено 514, пропущено 302, расхождений 0 (`corpus-diff4.json`) |
 
