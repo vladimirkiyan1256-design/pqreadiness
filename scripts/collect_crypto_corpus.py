@@ -190,6 +190,18 @@ NIST_FIXED = [
     ("sp-800-56b-r2", "SP 800-56B Rev.2", "Pair-Wise Key-Establishment Using Integer Factorization Cryptography", NIST_PDF + "SpecialPublications/NIST.SP.800-56Br2.pdf"),
     ("sp-800-56c-r2", "SP 800-56C Rev.2", "Key-Derivation Methods in Key-Establishment Schemes", NIST_PDF + "SpecialPublications/NIST.SP.800-56Cr2.pdf"),
     ("ir-8547", "NIST IR 8547", "Transition to Post-Quantum Cryptography Standards", NIST_PDF + "ir/2026/NIST.IR.8547.pdf"),
+    ("fips-140-3", "FIPS 140-3", "Security Requirements for Cryptographic Modules", NIST_PDF + "FIPS/NIST.FIPS.140-3.pdf"),
+    ("sp-800-227", "SP 800-227", "Recommendations for Key-Encapsulation Mechanisms", NIST_PDF + "SpecialPublications/NIST.SP.800-227.pdf"),
+    ("sp-800-208", "SP 800-208", "Recommendation for Stateful Hash-Based Signature Schemes", NIST_PDF + "SpecialPublications/NIST.SP.800-208.pdf"),
+    ("sp-800-186", "SP 800-186", "Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters", NIST_PDF + "SpecialPublications/NIST.SP.800-186.pdf"),
+    ("sp-800-232", "SP 800-232", "Ascon-Based Lightweight Cryptography Standards for Constrained Devices", NIST_PDF + "SpecialPublications/NIST.SP.800-232.pdf"),
+    ("sp-800-38a", "SP 800-38A", "Recommendation for Block Cipher Modes of Operation: Methods and Techniques", NIST_PDF + "Legacy/SP/nistspecialpublication800-38a.pdf"),
+    ("sp-800-38b", "SP 800-38B", "Recommendation for Block Cipher Modes of Operation: the CMAC Mode for Authentication", NIST_PDF + "SpecialPublications/NIST.SP.800-38B.pdf"),
+    ("sp-800-38c", "SP 800-38C", "Recommendation for Block Cipher Modes of Operation: the CCM Mode for Authentication and Confidentiality", NIST_PDF + "Legacy/SP/nistspecialpublication800-38c.pdf"),
+    ("sp-800-38e", "SP 800-38E", "Recommendation for Block Cipher Modes of Operation: the XTS-AES Mode for Confidentiality on Storage Devices", NIST_PDF + "Legacy/SP/nistspecialpublication800-38e.pdf"),
+    ("sp-800-38f", "SP 800-38F", "Recommendation for Block Cipher Modes of Operation: Methods for Key Wrapping", NIST_PDF + "SpecialPublications/NIST.SP.800-38F.pdf"),
+    ("sp-800-57-pt2-r1", "SP 800-57 Part 2 Rev.1", "Recommendation for Key Management: Best Practices for Key Management Organizations", NIST_PDF + "SpecialPublications/NIST.SP.800-57pt2r1.pdf"),
+    ("sp-800-57-pt3-r1", "SP 800-57 Part 3 Rev.1", "Recommendation for Key Management: Application-Specific Key Management Guidance", NIST_PDF + "SpecialPublications/NIST.SP.800-57pt3r1.pdf"),
 ]
 
 
@@ -243,6 +255,79 @@ def guidance_seeds() -> list[dict]:
             for ident, title, url in FIXED_GUIDANCE]
 
 
+#: Regulators, root-store operators, IETF and vendors.  The trim RFC list and
+#: the NIST standards say what is allowed; these documents say who requires the
+#: migration, by when, and which certificate or algorithm is refused in practice.
+POLICY_FIXED = [
+    ("bsi-tr-02102-1", "bsi", "standard",
+     "BSI TR-02102-1: Cryptographic Mechanisms - Recommendations and Key Lengths",
+     "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf?__blob=publicationFile"),
+    ("bsi-tr-02102-2", "bsi", "standard",
+     "BSI TR-02102-2: Cryptographic Mechanisms - Use of Transport Layer Security (TLS)",
+     "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-2.pdf?__blob=publicationFile"),
+    ("bsi-tr-02102-3", "bsi", "standard",
+     "BSI TR-02102-3: Cryptographic Mechanisms - Use of Internet Protocol Security (IPsec)",
+     "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-3.pdf?__blob=publicationFile"),
+    ("bsi-tr-02102-4", "bsi", "standard",
+     "BSI TR-02102-4: Cryptographic Mechanisms - Use of Secure Shell (SSH)",
+     "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-4.pdf?__blob=publicationFile"),
+    ("enisa-pqc-current-state", "enisa", "guidance",
+     "ENISA: Post-Quantum Cryptography - Current state and quantum mitigation",
+     "https://www.enisa.europa.eu/sites/default/files/publications/ENISA%20Report%20-%20Post-Quantum%20Cryptography%20Current%20state%20and%20quantum%20mitigation-V2.pdf"),
+    ("enisa-pqc-integration", "enisa", "guidance",
+     "ENISA: Post-Quantum Cryptography - Integration study",
+     "https://www.enisa.europa.eu/sites/default/files/publications/Post%20Quantum%20Cryptography-%20Integration%20Publication.pdf"),
+    ("ncsc-pqc-timelines", "ncsc", "guidance",
+     "NCSC: Timelines for migration to post-quantum cryptography",
+     "https://www.ncsc.gov.uk/guidance/pqc-migration-timelines"),
+    ("cabforum-tls-br", "cabforum", "policy",
+     "CA/Browser Forum: TLS Baseline Requirements",
+     "https://cabforum.org/working-groups/server/baseline-requirements/requirements/"),
+    ("mozilla-root-store-policy", "mozilla", "policy",
+     "Mozilla Root Store Policy",
+     "https://www.mozilla.org/en-US/about/governance/policies/security-group/certs/policy/"),
+    ("apple-root-program", "apple", "policy",
+     "Apple Root Certificate Program",
+     "https://raw.githubusercontent.com/apple/apple-root-program/main/policy.md"),
+    ("ietf-pq-composite-sigs", "ietf", "draft",
+     "draft-ietf-lamps-pq-composite-sigs: Composite ML-DSA for use in X.509",
+     "https://www.ietf.org/archive/id/draft-ietf-lamps-pq-composite-sigs-19.txt"),
+    ("ietf-pq-composite-kem", "ietf", "draft",
+     "draft-ietf-lamps-pq-composite-kem: Composite ML-KEM for use in X.509",
+     "https://www.ietf.org/archive/id/draft-ietf-lamps-pq-composite-kem-24.txt"),
+    ("ietf-tls-mlkem", "ietf", "draft",
+     "draft-ietf-tls-mlkem: ML-KEM for TLS 1.3",
+     "https://www.ietf.org/archive/id/draft-ietf-tls-mlkem-11.txt"),
+    ("iana-tls-parameters", "iana", "registry",
+     "IANA: Transport Layer Security (TLS) Parameters",
+     "https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml"),
+    ("iana-jose", "iana", "registry",
+     "IANA: JSON Object Signing and Encryption (JOSE)",
+     "https://www.iana.org/assignments/jose/jose.xhtml"),
+    ("openssl-changes", "openssl", "vendor",
+     "OpenSSL CHANGES",
+     "https://raw.githubusercontent.com/openssl/openssl/master/CHANGES.md"),
+    ("openssl-security-policy", "openssl", "vendor",
+     "OpenSSL Security Policy",
+     "https://www.openssl.org/policies/general/security-policy.html"),
+    ("openssl-vulnerabilities", "openssl", "vendor",
+     "OpenSSL Vulnerabilities",
+     "https://www.openssl.org/news/vulnerabilities.html"),
+    ("awslc-fips", "aws-lc", "vendor",
+     "AWS-LC: FIPS module",
+     "https://raw.githubusercontent.com/aws/aws-lc/main/crypto/fipsmodule/FIPS.md"),
+    ("nist-fips-140-3-ig", "nist", "standard",
+     "FIPS 140-3 Implementation Guidance",
+     "https://csrc.nist.gov/CSRC/media/Projects/cryptographic-module-validation-program/documents/fips%20140-3/FIPS%20140-3%20IG.pdf"),
+]
+
+
+def policy_seeds() -> list[dict]:
+    return [{"id": ident, "kind": kind, "source": source, "date": "",
+             "title": title, "url": url}
+            for ident, source, kind, title, url in POLICY_FIXED]
+
+
 # ---------------------------------------------------------------- classification
 
 TOPICS = {
@@ -284,7 +369,7 @@ def main() -> int:
     os.makedirs(args.out, exist_ok=True)
 
     seeds: list[dict] = []
-    for builder in (rfc_seeds, nist_seeds, enisa_seeds, guidance_seeds):
+    for builder in (rfc_seeds, nist_seeds, enisa_seeds, guidance_seeds, policy_seeds):
         try:
             found = builder()
         except Exception as exc:  # noqa: BLE001

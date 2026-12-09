@@ -102,13 +102,19 @@ def strip_furniture(text: str) -> str:
         lines = [line for line in paragraph.splitlines() if line.strip()]
         if not lines:
             continue
-        if any(line.strip().lower() == "table of contents" for line in lines):
+        # Boilerplate and a TOC are short blocks. A PDF's text layer often
+        # arrives as one giant paragraph, and judging the whole document by a
+        # "Table of Contents" line inside it dropped seven NIST/BSI PDFs.
+        short = len(paragraph) <= 800
+        if short and (any(line.strip().lower() == "table of contents" for line in lines)
+                      or all(TOC_ENTRY.match(line) for line in lines)
+                      or FURNITURE.search(paragraph[:400])):
             continue
-        if all(TOC_ENTRY.match(line) for line in lines):
-            continue
-        if FURNITURE.search(paragraph[:400]):
-            continue
-        kept.append(paragraph)
+        if not short:
+            lines = [line for line in lines
+                     if line.strip().lower() != "table of contents"
+                     and not TOC_ENTRY.match(line)]
+        kept.append("\n".join(lines))
     return "\n\n".join(kept)
 
 

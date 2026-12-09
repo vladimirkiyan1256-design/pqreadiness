@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .bankdata import KIND_RU
-from .corpus import citation_for, format_citation
+from .corpus import citation_for, citations_for_algorithm, format_citation
 from .findings import (
     PROBLEM_LIMIT,
     SURFACE_RU,
@@ -367,8 +367,12 @@ def strengths_rows(result: ScanResult) -> list[tuple[str, object]]:
             continue
         if label in seen:
             continue
-        citation = citation_for(label)
-        if citation and STRENGTH_RE.search(citation.quote) and not STRENGTH_REJECT.search(citation.quote):
+        citation = next(
+            (c for c in citations_for_algorithm(label, limit=5)
+             if STRENGTH_RE.search(c.quote) and not STRENGTH_REJECT.search(c.quote)),
+            None,
+        )
+        if citation:
             seen[label] = citation
             order.append(label)
     return [(label, seen[label]) for label in order]

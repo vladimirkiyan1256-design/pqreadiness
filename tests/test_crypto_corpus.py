@@ -552,3 +552,45 @@ def test_nested_postal_lines_and_free_text_address_survive():
     text = v2.flatten([section])
     for token in ("1 Main St", "Attn: lab", "US", "Free text address line"):
         assert token in text
+
+
+def test_repair_drops_empty_formula_blocks(tmp_path):
+    """Docling выдаёт пустые `formula` на линейках и колонтитулах — такие блоки удаляются."""
+    doc = {
+        "id": "nist-sp-800-38a", "kind": "standard", "title": "t",
+        "text": "ECB mode C = E_K(P) .",
+        "sections": [{"level": 1, "heading": "", "blocks": [
+            {"type": "para", "text": "ECB mode"},
+            {"type": "formula", "latex": ""},
+            {"type": "formula", "latex": "C = E_K(P)"},
+            {"type": "formula", "latex": "   "},
+        ]}],
+    }
+    path = tmp_path / "corpus-v2.jsonl.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write(json.dumps(doc, ensure_ascii=False) + "\n")
+    changed = v2.repair_formulas(path)
+    assert changed == 2
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        after = json.loads(handle.readline())
+    blocks = after["sections"][0]["blocks"]
+    assert [b["type"] for b in blocks] == ["para", "formula"]
+    assert blocks[1]["latex"] == "C = E_K(P)"
+    assert after["formulas"] == 1
+    assert not (tmp_path / "corpus-v2.jsonl.gz.tmp").exists()
+
+
+def test_strip_furniture_keeps_a_long_pdf_paragraph():
+    """Текст PDF без пустых строк — один абзац; шапка в его начале не должна его убивать."""
+    import audit_crypto_corpus as audit
+
+    body = ("All rights reserved. " + "This publication specifies how AES modes "
+            "are used in practice and which parameters are acceptable. " * 20)
+    assert audit.strip_furniture(body).startswith("All rights reserved.")
+    boiler = "All rights reserved.\n\nStatus of this memo\n\nReal text here."
+    assert "Real text here." in audit.strip_furniture(boiler)
+    assert "Status of this memo" not in audit.strip_furniture(boiler)
+    single = ("Table of Contents\n1.1 Scope .... 3\n" + "Body sentence about AES modes. " * 40)
+    stripped = audit.strip_furniture(single)
+    assert stripped.startswith("Body sentence about AES modes.")
+    assert "Table of Contents" not in stripped and ".... 3" not in stripped

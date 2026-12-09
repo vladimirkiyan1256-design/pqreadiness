@@ -720,16 +720,27 @@ def repair_formulas(corpus_path: Path) -> int:
     changed = apply_formula_fixes(docs, corpus_path.with_name("formula-fixes.json"))
     for doc in docs:
         for section in walk_sections(doc.get("sections") or []):
-            for block in section.get("blocks") or []:
+            blocks = section.get("blocks") or []
+            kept: list[dict] = []
+            for block in blocks:
                 if block.get("type") != "formula":
+                    kept.append(block)
                     continue
                 old = block.get("latex") or ""
                 new = normalize_latex(old)
+                if not new.strip():
+                    # Docling emits empty formulas for blank rules; they carry
+                    # no text, so dropping the block loses nothing.
+                    changed += 1
+                    continue
                 if new != old:
                     block["latex"] = new
                     if doc.get("text"):
                         doc["text"] = doc["text"].replace(old, new)
                     changed += 1
+                kept.append(block)
+            if len(kept) != len(blocks):
+                section["blocks"] = kept
     dirty = changed > 0
     for doc in docs:
         text = doc.get("text") or ""
@@ -798,8 +809,11 @@ def _converter():
         from docling.document_converter import DocumentConverter, PdfFormatOption
         options = PdfPipelineOptions()
         options.do_ocr = False  # these PDFs carry a text layer
-        options.do_table_structure = True
-        options.do_formula_enrichment = True
+        # Heavy legacy publications (SP 800-57 pt2/pt3, 800-38A/C/E) run the
+        # layout model on 40-page tables and push a 7 GB machine into the OOM
+        # killer; the switches keep the text and drop only the table grid.
+        options.do_table_structure = os.environ.get("PQR_DOCLING_TABLES", "1") != "0"
+        options.do_formula_enrichment = os.environ.get("PQR_DOCLING_FORMULAS", "1") != "0"
         _CONVERTER = DocumentConverter(format_options={
             InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
     return _CONVERTER
@@ -829,8 +843,11 @@ def pdf_structure(path: Path) -> dict | None:
             if rows:
                 sections[-1]["blocks"].append({"type": "table", "name": "", "rows": rows})
         elif label == "formula":
-            sections[-1]["blocks"].append({"type": "formula",
-                                           "latex": normalize_latex(item.text)})
+            # Docling labels blank rules and page furniture as formulas too; an
+            # empty LaTeX string is not a formula and only breaks the audit.
+            latex = normalize_latex(item.text)
+            if latex.strip():
+                sections[-1]["blocks"].append({"type": "formula", "latex": latex})
         elif label == "list_item":
             sections[-1]["blocks"].append({"type": "list", "ordered": False,
                                            "items": [item.text]})
@@ -905,9 +922,12 @@ def extract(row: dict) -> dict:
             if body.startswith(b"%PDF"):
                 structure = pdf_structure(pdf_path)
                 fmt = "docling"
-            else:  # an HTML page, not a PDF
+            elif b"<html" in body[:4000].lower() or b"<!doctype" in body[:4000].lower():
                 structure = html_structure(body)
                 fmt = "html"
+            else:  # IETF drafts are served as the raw text of the document
+                structure = txt_structure(body)
+                fmt = "txt"
             if not structure:
                 raise RuntimeError("extraction produced nothing")
             doc["format"] = fmt

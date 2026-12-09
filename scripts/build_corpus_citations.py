@@ -52,6 +52,10 @@ BOILERPLATE = re.compile(
 NUMBERING = re.compile(r"^(?:appendix\s+)?[0-9A-Z]{1,3}(?:[.\-][0-9A-Z]{1,3})*\.?\s+", re.IGNORECASE)
 # Capped so that one bad section cannot dominate the index.
 MAX_SECTION_CHARS = 20000
+# Advisory and changelog pages are kept in the corpus for the CVE layer but
+# never quoted as a source of weakness: they say an attack is "not believed
+# likely", which reads as an endorsement next to a finding.
+ADVISORY_DOCS = frozenset({"openssl-changes", "openssl-vulnerabilities"})
 
 
 def block_text(block: dict) -> str:
@@ -119,6 +123,8 @@ def build(corpus_path: Path) -> dict:
                 "kind": doc.get("kind") or "",
                 "source": doc.get("source") or "",
             }
+            if doc_id in ADVISORY_DOCS:
+                continue
             for section in doc.get("sections", []):
                 sentences = section_sentences(section)
                 if not sentences:
