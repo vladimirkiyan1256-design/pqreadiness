@@ -126,6 +126,21 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         deprecated=True,
         note="64-bit block; superseded by AES everywhere.",
     ),
+    "bls12-381": _a(
+        "bls12-381", "BLS12-381", "signature", "signature", "high",
+        "Hybrid ML-DSA-65 + ECDSA during migration",
+        quantum=True,
+        note="Pairing-friendly curve: BLS signatures and KZG commitments over it rest on the "
+             "discrete logarithm problem, which falls to Shor's algorithm. Sound classically, "
+             "so nothing here is broken today, but the whole scheme has to be replaced.",
+    ),
+    "bn254": _a(
+        "bn254", "BN254", "signature", "signature", "high",
+        "Hybrid ML-DSA-65 + ECDSA during migration",
+        quantum=True,
+        note="Pairing-friendly curve used by zk-SNARK verifiers (alt_bn128): the same discrete "
+             "logarithm assumption that Shor's algorithm breaks.",
+    ),
     "ml-kem": _a(
         "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
         "no change (FIPS 203)",
@@ -187,6 +202,10 @@ def lookup(key: str) -> AlgorithmInfo | None:
         return ALGORITHMS[key]
     if key in PROTOCOLS:
         return PROTOCOLS[key]
+    if key in {"bls", "bls12_381", "bls-signature"}:
+        return ALGORITHMS["bls12-381"]
+    if key in {"alt_bn128", "bn128", "bn-254"}:
+        return ALGORITHMS["bn254"]
     if key in _WEAK_HASH_ALIASES:
         return ALGORITHMS["sha1"] if key in {"sha1", "sha-1"} else ALGORITHMS["md5"]
     return None

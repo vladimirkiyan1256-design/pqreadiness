@@ -52,6 +52,11 @@ _NAME_MAP = {
     "dh": "dh",
     "ecdh": "ecdh",
     "x25519": "x25519",
+    "bls12-381": "bls12-381",
+    "bls": "bls12-381",
+    "bn254": "bn254",
+    "alt-bn128": "bn254",
+    "bn128": "bn254",
 }
 
 
@@ -128,6 +133,18 @@ def _native_key(name: str) -> list[AlgorithmInfo]:
         "dh": "dh", "ecdh": "ecdh",
     }.get(name.lower())
     return [a for a in (registry.lookup(key),) if a] if key else []
+
+
+def _weak_digest(match: re.Match[str]) -> list[AlgorithmInfo]:
+    """Префиксная форма слабого дигеста: `SHA1_Init`, `mbedtls_sha1_ret`, `GCRY_MD_MD5`."""
+    text = match.group(0).lower()
+    return [a for a in (algorithm_by_name("md5" if "md5" in text else "sha1"),) if a]
+
+
+def _pairing_curve(match: re.Match[str]) -> list[AlgorithmInfo]:
+    text = match.group(0).lower()
+    key = "bls12-381" if "381" in text or text.startswith("blst_") else "bn254"
+    return [a for a in (registry.lookup(key),) if a]
 
 
 def _digest_of_java_signature(match: re.Match[str]) -> list[AlgorithmInfo]:
@@ -424,6 +441,24 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"c", "h", "cc", "cpp", "hpp"}),
         re.compile(r'\bDSA_generate_parameters_ex\b'),
         lambda m: [a for a in (registry.lookup("dsa"),) if a],
+    ),
+    (
+        frozenset({"c", "h", "cc", "cpp", "hpp"}),
+        re.compile(
+            r'\bblst_(?:pairing|miller_loop|final_exp|map_to_g[12]|p1|p2|fp12|fp6|fp2)\w*\b'
+            r'|\bBLS12[-_]?381\b'
+            r'|\b(?:alt_bn128|bn(?:254|128))\w*'
+        ),
+        _pairing_curve,
+    ),
+    (
+        frozenset({"c", "h", "cc", "cpp", "hpp"}),
+        re.compile(
+            r'\b(?:SHA1|MD5)_(?:Init|Update|Final|Transform)\w*\b'
+            r'|\b(?!EVP_)\w+_(?:sha1|md5)(?:_\w+)?\s*\('
+            r'|\b(?:GCRY_MD_(?:SHA1|MD5)|MBEDTLS_MD_(?:SHA1|MD5))\b'
+        ),
+        _weak_digest,
     ),
 ]
 

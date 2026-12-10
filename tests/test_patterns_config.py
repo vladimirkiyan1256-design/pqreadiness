@@ -204,3 +204,37 @@ def test_go_vendored_stdlib_copy():
 
 def test_go_ristretto255():
     assert "Ristretto255" in labels("var g group.Ristretto255", "go")
+
+
+def test_c_pairing_curve():
+    assert "BLS12-381" in labels("blst_miller_loop(ret, Q, P);", "c")
+    assert "BLS12-381" in labels("blst_p1_affine a;", "c")
+    assert "BLS12-381" in labels("// BLS12-381 helper functions", "c")
+    assert "BN254" in labels("bn254_scalar_mul(out, a, s);", "c")
+    assert "BN254" in labels("alt_bn128 pairing", "c")
+
+
+def test_c_pairing_needs_a_curve_name():
+    assert labels("pairing(x, y)", "c") == set()
+    assert labels("blst_sha256(out, in, len);", "c") == set()
+
+
+def test_c_prefixed_weak_digest():
+    assert "SHA-1" in labels("SHA1_Init(&ctx);", "c")
+    assert "MD5" in labels("MD5_Update(&ctx, buf, n);", "c")
+    assert "SHA-1" in labels("mbedtls_sha1_ret(buf, 20, out);", "c")
+    assert "MD5" in labels("gcry_md_hash_buffer(GCRY_MD_MD5, out, in, n);", "c")
+
+
+def test_c_prefixed_digest_skips_strong_hash_and_evp_duplicate():
+    assert labels("blst_sha256(out, in, len);", "c") == set()
+    hits = [info.label for info, _, _ in patterns.scan_text("x.c", "EVP_sha1();", "c")]
+    assert hits.count("SHA-1") == 1
+
+
+def test_pairing_curve_registry_aliases():
+    from pqreadiness import registry
+
+    assert registry.lookup("bls").key == "bls12-381"
+    assert registry.lookup("alt_bn128").key == "bn254"
+    assert registry.lookup("bls12-381").quantum_vulnerable
