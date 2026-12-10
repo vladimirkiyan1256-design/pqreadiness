@@ -640,3 +640,29 @@ def test_a_conditional_field_order_is_never_guessed(tmp_path: Path):
     # implementation may be attributed to the call.
     assert "ops.parse" not in analysis.callback_targets
     assert analysis.classify("api.c", line)[:2] != ("reachable", "start")
+
+
+def test_the_benchmark_separates_a_missing_site_from_a_wrong_target():
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    from bench_callbacks import score_truth
+
+    sites = [
+        ("a.c", 10, "f", "s.parse", ["parse_point"]),
+        ("a.c", 20, "f", "s.free", ["release_point"]),
+    ]
+    truth = [
+        {"file": "a.c", "line": 10, "key": "s.parse", "expected": ["parse_point"]},
+        {"file": "a.c", "line": 20, "key": "s.free", "expected": ["free_point"]},
+        {"file": "a.c", "line": 30, "key": "s.other", "expected": ["other"]},
+    ]
+
+    report = score_truth(sites, truth)
+
+    assert report["resolved"] == 2
+    assert report["contained"] == 1
+    assert report["exact"] == 1
+    assert report["precision"] == 0.5
+    assert [item["line"] for item in report["wrong"]] == [20]
+    assert [item["line"] for item in report["missing"]] == [30]

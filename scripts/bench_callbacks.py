@@ -15,8 +15,12 @@ a human can curate the truth file. The truth file is JSON:
     [{"file": "library/ssl_msg.c", "line": 1956,
       "expected": ["mbedtls_ssl_net_recv"]}]
 
-Precision counts resolved call sites whose target set is exactly the expected
-one; recall counts expected call sites that were resolved at all.
+`expected` lists the functions that really run at that site. The report gives
+three numbers over the truth: `resolved` (a call site was linked at all),
+`containment` (every expected function is among the targets, though the
+analysis may list other functions with the same signature too) and
+`precision` (the targets are exactly the expected set). `tests/callbacks/`
+holds a curated truth for mbedTLS.
 """
 from __future__ import annotations
 
@@ -54,6 +58,50 @@ def reachable_count(analysis: reach.Reachability) -> int:
     return sum(1 for functions in analysis.functions.values()
                for function in functions
                if analysis.classify(function.path, function.body_line)[0] == "reachable")
+
+
+def score_truth(sites, truth) -> dict:
+    """Compare resolved call sites with the curated ground truth.
+
+    Three numbers, because they answer different questions: `resolved` is how
+    often a call site was linked at all, `contained` is how often every
+    function that really runs there is among the targets (the analysis may
+    also list other functions of the same signature), and `exact` is how often
+    the targets are exactly the expected set.
+    """
+    by_position = {(site[0], site[1]): site for site in sites}
+    by_key = {(site[0], site[1], site[3]): site for site in sites}
+    resolved = contained = exact = 0
+    wrong: list[dict] = []
+    missing: list[dict] = []
+    for item in truth:
+        site = (by_key.get((item["file"], item["line"], item["key"]))
+                if item.get("key") else by_position.get((item["file"], item["line"])))
+        expected = set(item["expected"])
+        targets = set(site[4]) if site else set()
+        if not targets:
+            missing.append(item)
+            continue
+        resolved += 1
+        if expected and expected <= targets:
+            contained += 1
+        if targets == expected:
+            exact += 1
+        elif expected and not expected <= targets:
+            wrong.append({"file": item["file"], "line": item["line"],
+                          "expected": sorted(expected), "targets": sorted(targets)})
+    total = len(truth)
+    return {
+        "truth_sites": total,
+        "resolved": resolved,
+        "recall": round(resolved / total, 3) if total else None,
+        "contained": contained,
+        "containment": round(contained / resolved, 3) if resolved else None,
+        "exact": exact,
+        "precision": round(exact / resolved, 3) if resolved else None,
+        "missing": missing[:20],
+        "wrong": wrong[:20],
+    }
 
 
 def main() -> int:
@@ -101,21 +149,7 @@ def main() -> int:
 
     if arguments.truth:
         truth = json.loads(arguments.truth.read_text(encoding="utf-8"))
-        by_position = {(site[0], site[1]): site for site in sites}
-        exact = found = 0
-        missing = []
-        for item in truth:
-            site = by_position.get((item["file"], item["line"]))
-            if site and set(site[4]) == set(item["expected"]):
-                exact += 1
-            if site and site[4]:
-                found += 1
-            else:
-                missing.append(item)
-        report["truth_sites"] = len(truth)
-        report["precision"] = round(exact / len(truth), 3) if truth else None
-        report["recall"] = round(found / len(truth), 3) if truth else None
-        report["missing"] = missing[:20]
+        report.update(score_truth(sites, truth))
 
     if arguments.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -132,8 +166,10 @@ def main() -> int:
               % (report["reachable_with_callbacks"], report["reachable_plain"],
                  report["reachable_added"]))
         if arguments.truth:
-            print("эталон: %d мест, precision %.3f, recall %.3f"
-                  % (report["truth_sites"], report["precision"], report["recall"]))
+            print("эталон: %d мест, найдено %d, precision %.3f (все цели совпали), "
+                  "покрытие эталонной функции %.3f"
+                  % (report["truth_sites"], report["resolved"],
+                     report["precision"] or 0.0, report["containment"] or 0.0))
     return 0
 
 
