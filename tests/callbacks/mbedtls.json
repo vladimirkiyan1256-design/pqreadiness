@@ -11,10 +11,10 @@
    "key": "mbedtls_ssl_context.f_recv",
    "expected": ["mbedtls_net_recv"],
    "note": "Default transport installed by mbedtls_ssl_set_bio in programs/ssl."},
-  {"file": "library/ssl_msg.c", "line": 2020, "function": "mbedtls_ssl_fetch_input",
+  {"file": "library/ssl_msg.c", "line": 2016, "function": "mbedtls_ssl_fetch_input",
    "key": "mbedtls_ssl_context.f_recv_timeout",
    "expected": ["mbedtls_net_recv_timeout"],
-   "note": "Third argument of the same mbedtls_ssl_set_bio call."},
+   "note": "Fourth argument of the same mbedtls_ssl_set_bio call."},
   {"file": "library/ssl_msg.c", "line": 2082, "function": "mbedtls_ssl_flush_output",
    "key": "mbedtls_ssl_context.f_send",
    "expected": ["mbedtls_net_send"],
@@ -23,8 +23,8 @@
    "key": "mbedtls_ssl_handshake_params.tls_prf",
    "expected": ["tls_prf_sha256", "tls_prf_sha384"],
    "note": "One of the two depending on the negotiated hash; both are implementations of the field."},
-  {"file": "library/ssl_tls.c", "line": 6531, "function": "ssl_compute_master",
+  {"file": "library/ssl_tls.c", "line": 6383, "function": "ssl_compute_master",
    "key": "mbedtls_ssl_handshake_params.calc_verify",
    "expected": ["ssl_calc_verify_tls_sha256", "ssl_calc_verify_tls_sha384"],
-   "note": "Same site, the calc_verify field: version-dependent pair."}
+   "note": "Version-dependent pair, set in ssl_set_handshake_prfs and mbedtls_ssl_set_calc_verify_md."}
 ]

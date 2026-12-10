@@ -19,8 +19,11 @@ a human can curate the truth file. The truth file is JSON:
 three numbers over the truth: `resolved` (a call site was linked at all),
 `containment` (every expected function is among the targets, though the
 analysis may list other functions with the same signature too) and
-`precision` (the targets are exactly the expected set). `tests/callbacks/`
-holds a curated truth for mbedTLS.
+`precision` (the targets are exactly the expected set). Targets are taken per
+site: a call through an object whose install is known names only that
+function, and an object wired up outside the scanned sources keeps every
+implementation of the field type. `tests/callbacks/` holds a curated truth for
+mbedTLS.
 """
 from __future__ import annotations
 
@@ -49,8 +52,9 @@ def call_sites(analysis: reach.Reachability):
                 offset = (function.callback_offsets[index]
                           if index < len(function.callback_offsets) else 0)
                 line = function.body_line + function.body.count("\n", 0, offset)
-                targets = ({pinned} if pinned
-                           else analysis.callback_targets.get(key, set()))
+                targets = analysis.site_targets.get(
+                    (function.path, line),
+                    analysis.callback_targets.get(key, set()))
                 yield (function.path, line, function.name, key, sorted(targets))
 
 

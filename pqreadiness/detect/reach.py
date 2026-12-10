@@ -67,6 +67,11 @@ class Function:
     callback_stores: list[tuple[str, str]] = field(default_factory=list)
     callback_params: list[tuple[str, str]] = field(default_factory=list)
     indirect: bool = False  # a call through a field we could not type
+    # Which object each callback call may run on, parallel to `callback_calls`.
+    callback_instances: list[list[str]] = field(default_factory=list)
+    # (object, callback type key, function) for a store into one object.
+    callback_instance_stores: list[tuple[str, str, str]] = field(default_factory=list)
+    instance_env: dict[str, set[str]] = field(default_factory=dict)
 
 
 Node = tuple[str, int]  # (path, line): a static helper is not the one in another file
@@ -211,11 +216,15 @@ def _parse(source: str, path: str, line_offset: int, prefix: str,
             if len(tokens) == 1 and right.strip().lstrip("&").strip() == tokens[0]:
                 function.bindings.append(tokens[0])
         if types is not None:
-            flow = ctypes_env.analyse_body(types, body, match.group(2))
+            scope = ctypes_env.function_scope(path, function.line)
+            flow = ctypes_env.analyse_body(types, body, match.group(2), scope)
             function.callback_calls = flow.calls
             function.callback_offsets = flow.offsets
             function.callback_stores = flow.stores
             function.callback_params = flow.param_stores
+            function.callback_instances = flow.call_instances
+            function.callback_instance_stores = flow.instance_stores
+            function.instance_env = flow.instances
             function.indirect = bool(flow.unresolved)
             pinned = {target for _key, target in flow.calls if target}
             function.bindings = [name for name in function.bindings
@@ -253,6 +262,7 @@ class Reachability:
     names: dict[Node, str] = field(default_factory=dict)
     undecided: set[Node] = field(default_factory=set)
     callback_targets: dict[str, set[str]] = field(default_factory=dict)
+    site_targets: dict[tuple[str, int], set[str]] = field(default_factory=dict)
 
     def function_at(self, path: str, line: int | None) -> Function | None:
         if line is None:
@@ -367,6 +377,14 @@ def analyze(base: Path, files: list[str],
     for function in by_node.values():
         for type_key, target in function.callback_stores:
             type_impls[type_key].add(target)
+    # The same stores keyed by the object they were written into: a call
+    # through `ctx->f_recv` then names the function installed in `ctx`, not
+    # every function of the field's type. An installer call is applied to the
+    # object its argument names, so `set_bio(&ctx, net_recv)` marks `ctx`.
+    instance_impls: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for function in by_node.values():
+        for instance, type_key, target in function.callback_instance_stores:
+            instance_impls[(instance, type_key)].add(target)
     for functions in definitions.values():
         for function in functions:
             for callee, args in function.calls:
@@ -383,6 +401,12 @@ def analyze(base: Path, files: list[str],
                         argument = ctypes_env.argument_function(passed[index])
                         if argument:
                             type_impls[type_key].add(argument)
+                            for instance in ctypes_env.instances_of(
+                                    passed[index], function.instance_env):
+                                instance_impls[(instance, type_key)].add(argument)
+
+    for field, targets in _parameter_objects(definitions, instance_impls).items():
+        instance_impls[field] |= targets
 
     callers: dict[Node, set[Node]] = defaultdict(set)
 
@@ -390,18 +414,27 @@ def analyze(base: Path, files: list[str],
         for target in resolve(definitions, function.path, callee, arity):
             callers[_node(target)].add(_node(function))
 
+    site_targets: dict[tuple[str, int], set[str]] = {}
     for name, functions in definitions.items():
         for function in functions:
             for callee, args in function.calls:
                 link(function, callee, len(split_args(args)))
             for callee in function.bindings:
                 link(function, callee)
-            for type_key, target in function.callback_calls:
+            for index, (type_key, target) in enumerate(function.callback_calls):
+                offset = (function.callback_offsets[index]
+                          if index < len(function.callback_offsets) else 0)
+                line = function.body_line + function.body.count("\n", 0, offset)
                 if target:
-                    if callback_edges:
-                        link(function, target)
-                elif callback_edges:
-                    for callee in type_impls.get(type_key, ()):
+                    targets = {target}
+                else:
+                    instances = (function.callback_instances[index]
+                                 if index < len(function.callback_instances) else [])
+                    targets = _narrowed(type_key, instances, instance_impls,
+                                        type_impls)
+                site_targets.setdefault((function.path, line), set()).update(targets)
+                if callback_edges:
+                    for callee in targets:
                         link(function, callee)
 
     entries = {node for node, function in by_node.items()
@@ -414,7 +447,84 @@ def analyze(base: Path, files: list[str],
     undecided = {node for node, function in by_node.items()
                  if function.indirect or _targets_unknown(function, type_impls)}
     return Reachability(dict(definitions), entries, dict(callers), dict(tainted),
-                        parsed_files, names, undecided, dict(type_impls))
+                        parsed_files, names, undecided, dict(type_impls),
+                        site_targets)
+
+
+def _parameter_objects(definitions: dict[str, list[Function]],
+                       instance_impls: dict[tuple[str, str], set[str]],
+                       rounds: int = 4) -> dict[tuple[str, str], set[str]]:
+    """Callbacks that run on a parameter, from the function's call sites.
+
+    Two flows meet at a parameter: what each caller had installed in the
+    object it passes (so a call through the parameter runs it), and what the
+    callee installs through the parameter (so the caller's object gets it).
+    Wrappers that hand their own parameter on need a few rounds.
+    """
+    links: dict[str, set[str]] = defaultdict(set)
+    for functions in definitions.values():
+        for function in functions:
+            for callee, args in function.calls:
+                for target in resolve(definitions, function.path, callee):
+                    if not target.params:
+                        continue
+                    passed = split_args(args)
+                    if len(passed) != len(target.params):
+                        continue
+                    inner = ctypes_env.function_scope(target.path, target.line)
+                    for name, argument in zip(target.params, passed):
+                        found = ctypes_env.instances_of(argument,
+                                                        function.instance_env)
+                        if found:
+                            links[ctypes_env.param_token(inner, name)] |= found
+    own: dict[str, dict[str, set[str]]] = defaultdict(dict)
+    for (instance, type_key), targets in instance_impls.items():
+        own[instance].setdefault(type_key, set()).update(targets)
+    reached: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for _ in range(rounds):
+        changed = False
+        for token, objects in links.items():
+            for obj in objects:
+                for type_key, targets in list(own.get(token, {}).items()):
+                    if targets - own[obj].setdefault(type_key, set()):
+                        own[obj][type_key] |= targets
+                        changed = True
+        for token, objects in links.items():
+            for obj in objects:
+                for type_key, targets in own.get(obj, {}).items():
+                    if targets - reached[(token, type_key)]:
+                        reached[(token, type_key)] |= targets
+                        changed = True
+        if not changed:
+            break
+    merged: dict[tuple[str, str], set[str]] = {}
+    for instance, fields in own.items():
+        for type_key, targets in fields.items():
+            merged[(instance, type_key)] = set(targets)
+    for field, targets in reached.items():
+        merged[field] = merged.get(field, set()) | targets
+    return merged
+
+
+def _narrowed(type_key: str, instances: list[str],
+              instance_impls: dict[tuple[str, str], set[str]],
+              type_impls: dict[str, set[str]]) -> set[str]:
+    """Targets of one call site, narrowed by the objects it may run on.
+
+    Narrowing needs every object the expression may name to have a known
+    install. An object wired up outside the scanned sources keeps every
+    implementation of the type: narrower would be a guess, and a missed target
+    is worse than an extra one.
+    """
+    if not instances:
+        return type_impls.get(type_key, set())
+    chosen: set[str] = set()
+    for instance in instances:
+        found = instance_impls.get((instance, type_key))
+        if not found:
+            return type_impls.get(type_key, set())
+        chosen |= found
+    return chosen
 
 
 def _targets_unknown(function: Function, type_impls: dict[str, set[str]]) -> bool:

@@ -728,3 +728,203 @@ def test_a_known_callback_type_with_an_implementation_stays_decided(
     analysis = analyze(tmp_path, ["api.h", "api.c"])
 
     assert analysis.classify("api.c", 10)[0] == "unreachable"
+
+
+DIGESTS_H = """\
+typedef int (*digest_t)(const char *data);
+struct codec {
+    digest_t digest;
+};
+int start(const char *data);
+"""
+
+TWO_OBJECTS_C = """\
+#include "api.h"
+
+static int fast_digest(const char *data) {
+    return 0;
+}
+
+static int safe_digest(const char *data) {
+    return 0;
+}
+
+int start(const char *data) {
+    struct codec fast;
+    struct codec safe;
+    struct codec *codec = &fast;
+    codec->digest = fast_digest;
+    codec->digest(data);
+    codec = &safe;
+    codec->digest = safe_digest;
+    codec->digest(data);
+    return 0;
+}
+"""
+
+
+def test_a_call_through_an_object_names_its_own_callback(tmp_path: Path):
+    (tmp_path / "api.h").write_text(DIGESTS_H, encoding="utf-8")
+    (tmp_path / "api.c").write_text(TWO_OBJECTS_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    assert analysis.site_targets[("api.c", 16)] == {"fast_digest"}
+    assert analysis.site_targets[("api.c", 19)] == {"safe_digest"}
+
+
+UNWIRED_C = """\
+#include "api.h"
+
+static int fast_digest(const char *data) {
+    return 0;
+}
+
+static int safe_digest(const char *data) {
+    return 0;
+}
+
+int other(const char *data) {
+    struct codec probe;
+    struct codec *p = &probe;
+    p->digest = safe_digest;
+    p->digest(data);
+    return 0;
+}
+
+int start(const char *data) {
+    struct codec fast;
+    struct codec *codec = &fast;
+    struct codec *opaque = 0;
+    codec->digest = fast_digest;
+    codec->digest(data);
+    opaque->digest(data);
+    return 0;
+}
+"""
+
+
+def test_an_object_wired_elsewhere_keeps_every_implementation(tmp_path: Path):
+    (tmp_path / "api.h").write_text(DIGESTS_H, encoding="utf-8")
+    (tmp_path / "api.c").write_text(UNWIRED_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    # `codec` names one object; `opaque` may have been wired up outside the
+    # tree, so narrowing it to the functions seen here would be a guess.
+    assert analysis.site_targets[("api.c", 24)] == {"fast_digest"}
+    assert analysis.site_targets[("api.c", 25)] == {"fast_digest", "safe_digest"}
+
+
+WRAPPER_C = """\
+#include "api.h"
+
+static int fast_digest(const char *data) {
+    return 0;
+}
+
+static int safe_digest(const char *data) {
+    return 0;
+}
+
+void use(struct codec *codec, const char *data) {
+    codec->digest(data);
+}
+
+int probe(const char *data) {
+    struct codec other;
+    struct codec *p = &other;
+    p->digest = safe_digest;
+    p->digest(data);
+    return 0;
+}
+
+int start(const char *data) {
+    struct codec first;
+    struct codec *a = &first;
+    a->digest = fast_digest;
+    use(a, data);
+    struct codec second;
+    struct codec *b = &second;
+    b->digest = fast_digest;
+    use(b, data);
+    return 0;
+}
+"""
+
+WRAPPER_H = """\
+typedef int (*digest_t)(const char *data);
+struct codec {
+    digest_t digest;
+};
+void use(struct codec *codec, const char *data);
+int start(const char *data);
+"""
+
+
+def test_a_parameter_runs_what_its_callers_install(tmp_path: Path):
+    (tmp_path / "api.h").write_text(WRAPPER_H, encoding="utf-8")
+    (tmp_path / "api.c").write_text(WRAPPER_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    # Both callers install fast_digest into the object they pass; the type
+    # also has safe_digest from `probe`, which never reaches this parameter.
+    assert analysis.callback_targets["codec.digest"] == {
+        "fast_digest", "safe_digest"}
+    assert analysis.site_targets[("api.c", 12)] == {"fast_digest"}
+
+
+WIRING_C = """\
+#include "api.h"
+
+static int fast_digest(const char *data) {
+    return 0;
+}
+
+static int safe_digest(const char *data) {
+    return 0;
+}
+
+void wire(struct codec *codec) {
+    codec->digest = fast_digest;
+}
+
+int probe(const char *data) {
+    struct codec other;
+    struct codec *p = &other;
+    p->digest = safe_digest;
+    p->digest(data);
+    return 0;
+}
+
+int start(const char *data) {
+    struct codec obj;
+    struct codec *p = &obj;
+    wire(p);
+    p->digest(data);
+    return 0;
+}
+"""
+
+WIRING_H = """\
+typedef int (*digest_t)(const char *data);
+struct codec {
+    digest_t digest;
+};
+void wire(struct codec *codec);
+int start(const char *data);
+"""
+
+
+def test_a_wiring_helper_installs_into_the_callers_object(tmp_path: Path):
+    (tmp_path / "api.h").write_text(WIRING_H, encoding="utf-8")
+    (tmp_path / "api.c").write_text(WIRING_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    # `wire` installs fast_digest through its parameter, so the object `start`
+    # passes runs fast_digest — not the type's other implementation.
+    assert analysis.callback_targets["codec.digest"] == {
+        "fast_digest", "safe_digest"}
+    assert analysis.site_targets[("api.c", 27)] == {"fast_digest"}

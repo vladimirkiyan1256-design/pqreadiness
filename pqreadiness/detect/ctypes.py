@@ -444,6 +444,56 @@ def rhs_target(text: str, types: Types) -> str | None:
     return value if IDENT_RE.fullmatch(value) else None
 
 
+def function_scope(path: str, line: int) -> str:
+    """Name one function body for instance tokens: two `ssl` are not one object."""
+    return "%s:%d" % (path, line)
+
+
+def param_token(scope: str, name: str) -> str:
+    return "p#%s#%s" % (scope, name)
+
+
+def _token(kind: str, scope: str, name: str) -> str:
+    return "%s#%s#%s" % (kind, scope, name)
+
+
+def base_key(key: str) -> str:
+    """`table[0].parse` → `table`: the storage that holds the object."""
+    return re.sub(r"\[[^\]]*\]$", "", key.split(".")[0])
+
+
+def instances_of(text: str, env: dict[str, set[str]]) -> set[str]:
+    """Objects an argument expression may name: `&ctx`, `ctx`, `(T *)ctx`."""
+    value = text.strip()
+    for _ in range(3):
+        if not value.startswith("("):
+            break
+        close = _matching_paren(value)
+        if close < 0:
+            break
+        value = value[close + 1:].strip()
+    value = value.lstrip("&").strip()
+    if not IDENT_RE.fullmatch(value):
+        return set()
+    return set(env.get(value, ()))
+
+
+def _instance_rhs(text: str, env: dict[str, set[str]]) -> set[str]:
+    """Objects an assignment copies from, when it names one directly."""
+    value = text.strip()
+    for _ in range(3):
+        if not value.startswith("("):
+            break
+        close = _matching_paren(value)
+        if close < 0 or "*" not in value[:close]:
+            break
+        value = value[close + 1:].strip()
+    value = value.lstrip("&").strip()
+    if not IDENT_RE.fullmatch(value):
+        return set()
+    return set(env.get(value, ()))
+
+
 def storage_type(key: str, variables: dict[str, str], types: Types) -> str | None:
     """The callback type a storage key holds, or None when it is not one.
 
@@ -471,6 +521,12 @@ class Flow:
     stores: list[tuple[str, str]] = field(default_factory=list)
     param_stores: list[tuple[str, str]] = field(default_factory=list)
     unresolved: list[str] = field(default_factory=list)
+    # Objects of struct type the body knows about (local, parameter, global).
+    instances: dict[str, set[str]] = field(default_factory=dict)
+    # Objects each callback call may run on, parallel to `calls`.
+    call_instances: list[list[str]] = field(default_factory=list)
+    # (object, callback type key, function) for a store into one object.
+    instance_stores: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 def argument_function(text: str) -> str | None:
@@ -482,25 +538,44 @@ def argument_function(text: str) -> str | None:
     return None if value is None or value.isupper() else value
 
 
-def analyse_body(types: Types, body: str, params: str = "") -> Flow:
+def analyse_body(types: Types, body: str, params: str = "",
+                 scope: str = "") -> Flow:
     """Ordered pass over one body: assignments bind, calls consume.
 
     A call through a storage key that was assigned earlier in the same body is
     pinned to that function. A call through a key without a local assignment
     keeps `None` as its target, and the caller decides the fallback.
+
+    ``scope`` names this body in instance tokens, so two functions that both
+    have a variable called `ssl` do not become one object.
     """
     variables = dict(types.globals)
     variables.update(declarations(types, body))
     variables.update(declarations(types, params))
     param_names = {_param_name(part) for part in _split(params)}
     param_names.discard(None)
+    scope = scope or "<body>"
+    instances: dict[str, set[str]] = {}
+    for name, kind in variables.items():
+        if kind not in types.structs:
+            continue
+        # A file-scope object and a local of the same name are told apart by
+        # the body that uses them; two functions' `codec` are not one object.
+        if name in param_names:
+            instances[name] = {param_token(scope, name)}
+        else:
+            instances[name] = {_token("l", scope, name)}
     flow = Flow()
     bindings: dict[str, str | None] = {}
     events: list[tuple[int, str, object]] = []
     for match in reach_assignments(body):
         events.append((match.start(), "assign", (match.group(1), match.group(2))))
-    for position, expression in callback_calls(body):
-        events.append((position, "call", expression))
+    for match in declared_initialisers(body):
+        if match.group(1) in instances:
+            events.append((match.start(), "assign",
+                           (match.group(1), match.group(2))))
+    for call_position, expression in callback_calls(body):
+        events.append((call_position, "call", expression))
     events.sort(key=lambda item: item[0])
     for _position, kind, payload in events:
         if kind == "assign":
@@ -511,6 +586,16 @@ def analyse_body(types: Types, body: str, params: str = "") -> Flow:
             if cast:
                 base = re.sub(r"\[[^\]]*\]$", "", key.split(".")[0])
                 variables[base] = types.canonical(cast)
+            if base_key(key) in instances and "." not in key and "[" not in key:
+                # `a = b;` and `a = &b;` make `a` the object `b` names. A
+                # pointer that already names something keeps both objects.
+                copied = _instance_rhs(right, instances)
+                if copied:
+                    own = instances.get(key, set())
+                    if len(own) <= 1:
+                        instances[key] = copied
+                    else:
+                        own.update(copied)
             kind_name = storage_type(key, variables, types)
             if kind_name is None:
                 continue
@@ -527,6 +612,9 @@ def analyse_body(types: Types, body: str, params: str = "") -> Flow:
             bindings[key] = target
             if target:
                 flow.stores.append((kind_name, target))
+                if "." in key:
+                    for instance in instances.get(base_key(key), ()):
+                        flow.instance_stores.append((instance, kind_name, target))
             continue
         key, cast = normalise(payload, types)
         if key is None:
@@ -542,7 +630,9 @@ def analyse_body(types: Types, body: str, params: str = "") -> Flow:
                 flow.unresolved.append(key)
             continue
         flow.calls.append((kind_name, bindings.get(key)))
-        flow.offsets.append(position)
+        flow.offsets.append(_position)
+        flow.call_instances.append(sorted(instances.get(base_key(key), ())))
+    flow.instances = instances
     return flow
 
 
@@ -611,6 +701,20 @@ def callee_expression(tail: str) -> str:
 
 def reach_assignments(body: str):
     return ASSIGN.finditer(body)
+
+
+DECL_INIT = re.compile(
+    r"(?m)^[ \t]*(?:static\s+|const\s+)*(?:struct\s+\w+|\w+(?:\s*\*)?)"
+    r"\s*\*?\s*(\w+)\s*=\s*(&\s*\w+|\w+)\s*;")
+
+
+def declared_initialisers(body: str):
+    """`struct codec *codec = &fast;` is an assignment ASSIGN skips.
+
+    A pointer declared with an object names that object from the declaration
+    on, so instance tracking has to see it in source order.
+    """
+    return DECL_INIT.finditer(body)
 
 
 def callback_calls(body: str):
