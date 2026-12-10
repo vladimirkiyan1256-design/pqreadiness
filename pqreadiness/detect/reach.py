@@ -411,9 +411,21 @@ def analyze(base: Path, files: list[str],
     for node in entries:
         tainted[node] |= set(by_node[node].params)
     _propagate(definitions, tainted)
-    undecided = {node for node, function in by_node.items() if function.indirect}
+    undecided = {node for node, function in by_node.items()
+                 if function.indirect or _targets_unknown(function, type_impls)}
     return Reachability(dict(definitions), entries, dict(callers), dict(tainted),
                         parsed_files, names, undecided, dict(type_impls))
+
+
+def _targets_unknown(function: Function, type_impls: dict[str, set[str]]) -> bool:
+    """Does this body call a callback type nothing here implements?
+
+    An empty implementation set is not evidence that the call never runs: the
+    installer may live outside the scanned sources, so the call site cannot
+    support an "unreachable" claim.
+    """
+    return any(target is None and not type_impls.get(type_key)
+               for type_key, target in function.callback_calls)
 
 
 def _header_closure(path: str, file_includes: dict[str, set[str]],

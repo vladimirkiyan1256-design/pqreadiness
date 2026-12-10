@@ -666,3 +666,65 @@ def test_the_benchmark_separates_a_missing_site_from_a_wrong_target():
     assert report["precision"] == 0.5
     assert [item["line"] for item in report["wrong"]] == [20]
     assert [item["line"] for item in report["missing"]] == [30]
+
+
+UNIMPLEMENTED_C = """\
+#include "api.h"
+
+static int decode(const char *data) {
+    struct ops *ops = 0;
+    return ops->parse(data);
+}
+
+int entry(const char *data) {
+    return 0;
+}
+"""
+
+INSTALLED_C = """\
+#include "api.h"
+
+static int decoder(const char *data) {
+    return 0;
+}
+
+static int decode(const char *data) {
+    struct ops *ops = 0;
+    return ops->parse(data);
+}
+
+int entry(const char *data) {
+    struct ops *ops = 0;
+    ops->parse = decoder;
+    return 0;
+}
+"""
+
+OPS_H = """\
+typedef int (*parse_t)(const char *data);
+struct ops {
+    parse_t parse;
+};
+int entry(const char *data);
+"""
+
+
+def test_a_known_callback_type_with_no_implementation_is_unknown(tmp_path: Path):
+    (tmp_path / "api.h").write_text(OPS_H, encoding="utf-8")
+    (tmp_path / "api.c").write_text(UNIMPLEMENTED_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    # Nothing in the tree installs a parse_t, so the installer may live
+    # outside it and "unreachable" would be a claim we cannot make.
+    assert analysis.classify("api.c", 5)[0] == "unknown"
+
+
+def test_a_known_callback_type_with_an_implementation_stays_decided(
+        tmp_path: Path):
+    (tmp_path / "api.h").write_text(OPS_H, encoding="utf-8")
+    (tmp_path / "api.c").write_text(INSTALLED_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    assert analysis.classify("api.c", 10)[0] == "unreachable"
