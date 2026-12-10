@@ -138,9 +138,79 @@ def test_cxx_method_and_callback_are_reachable(tmp_path: Path):
 
     method_line = _line_of(CXX_C, "blst_p1_uncompress", 0)
     callback_line = _line_of(CXX_C, "blst_p1_uncompress", 1)
-    assert analysis.function_at("api.c", method_line).name == "decode"
+    assert analysis.function_at("api.c", method_line).name == "Codec::decode"
     assert analysis.classify("api.c", method_line)[:2] == ("reachable", "start")
     assert analysis.classify("api.c", callback_line)[:2] == ("reachable", "start")
+
+
+def test_two_classes_with_the_same_method_stay_apart(tmp_path: Path):
+    source = """\
+#include "api.h"
+
+class A {
+public:
+    static int init(const unsigned char *d) {
+        blst_p1_affine p;
+        blst_p1_uncompress(&p, d);
+        return 0;
+    }
+};
+
+class B {
+public:
+    static int init(const unsigned char *d) {
+        blst_p1_affine p;
+        blst_p1_uncompress(&p, d);
+        return 0;
+    }
+};
+
+int start(void) {
+    return A::init(0);
+}
+"""
+    (tmp_path / "api.h").write_text("int start(void);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(source, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    a_line = _line_of(source, "blst_p1_uncompress", 0)
+    b_line = _line_of(source, "blst_p1_uncompress", 1)
+    assert analysis.classify("api.c", a_line)[:2] == ("reachable", "start")
+    assert analysis.classify("api.c", b_line)[0] == "unreachable"
+
+
+def test_a_field_assignment_registers_the_callback(tmp_path: Path):
+    source = """\
+#include "api.h"
+
+struct ops {
+    int (*parse)(const char *data);
+};
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static void install(struct ops *o) {
+    o->parse = parse_point;
+}
+
+int start(void) {
+    struct ops o;
+    install(&o);
+    return o.parse(0);
+}
+"""
+    (tmp_path / "api.h").write_text("int start(void);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(source, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    line = _line_of(source, "blst_p1_uncompress")
+    assert analysis.classify("api.c", line)[:2] == ("reachable", "start")
 
 
 def test_report_says_where_the_call_is_reachable_from():

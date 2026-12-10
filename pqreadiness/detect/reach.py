@@ -30,12 +30,16 @@ FUNC_RE = re.compile(
     r"(?:static[ \t]+|extern[ \t]+|inline[ \t]+|const[ \t]+|unsigned[ \t]+|signed[ \t]+|"
     r"struct[ \t]+\w+[ \t]+|enum[ \t]+\w+[ \t]+|long[ \t]+|short[ \t]+|"
     r"__attribute__\s*\(\((?:[^)]*)\)\)[ \t]*)*"
-    r"[A-Za-z_][\w \t\*:]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*\{")
+    r"[A-Za-z_][\w \t\*:]*?\b([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*\(([^;{}]*)\)\s*\{")
+BLOCK_RE = re.compile(
+    r"\b(?:class|struct|namespace)\s+([A-Za-z_]\w*)\s*(?::[^{;]*)?\{")
 PROTO_RE = re.compile(
     r"(?m)^[ \t]*(?!typedef\b)(?:extern[ \t]+|static[ \t]+|inline[ \t]+|const[ \t]+)*"
     r"[A-Za-z_][\w \t\*]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*;")
-CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
-ASSIGN_RE = re.compile(r"(?m)(?<![=!<>+\-*/])\b([A-Za-z_]\w*)\s*=(?!=)\s*([^;{}\n]+)")
+CALL_RE = re.compile(r"\b([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*\(")
+ASSIGN_RE = re.compile(
+    r"(?m)(?<![=!<>+\-*/])\b([A-Za-z_]\w*(?:(?:\.|->)\w+|\[[^\]]*\])*)"
+    r"\s*=(?!=)\s*([^;{}\n]+)")
 IDENT_RE = re.compile(r"[A-Za-z_]\w*")
 KEYWORDS = {"if", "for", "while", "switch", "return", "sizeof", "else", "do",
             "defined", "case", "goto"}
@@ -126,10 +130,41 @@ def _call_args(body: str, start: int) -> str:
     return ""
 
 
+def _brace_span(text: str, start: int) -> tuple[int, int]:
+    depth = 0
+    for position in range(start, len(text)):
+        char = text[position]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return start, position
+    return start, len(text)
+
+
 def parse_file(path: str, text: str) -> list[Function]:
-    source = clean(text)
-    functions = []
+    return _parse(clean(text), path, 0, "")
+
+
+def _parse(source: str, path: str, line_offset: int, prefix: str) -> list[Function]:
+    """Functions at this level; class and namespace bodies are parsed as scopes.
+
+    A method defined inside `class Codec { ... }` is named `Codec::decode`, so
+    two classes that both define `decode` stay two nodes.
+    """
+    blocks = []
+    for match in BLOCK_RE.finditer(source):
+        open_at, close_at = _brace_span(source, match.end() - 1)
+        blocks.append((match.start(), open_at, close_at, match.group(1)))
+
+    def inside_block(position: int) -> bool:
+        return any(start <= position <= close for start, _open, close, _name in blocks)
+
+    functions: list[Function] = []
     for match in FUNC_RE.finditer(source):
+        if inside_block(match.start()):
+            continue
         name = match.group(1)
         if name in KEYWORDS:
             continue
@@ -137,26 +172,34 @@ def parse_file(path: str, text: str) -> list[Function]:
         body, end_line = _brace_body(source, body_start)
         params = [param_name(part) for part in split_args(match.group(2))]
         declaration = match.group(0)
-        function = Function(name=name, path=path, line=_line_of(source, match.start()),
-                            body_line=_line_of(source, body_start), end_line=end_line,
+        qualified = f"{prefix}{name}"
+        function = Function(name=qualified, path=path,
+                            line=line_offset + _line_of(source, match.start()),
+                            body_line=line_offset + _line_of(source, body_start),
+                            end_line=line_offset + end_line,
                             params=[p for p in params if p], body=body,
                             static=bool(re.search(r"\bstatic\b", declaration)))
         for call in CALL_RE.finditer(body):
             callee = call.group(1)
-            if callee in KEYWORDS or callee == name:
+            if callee in KEYWORDS or callee in (name, qualified):
                 continue
             if call.start() > 0 and body[call.start() - 1] == "#":
                 continue
             function.calls.append((callee, _call_args(body, call.end() - 1)))
         function.assignments = [(m.group(1), m.group(2))
                                 for m in ASSIGN_RE.finditer(body)]
-        # `handler = parse_point;` or `handler = &parse_point;` registers a
+        # `handler = parse_point;` or `.parse = &parse_point;` registers a
         # callback: whoever installs it makes the target potentially called.
         for _left, right in function.assignments:
             tokens = IDENT_RE.findall(right)
             if len(tokens) == 1 and right.strip().lstrip("&").strip() == tokens[0]:
                 function.bindings.append(tokens[0])
         functions.append(function)
+
+    for _start, open_at, close_at, name in blocks:
+        inner = source[open_at + 1:close_at]
+        inner_offset = line_offset + _line_of(source, open_at) - 1
+        functions += _parse(inner, path, inner_offset, f"{prefix}{name}::")
     return functions
 
 
@@ -266,6 +309,10 @@ def resolve(definitions: dict[str, list[Function]], caller_path: str,
     stay two separate nodes.
     """
     candidates = definitions.get(callee, [])
+    if not candidates:
+        # `obj.decode()` names the method without its class: match the tail.
+        candidates = [function for name, functions in definitions.items()
+                      if name.endswith("::" + callee) for function in functions]
     local = [function for function in candidates if function.path == caller_path]
     if local:
         return local
