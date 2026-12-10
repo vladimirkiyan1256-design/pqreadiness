@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pqreadiness.detect.reach import analyze, parse_file
+from pqreadiness.detect.reach import analyze, parse_file, resolve
 from pqreadiness.detect.source import scan_path
 from pqreadiness.models import ScanResult
 from pqreadiness.report import reachability_ru
@@ -244,3 +244,160 @@ def test_scan_path_annotates_misuse_findings(tmp_path: Path):
     assert (point.reachability, point.reach_entry, point.tainted) == (
         "reachable", "verify_proof", True)
     assert (scalar.reachability, scalar.tainted) == ("unreachable", False)
+
+
+def test_a_definition_is_an_entry_only_through_its_own_header(tmp_path: Path):
+    (tmp_path / "api.h").write_text("int start(void);\nint helper(void);\n",
+                                   encoding="utf-8")
+    (tmp_path / "other.h").write_text("int entry(void);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(
+        '#include "api.h"\n\n'
+        "int start(void) {\n"
+        "    blst_p1_affine p;\n"
+        "    blst_p1_uncompress(&p, 0);\n"
+        "    return 0;\n"
+        "}\n", encoding="utf-8")
+    (tmp_path / "helper.c").write_text(
+        '#include "other.h"\n\n'
+        "int helper(void) {\n"
+        "    blst_p1_affine p;\n"
+        "    blst_p1_uncompress(&p, 0);\n"
+        "    return 0;\n"
+        "}\n\n"
+        "int entry(void) {\n"
+        "    return 0;\n"
+        "}\n", encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "other.h", "api.c", "helper.c"])
+
+    api_text = (tmp_path / "api.c").read_text(encoding="utf-8")
+    helper_text = (tmp_path / "helper.c").read_text(encoding="utf-8")
+    start_line = _line_of(api_text, "blst_p1_uncompress")
+    helper_line = _line_of(helper_text, "blst_p1_uncompress")
+    assert analysis.classify("api.c", start_line)[:2] == ("reachable", "start")
+    assert analysis.classify("helper.c", helper_line)[0] == "unreachable"
+
+
+def test_resolve_prefers_the_signature_the_call_fits(tmp_path: Path):
+    definitions: dict[str, list] = {}
+    for name, source in (("a.c", "int parse(int value) { return value; }\n"),
+                         ("b.c", "int parse(int left, int right) { return left + right; }\n")):
+        for function in parse_file(name, source):
+            definitions.setdefault(function.name, []).append(function)
+
+    assert [function.path for function in resolve(definitions, "c.c", "parse", 1)] == ["a.c"]
+    assert {function.path for function in resolve(definitions, "c.c", "parse", 2)} == {"b.c"}
+    assert {function.path for function in resolve(definitions, "c.c", "parse")} == {"a.c", "b.c"}
+
+
+CALLBACK_TYPE_CHAIN = """\
+#include "api.h"
+
+typedef int (*ParseFn)(const char *data);
+typedef ParseFn Handler;
+
+struct ops {
+    Handler parse;
+};
+
+typedef struct ops ops_t;
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static void install(ops_t *o) {
+    o->parse = &parse_point;
+}
+
+int start(void *ctx) {
+    return ((ops_t *)ctx)->parse("x");
+}
+"""
+
+
+def test_a_cast_reaches_the_field_implementation(tmp_path: Path):
+    (tmp_path / "api.h").write_text("int start(void *ctx);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(CALLBACK_TYPE_CHAIN, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    line = _line_of(CALLBACK_TYPE_CHAIN, "blst_p1_uncompress")
+    assert analysis.classify("api.c", line)[:2] == ("reachable", "start")
+
+
+PRECISE_CALLBACK = """\
+#include "api.h"
+
+typedef int (*ParseFn)(const char *data);
+
+struct ops {
+    ParseFn parse;
+};
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static int parse_safe(const char *data) {
+    (void)data;
+    return 0;
+}
+
+static void install(struct ops *o) {
+    o->parse = parse_point;
+}
+
+int start(void) {
+    struct ops o;
+    o.parse = parse_safe;
+    return o.parse(0);
+}
+"""
+
+
+def test_a_local_assignment_pins_the_callback(tmp_path: Path):
+    (tmp_path / "api.h").write_text("int start(void);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(PRECISE_CALLBACK, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    line = _line_of(PRECISE_CALLBACK, "blst_p1_uncompress")
+    assert analysis.classify("api.c", line)[0] == "unreachable"
+
+
+def test_an_array_element_callback_reaches_its_function(tmp_path: Path):
+    source = """\
+#include "api.h"
+
+typedef int (*ParseFn)(const char *data);
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static int parse_safe(const char *data) {
+    (void)data;
+    return 0;
+}
+
+int start(void) {
+    ParseFn table[2];
+    table[0] = parse_point;
+    table[1] = parse_safe;
+    return table[0](0);
+}
+"""
+    (tmp_path / "api.h").write_text("int start(void);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(source, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    line = _line_of(source, "blst_p1_uncompress")
+    assert analysis.classify("api.c", line)[:2] == ("reachable", "start")

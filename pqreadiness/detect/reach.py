@@ -20,6 +20,8 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import ctypes as ctypes_env
+
 AUDIT_KEYS = {"bls-unchecked-point", "bls-unchecked-scalar", "constant-time-compare",
               "unchecked-allocation", "batch-verification"}
 
@@ -37,6 +39,8 @@ PROTO_RE = re.compile(
     r"(?m)^[ \t]*(?!typedef\b)(?:extern[ \t]+|static[ \t]+|inline[ \t]+|const[ \t]+)*"
     r"[A-Za-z_][\w \t\*]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*;")
 CALL_RE = re.compile(r"\b([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*\(")
+INCLUDE_RE = re.compile(r'(?m)^[ \t]*#[ \t]*include[ \t]*[<"]([^>"]+)[>"]')
+COMMENT_ONLY_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 ASSIGN_RE = re.compile(
     r"(?m)(?<![=!<>+\-*/])\b([A-Za-z_]\w*(?:(?:\.|->)\w+|\[[^\]]*\])*)"
     r"\s*=(?!=)\s*([^;{}\n]+)")
@@ -58,6 +62,8 @@ class Function:
     assignments: list[tuple[str, str]] = field(default_factory=list)
     static: bool = False
     bindings: list[str] = field(default_factory=list)  # `handler = parse_point`
+    callback_calls: list[tuple[str, str | None]] = field(default_factory=list)
+    callback_stores: list[tuple[str, str]] = field(default_factory=list)
 
 
 Node = tuple[str, int]  # (path, line): a static helper is not the one in another file
@@ -144,10 +150,12 @@ def _brace_span(text: str, start: int) -> tuple[int, int]:
 
 
 def parse_file(path: str, text: str) -> list[Function]:
-    return _parse(clean(text), path, 0, "")
+    cleaned = clean(text)
+    return _parse(cleaned, path, 0, "", ctypes_env.parse_types(cleaned))
 
 
-def _parse(source: str, path: str, line_offset: int, prefix: str) -> list[Function]:
+def _parse(source: str, path: str, line_offset: int, prefix: str,
+           types: ctypes_env.Types | None = None) -> list[Function]:
     """Functions at this level; class and namespace bodies are parsed as scopes.
 
     A method defined inside `class Codec { ... }` is named `Codec::decode`, so
@@ -194,17 +202,34 @@ def _parse(source: str, path: str, line_offset: int, prefix: str) -> list[Functi
             tokens = IDENT_RE.findall(right)
             if len(tokens) == 1 and right.strip().lstrip("&").strip() == tokens[0]:
                 function.bindings.append(tokens[0])
+        if types is not None:
+            flow = ctypes_env.analyse_body(types, body, match.group(2))
+            function.callback_calls = flow.calls
+            function.callback_stores = flow.stores
+            pinned = {target for _key, target in flow.calls if target}
+            function.bindings = [name for name in function.bindings
+                                 if name not in pinned]
         functions.append(function)
 
     for _start, open_at, close_at, name in blocks:
         inner = source[open_at + 1:close_at]
         inner_offset = line_offset + _line_of(source, open_at) - 1
-        functions += _parse(inner, path, inner_offset, f"{prefix}{name}::")
+        functions += _parse(inner, path, inner_offset, f"{prefix}{name}::", types)
     return functions
 
 
-def prototypes(text: str) -> set[str]:
-    return {match.group(1) for match in PROTO_RE.finditer(clean(text))}
+def prototypes(text: str) -> dict[str, set[int | None]]:
+    """Declared functions of a header: name -> the arities declared for it."""
+    found: dict[str, set[int | None]] = defaultdict(set)
+    for match in PROTO_RE.finditer(clean(text)):
+        found[match.group(1)].add(ctypes_env.arity(match.group(2)))
+    return dict(found)
+
+
+def includes(text: str) -> set[str]:
+    """Headers named by `#include`, by basename so `../x/api.h` still matches."""
+    return {Path(name).name
+            for name in INCLUDE_RE.findall(COMMENT_ONLY_RE.sub("", text))}
 
 
 @dataclass
@@ -262,7 +287,9 @@ def _line_vars(function: Function, line: int) -> list[str]:
 def analyze(base: Path, files: list[str]) -> Reachability | None:
     """Build the graph for the given C sources (paths relative to ``base``)."""
     definitions: dict[str, list[Function]] = defaultdict(list)
-    header_protos: set[str] = set()
+    header_protos: dict[str, dict[str, set[int | None]]] = {}
+    file_includes: dict[str, set[str]] = {}
+    every_proto: dict[str, set[int | None]] = defaultdict(set)
     parsed_files = []
     for relative in files:
         path = base / relative
@@ -271,8 +298,12 @@ def analyze(base: Path, files: list[str]) -> Reachability | None:
         except OSError:
             continue
         parsed_files.append(relative)
-        if relative.endswith((".h", ".hpp")):
-            header_protos |= prototypes(text)
+        file_includes[relative] = includes(text)
+        if relative.endswith((".h", ".hpp", ".hh", ".hxx")):
+            declared = prototypes(text)
+            header_protos[Path(relative).name] = declared
+            for name, arities in declared.items():
+                every_proto[name] |= arities
         for function in parse_file(relative, text):
             definitions[function.name].append(function)
     if not parsed_files:
@@ -282,16 +313,35 @@ def analyze(base: Path, files: list[str]) -> Reachability | None:
                for functions in definitions.values() for function in functions}
     names = {node: function.name for node, function in by_node.items()}
 
+    # Where each callback type is stored: the fallback for a call site whose
+    # own body never assigned it (the installer is somewhere else).
+    type_impls: dict[str, set[str]] = defaultdict(set)
+    for function in by_node.values():
+        for type_key, target in function.callback_stores:
+            type_impls[type_key].add(target)
+
     callers: dict[Node, set[Node]] = defaultdict(set)
+
+    def link(function: Function, callee: str, arity: int | None = None) -> None:
+        for target in resolve(definitions, function.path, callee, arity):
+            callers[_node(target)].add(_node(function))
+
     for name, functions in definitions.items():
         for function in functions:
-            targets = [callee for callee, _args in function.calls] + function.bindings
-            for callee in targets:
-                for target in resolve(definitions, function.path, callee):
-                    callers[_node(target)].add(_node(function))
+            for callee, args in function.calls:
+                link(function, callee, len(split_args(args)))
+            for callee in function.bindings:
+                link(function, callee)
+            for type_key, target in function.callback_calls:
+                if target:
+                    link(function, target)
+                else:
+                    for callee in type_impls.get(type_key, ()):
+                        link(function, callee)
 
     entries = {node for node, function in by_node.items()
-               if function.name in header_protos and not function.static}
+               if not function.static and _declared_here(function, file_includes,
+                                                         header_protos, every_proto)}
     tainted: dict[Node, set[str]] = defaultdict(set)
     for node in entries:
         tainted[node] |= set(by_node[node].params)
@@ -300,23 +350,70 @@ def analyze(base: Path, files: list[str]) -> Reachability | None:
                         parsed_files, names)
 
 
+def _header_closure(path: str, file_includes: dict[str, set[str]],
+                    seen: set[str] | None = None) -> list[str]:
+    """Headers one file pulls in, following headers that include headers."""
+    seen = set() if seen is None else seen
+    collected = []
+    for name in file_includes.get(path, ()):
+        if name in seen:
+            continue
+        seen.add(name)
+        if name in file_includes:
+            collected.append(name)
+            collected.extend(_header_closure(name, file_includes, seen))
+    return collected
+
+
+def _declared_here(function: Function, file_includes: dict[str, set[str]],
+                   header_protos: dict[str, dict[str, set[int | None]]],
+                   every_proto: dict[str, set[int | None]]) -> bool:
+    """Is this definition prototyped in a header its own file includes?
+
+    Include lines tie a definition to the header that declares it. A file that
+    includes no project header (or a header outside the scanned root) falls
+    back to any parsed header, which is what the analysis did before.
+    """
+    protos: dict[str, set[int | None]] = {}
+    for name in _header_closure(function.path, file_includes):
+        protos.update(header_protos.get(name, {}))
+    if not protos:
+        protos = every_proto
+    arities = protos.get(function.name)
+    if not arities:
+        return False
+    known = {arity for arity in arities if arity is not None}
+    return not known or len(function.params) in known
+
+
 def resolve(definitions: dict[str, list[Function]], caller_path: str,
-            callee: str) -> list[Function]:
+            callee: str, arity: int | None = None) -> list[Function]:
     """Callees a call from ``caller_path`` can bind to.
 
     A definition in the same file wins; otherwise only functions with external
     linkage count, so two static helpers that share a name in different files
-    stay two separate nodes.
+    stay two separate nodes. When several external definitions share the name,
+    the number of arguments the call passes picks the one that fits; a
+    variadic or `(void)` signature never narrows anything.
     """
     candidates = definitions.get(callee, [])
     if not candidates:
         # `obj.decode()` names the method without its class: match the tail.
         candidates = [function for name, functions in definitions.items()
                       if name.endswith("::" + callee) for function in functions]
+    if not candidates:
+        return []
     local = [function for function in candidates if function.path == caller_path]
     if local:
-        return local
-    return [function for function in candidates if not function.static]
+        candidates = local
+    else:
+        candidates = [function for function in candidates if not function.static]
+    if arity is not None and len(candidates) > 1:
+        fitting = [function for function in candidates
+                   if len(function.params) == arity]
+        if fitting:
+            return fitting
+    return candidates
 
 
 def _propagate(definitions: dict[str, list[Function]],
