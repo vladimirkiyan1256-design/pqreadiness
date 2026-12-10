@@ -23,12 +23,14 @@ analysis may list other functions with the same signature too) and
 site: a call through an object whose install is known names only that
 function, and an object wired up outside the scanned sources keeps every
 implementation of the field type. `tests/callbacks/` holds a curated truth for
-mbedTLS.
+mbedTLS. `--only REGEX` restricts the analysed files, which shows what the
+targets look like when only one program can call into the library.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -112,11 +114,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path, help="project directory to analyse")
     parser.add_argument("--truth", type=Path, help="JSON ground truth of call sites")
+    parser.add_argument("--only", help="regex: analyse only files whose path matches")
     parser.add_argument("--dump", type=Path, help="write every call site here")
     parser.add_argument("--json", action="store_true", help="print JSON only")
     arguments = parser.parse_args()
 
     files = source_files(arguments.repo)
+    if arguments.only:
+        pattern = re.compile(arguments.only)
+        files = [name for name in files if pattern.search(name)]
     with_callbacks = reach.analyze(arguments.repo, files, callback_edges=True)
     if with_callbacks is None:
         print("нет исходников", file=sys.stderr)
