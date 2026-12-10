@@ -48,6 +48,28 @@ def test_plain_memcmp_is_not_a_secret_comparison():
     assert "constant-time-compare" not in keys(text)
 
 
+def test_go_point_without_a_guard_is_flagged():
+    text = "p := new(blstPublicKey).Uncompress(pubKey)\n"
+    assert "bls-unchecked-point" in keys(text, "go")
+
+
+def test_go_point_with_keyvalidate_is_left_alone():
+    text = ("p := new(blstPublicKey).Uncompress(pubKey)\n"
+            "if !p.KeyValidate() {\n\treturn nil, err\n}\n")
+    assert "bls-unchecked-point" not in keys(text, "go")
+
+
+def test_go_signature_with_sigvalidate_is_left_alone():
+    text = ("s := new(blstSignature).Uncompress(sig)\n"
+            "if !s.SigValidate(false) {\n\treturn nil, err\n}\n")
+    assert "bls-unchecked-point" not in keys(text, "go")
+
+
+def test_go_secret_key_deserialize_is_not_a_point():
+    text = "sk := new(blst.SecretKey).Deserialize(privKey)\n"
+    assert keys(text, "go") == []
+
+
 def test_scan_path_reports_the_misuse_asset(tmp_path: Path):
     (tmp_path / "kzg.c").write_text(
         "blst_p1_affine point;\nblst_p1_uncompress(&point, compressed);\n",

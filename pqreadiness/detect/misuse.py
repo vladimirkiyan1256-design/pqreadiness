@@ -35,6 +35,14 @@ BATCH_CALL = re.compile(
     r"\b(?:verify_\w*proof\w*_batch|verify_blob_kzg_proof_batch|"
     r"Verify\w*Batch\w*|verify_multiple_aggregate_signatures)\s*\(")
 ALLOC_WINDOW = 4
+C_EXTENSIONS = {"c", "h", "cc", "cpp", "cxx", "hpp"}
+GO_POINT_PARSE = re.compile(
+    r"\bnew\(\s*(?:blst\.)?(?:PublicKey|Signature|P1Affine|P2Affine|"
+    r"blstPublicKey|blstSignature)\s*\)\s*\.\s*"
+    r"(?:Uncompress|BatchUncompress|Deserialize)\s*\(")
+GO_POINT_GUARD = re.compile(
+    r"\.\s*(?:KeyValidate|SigValidate|InG1|InG2)\s*\(|"
+    r"\bblst_p[12]_(?:affine_)?in_g[12]\s*\(")
 
 MAX_FINDINGS = 3
 
@@ -88,9 +96,26 @@ def _capped(found: list[tuple], key: str) -> int:
     return len([item for item in found if item[0].key == key])
 
 
+def _scan_go(text: str) -> list[tuple]:
+    """Go blst wrappers: `new(blstPublicKey).Uncompress` needs KeyValidate.
+
+    Secret keys are left alone: blst's Deserialize rejects a non-canonical key
+    and the clients check IsZero afterwards, so flagging them would be noise.
+    """
+    point = GO_POINT_PARSE.search(text)
+    if point is None or GO_POINT_GUARD.search(text):
+        return []
+    return [(registry.ALGORITHMS["bls-unchecked-point"],
+             _line_of(text, point.start()), text[
+                 text.rfind("\n", 0, point.start()) + 1:
+                 text.find("\n", point.start())].strip()[:160])]
+
+
 def scan_file(location: str, text: str, extension: str) -> list[tuple]:
-    """Findings for C/C++ sources; the guards here are C/OpenSSL idioms."""
-    if extension not in {"c", "h", "cc", "cpp", "cxx", "hpp"}:
+    """Findings for C/C++ and Go sources; the guards are the C and blst idioms."""
+    if extension == "go":
+        return _scan_go(text)
+    if extension not in C_EXTENSIONS:
         return []
     found: list[tuple] = []
 
