@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from pqreadiness.detect.ctypes import parse_types
 from pqreadiness.detect.reach import analyze, parse_file, resolve
 from pqreadiness.detect.source import scan_path
 from pqreadiness.models import ScanResult
@@ -401,3 +402,241 @@ int start(void) {
 
     line = _line_of(source, "blst_p1_uncompress")
     assert analysis.classify("api.c", line)[:2] == ("reachable", "start")
+
+
+PROJECT_TYPES = """\
+#include "api.h"
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static int parse_safe(const char *data) {
+    (void)data;
+    return 0;
+}
+
+int start(void) {
+    struct ops o;
+    install(&o, parse_point);
+    install_other(&o, parse_safe);
+    return o.parse("x");
+}
+"""
+
+PROJECT_HEADER = """\
+typedef int parse_fn(const char *data);
+
+struct ops {
+    parse_fn *parse;
+};
+
+void install(struct ops *o, parse_fn *f);
+void install_other(struct ops *o, parse_fn *f);
+int start(void);
+"""
+
+PROJECT_INSTALLER = """\
+#include "api.h"
+
+void install(struct ops *o, parse_fn *f) {
+    o->parse = f;
+}
+
+void install_other(struct ops *o, parse_fn *f) {
+    o->parse = f;
+}
+"""
+
+
+def test_an_installer_forwards_the_argument_it_is_given(tmp_path: Path):
+    (tmp_path / "api.h").write_text(PROJECT_HEADER, encoding="utf-8")
+    (tmp_path / "api.c").write_text(PROJECT_TYPES, encoding="utf-8")
+    (tmp_path / "install.c").write_text(PROJECT_INSTALLER, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c", "install.c"])
+
+    line = _line_of(PROJECT_TYPES, "blst_p1_uncompress")
+    assert analysis.classify("api.c", line)[:2] == ("reachable", "start")
+    assert analysis.classify("install.c", 4)[0] == "reachable"
+
+
+MACRO_FIELD = """\
+#include "api.h"
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static void install(struct ops *o) {
+    o->MBEDTLS_PRIVATE(parse) = &parse_point;
+}
+
+int start(void) {
+    struct ops o;
+    install(&o);
+    return o->MBEDTLS_PRIVATE(parse)("x");
+}
+"""
+
+
+def test_a_macro_wrapped_field_is_the_same_field(tmp_path: Path):
+    (tmp_path / "api.h").write_text(
+        "typedef int parse_fn(const char *data);\n"
+        "struct ops { parse_fn *MBEDTLS_PRIVATE(parse); };\n"
+        "void install(struct ops *o);\n"
+        "int start(void);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(MACRO_FIELD, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    line = _line_of(MACRO_FIELD, "blst_p1_uncompress")
+    assert analysis.classify("api.c", line)[:2] == ("reachable", "start")
+
+
+CONFLICTING_HEADERS = """\
+typedef int (*handler)(const char *data);
+typedef int (*handler)(void);
+struct ops { handler parse; };
+void install(struct ops *o);
+int start(void);
+"""
+
+CONFLICTING_SOURCE = """\
+#include "api.h"
+
+static void parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+}
+
+static void install(struct ops *o) {
+    o->parse = parse_point;
+}
+
+static int run(void) {
+    struct ops o;
+    install(&o);
+    return o.parse("x");
+}
+
+int start(void) {
+    return 0;
+}
+"""
+
+
+def test_a_typedef_that_means_two_things_stays_undecided(tmp_path: Path):
+    (tmp_path / "api.h").write_text(CONFLICTING_HEADERS, encoding="utf-8")
+    (tmp_path / "api.c").write_text(CONFLICTING_SOURCE, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    call_line = _line_of(CONFLICTING_SOURCE, 'o.parse("x")')
+    misuse_line = _line_of(CONFLICTING_SOURCE, "blst_p1_uncompress")
+    assert analysis.classify("api.c", call_line)[0] == "unknown"
+    assert analysis.classify("api.c", misuse_line)[0] == "unreachable"
+
+
+POINTER_TYPEDEFS = """\
+typedef int (*callback_t)(const char *data);
+typedef int parse_fn(const char *data);
+struct ops { parse_fn *parse; int count; };
+"""
+
+
+def test_a_pointer_typedef_does_not_name_its_return_type():
+    types = parse_types(POINTER_TYPEDEFS)
+
+    assert "int" not in types.fnptrs
+    assert types.fnptrs["callback_t"] == 1
+    assert types.fnptrs["parse_fn"] == 1
+    assert ("ops", "count") not in types.fields
+    assert types.fields[("ops", "parse")] == 1
+
+
+POSITIONAL_TABLE = """\
+#include "api.h"
+
+typedef int (*ParseFn)(const char *data);
+
+struct ops {
+    ParseFn parse;
+    void (*release)(void *ctx);
+    int weight;
+};
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static void release_point(void *ctx) {
+    (void)ctx;
+}
+
+static const struct ops table[] = {
+    { parse_point, release_point, 3 },
+};
+
+int start(int index) {
+    return table[index].parse("x");
+}
+"""
+
+
+def test_a_positional_table_entry_is_mapped_by_field_order(tmp_path: Path):
+    (tmp_path / "api.h").write_text("int start(int index);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(POSITIONAL_TABLE, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    line = _line_of(POSITIONAL_TABLE, "blst_p1_uncompress")
+    assert analysis.classify("api.c", line)[:2] == ("reachable", "start")
+
+
+BRANCHED_STRUCT = """\
+#include "api.h"
+
+typedef int (*ParseFn)(const char *data);
+
+struct ops {
+    ParseFn parse;
+#if defined(WIDE)
+    int extra;
+#endif
+    void (*release)(void *ctx);
+};
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static const struct ops table[] = {
+    { parse_point, release_point },
+};
+
+int start(int index) {
+    return table[index].parse("x");
+}
+"""
+
+
+def test_a_conditional_field_order_is_never_guessed(tmp_path: Path):
+    (tmp_path / "api.h").write_text("int start(int index);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(BRANCHED_STRUCT, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    line = _line_of(BRANCHED_STRUCT, "blst_p1_uncompress")
+    # The table entry cannot be mapped onto a field we are not sure of, so no
+    # implementation may be attributed to the call.
+    assert "ops.parse" not in analysis.callback_targets
+    assert analysis.classify("api.c", line)[:2] != ("reachable", "start")

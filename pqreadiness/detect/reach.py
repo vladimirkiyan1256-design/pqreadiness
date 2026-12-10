@@ -63,7 +63,10 @@ class Function:
     static: bool = False
     bindings: list[str] = field(default_factory=list)  # `handler = parse_point`
     callback_calls: list[tuple[str, str | None]] = field(default_factory=list)
+    callback_offsets: list[int] = field(default_factory=list)
     callback_stores: list[tuple[str, str]] = field(default_factory=list)
+    callback_params: list[tuple[str, str]] = field(default_factory=list)
+    indirect: bool = False  # a call through a field we could not type
 
 
 Node = tuple[str, int]  # (path, line): a static helper is not the one in another file
@@ -149,9 +152,14 @@ def _brace_span(text: str, start: int) -> tuple[int, int]:
     return start, len(text)
 
 
-def parse_file(path: str, text: str) -> list[Function]:
+def parse_file(path: str, text: str,
+               types: ctypes_env.Types | None = None) -> list[Function]:
+    """Functions of one file; `types` adds the headers the file includes."""
     cleaned = clean(text)
-    return _parse(cleaned, path, 0, "", ctypes_env.parse_types(cleaned))
+    local = ctypes_env.parse_types(cleaned)
+    if types is not None:
+        local = ctypes_env.merge(types, local)
+    return _parse(cleaned, path, 0, "", local)
 
 
 def _parse(source: str, path: str, line_offset: int, prefix: str,
@@ -205,7 +213,10 @@ def _parse(source: str, path: str, line_offset: int, prefix: str,
         if types is not None:
             flow = ctypes_env.analyse_body(types, body, match.group(2))
             function.callback_calls = flow.calls
+            function.callback_offsets = flow.offsets
             function.callback_stores = flow.stores
+            function.callback_params = flow.param_stores
+            function.indirect = bool(flow.unresolved)
             pinned = {target for _key, target in flow.calls if target}
             function.bindings = [name for name in function.bindings
                                  if name not in pinned]
@@ -240,6 +251,8 @@ class Reachability:
     tainted: dict[Node, set[str]]
     files: list[str]
     names: dict[Node, str] = field(default_factory=dict)
+    undecided: set[Node] = field(default_factory=set)
+    callback_targets: dict[str, set[str]] = field(default_factory=dict)
 
     def function_at(self, path: str, line: int | None) -> Function | None:
         if line is None:
@@ -271,7 +284,14 @@ class Reachability:
             return "unknown", "", False
         node = _node(function)
         entry = self.entry_for(node)
-        verdict = "reachable" if entry else "unreachable"
+        if entry:
+            verdict = "reachable"
+        elif node in self.undecided:
+            # An indirect call through an untyped field can reach anything:
+            # "no path found" would be a claim the analysis cannot make.
+            verdict = "unknown"
+        else:
+            verdict = "unreachable"
         tainted = bool(self.tainted.get(node) & set(_line_vars(function, line)))
         return verdict, entry, tainted
 
@@ -284,41 +304,85 @@ def _line_vars(function: Function, line: int) -> list[str]:
     return []
 
 
-def analyze(base: Path, files: list[str]) -> Reachability | None:
-    """Build the graph for the given C sources (paths relative to ``base``)."""
+def analyze(base: Path, files: list[str],
+            callback_edges: bool = True) -> Reachability | None:
+    """Build the graph for the given C sources (paths relative to ``base``).
+
+    `callback_edges=False` builds the plain call graph, which is how the
+    benchmark measures what the callback analysis adds.
+    """
     definitions: dict[str, list[Function]] = defaultdict(list)
     header_protos: dict[str, dict[str, set[int | None]]] = {}
     file_includes: dict[str, set[str]] = {}
+    file_types: dict[str, ctypes_env.Types] = {}
     every_proto: dict[str, set[int | None]] = defaultdict(set)
-    parsed_files = []
+    table_stores: list[tuple[str, str]] = []
+    texts: dict[str, str] = {}
     for relative in files:
-        path = base / relative
         try:
-            text = path.read_text(encoding="utf-8", errors="replace")
+            texts[relative] = (base / relative).read_text(encoding="utf-8",
+                                                          errors="replace")
         except OSError:
             continue
-        parsed_files.append(relative)
-        file_includes[relative] = includes(text)
-        if relative.endswith((".h", ".hpp", ".hh", ".hxx")):
-            declared = prototypes(text)
-            header_protos[Path(relative).name] = declared
-            for name, arities in declared.items():
-                every_proto[name] |= arities
-        for function in parse_file(relative, text):
-            definitions[function.name].append(function)
+    parsed_files = list(texts)
     if not parsed_files:
         return None
+
+    by_name: dict[str, list[str]] = defaultdict(list)
+    for relative in parsed_files:
+        by_name[Path(relative).name].append(relative)
+    for relative, text in texts.items():
+        file_includes[relative] = {path for name in includes(text)
+                                   for path in by_name.get(name, ())}
+    for relative, text in texts.items():
+        file_types[relative] = ctypes_env.parse_types(clean(text))
+    closures = {relative: _header_closure(relative, file_includes)
+                for relative in parsed_files}
+    for relative, text in texts.items():
+        if relative.endswith((".h", ".hpp", ".hh", ".hxx")):
+            declared = prototypes(text)
+            header_protos[relative] = declared
+            for name, arities in declared.items():
+                every_proto[name] |= arities
+        inherited = [file_types[name] for name in closures[relative]
+                     if name in file_types and name != relative]
+        local_types = file_types[relative]
+        types = ctypes_env.merge(*inherited) if inherited else ctypes_env.Types()
+        table_stores.extend(ctypes_env.parse_tables(
+            ctypes_env.merge(local_types, *inherited), clean(text)))
+        for function in parse_file(relative, text, types):
+            definitions[function.name].append(function)
 
     by_node = {_node(function): function
                for functions in definitions.values() for function in functions}
     names = {node: function.name for node, function in by_node.items()}
 
     # Where each callback type is stored: the fallback for a call site whose
-    # own body never assigned it (the installer is somewhere else).
+    # own body never assigned it (the installer is somewhere else). An
+    # installer that only forwards a parameter is resolved at its call site,
+    # where the concrete function is visible.
     type_impls: dict[str, set[str]] = defaultdict(set)
+    for key, target in table_stores:
+        type_impls[key].add(target)
     for function in by_node.values():
         for type_key, target in function.callback_stores:
             type_impls[type_key].add(target)
+    for functions in definitions.values():
+        for function in functions:
+            for callee, args in function.calls:
+                for target in resolve(definitions, function.path, callee):
+                    if not target.callback_params:
+                        continue
+                    passed = split_args(args)
+                    for name, type_key in target.callback_params:
+                        if name not in target.params:
+                            continue
+                        index = target.params.index(name)
+                        if index >= len(passed):
+                            continue
+                        argument = ctypes_env.argument_function(passed[index])
+                        if argument:
+                            type_impls[type_key].add(argument)
 
     callers: dict[Node, set[Node]] = defaultdict(set)
 
@@ -334,20 +398,22 @@ def analyze(base: Path, files: list[str]) -> Reachability | None:
                 link(function, callee)
             for type_key, target in function.callback_calls:
                 if target:
-                    link(function, target)
-                else:
+                    if callback_edges:
+                        link(function, target)
+                elif callback_edges:
                     for callee in type_impls.get(type_key, ()):
                         link(function, callee)
 
     entries = {node for node, function in by_node.items()
-               if not function.static and _declared_here(function, file_includes,
-                                                         header_protos, every_proto)}
+               if not function.static and _declared_here(
+                   function, closures[function.path], header_protos, every_proto)}
     tainted: dict[Node, set[str]] = defaultdict(set)
     for node in entries:
         tainted[node] |= set(by_node[node].params)
     _propagate(definitions, tainted)
+    undecided = {node for node, function in by_node.items() if function.indirect}
     return Reachability(dict(definitions), entries, dict(callers), dict(tainted),
-                        parsed_files, names)
+                        parsed_files, names, undecided, dict(type_impls))
 
 
 def _header_closure(path: str, file_includes: dict[str, set[str]],
@@ -365,7 +431,7 @@ def _header_closure(path: str, file_includes: dict[str, set[str]],
     return collected
 
 
-def _declared_here(function: Function, file_includes: dict[str, set[str]],
+def _declared_here(function: Function, headers: list[str],
                    header_protos: dict[str, dict[str, set[int | None]]],
                    every_proto: dict[str, set[int | None]]) -> bool:
     """Is this definition prototyped in a header its own file includes?
@@ -375,7 +441,7 @@ def _declared_here(function: Function, file_includes: dict[str, set[str]],
     back to any parsed header, which is what the analysis did before.
     """
     protos: dict[str, set[int | None]] = {}
-    for name in _header_closure(function.path, file_includes):
+    for name in headers:
         protos.update(header_protos.get(name, {}))
     if not protos:
         protos = every_proto

@@ -27,14 +27,18 @@ IDENT_RE = re.compile(IDENT)
 
 TYPEDEF_FNPTR = re.compile(
     r"typedef\s+[^;{}]*?\(\s*\*\s*(%s)\s*\)\s*\(([^;{}]*)\)\s*;" % IDENT)
+TYPEDEF_FUNCTION_TYPE = re.compile(
+    r"typedef\s+[^;{}()]*?\b(%s)\s*\(([^;{}]*)\)\s*;" % IDENT)
 TYPEDEF_STRUCT_ALIAS = re.compile(
     r"typedef\s+struct\s+(%s)\s+(%s)\s*;" % (IDENT, IDENT))
 TYPEDEF_ALIAS = re.compile(r"typedef\s+(%s)\s+(%s)\s*;" % (IDENT, IDENT))
 ANON_STRUCT = re.compile(r"typedef\s+struct\s*\{([^{}]*)\}\s*(%s)\s*;" % IDENT, re.S)
-STRUCT_DEF = re.compile(r"struct\s+(%s)\s*\{([^{}]*)\}" % IDENT, re.S)
+STRUCT_HEAD = re.compile(r"\bstruct\s*(%s)?\s*\{" % IDENT)
+STRUCT_TAIL = re.compile(r"\s*(%s)\s*;" % IDENT)
 FIELD_FNPTR = re.compile(
     r"[^;{}]*?\(\s*\*\s*(%s)\s*\)\s*\(([^;{}\n]*)\)\s*;" % IDENT)
-FIELD_TYPEDEF = re.compile(r"\b(%s)\s+(%s)\s*;" % (IDENT, IDENT))
+FIELD_DECL = re.compile(r"\b(%s)\s*\**\s*([A-Za-z_]\w*(?:\s*\(\s*[A-Za-z_]\w*\s*\))?)\s*;"
+                        % IDENT)
 POINTER_CAST = re.compile(
     r"\(\s*(?:const\s+)?(?:struct\s+|union\s+)?(%s)\s*\*+\s*\)" % IDENT)
 
@@ -83,6 +87,12 @@ class Types:
     fnptrs: dict[str, int | None] = field(default_factory=dict)
     fields: dict[tuple[str, str], int | None] = field(default_factory=dict)
     structs: set[str] = field(default_factory=set)
+    # Fields in declaration order, each as (name, arity for a function
+    # pointer, _MISSING otherwise). None means the body could not be read
+    # field for field, so positional initializers cannot be mapped onto it.
+    layouts: dict[str, list[tuple[str, object]] | None] = field(default_factory=dict)
+    # File-scope variables (descriptor tables, handlers): name -> type name.
+    globals: dict[str, str] = field(default_factory=dict)
 
     def canonical(self, name: str) -> str:
         """Follow `typedef A B;` chains to the struct name at the end."""
@@ -110,34 +120,251 @@ class Types:
         return None
 
 
+DESIGNATED = re.compile(r"\.\s*(%s)\s*=\s*&?\s*(%s)\b" % (IDENT, IDENT))
+TABLE_START = re.compile(
+    r"\b(%s|struct\s+%s)\s*(%s)\s*(?:\[[^\]]*\])?\s*=\s*\{" % (IDENT, IDENT, IDENT))
+
+
+def parse_tables(types: Types, text: str) -> list[tuple[str, str]]:
+    """Callbacks installed by an initializer: `.parse = parse_point`.
+
+    Descriptor tables are how C crypto libraries wire themselves up, and they
+    are written at file scope where no function body exists to walk. Each pair
+    is (callback type key, function name).
+    """
+    found: list[tuple[str, str]] = []
+    for match in TABLE_START.finditer(text):
+        kind = types.canonical(match.group(1).replace("struct ", "").strip())
+        if kind not in types.structs:
+            continue
+        start = match.end() - 1
+        depth = 0
+        for position in range(start, len(text)):
+            char = text[position]
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    body = text[start + 1:position]
+                    for field in DESIGNATED.finditer(body):
+                        key = types.field_type(kind, field.group(1))
+                        if key:
+                            found.append((key, field.group(2)))
+                    if not DESIGNATED.search(body):
+                        _positional(types, kind, body, found)
+                    break
+    return found
+
+
+def _positional(types: Types, kind: str, body: str,
+                found: list[tuple[str, str]], depth: int = 0) -> None:
+    """Read an initializer that gives the fields in declared order."""
+    layout = types.layouts.get(kind)
+    if not layout or depth > 4:
+        return
+    for position, piece in enumerate(_split(body)):
+        text = piece.strip()
+        if not text:
+            continue
+        if position >= len(layout):
+            return
+        name, expected = layout[position]
+        if text.startswith("{"):
+            _positional(types, kind, text[1:-1].strip(), found, depth + 1)
+            continue
+        if expected is _MISSING:
+            continue
+        target = re.fullmatch(r"&?\s*(%s)" % IDENT, text)
+        if target:
+            found.append(("%s.%s" % (kind, name), target.group(1)))
+
+
+def _field_name(text: str) -> str:
+    """`MBEDTLS_PRIVATE(f_recv)` names the field it forwards to."""
+    wrapped = re.fullmatch(r"[A-Za-z_]\w*\s*\(\s*([A-Za-z_]\w*)\s*\)", text)
+    return wrapped.group(1) if wrapped else text
+
+
+FIELD_PTR = re.compile(r"\(\s*\*\s*(%s)\s*\)\s*\(([^;{}]*)\)" % IDENT)
+
+
+def _statements(body: str) -> list[str]:
+    """Split a struct body on the `;` that ends each field declaration."""
+    parts, depth, current = [], 0, []
+    for char in body:
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        if char == ";" and depth == 0:
+            parts.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    tail = "".join(current).strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _declared(text: str) -> tuple[str, str | None] | None:
+    """Name of one declarator and the type word in front of it."""
+    piece = re.sub(r"\[[^\]]*\]\s*$", "", text.strip())
+    names = [name for name in IDENT_RE.findall(piece) if name not in KEYWORDS]
+    if not names:
+        return None
+    return names[-1], (names[-2] if len(names) > 1 else None)
+
+
+def _fields_in_order(types: Types, body: str):
+    """Every field of a struct in declaration order, or None when unsure.
+
+    Positional initializers are only meaningful when the whole body reads
+    plainly: a preprocessor branch, a nested aggregate, a bitfield or a
+    statement this parser cannot name makes the order unknowable, and the
+    initializer is then ignored instead of being mapped onto a wrong field.
+    """
+    layout: list[tuple[str, object]] = []
+    for statement in _statements(body):
+        text = statement.strip()
+        if not text:
+            continue
+        if "#" in text or "{" in text or "}" in text or ":" in text:
+            return None
+        parts = _split(text)
+        kind: str | None = None
+        for position, piece in enumerate(parts):
+            if "=" in piece:
+                return None
+            pointer = FIELD_PTR.search(piece)
+            if pointer:
+                layout.append((pointer.group(1), arity(pointer.group(2))))
+                continue
+            declared = _declared(piece)
+            if declared is None:
+                return None
+            name, type_name = declared
+            if type_name:
+                kind = type_name
+            elif position:
+                type_name = kind
+            layout.append((name, types.fnptr_arity(type_name)
+                           if type_name and types.is_fnptr(type_name) else _MISSING))
+    return layout
+
+
 def _add_fields(types: Types, tag: str, body: str) -> None:
     for match in FIELD_FNPTR.finditer(body):
         types.fields[(tag, match.group(1))] = arity(match.group(2))
-    for match in FIELD_TYPEDEF.finditer(body):
-        kind, name = match.group(1), match.group(2)
+    for match in FIELD_DECL.finditer(body):
+        kind, name = match.group(1), _field_name(match.group(2))
         if types.is_fnptr(kind):
             types.fields[(tag, name)] = types.fnptr_arity(kind)
+    types.layouts[tag] = layout = _fields_in_order(types, body)
+    for name, expected in layout or ():
+        if expected is not _MISSING:
+            types.fields.setdefault((tag, name), expected)
+
+
+def merge(*tables: Types) -> Types:
+    """Combine type tables, keeping a name only when every source agrees on it.
+
+    A typedef that means one thing in one header and something else in another
+    stays unresolved instead of guessing: `storage_type` then returns None and
+    the call is reported as undecided rather than pinned to the wrong function.
+    """
+    combined = Types()
+    for attribute in ("aliases", "fnptrs"):
+        values: dict[str, set] = {}
+        for table in tables:
+            for key, value in getattr(table, attribute).items():
+                values.setdefault(key, set()).add(value)
+        setattr(combined, attribute,
+                {key: next(iter(found)) for key, found in values.items()
+                 if len(found) == 1})
+    fields: dict[tuple[str, str], set] = {}
+    for table in tables:
+        for key, value in table.fields.items():
+            fields.setdefault(key, set()).add(value)
+    combined.fields = {key: next(iter(found)) for key, found in fields.items()}
+    layouts: dict[str, set] = {}
+    for table in tables:
+        for key, value in table.layouts.items():
+            layouts.setdefault(key, set()).add(
+                None if value is None else tuple(value))
+    combined.layouts = {key: (None if next(iter(found)) is None
+                              else list(next(iter(found))))
+                        for key, found in layouts.items() if len(found) == 1}
+    for table in tables:
+        combined.structs |= table.structs
+    globals_found: dict[str, set] = {}
+    for table in tables:
+        for name, kind in table.globals.items():
+            globals_found.setdefault(name, set()).add(kind)
+    combined.globals = {name: next(iter(kinds))
+                        for name, kinds in globals_found.items() if len(kinds) == 1}
+    return combined
+
+
+def struct_bodies(text: str):
+    """(tag, body, end) for every brace-balanced `struct ... { ... }`."""
+    for match in STRUCT_HEAD.finditer(text):
+        start = match.end() - 1
+        depth = 0
+        for position in range(start, len(text)):
+            char = text[position]
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    yield match.group(1), text[start + 1:position], position
+                    break
+
+
+def _discard_conflicts(found: dict[str, set]):
+    """A name declared with two different meanings stays unresolved."""
+    return {key: next(iter(values)) for key, values in found.items()
+            if len(values) == 1}
 
 
 def parse_types(text: str) -> Types:
     """Collect typedefs and function-pointer struct fields of one source file."""
     types = Types()
+    fnptrs: dict[str, set] = {}
+    aliases: dict[str, set] = {}
     for match in TYPEDEF_FNPTR.finditer(text):
-        types.fnptrs[match.group(1)] = arity(match.group(2))
+        fnptrs.setdefault(match.group(1), set()).add(arity(match.group(2)))
+    for match in TYPEDEF_FUNCTION_TYPE.finditer(text):
+        if "(*" in match.group(0):
+            # `typedef int (*f)(void)` is a pointer, read by TYPEDEF_FNPTR
+            # above; here the leading `(` would otherwise make `int` the name.
+            continue
+        fnptrs.setdefault(match.group(1), set()).add(arity(match.group(2)))
+    types.fnptrs = _discard_conflicts(fnptrs)
     for match in TYPEDEF_STRUCT_ALIAS.finditer(text):
-        types.aliases[match.group(2)] = match.group(1)
+        aliases.setdefault(match.group(2), set()).add(match.group(1))
         types.structs.add(match.group(1))
     for match in TYPEDEF_ALIAS.finditer(text):
         base, alias = match.group(1), match.group(2)
-        if base in KEYWORDS or alias in types.aliases:
+        if base in KEYWORDS:
             continue
-        types.aliases[alias] = base
-    for match in STRUCT_DEF.finditer(text):
-        _add_fields(types, match.group(1), match.group(2))
-    for match in ANON_STRUCT.finditer(text):
-        name = match.group(2)
-        types.structs.add(name)
-        _add_fields(types, name, match.group(1))
+        aliases.setdefault(alias, set()).add(base)
+    types.aliases = _discard_conflicts(aliases)
+    for tag, body, end in struct_bodies(text):
+        if tag is None:
+            named = STRUCT_TAIL.match(text, end + 1)
+            if not named:
+                continue
+            tag = named.group(1)
+        types.structs.add(tag)
+        _add_fields(types, tag, body)
+    globals_found: dict[str, set] = {}
+    for name, kind in declarations(types, text).items():
+        globals_found.setdefault(name, set()).add(kind)
+    types.globals = {name: next(iter(kinds)) for name, kinds in globals_found.items()
+                     if len(kinds) == 1}
     return types
 
 
@@ -186,17 +413,19 @@ def normalise(expr: str, types: Types) -> tuple[str | None, str | None]:
     match = POINTER_CAST.search(head)
     if match and match.group(1) not in KEYWORDS:
         cast = match.group(1)
-    identifiers = [name for name in IDENT_RE.findall(head) if name not in KEYWORDS]
+    without_index = re.sub(r"\[[^\]]*\]", "", head)
+    identifiers = [name for name in IDENT_RE.findall(without_index)
+                   if name not in KEYWORDS]
     if not identifiers:
         return None, cast
     base = identifiers[-1]
     index = re.search(r"\[\s*([^\]]*?)\s*\]", head)
     key = base + ("[%s]" % index.group(1).replace(" ", "") if index else "")
     for piece in tail:
-        name = re.match(r"\s*(%s)" % IDENT, piece)
+        name = re.match(r"\s*(%s)(?:\s*\(\s*(%s)\s*\))?" % (IDENT, IDENT), piece)
         if not name:
             return None, cast
-        key += "." + name.group(1)
+        key += "." + (name.group(2) or name.group(1))
     return key, cast
 
 
@@ -238,7 +467,19 @@ class Flow:
     """What one function body does with callbacks."""
 
     calls: list[tuple[str, str | None]] = field(default_factory=list)
+    offsets: list[int] = field(default_factory=list)
     stores: list[tuple[str, str]] = field(default_factory=list)
+    param_stores: list[tuple[str, str]] = field(default_factory=list)
+    unresolved: list[str] = field(default_factory=list)
+
+
+def argument_function(text: str) -> str | None:
+    """The function a call passes in an argument: `net_recv`, `&net_recv`.
+
+    Constants such as `NULL` are not functions a callback can reach.
+    """
+    value = rhs_target(text, Types())
+    return None if value is None or value.isupper() else value
 
 
 def analyse_body(types: Types, body: str, params: str = "") -> Flow:
@@ -248,8 +489,11 @@ def analyse_body(types: Types, body: str, params: str = "") -> Flow:
     pinned to that function. A call through a key without a local assignment
     keeps `None` as its target, and the caller decides the fallback.
     """
-    variables = declarations(types, body)
+    variables = dict(types.globals)
+    variables.update(declarations(types, body))
     variables.update(declarations(types, params))
+    param_names = {_param_name(part) for part in _split(params)}
+    param_names.discard(None)
     flow = Flow()
     bindings: dict[str, str | None] = {}
     events: list[tuple[int, str, object]] = []
@@ -274,6 +518,12 @@ def analyse_body(types: Types, body: str, params: str = "") -> Flow:
             if target is None:
                 copied, _ = normalise(right, types)
                 target = bindings.get(copied) if copied else None
+            if target in param_names:
+                # The installer only forwards a callback it was handed: which
+                # function runs there is decided at the installer's call site.
+                flow.param_stores.append((target, kind_name))
+                bindings[key] = None
+                continue
             bindings[key] = target
             if target:
                 flow.stores.append((kind_name, target))
@@ -286,16 +536,77 @@ def analyse_body(types: Types, body: str, params: str = "") -> Flow:
             variables[base] = types.canonical(cast)
         kind_name = storage_type(key, variables, types)
         if kind_name is None:
+            # A member call we cannot type: the storage may or may not hold a
+            # function pointer, so this call site is neither in nor out.
+            if "." in key or "[" in key:
+                flow.unresolved.append(key)
             continue
         flow.calls.append((kind_name, bindings.get(key)))
+        flow.offsets.append(position)
     return flow
 
 
+FIELD = r"[A-Za-z_]\w*(?:\s*\(\s*[A-Za-z_]\w*\s*\))?"
 ASSIGN = re.compile(
-    r"(?m)(?<![=!<>+\-*/])\b([A-Za-z_]\w*(?:(?:\.|->)\w+|\[[^\]]*\])*)"
-    r"\s*=(?!=)\s*([^;{}\n]+)")
+    r"(?m)(?<![=!<>+\-*/])\b([A-Za-z_]\w*(?:(?:\.|->)\s*%s|\[[^\]]*\])*)"
+    r"\s*=(?!=)\s*([^;{}\n]+)" % FIELD)
 CALL_OPEN = re.compile(r"(?<=[A-Za-z0-9_)\]])[ \t]*\(")
 EXPRESSION_TAIL = re.compile(r"[^;{},=\n]+$")
+MACRO_FIELD_ACCESS = re.compile(r"(?:->|\.)\s*[A-Z][A-Z0-9_]*$")
+
+
+def callee_expression(tail: str) -> str:
+    """The callee text before a `(`, without any earlier call it follows.
+
+    `return g(x->f` → `x->f`, while `((struct ops *)ctx)->parse` is kept whole:
+    a pointer cast at the front belongs to this callee, not to a previous call.
+    The scan is right-to-left and single-pass; a regex for the same suffix
+    backtracks catastrophically on long C lines.
+    """
+    text = tail.rstrip()
+    index = len(text)
+    while index > 0:
+        char = text[index - 1]
+        if char.isalnum() or char == "_":
+            while index > 0 and (text[index - 1].isalnum() or text[index - 1] == "_"):
+                index -= 1
+        elif char == ")":
+            depth, probe = 0, index - 1
+            while probe >= 0:
+                if text[probe] == ")":
+                    depth += 1
+                elif text[probe] == "(":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                probe -= 1
+            if probe < 0:
+                break
+            index = probe
+        elif char == "]":
+            probe = text.rfind("[", 0, index)
+            if probe < 0:
+                break
+            index = probe
+        elif char == ">" and text[index - 2:index] == "->":
+            index -= 2
+        elif char == ".":
+            index -= 1
+        elif char in " \t":
+            probe = index
+            while probe > 0 and text[probe - 1] in " \t":
+                probe -= 1
+            if probe == 0:
+                break
+            # `return o.parse` is two words; `struct ops *` inside a cast group
+            # is scanned as one parenthesis and never reaches this branch.
+            if (text[probe - 1].isalnum() or text[probe - 1] == "_") and \
+                    (text[index].isalnum() or text[index] == "_"):
+                break
+            index = probe
+        else:
+            break
+    return re.sub(r"\s+", "", text[index:])
 
 
 def reach_assignments(body: str):
@@ -312,6 +623,11 @@ def callback_calls(body: str):
         tail = EXPRESSION_TAIL.search(body[:match.start()])
         if not tail:
             continue
-        expression = tail.group(0).strip()
+        expression = callee_expression(tail.group(0))
+        if MACRO_FIELD_ACCESS.search(expression):
+            # `conf->MBEDTLS_PRIVATE(endpoint)` is a field read: this `(` opens
+            # the macro, and the callee is the macro name, not a member. A real
+            # call through the field adds one more `(` after the closing one.
+            continue
         if expression and ("." in expression or "->" in expression or "[" in expression):
             yield match.start(), expression
