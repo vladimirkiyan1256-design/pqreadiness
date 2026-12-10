@@ -197,7 +197,9 @@ CVE-ссылки на `nvd.nist.gov` сами по себе бесполезны
 # RFC (нужен только python3)
 python3 scripts/build_crypto_corpus_v2.py --out data/crypto-corpus --only rfc
 
-# PDF (нужен docling; модели качаются с Hugging Face при первом запуске)
+# PDF (нужен docling: pip install -e '.[corpus]' или pip install docling; модели ~3 ГБ
+# качаются с Hugging Face при первом запуске; если cas-server.xethub.hf.co
+# заблокирован — HF_HUB_DISABLE_XET=1)
 python3 scripts/build_crypto_corpus_v2.py --out data/crypto-corpus --only pdf --workers 1
 
 # склейка частей в corpus-v2.jsonl.gz (+ pages.json.gz для кэша сканера)
@@ -258,7 +260,7 @@ CRYPTO_SOURCE_CACHE=.cache/crypto-corpus/src \
 python3 scripts/audit_crypto_corpus.py --changed-only    # сверяет только изменённые
 ```
 
-- `--source-cache` (или `$CRYPTO_SOURCE_CACHE`) — скачанные RFC/PDF остаются на диске, повторный пересбор в сеть не ходит; PDF-кэш `/data/home/pdf-cache` используется как раньше.
+- `--source-cache` (или `$CRYPTO_SOURCE_CACHE`) — скачанные RFC/PDF остаются на диске, повторный пересбор в сеть не ходит. Разобранные PDF кладутся в `$CRYPTO_PDF_CACHE` (по умолчанию `/data/home/pdf-cache`); на другой машине укажите свой каталог, иначе Docling получит «No such file or directory».
 - `--ids` пишет чекпоинт `corpus-v2.ids.jsonl.gz` по каждому готовому документу: прерванный прогон продолжается с места остановки, а не с начала.
 - `--changed-only` в аудиторе сверяет `sha256` документа с прошлым прогоном (`audit-state.json`) и проверяет только новые; неизменённые не перекачиваются.
 - Дешёвые проверки (структура формул, индекс цитат) идут за секунды и не требуют Docling — их стоит гонять до тяжёлой пересборки.

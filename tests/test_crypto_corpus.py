@@ -148,6 +148,16 @@ def test_normalize_latex_repairs_docling_artifacts():
     assert v2.normalize_latex(matrix).endswith("\\right.")
 
 
+def test_pdf_body_lands_in_the_configured_pdf_cache(tmp_path, monkeypatch):
+    monkeypatch.setenv("CRYPTO_PDF_CACHE", str(tmp_path / "pdf-cache"))
+    monkeypatch.setattr(v2, "pdf_structure", lambda path: {"title": "", "sections": []})
+    body = b"%PDF-1.7\n% fake\n"
+    structure, format_ = v2.body_structure(body, "nist-sp-800-38d")
+    assert format_ == "docling"
+    assert structure == {"title": "", "sections": []}
+    assert (tmp_path / "pdf-cache" / "nist-sp-800-38d.pdf").read_bytes() == body
+
+
 def test_formula_fixes_repair_replace_and_drop(tmp_path):
     corpus = tmp_path / "corpus-v2.jsonl.gz"
     doc = {

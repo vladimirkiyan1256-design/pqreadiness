@@ -889,8 +889,8 @@ def rfc_sources(rfc_id: str) -> list[tuple[str, str]]:
 def body_structure(body: bytes, doc_id: str) -> tuple[dict | None, str]:
     """Выбрать разбор по самим байтам: PDF, HTML или обычный текст."""
     if body.startswith(b"%PDF"):
-        cache = Path("/data/home/pdf-cache")
-        cache.mkdir(exist_ok=True)
+        cache = Path(os.environ.get("CRYPTO_PDF_CACHE", "/data/home/pdf-cache"))
+        cache.mkdir(parents=True, exist_ok=True)
         path = cache / f"{doc_id}.pdf"
         path.write_bytes(body)
         return pdf_structure(path), "docling"
