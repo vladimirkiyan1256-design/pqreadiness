@@ -48,7 +48,25 @@ def test_parser_finds_functions_and_calls():
 def test_entry_points_are_header_prototypes(tmp_path: Path):
     analysis = analyze(project(tmp_path), ["api.h", "api.c"])
 
-    assert analysis.entries == {"verify_proof"}
+    assert {analysis.names[node] for node in analysis.entries} == {"verify_proof"}
+
+
+def test_same_named_static_helpers_do_not_merge(tmp_path: Path):
+    (tmp_path / "api.h").write_text("int entry(void);\n", encoding="utf-8")
+    (tmp_path / "a.c").write_text(
+        "static int helper(void) { return 0; }\n"
+        "int entry(void) { return helper(); }\n", encoding="utf-8")
+    (tmp_path / "b.c").write_text(
+        "static int helper(void) {\n"
+        "    blst_p1_affine p;\n"
+        "    blst_p1_uncompress(&p, 0);\n"
+        "    return 0;\n"
+        "}\n", encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "a.c", "b.c"])
+
+    assert analysis.classify("b.c", 3)[0] == "unreachable"
+    assert analysis.classify("a.c", 1)[0] == "reachable"
 
 
 def test_reachable_and_tainted_from_the_entry(tmp_path: Path):
@@ -75,6 +93,54 @@ def test_line_outside_any_function_is_unknown(tmp_path: Path):
     analysis = analyze(project(tmp_path), ["api.h", "api.c"])
 
     assert analysis.classify("api.c", 1) == ("unknown", "", False)
+
+
+CXX_C = """\
+#include "api.h"
+
+class Codec {
+public:
+    static int decode(const unsigned char *data) {
+        blst_p1_affine p;
+        blst_p1_uncompress(&p, data);
+        return 0;
+    }
+};
+
+static int parse_point(const unsigned char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress(&p, data);
+    return 0;
+}
+
+static void install(void) {
+    handler = parse_point;
+}
+
+int start(void) {
+    install();
+    return Codec::decode(0);
+}
+"""
+
+
+def _line_of(text: str, needle: str, occurrence: int = 0) -> int:
+    hits = [number for number, line in enumerate(text.splitlines(), start=1)
+            if needle in line]
+    return hits[occurrence]
+
+
+def test_cxx_method_and_callback_are_reachable(tmp_path: Path):
+    (tmp_path / "api.h").write_text("int start(void);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(CXX_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    method_line = _line_of(CXX_C, "blst_p1_uncompress", 0)
+    callback_line = _line_of(CXX_C, "blst_p1_uncompress", 1)
+    assert analysis.function_at("api.c", method_line).name == "decode"
+    assert analysis.classify("api.c", method_line)[:2] == ("reachable", "start")
+    assert analysis.classify("api.c", callback_line)[:2] == ("reachable", "start")
 
 
 def test_report_says_where_the_call_is_reachable_from():

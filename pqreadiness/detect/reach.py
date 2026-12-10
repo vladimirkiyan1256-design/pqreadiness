@@ -30,7 +30,7 @@ FUNC_RE = re.compile(
     r"(?:static[ \t]+|extern[ \t]+|inline[ \t]+|const[ \t]+|unsigned[ \t]+|signed[ \t]+|"
     r"struct[ \t]+\w+[ \t]+|enum[ \t]+\w+[ \t]+|long[ \t]+|short[ \t]+|"
     r"__attribute__\s*\(\((?:[^)]*)\)\)[ \t]*)*"
-    r"[A-Za-z_][\w \t\*]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*\{")
+    r"[A-Za-z_][\w \t\*:]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*\{")
 PROTO_RE = re.compile(
     r"(?m)^[ \t]*(?!typedef\b)(?:extern[ \t]+|static[ \t]+|inline[ \t]+|const[ \t]+)*"
     r"[A-Za-z_][\w \t\*]*?\b([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*;")
@@ -52,6 +52,15 @@ class Function:
     body: str
     calls: list[tuple[str, str]] = field(default_factory=list)  # (callee, args text)
     assignments: list[tuple[str, str]] = field(default_factory=list)
+    static: bool = False
+    bindings: list[str] = field(default_factory=list)  # `handler = parse_point`
+
+
+Node = tuple[str, int]  # (path, line): a static helper is not the one in another file
+
+
+def _node(function: Function) -> Node:
+    return function.path, function.line
 
 
 def _blank(match: re.Match) -> str:
@@ -127,9 +136,11 @@ def parse_file(path: str, text: str) -> list[Function]:
         body_start = match.end() - 1
         body, end_line = _brace_body(source, body_start)
         params = [param_name(part) for part in split_args(match.group(2))]
+        declaration = match.group(0)
         function = Function(name=name, path=path, line=_line_of(source, match.start()),
                             body_line=_line_of(source, body_start), end_line=end_line,
-                            params=[p for p in params if p], body=body)
+                            params=[p for p in params if p], body=body,
+                            static=bool(re.search(r"\bstatic\b", declaration)))
         for call in CALL_RE.finditer(body):
             callee = call.group(1)
             if callee in KEYWORDS or callee == name:
@@ -139,6 +150,12 @@ def parse_file(path: str, text: str) -> list[Function]:
             function.calls.append((callee, _call_args(body, call.end() - 1)))
         function.assignments = [(m.group(1), m.group(2))
                                 for m in ASSIGN_RE.finditer(body)]
+        # `handler = parse_point;` or `handler = &parse_point;` registers a
+        # callback: whoever installs it makes the target potentially called.
+        for _left, right in function.assignments:
+            tokens = IDENT_RE.findall(right)
+            if len(tokens) == 1 and right.strip().lstrip("&").strip() == tokens[0]:
+                function.bindings.append(tokens[0])
         functions.append(function)
     return functions
 
@@ -150,10 +167,11 @@ def prototypes(text: str) -> set[str]:
 @dataclass
 class Reachability:
     functions: dict[str, list[Function]]
-    entries: set[str]
-    callers: dict[str, set[str]]
-    tainted: dict[str, set[str]]
+    entries: set[Node]
+    callers: dict[Node, set[Node]]
+    tainted: dict[Node, set[str]]
     files: list[str]
+    names: dict[Node, str] = field(default_factory=dict)
 
     def function_at(self, path: str, line: int | None) -> Function | None:
         if line is None:
@@ -165,13 +183,13 @@ class Reachability:
                     return function
         return None
 
-    def entry_for(self, name: str) -> str:
+    def entry_for(self, node: Node) -> str:
         """Nearest reachable entry point: walk callers until one is an entry."""
-        seen, queue = {name}, deque([name])
+        seen, queue = {node}, deque([node])
         while queue:
             current = queue.popleft()
             if current in self.entries:
-                return current
+                return self.names.get(current, "")
             for caller in self.callers.get(current, ()):
                 if caller not in seen:
                     seen.add(caller)
@@ -183,9 +201,10 @@ class Reachability:
         function = self.function_at(path, line)
         if function is None:
             return "unknown", "", False
-        entry = self.entry_for(function.name)
+        node = _node(function)
+        entry = self.entry_for(node)
         verdict = "reachable" if entry else "unreachable"
-        tainted = bool(self.tainted.get(function.name) & set(_line_vars(function, line)))
+        tainted = bool(self.tainted.get(node) & set(_line_vars(function, line)))
         return verdict, entry, tainted
 
 
@@ -216,30 +235,50 @@ def analyze(base: Path, files: list[str]) -> Reachability | None:
     if not parsed_files:
         return None
 
-    callers: dict[str, set[str]] = defaultdict(set)
+    by_node = {_node(function): function
+               for functions in definitions.values() for function in functions}
+    names = {node: function.name for node, function in by_node.items()}
+
+    callers: dict[Node, set[Node]] = defaultdict(set)
     for name, functions in definitions.items():
         for function in functions:
-            for callee, _args in function.calls:
-                if callee in definitions:
-                    callers[callee].add(name)
+            targets = [callee for callee, _args in function.calls] + function.bindings
+            for callee in targets:
+                for target in resolve(definitions, function.path, callee):
+                    callers[_node(target)].add(_node(function))
 
-    entries = {name for name in definitions if name in header_protos}
-    tainted: dict[str, set[str]] = defaultdict(set)
-    for name in entries:
-        for function in definitions[name]:
-            tainted[function.name] |= set(function.params)
+    entries = {node for node, function in by_node.items()
+               if function.name in header_protos and not function.static}
+    tainted: dict[Node, set[str]] = defaultdict(set)
+    for node in entries:
+        tainted[node] |= set(by_node[node].params)
     _propagate(definitions, tainted)
     return Reachability(dict(definitions), entries, dict(callers), dict(tainted),
-                        parsed_files)
+                        parsed_files, names)
+
+
+def resolve(definitions: dict[str, list[Function]], caller_path: str,
+            callee: str) -> list[Function]:
+    """Callees a call from ``caller_path`` can bind to.
+
+    A definition in the same file wins; otherwise only functions with external
+    linkage count, so two static helpers that share a name in different files
+    stay two separate nodes.
+    """
+    candidates = definitions.get(callee, [])
+    local = [function for function in candidates if function.path == caller_path]
+    if local:
+        return local
+    return [function for function in candidates if not function.static]
 
 
 def _propagate(definitions: dict[str, list[Function]],
-               tainted: dict[str, set[str]], rounds: int = 32) -> None:
+               tainted: dict[Node, set[str]], rounds: int = 32) -> None:
     for _ in range(rounds):
         changed = False
         for name, functions in definitions.items():
-            known = tainted.setdefault(name, set())
             for function in functions:
+                known = tainted.setdefault(_node(function), set())
                 for left, right in function.assignments:
                     if known and known & set(IDENT_RE.findall(right)) and left not in known:
                         known.add(left)
@@ -247,13 +286,14 @@ def _propagate(definitions: dict[str, list[Function]],
                 for callee, args in function.calls:
                     if not known:
                         break
-                    for target in definitions.get(callee, []):
+                    for target in resolve(definitions, function.path, callee):
+                        node = _node(target)
                         for index, arg in enumerate(split_args(args)):
                             if index >= len(target.params):
                                 break
                             if (known & set(IDENT_RE.findall(arg))
-                                    and target.params[index] not in tainted.setdefault(callee, set())):
-                                tainted[callee].add(target.params[index])
+                                    and target.params[index] not in tainted.setdefault(node, set())):
+                                tainted[node].add(target.params[index])
                                 changed = True
         if not changed:
             return
