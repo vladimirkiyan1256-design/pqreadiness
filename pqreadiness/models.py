@@ -28,6 +28,9 @@ class CryptoAsset:
     host: Optional[str] = None
     port: Optional[int] = None
     vendored: bool = False
+    reachability: str = ""   # "" not analysed, "reachable", "unreachable", "unknown"
+    reach_entry: str = ""
+    tainted: bool = False
 
     @property
     def asset_id(self) -> str:

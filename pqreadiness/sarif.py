@@ -36,7 +36,10 @@ def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) ->
             "message": {"text": f"{info.label} on {asset.surface} surface: {asset.evidence or asset.location}"},
             "locations": [{"physicalLocation": physical_location}],
             "properties": {"surface": asset.surface, "replacement": info.replacement,
-                           "severity": info.severity},
+                           "severity": info.severity,
+                           "reachability": getattr(asset, "reachability", ""),
+                           "reach_entry": getattr(asset, "reach_entry", ""),
+                           "tainted": getattr(asset, "tainted", False)},
         })
 
     for finding in dependency_findings or []:

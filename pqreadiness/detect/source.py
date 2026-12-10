@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .. import excludes
 from ..models import CryptoAsset, ScanResult
-from . import binary, config, misuse, patterns, python_ast
+from . import binary, config, misuse, patterns, python_ast, reach
 from .der import DerError, parse_certificate
 from .tls import certificate_assets
 
@@ -33,6 +33,8 @@ MAX_FILE_BYTES = 2_000_000
 MAX_BINARY_BYTES = 64_000_000
 
 # Containers and documents: string markers inside them are coincidence, not use.
+C_EXTENSIONS = {"c", "h", "cc", "cpp", "cxx", "hpp"}
+
 SKIP_EXTENSIONS = {
     "pdf", "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods", "ppt", "pptx", "odp",
     "zip", "gz", "tgz", "bz2", "xz", "7z", "rar", "whl", "egg", "deb", "rpm",
@@ -232,6 +234,7 @@ def scan_path(root: str | Path, result: ScanResult | None = None, *,
         raise FileNotFoundError(f"path does not exist: {root}")
     result = result or ScanResult()
     base = root_path if root_path.is_dir() else root_path.parent
+    c_files: list[str] = []
     for path in _iter_files(root_path):
         extension = path.suffix.lower().lstrip(".")
         if extension in SKIP_EXTENSIONS:
@@ -251,8 +254,17 @@ def scan_path(root: str | Path, result: ScanResult | None = None, *,
         base_for_scan = root_path if root_path.is_dir() else root_path.parent
         before = len(result.assets)
         scan_file(path, base_for_scan, result)
+        if extension in C_EXTENSIONS:
+            c_files.append(_relative(path, base_for_scan))
         if looks_vendored(_relative(path, base_for_scan)):
             for asset in result.assets[before:]:
                 asset.vendored = True
+    if c_files:
+        analysis = reach.analyze(base, c_files)
+        if analysis is not None:
+            for asset in result.assets:
+                if asset.algorithm.key in reach.AUDIT_KEYS:
+                    asset.reachability, asset.reach_entry, asset.tainted = (
+                        analysis.classify(asset.location, asset.line))
     result.dedupe()
     return result

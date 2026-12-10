@@ -139,6 +139,22 @@ def _scope_note(scope: str) -> str:
     return f" ({note})" if note else ""
 
 
+def reachability_ru(asset) -> str:
+    """What the call-graph and taint pass found for a source finding."""
+    verdict = getattr(asset, "reachability", "")
+    if verdict == "reachable":
+        entry = getattr(asset, "reach_entry", "")
+        where = f" из точки входа `{entry}`" if entry else ""
+        if getattr(asset, "tainted", False):
+            return f"Достижимо{where}, аргументы приходят из её параметров."
+        return f"Достижимо{where}."
+    if verdict == "unreachable":
+        return "Пути от публичного API к этому месту в пределах проекта не найдено."
+    if verdict == "unknown":
+        return "Достижимость не определена: место вне распознанных функций."
+    return ""
+
+
 def _versions_md(versions) -> list[str]:
     if not versions:
         return []
@@ -466,6 +482,9 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 if reason:
                     lines += [f"Причина: {reason}", ""]
                 lines += [f"Замена: {replacement_ru(asset)}", ""]
+                reach = reachability_ru(asset)
+                if reach:
+                    lines += [f"Достижимость: {reach}", ""]
                 citation = citation_for(asset.algorithm.label)
                 if citation:
                     lines += [f"Первоисточник: «{citation.quote}» — {format_citation(citation)}", ""]
@@ -555,6 +574,9 @@ def _place_card(asset: CryptoAsset, occurrences: list[int] | None = None) -> str
         else:
             parts.append(f"<p class='observation'>Наблюдение: {html.escape(evidence)}</p>")
     parts.append(f"<p class='replacement'>Замена: {html.escape(replacement_ru(asset))}</p>")
+    reach = reachability_ru(asset)
+    if reach:
+        parts.append(f"<p class='note'>Достижимость: {html.escape(reach)}</p>")
     citation = citation_for(asset.algorithm.label)
     if citation:
         label = html.escape(citation.label())
