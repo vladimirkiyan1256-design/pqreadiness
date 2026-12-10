@@ -43,6 +43,12 @@ GO_POINT_PARSE = re.compile(
 GO_POINT_GUARD = re.compile(
     r"\.\s*(?:KeyValidate|SigValidate|InG1|InG2)\s*\(|"
     r"\bblst_p[12]_(?:affine_)?in_g[12]\s*\(")
+# Rust clients (Lighthouse on blst) deserialise through wrappers that call
+# key_validate; a direct `uncompress` call is the one place the check is the
+# caller's job. The negative lookbehind keeps `serialize_uncompressed` out.
+RUST_UNCOMPRESS = re.compile(r"(?:\.|::)\s*uncompress\s*\(")
+RUST_GUARD = re.compile(
+    r"\b(?:validate|key_validate|verify_key|subgroup_check|in_g1|in_g2)\s*\(")
 
 MAX_FINDINGS = 3
 
@@ -111,10 +117,27 @@ def _scan_go(text: str) -> list[tuple]:
                  text.find("\n", point.start())].strip()[:160])]
 
 
+def _scan_rust(text: str) -> list[tuple]:
+    """Direct `uncompress` on a blst point is unchecked unless the caller checks.
+
+    Lighthouse and the c-kzg Rust bindings only reach it through wrappers that
+    call `key_validate`, so this fires on raw blst use and stays quiet there.
+    """
+    match = RUST_UNCOMPRESS.search(text)
+    if match is None or RUST_GUARD.search(text):
+        return []
+    line = text[text.rfind("\n", 0, match.start()) + 1:
+                text.find("\n", match.start())].strip()[:160]
+    return [(registry.ALGORITHMS["bls-unchecked-point"],
+             _line_of(text, match.start()), line)]
+
+
 def scan_file(location: str, text: str, extension: str) -> list[tuple]:
-    """Findings for C/C++ and Go sources; the guards are the C and blst idioms."""
+    """Findings for C/C++, Go and Rust sources; the guards are the blst idioms."""
     if extension == "go":
         return _scan_go(text)
+    if extension == "rs":
+        return _scan_rust(text)
     if extension not in C_EXTENSIONS:
         return []
     found: list[tuple] = []

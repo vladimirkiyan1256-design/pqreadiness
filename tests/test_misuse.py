@@ -65,6 +65,22 @@ def test_go_signature_with_sigvalidate_is_left_alone():
     assert "bls-unchecked-point" not in keys(text, "go")
 
 
+def test_rust_uncompress_without_a_guard_is_flagged():
+    text = "let pk = blst::min_pk::PublicKey::uncompress(bytes)?;\n"
+    assert "bls-unchecked-point" in keys(text, "rs")
+
+
+def test_rust_uncompress_with_validate_is_left_alone():
+    text = ("let pk = blst::min_pk::PublicKey::uncompress(bytes)?;\n"
+            "pk.validate()?;\n")
+    assert "bls-unchecked-point" not in keys(text, "rs")
+
+
+def test_rust_serialize_uncompressed_is_not_a_deserialisation():
+    text = "let bytes = self.point.serialize_uncompressed();\n"
+    assert keys(text, "rs") == []
+
+
 def test_go_secret_key_deserialize_is_not_a_point():
     text = "sk := new(blst.SecretKey).Deserialize(privKey)\n"
     assert keys(text, "go") == []
