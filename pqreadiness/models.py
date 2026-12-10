@@ -32,6 +32,7 @@ class CryptoAsset:
     reach_entry: str = ""
     tainted: bool = False
     reach_targets: list[str] = field(default_factory=list)
+    reach_unknown_reason: str = ""
 
     @property
     def asset_id(self) -> str:

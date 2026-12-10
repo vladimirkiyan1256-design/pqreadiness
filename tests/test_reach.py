@@ -1029,3 +1029,53 @@ def test_report_lists_every_callback_target_it_knows():
     text = reachability_ru(Asset())
 
     assert "Возможные цели: `a`, `b`, `c`, `d`, `e`, `f` и ещё 1." in text
+
+
+def test_unknown_carries_the_reason_it_is_unknown():
+    import tempfile
+
+    directory = Path(tempfile.mkdtemp())
+    (directory / "api.h").write_text(OPS_H, encoding="utf-8")
+    (directory / "api.c").write_text(UNIMPLEMENTED_C, encoding="utf-8")
+
+    analysis = analyze(directory, ["api.h", "api.c"])
+
+    assert analysis.classify("api.c", 5)[0] == "unknown"
+    assert analysis.unknown_reason("api.c", 5) == "callback"
+
+
+UNTYPED_FIELD_C = """\
+#include "api.h"
+
+static int helper(struct opaque *p) {
+    return p->parse(0);
+}
+
+int start(const char *data) {
+    return 0;
+}
+"""
+
+
+def test_an_untyped_field_is_a_different_reason(tmp_path: Path):
+    (tmp_path / "api.h").write_text("int start(const char *data);\n",
+                                    encoding="utf-8")
+    (tmp_path / "api.c").write_text(UNTYPED_FIELD_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    assert analysis.classify("api.c", 4)[0] == "unknown"
+    assert analysis.unknown_reason("api.c", 4) == "field"
+
+
+def test_report_explains_a_callback_without_an_implementation():
+    class Asset:
+        reachability = "unknown"
+        reach_entry = ""
+        tainted = False
+        reach_targets = []
+        reach_unknown_reason = "callback"
+
+    text = reachability_ru(Asset())
+
+    assert "реализация которого вне проекта" in text

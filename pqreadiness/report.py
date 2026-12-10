@@ -169,6 +169,13 @@ def reachability_ru(asset) -> str:
         return ("Пути от публичного API к этому месту в пределах проекта "
                 f"не найдено.{found}")
     if verdict == "unknown":
+        reason = getattr(asset, "reach_unknown_reason", "")
+        if reason == "callback":
+            return ("Достижимость не определена: вызов идёт через callback, "
+                    f"реализация которого вне проекта.{found}")
+        if reason == "field":
+            return ("Достижимость не определена: вызов идёт через поле с "
+                    f"неизвестным типом.{found}")
         return (f"Достижимость не определена: место вне распознанных функций."
                 f"{found}")
     return ""

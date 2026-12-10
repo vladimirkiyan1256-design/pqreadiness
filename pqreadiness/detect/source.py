@@ -269,5 +269,7 @@ def scan_path(root: str | Path, result: ScanResult | None = None, *,
                     asset.reach_targets = sorted(
                         analysis.site_targets.get(
                             (asset.location, asset.line), ()))
+                    asset.reach_unknown_reason = analysis.unknown_reason(
+                        asset.location, asset.line)
     result.dedupe()
     return result

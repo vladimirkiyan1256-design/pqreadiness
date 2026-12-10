@@ -263,6 +263,14 @@ class Reachability:
     undecided: set[Node] = field(default_factory=set)
     callback_targets: dict[str, set[str]] = field(default_factory=dict)
     site_targets: dict[tuple[str, int], set[str]] = field(default_factory=dict)
+    unknown_reasons: dict[Node, str] = field(default_factory=dict)
+
+    def unknown_reason(self, path: str, line: int | None) -> str:
+        """Why a place is undecided: "callback", "field" or ""."""
+        function = self.function_at(path, line)
+        if function is None:
+            return ""
+        return self.unknown_reasons.get(_node(function), "")
 
     def function_at(self, path: str, line: int | None) -> Function | None:
         if line is None:
@@ -444,11 +452,16 @@ def analyze(base: Path, files: list[str],
     for node in entries:
         tainted[node] |= set(by_node[node].params)
     _propagate(definitions, tainted)
-    undecided = {node for node, function in by_node.items()
-                 if function.indirect or _targets_unknown(function, type_impls)}
+    unknown_reasons: dict[Node, str] = {}
+    for node, function in by_node.items():
+        if function.indirect:
+            unknown_reasons[node] = "field"
+        elif _targets_unknown(function, type_impls):
+            unknown_reasons[node] = "callback"
+    undecided = set(unknown_reasons)
     return Reachability(dict(definitions), entries, dict(callers), dict(tainted),
                         parsed_files, names, undecided, dict(type_impls),
-                        site_targets)
+                        site_targets, unknown_reasons)
 
 
 def _parameter_objects(definitions: dict[str, list[Function]],
