@@ -117,6 +117,9 @@ def _dependency_component(dep, index: int) -> dict:
     if dep.line is not None:
         component["properties"].append(
             {"name": "pqreadiness:line", "value": str(dep.line)})
+    scope = getattr(dep, "scope", "runtime")
+    if scope != "runtime":
+        component["properties"].append({"name": "pqreadiness:scope", "value": scope})
     return component
 
 

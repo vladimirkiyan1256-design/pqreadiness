@@ -1,0 +1,129 @@
+"""Crypto misuse that a call-by-call rule set cannot see.
+
+The usual rules spot "this code calls SHA-1". These spot "this code calls the
+right primitive, but skips the check that makes it sound": a point
+deserialised without a subgroup check, a scalar accepted above the group
+order, a MAC compared with memcmp. Each is a file-level pairing of a trigger
+and a guard, because the guard usually lives next to the call.
+"""
+from __future__ import annotations
+
+import re
+
+from .. import registry
+
+POINT_PARSE = re.compile(r"\bblst_p[12]_(?:uncompress|deserialize)\w*\s*\(")
+POINT_GUARD = re.compile(
+    r"\bblst_p[12]_(?:affine_)?in_g[12]\s*\(|\bsubgroup_check\s*\(|"
+    r"\bis_in_subgroup\b|\bsubgroup_checks?\b")
+SCALAR_PARSE = re.compile(
+    r"\bblst_scalar_from_(?:bendian|lendian|le_bytes|be_bytes)\w*\s*\(")
+SCALAR_GUARD = re.compile(
+    r"\bblst_scalar_fr_check\s*\(|\bis_canonical\b|\bfr_check\s*\(|\bscalar_is_valid\b")
+COMPARE_CALL = re.compile(r"\b(?:memcmp|strcmp|strncmp|bcmp)\s*\(([^;\n]*)")
+SECRETISH = re.compile(
+    r"(?i)\b\w*(?:tag|mac|hmac|digest|signature|secret|privkey|private_key|"
+    r"expected|sig)\b")
+CONSTANT_TIME = re.compile(
+    r"\b(?:CRYPTO_memcmp|timingsafe_bcmp|timingsafe_memcmp|consttime_memequal)\s*\(")
+ALLOC_CALL = re.compile(
+    r"\b\w+\s*=\s*(?:\([^)]*\)\s*)?(?:malloc|calloc|realloc)\s*\([^;\n]*")
+NULL_GUARD = re.compile(
+    r"\bif\s*\(\s*(?:!|0\s*==|\w+\s*==\s*(?:NULL|0)\b)"
+    r"|\w+\s*!=\s*(?:NULL|nullptr|0)\b|\bnullptr\s*!=")
+BATCH_CALL = re.compile(
+    r"\b(?:verify_\w*proof\w*_batch|verify_blob_kzg_proof_batch|"
+    r"Verify\w*Batch\w*|verify_multiple_aggregate_signatures)\s*\(")
+ALLOC_WINDOW = 4
+
+MAX_FINDINGS = 3
+
+
+def _line_of(text: str, index: int) -> int:
+    return text.count("\n", 0, index) + 1
+
+
+def _snippet(text: str, index: int) -> str:
+    start = text.rfind("\n", 0, index) + 1
+    end = text.find("\n", index)
+    return text[start:end if end >= 0 else len(text)].strip()[:160]
+
+
+POINTER_PARAM = re.compile(r"\(\s*(?:const\s+)?[A-Za-z_][\w ]*\s*\*")
+
+
+def _is_declaration(text: str, match: re.Match) -> bool:
+    """Skip prototypes: `blst_scalar_from_bendian(blst_scalar *out, ...)`.
+
+    A call passes an address (`&key`); a declaration passes a pointer type
+    with no `&` in the argument list.
+    """
+    end = text.find(")", match.end())
+    args = text[match.end() - 1:end + 1] if end >= 0 else ""
+    return bool(POINTER_PARAM.match(args)) and "&" not in args
+
+
+def _first_unguarded(text: str, trigger: re.Pattern, guard: re.Pattern):
+    match = trigger.search(text)
+    if match is None:
+        return None
+    if guard.search(text):
+        return None
+    if _is_declaration(text, match):
+        return None
+    return match
+
+
+def _window(text: str, index: int, lines: int) -> str:
+    pos = index
+    for _ in range(lines):
+        nxt = text.find("\n", pos)
+        if nxt < 0:
+            return text[index:]
+        pos = nxt + 1
+    return text[index:pos]
+
+
+def _capped(found: list[tuple], key: str) -> int:
+    return len([item for item in found if item[0].key == key])
+
+
+def scan_file(location: str, text: str, extension: str) -> list[tuple]:
+    """Findings for C/C++ sources; the guards here are C/OpenSSL idioms."""
+    if extension not in {"c", "h", "cc", "cpp", "cxx", "hpp"}:
+        return []
+    found: list[tuple] = []
+
+    point = _first_unguarded(text, POINT_PARSE, POINT_GUARD)
+    if point is not None:
+        found.append((registry.ALGORITHMS["bls-unchecked-point"],
+                      _line_of(text, point.start()), _snippet(text, point.start())))
+
+    scalar = _first_unguarded(text, SCALAR_PARSE, SCALAR_GUARD)
+    if scalar is not None:
+        found.append((registry.ALGORITHMS["bls-unchecked-scalar"],
+                      _line_of(text, scalar.start()), _snippet(text, scalar.start())))
+
+    for alloc in ALLOC_CALL.finditer(text):
+        if NULL_GUARD.search(_window(text, alloc.end(), ALLOC_WINDOW)):
+            continue
+        found.append((registry.ALGORITHMS["unchecked-allocation"],
+                      _line_of(text, alloc.start()), _snippet(text, alloc.start())))
+        if _capped(found, "unchecked-allocation") >= MAX_FINDINGS:
+            break
+
+    batch = BATCH_CALL.search(text)
+    if batch is not None:
+        found.append((registry.ALGORITHMS["batch-verification"],
+                      _line_of(text, batch.start()), _snippet(text, batch.start())))
+
+    if CONSTANT_TIME.search(text):
+        return found
+    for call in COMPARE_CALL.finditer(text):
+        if not SECRETISH.search(call.group(1)):
+            continue
+        found.append((registry.ALGORITHMS["constant-time-compare"],
+                      _line_of(text, call.start()), _snippet(text, call.start())))
+        if _capped(found, "constant-time-compare") >= MAX_FINDINGS:
+            break
+    return found

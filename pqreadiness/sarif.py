@@ -72,6 +72,7 @@ def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) ->
             "properties": {"dependency": finding.dependency, "version": finding.version,
                            "ecosystem": finding.ecosystem, "cvss": finding.cvss,
                            "kev": finding.kev, "url": finding.url,
+                           "scope": getattr(finding, "scope", "runtime"),
                            "security-severity": f"{finding.cvss:g}" if finding.cvss else ""},
             "partialFingerprints": {"pqreadinessDependency": f"{finding.ref_id}:{finding.label}"},
         })

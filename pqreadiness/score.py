@@ -32,6 +32,8 @@ class ScoreReport:
     dependency_counts: dict[str, int] = field(default_factory=dict)
     dependency_total: int = 0
     dependency_kev: int = 0
+    dependency_dev: int = 0
+    dependency_dev_penalties: float = 0.0
     dependency_count: int = 0
     manifest_count: int = 0
     dependencies_checked: bool = False
@@ -118,6 +120,8 @@ def score(result: ScanResult, dependency_findings=None, *,
     dep_penalties: list[float] = []
     dep_total = 0
     dep_kev = 0
+    dep_dev = 0
+    dep_dev_penalty = 0.0
     seen_refs: set[tuple[str, str]] = set()
     for finding in dependency_findings or []:
         key = (finding.label, finding.ref_id)
@@ -130,6 +134,9 @@ def score(result: ScanResult, dependency_findings=None, *,
         penalty = DEP_PENALTY.get(finding.severity, 0.0)
         if finding.kev:
             penalty *= 1.5
+        if getattr(finding, "scope", "runtime") == "dev":
+            dep_dev += 1
+            dep_dev_penalty += penalty
         if penalty:
             dep_penalties.append(penalty)
             penalties.append((f"{finding.label} · {finding.ref_id}", round(penalty, 1)))
@@ -169,6 +176,8 @@ def score(result: ScanResult, dependency_findings=None, *,
         dependency_counts=dict(dep_counts),
         dependency_total=dep_total,
         dependency_kev=dep_kev,
+        dependency_dev=dep_dev,
+        dependency_dev_penalties=round(dep_dev_penalty, 1),
         dependency_count=len(getattr(result, "dependencies", []) or []),
         manifest_count=len(getattr(result, "manifest_files", []) or []),
         dependencies_checked=dependencies_checked,

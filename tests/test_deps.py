@@ -73,3 +73,17 @@ def test_manifest_versions_with_dataset_are_not_called_unchecked():
     lines = _summary_lines(result, score(result, [], dependencies_checked=True))
 
     assert not [line for line in lines if "не сверены" in line]
+
+
+def test_dev_findings_stay_in_the_report_and_are_marked():
+    report = score(ScanResult(), [finding(scope="dev")])
+
+    assert report.dependency_total == 1
+    assert report.dependency_dev == 1
+    summary = _summary_lines(ScanResult(), report)
+    assert any("dev-зависимостей 1" in line for line in summary), summary
+
+
+def test_sarif_and_cbom_carry_the_scope():
+    sarif = build_sarif(ScanResult(), target=".", dependency_findings=[finding(scope="dev")])
+    assert sarif["runs"][0]["results"][0]["properties"]["scope"] == "dev"

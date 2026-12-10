@@ -116,6 +116,7 @@ class FindingContext:
     kev: int
     refs: list[Ref]
     places: list[str] = field(default_factory=list)
+    scope: str = "runtime"
 
 
 def _number(value: str | None) -> float | None:
@@ -456,6 +457,7 @@ class BankDataset:
                     total=0,
                     kev=0,
                     refs=[],
+                    scope=getattr(dep, "scope", "runtime"),
                 )
                 grouped[key] = ctx
             ctx.total += 1

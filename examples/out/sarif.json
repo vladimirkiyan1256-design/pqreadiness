@@ -641,6 +641,7 @@
             "cvss": 8.0,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2026-26007",
+            "scope": "runtime",
             "security-severity": "8"
           },
           "partialFingerprints": {
@@ -672,6 +673,7 @@
             "cvss": 7.5,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2023-50782",
+            "scope": "runtime",
             "security-severity": "7.5"
           },
           "partialFingerprints": {
@@ -703,6 +705,7 @@
             "cvss": 7.5,
             "kev": false,
             "url": "https://osv.dev/vulnerability/GHSA-537c-gmf6-5ccf",
+            "scope": "runtime",
             "security-severity": "7.5"
           },
           "partialFingerprints": {
@@ -734,6 +737,7 @@
             "cvss": 7.4,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2023-0286",
+            "scope": "runtime",
             "security-severity": "7.4"
           },
           "partialFingerprints": {
@@ -765,6 +769,7 @@
             "cvss": 6.5,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2023-23931",
+            "scope": "runtime",
             "security-severity": "6.5"
           },
           "partialFingerprints": {
@@ -796,6 +801,7 @@
             "cvss": 6.1,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2023-32681",
+            "scope": "runtime",
             "security-severity": "6.1"
           },
           "partialFingerprints": {
@@ -827,6 +833,7 @@
             "cvss": 5.9,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2023-49083",
+            "scope": "runtime",
             "security-severity": "5.9"
           },
           "partialFingerprints": {
@@ -858,6 +865,7 @@
             "cvss": 5.6,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2024-35195",
+            "scope": "runtime",
             "security-severity": "5.6"
           },
           "partialFingerprints": {
@@ -889,6 +897,7 @@
             "cvss": 5.5,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2024-0727",
+            "scope": "runtime",
             "security-severity": "5.5"
           },
           "partialFingerprints": {
@@ -920,6 +929,7 @@
             "cvss": 5.3,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2024-47081",
+            "scope": "runtime",
             "security-severity": "5.3"
           },
           "partialFingerprints": {
@@ -951,6 +961,7 @@
             "cvss": 5.3,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2026-34073",
+            "scope": "runtime",
             "security-severity": "5.3"
           },
           "partialFingerprints": {
@@ -982,6 +993,7 @@
             "cvss": 4.4,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2026-25645",
+            "scope": "runtime",
             "security-severity": "4.4"
           },
           "partialFingerprints": {
@@ -1013,6 +1025,7 @@
             "cvss": 3.0,
             "kev": false,
             "url": "https://osv.dev/vulnerability/CVE-2026-27448",
+            "scope": "runtime",
             "security-severity": "3"
           },
           "partialFingerprints": {
@@ -1044,6 +1057,7 @@
             "cvss": 3.0,
             "kev": false,
             "url": "https://osv.dev/vulnerability/GHSA-5cpq-8wj7-hf2v",
+            "scope": "runtime",
             "security-severity": "3"
           },
           "partialFingerprints": {
@@ -1075,6 +1089,7 @@
             "cvss": 3.0,
             "kev": false,
             "url": "https://osv.dev/vulnerability/GHSA-jm77-qphf-c4w8",
+            "scope": "runtime",
             "security-severity": "3"
           },
           "partialFingerprints": {
@@ -1106,6 +1121,7 @@
             "cvss": 3.0,
             "kev": false,
             "url": "https://osv.dev/vulnerability/GHSA-v8gr-m533-ghj9",
+            "scope": "runtime",
             "security-severity": "3"
           },
           "partialFingerprints": {

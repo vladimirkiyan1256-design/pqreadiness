@@ -141,6 +141,51 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         note="Pairing-friendly curve used by zk-SNARK verifiers (alt_bn128): the same discrete "
              "logarithm assumption that Shor's algorithm breaks.",
     ),
+    "bls-unchecked-point": _a(
+        "bls-unchecked-point", "BLS12-381 point without subgroup check", "signature",
+        "signature", "high",
+        "Check subgroup membership (blst_p1_in_g1 / blst_p2_in_g2) after every "
+        "deserialisation of an untrusted point",
+        note="A point deserialised without a subgroup check can sit in a small-order or "
+             "off-curve subgroup: group laws still hold edge to edge, so one clients accepts "
+             "a block another rejects (consensus split). This is EKZG-01 from the Sigma Prime "
+             "audit of c-kzg (2023, critical, resolved). The check is file-level: confirm the "
+             "deserialised point is covered before it is used.",
+    ),
+    "bls-unchecked-scalar": _a(
+        "bls-unchecked-scalar", "BLS12-381 non-canonical scalar", "signature", "signature",
+        "high",
+        "Reject scalars >= r: blst_scalar_fr_check after blst_scalar_from_bendian",
+        note="A 32-byte scalar at or above the group order r has more than one encoding for "
+             "the same value (malleability). byte-wise checks replay while the same proof "
+             "verifies under two encodings; a strict Fr check closes it.",
+    ),
+    "unchecked-allocation": _a(
+        "unchecked-allocation", "Allocation without NULL check", "other", "other", "medium",
+        "Check malloc/calloc for NULL before writing through the pointer",
+        note="A failed allocation returns NULL; writing to it crashes the node. On a peer-to-peer "
+             "path a remote peer can drive the process to the out-of-memory edge, so this is a "
+             "remotely triggerable denial of service. The check is a three-line window after the "
+             "call: an earlier return or a NULL test elsewhere counts.",
+    ),
+    "batch-verification": _a(
+        "batch-verification", "Batch verification: Fiat-Shamir transcript", "signature",
+        "signature", "low",
+        "Make the challenge hash cover every input: commitments, points and values",
+        note="Batch verification derives one random challenge (Fiat-Shamir) that must cover all "
+             "input data. When a field is left out of the transcript, crafted proofs cancel each "
+             "other and a batch of invalid proofs passes. Compare the arguments fed into the hash "
+             "with the specification (ethereum/consensus-specs). This is a review hint, not a "
+             "confirmed defect.",
+    ),
+    "constant-time-compare": _a(
+        "constant-time-compare", "Secret compared with memcmp/strcmp", "mac", "signature",
+        "medium",
+        "CRYPTO_memcmp (OpenSSL), timingsafe_bcmp (libc) or subtle.ConstantTimeCompare (Go)",
+        note="memcmp and strcmp return at the first differing byte; the timing difference "
+             "leaks how much of a MAC, tag or signature matched and enables byte-by-byte "
+             "forgery. Comparison of secret material must be constant-time.",
+    ),
     "ml-kem": _a(
         "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
         "no change (FIPS 203)",

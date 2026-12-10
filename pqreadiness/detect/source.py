@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .. import excludes
 from ..models import CryptoAsset, ScanResult
-from . import binary, config, patterns, python_ast
+from . import binary, config, misuse, patterns, python_ast
 from .der import DerError, parse_certificate
 from .tls import certificate_assets
 
@@ -111,6 +111,7 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
             found = patterns.scan_text(location, text, extension)
     elif extension in CODE_EXTENSIONS:
         found = patterns.scan_text(location, text, extension)
+        found += misuse.scan_file(location, text, extension)
     elif path.name in CONFIG_NAMES or config.looks_like_config(str(path), text):
         found = config.scan_config(location, text)
 

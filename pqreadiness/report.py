@@ -55,8 +55,10 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
     ]
     if getattr(score, "dependency_total", 0):
         kev = f", из них KEV {score.dependency_kev}" if score.dependency_kev else ""
+        dev = (f", из них dev-зависимостей {score.dependency_dev}"
+               if getattr(score, "dependency_dev", 0) else "")
         lines.append(
-            f"Уязвимых версий в манифестах: {score.dependency_total}{kev} "
+            f"Уязвимых версий в манифестах: {score.dependency_total}{kev}{dev} "
             f"(−{score.dependency_penalties:g} к оценке)")
     base = getattr(score, "dependency_base", "")
     if getattr(score, "dependency_count", 0) and not getattr(score, "dependencies_checked", False):
@@ -125,6 +127,18 @@ def _ref_bits(ref) -> list[str]:
     return bits
 
 
+SCOPE_RU = {
+    "dev": "dev-зависимость, в поставку не входит",
+    "build": "build-зависимость, нужна только для сборки",
+    "lock": "Cargo.lock не указывает область: уточнить по Cargo.toml",
+}
+
+
+def _scope_note(scope: str) -> str:
+    note = SCOPE_RU.get(scope or "runtime")
+    return f" ({note})" if note else ""
+
+
 def _versions_md(versions) -> list[str]:
     if not versions:
         return []
@@ -134,13 +148,16 @@ def _versions_md(versions) -> list[str]:
         "Здесь связь не по словам, а по продукту и версии: версия из манифеста попадает "
         "в диапазон, указанный в CVE или в записи OSV. Записи без явного диапазона не в счёт. "
         "Пакетные экосистемы (crates.io, PyPI, npm, Go и другие) сверяются по офлайн-срезу "
-        "базы OSV, который поставляется вместе со сканером.",
+        "базы OSV, который поставляется вместе со сканером. Dev- и build-зависимости "
+        "тоже проверяются и остаются в списке, но помечены: решает читатель, попадают они "
+        "в поставку или нет.",
         "",
     ]
     for ctx in versions:
         kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
         lines += [f"### {ctx.label}", "",
-                  f"Манифест: `{ctx.where}`. Совпадений по версии: {ctx.total}{kev}.", ""]
+                  f"Манифест: `{ctx.where}`{_scope_note(getattr(ctx, 'scope', ''))}. "
+                  f"Совпадений по версии: {ctx.total}{kev}.", ""]
         for ref in ctx.refs:
             bits = _ref_bits(ref)
             if ref.vendor:
@@ -168,14 +185,16 @@ def _versions_html(versions) -> str:
         )
         cards.append(
             f"<article><h3>{html.escape(ctx.label)}</h3>"
-            f"<p class='note'>Манифест: <code>{html.escape(ctx.where)}</code>. "
+            f"<p class='note'>Манифест: <code>{html.escape(ctx.where)}</code>"
+            f"{html.escape(_scope_note(getattr(ctx, 'scope', '')))}. "
             f"Совпадений по версии: {ctx.total}{html.escape(kev)}.</p>"
             f"<ul class='refs'>{items}</ul></article>"
         )
     return ("<h2>Версии зависимостей</h2>"
             "<p class='note'>Связь по продукту и версии: версия из манифеста попадает "
             "в диапазон, указанный в CVE или в записи OSV. Пакетные экосистемы сверяются "
-            "по офлайн-срезу базы OSV, который поставляется вместе со сканером.</p>"
+            "по офлайн-срезу базы OSV, который поставляется вместе со сканером. "
+            "Dev- и build-зависимости тоже проверяются и остаются в списке, но помечены.</p>"
             + "".join(cards))
 
 

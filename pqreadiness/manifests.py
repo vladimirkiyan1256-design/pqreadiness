@@ -4,12 +4,18 @@ A source scan answers "which algorithms does the code call". That cannot tell
 whether the OpenSSL a service links against is the version with a published
 CVE. Manifests carry the product and version, so this module reads them into a
 flat list the dataset layer can match against.
+
+Every dependency also carries its scope: whether it is installed for users
+(runtime), only for development or tests (dev), or only to build the artefact
+(build). A CVE in a dev-only package is still reported, but the report says so,
+because the reader decides whether it ships.
 """
 from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 from . import excludes
@@ -34,9 +40,16 @@ MANIFEST_NAMES = {
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist",
              ".tox", ".mypy_cache", ".pytest_cache", "vendor", "target"}
 
+SCOPES = ("runtime", "dev", "build", "lock")
+
 REQ_RE = re.compile(r"^\s*([A-Za-z0-9_.\-\[\]]+)\s*(?:\[[^\]]*\])?\s*([=<>!~]=?|===)\s*([0-9][\w.\-+]*)",
                     re.MULTILINE)
 TOML_DEP_RE = re.compile(r"""["']([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\])?\s*(==|>=|~=)\s*([0-9][\w.\-]*)""")
+TOML_HEADER_RE = re.compile(r"^\s*\[\[?([^\[\]]+)\]\]?\s*$", re.MULTILINE)
+TOML_BARE_RE = re.compile(r'^\s*([A-Za-z0-9_.\-]+)\s*=\s*"([~^>=]|==)?\s*([0-9][\w.\-]*)',
+                          re.MULTILINE)
+TOML_DEP_LEAVES = {"dependencies", "dev-dependencies", "build-dependencies",
+                   "dev-packages", "test-dependencies"}
 GO_RE = re.compile(r"^\s*([\w.\-/]+\.[\w.\-/]+)\s+v([0-9][\w.\-+]*)", re.MULTILINE)
 GEM_RE = re.compile(r"""^\s*gem\s+["']([^"']+)["']\s*,\s*["'][~>=<]*\s*([0-9][\w.\-]*)""", re.MULTILINE)
 POM_RE = re.compile(r"<dependency>(.*?)</dependency>", re.DOTALL)
@@ -51,6 +64,7 @@ class Dependency:
     location: str
     line: int | None = None
     exact: bool = True
+    scope: str = "runtime"
 
     @property
     def purl(self) -> str:
@@ -64,22 +78,48 @@ class Dependency:
     def as_dict(self) -> dict:
         return {"name": self.name, "version": self.version, "ecosystem": self.ecosystem,
                 "location": self.location, "line": self.line, "purl": self.purl,
-                "exact": self.exact}
+                "exact": self.exact, "scope": self.scope}
 
 
 def _line_of(text: str, index: int) -> int:
     return text.count("\n", 0, index) + 1
 
 
-def _pip(text: str, location: str) -> list[Dependency]:
+def _pip(text: str, location: str, *, scope: str = "runtime") -> list[Dependency]:
     found = []
     for match in REQ_RE.finditer(text):
         name = match.group(1).split("[")[0].strip()
         if name:
             found.append(Dependency(name, match.group(3), "pip", location,
                                     _line_of(text, match.start()),
-                                    exact=match.group(2).startswith("=")))
+                                    exact=match.group(2).startswith("="),
+                                    scope=scope))
     return found
+
+
+def _toml_section(text: str, index: int) -> str:
+    """Name of the TOML section an offset sits in ("" before the first header)."""
+    section = ""
+    for header in TOML_HEADER_RE.finditer(text[:index]):
+        section = header.group(1).lower()
+    return section
+
+
+def _toml_scope(text: str, index: int) -> str:
+    """Scope from the TOML section the entry sits in (pyproject, Pipfile, Cargo)."""
+    scope = "runtime"
+    for header in TOML_HEADER_RE.finditer(text[:index]):
+        name = header.group(1).lower()
+        leaf = name.split(".")[-1]
+        if (leaf in {"dev-dependencies", "dev", "tests", "test", "dev-packages",
+                     "test-dependencies"}
+                or ".dev." in name or ".test." in name or name.endswith((".dev", ".test"))):
+            scope = "dev"
+        elif leaf in {"build-dependencies", "build", "build-packages"}:
+            scope = "build"
+        else:
+            scope = "runtime"
+    return scope
 
 
 def _pip_toml(text: str, location: str) -> list[Dependency]:
@@ -87,7 +127,18 @@ def _pip_toml(text: str, location: str) -> list[Dependency]:
     for match in TOML_DEP_RE.finditer(text):
         found.append(Dependency(match.group(1), match.group(3), "pip", location,
                                 _line_of(text, match.start()),
-                                exact=match.group(2) == "=="))
+                                exact=match.group(2) == "==",
+                                scope=_toml_scope(text, match.start())))
+    # Poetry and PDM write `name = "^1.2.3"` rather than the array form above.
+    for match in TOML_BARE_RE.finditer(text):
+        if _toml_section(text, match.start()).split(".")[-1] not in TOML_DEP_LEAVES:
+            continue
+        if match.group(1).lower() == "python":
+            continue
+        found.append(Dependency(match.group(1), match.group(3), "pip", location,
+                                _line_of(text, match.start()),
+                                exact=match.group(2) == "==",
+                                scope=_toml_scope(text, match.start())))
     return found
 
 
@@ -152,20 +203,30 @@ def _setup_cfg(text: str, location: str) -> list[Dependency]:
             for dep in _pip("\n".join(block), location)]
 
 
+NPM_DEV_SECTIONS = {"devDependencies", "require-dev", "dev_dependencies"}
+
+
 def _npm(text: str, location: str) -> list[Dependency]:
     try:
         data = json.loads(text)
     except ValueError:
         return []
     found = []
+    if not isinstance(data, dict):
+        return found
     for section in ("dependencies", "devDependencies", "optionalDependencies",
                     "require", "require-dev"):
-        for name, spec in (data.get(section) or {}).items():
+        block = data.get(section)
+        if not isinstance(block, dict):
+            continue
+        scope = "dev" if section in NPM_DEV_SECTIONS else "runtime"
+        for name, spec in block.items():
             raw = str(spec).strip()
             version = re.sub(r"^[~^>=<\s]*", "", raw).split(" ")[0]
             if re.match(r"^[0-9]", version):
                 found.append(Dependency(name, version, "npm", location,
-                                        exact=not raw[:1] in "~^><"))
+                                        exact=not raw[:1] in "~^><",
+                                        scope=scope))
     return found
 
 
@@ -176,20 +237,27 @@ def _go(text: str, location: str) -> list[Dependency]:
 
 
 def _gem(text: str, location: str) -> list[Dependency]:
-    return [Dependency(match.group(1), match.group(2), "gem", location,
-                       _line_of(text, match.start()))
-            for match in GEM_RE.finditer(text)]
+    found = []
+    for match in GEM_RE.finditer(text):
+        end = text.find("\n", match.end())
+        rest = text[match.end():end if end >= 0 else len(text)].lower()
+        scope = "dev" if re.search(r"group[s]?:[^\n]*:test|:test[^\n]*group", rest) else "runtime"
+        found.append(Dependency(match.group(1), match.group(2), "gem", location,
+                                _line_of(text, match.start()), scope=scope))
+    return found
 
 
 def _pom(text: str, location: str) -> list[Dependency]:
     found = []
     for block in POM_RE.finditer(text):
-        fields = {tag: value for tag, value in XML_TAG_RE.findall(block.group(1))}
-        name = fields.get("artifactId")
-        version = fields.get("version", "")
-        if name and re.match(r"^[0-9]", version):
-            found.append(Dependency(name, version, "maven", location,
-                                    _line_of(text, block.start())))
+        values = {tag: value for tag, value in XML_TAG_RE.findall(block.group(1))}
+        name = values.get("artifactId")
+        version = values.get("version")
+        if not name or not version or not re.match(r"^[0-9]", version):
+            continue
+        scope = "dev" if values.get("scope", "").strip() == "test" else "runtime"
+        found.append(Dependency(name, version, "maven", location,
+                                _line_of(text, block.start()), scope=scope))
     return found
 
 
@@ -203,8 +271,9 @@ CARGO_TOML_RE = re.compile(
 
 
 def _cargo_lock(text: str, location: str) -> list[Dependency]:
+    """Cargo.lock pins versions but never says dev or runtime; marked "lock"."""
     return [Dependency(match.group(1), match.group(2), "cargo", location,
-                       _line_of(text, match.start()))
+                       _line_of(text, match.start()), scope="lock")
             for match in CARGO_LOCK_RE.finditer(text)]
 
 
@@ -216,7 +285,8 @@ def _cargo_toml(text: str, location: str) -> list[Dependency]:
         if header:
             section = header.group(1).strip()
             continue
-        if section.split(".")[-1] not in CARGO_SECTIONS:
+        leaf = section.split(".")[-1]
+        if leaf not in CARGO_SECTIONS:
             continue
         match = CARGO_TOML_RE.match(line)
         if not match:
@@ -225,13 +295,15 @@ def _cargo_toml(text: str, location: str) -> list[Dependency]:
         version = re.sub(r"^[~^>=<\s]*", "", version).split(",")[0].strip()
         if re.match(r"^[0-9]", version):
             found.append(Dependency(match.group(1), version, "cargo", location, number,
-                                    exact=line.strip().startswith(("'=", '"='))))
+                                    exact=line.strip().startswith(("'=", '"=')),
+                                    scope={"dev-dependencies": "dev",
+                                           "build-dependencies": "build"}.get(leaf, "runtime")))
     return found
 
 
 PARSERS = {
     "requirements.txt": _pip,
-    "requirements-dev.txt": _pip,
+    "requirements-dev.txt": partial(_pip, scope="dev"),
     "constraints.txt": _pip,
     "Pipfile": _pip_toml,
     "pyproject.toml": _pip_toml,
@@ -286,18 +358,23 @@ def scan_path(root: str | Path, *, limit: int = 2000, exclude=()) -> list[Depend
             continue
         for dep in parse(path.name, text, str(path.relative_to(base))):
             key = (dep.name.lower(), dep.version)
-            if key in seen:
-                continue
             if dep.ecosystem == "cargo":
-                # Cargo.lock pins the version Cargo.toml only constrains.
+                # Cargo.lock pins the version Cargo.toml only constrains, and
+                # only Cargo.toml knows dev or runtime; the two are merged by
+                # name before the duplicate check, since the versions differ.
                 index = cargo.get(dep.name.lower())
                 if index is not None:
-                    if dep.exact and not found[index].exact:
-                        seen.discard((found[index].name.lower(), found[index].version))
-                        found[index] = dep
+                    current = found[index]
+                    if dep.exact and not current.exact:
+                        seen.discard((current.name.lower(), current.version))
+                        found[index] = replace(dep, scope=current.scope)
                         seen.add(key)
+                    elif current.scope == "lock" and dep.scope != "lock":
+                        found[index] = replace(current, scope=dep.scope)
                     continue
                 cargo[dep.name.lower()] = len(found)
+            if key in seen:
+                continue
             seen.add(key)
             found.append(dep)
             if len(found) >= limit:

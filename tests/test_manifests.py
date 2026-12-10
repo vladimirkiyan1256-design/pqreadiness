@@ -191,6 +191,57 @@ def test_pyproject_keeps_pins_and_floors_apart(tmp_path):
     assert deps["requests"].label == "requests ≥ 2.31"
 
 
+def test_cargo_toml_marks_dev_and_build_scopes():
+    text = ('[package]\nname = "kzg"\n\n[dependencies]\nserde = "1.0"\n\n'
+            '[dev-dependencies]\ncriterion = "0.5"\n\n[build-dependencies]\ncc = "1.0"\n')
+
+    scopes = {dep.name: dep.scope for dep in parse("Cargo.toml", text, "Cargo.toml")}
+
+    assert scopes == {"serde": "runtime", "criterion": "dev", "cc": "build"}
+
+
+def test_npm_dev_dependencies_are_marked_not_dropped():
+    text = json.dumps({"dependencies": {"node-forge": "^1.3.1"},
+                       "devDependencies": {"glob": "^13.0.6"}})
+
+    scopes = {dep.name: dep.scope for dep in parse("package.json", text, "package.json")}
+
+    assert scopes == {"node-forge": "runtime", "glob": "dev"}
+
+
+def test_pyproject_dev_groups_are_marked():
+    text = ('[project]\ndependencies = ["cryptography>=41.0.0"]\n\n'
+            '[tool.poetry.group.dev.dependencies]\npytest = "^7.0"\n\n'
+            '[[tool.poetry.group.test.dependencies]]\n'
+            )
+
+    deps = {dep.name: dep.scope for dep in parse("pyproject.toml", text, "pyproject.toml")}
+
+    assert deps["cryptography"] == "runtime"
+    assert deps["pytest"] == "dev"
+
+
+def test_requirements_dev_file_is_dev():
+    deps = parse("requirements-dev.txt", "pytest==7.4.0\n", "requirements-dev.txt")
+    assert deps[0].scope == "dev"
+
+
+def test_cargo_lock_scope_comes_from_the_manifest(tmp_path):
+    (tmp_path / "Cargo.toml").write_text(
+        '[dependencies]\nserde = "1.0.150"\n\n[dev-dependencies]\ncriterion = "0.5"\n',
+        encoding="utf-8")
+    (tmp_path / "Cargo.lock").write_text(
+        '[[package]]\nname = "serde"\nversion = "1.0.150"\n\n'
+        '[[package]]\nname = "criterion"\nversion = "0.5.1"\n\n'
+        '[[package]]\nname = "libc"\nversion = "0.2.150"\n', encoding="utf-8")
+
+    scopes = {dep.name: dep.scope for dep in scan_path(tmp_path)}
+
+    assert scopes["serde"] == "runtime"
+    assert scopes["criterion"] == "dev"
+    assert scopes["libc"] == "lock"
+
+
 def test_prerelease_suffixes_sort_before_the_release():
     assert parse_version("3.0.0-rc1")[3] < 0
     assert parse_version("3.0.0-alpha1")[3] < parse_version("3.0.0-beta1")[3]

@@ -30,6 +30,11 @@ class VersionFinding:
     exact: bool = True
     fixed: str = ""
     source: str = ""
+    scope: str = "runtime"
+
+    @property
+    def scope_label(self) -> str:
+        return {"dev": "dev", "build": "build", "lock": "lock"}.get(self.scope, "")
 
     @property
     def level(self) -> str:
@@ -137,6 +142,7 @@ def _finding(dep, ref) -> VersionFinding:
         url=ref.url,
         exact=getattr(dep, "exact", True),
         source="cve",
+        scope=getattr(dep, "scope", "runtime"),
     )
 
 
@@ -156,4 +162,5 @@ def _advisory_finding(dep, advisory) -> VersionFinding:
         exact=getattr(dep, "exact", True),
         fixed=advisory.fix_for(dep.version),
         source="osv",
+        scope=getattr(dep, "scope", "runtime"),
     )

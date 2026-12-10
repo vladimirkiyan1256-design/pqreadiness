@@ -1,0 +1,59 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from pqreadiness.detect.misuse import scan_file
+from pqreadiness.detect.source import scan_path
+from pqreadiness.models import ScanResult
+
+
+def keys(text: str, extension: str = "c") -> list[str]:
+    return [info.key for info, _line, _snippet in scan_file("src/x.c", text, extension)]
+
+
+def test_point_deserialised_without_subgroup_check_is_flagged():
+    text = "blst_p1_affine point;\nblst_p1_uncompress(&point, compressed);\n"
+    assert "bls-unchecked-point" in keys(text)
+
+
+def test_point_with_subgroup_check_is_left_alone():
+    text = ("blst_p1_uncompress(&point, compressed);\n"
+            "if (!blst_p1_in_g1(&point)) return 0;\n")
+    assert "bls-unchecked-point" not in keys(text)
+
+
+def test_scalar_without_fr_check_is_flagged():
+    text = "blst_scalar s;\nblst_scalar_from_bendian(&s, bytes);\n"
+    assert "bls-unchecked-scalar" in keys(text)
+
+
+def test_scalar_with_fr_check_is_left_alone():
+    text = ("blst_scalar_from_bendian(&s, bytes);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n")
+    assert "bls-unchecked-scalar" not in keys(text)
+
+
+def test_memcmp_on_tag_is_flagged():
+    text = "if (memcmp(expected_tag, computed_tag, 32) != 0) return 0;\n"
+    assert "constant-time-compare" in keys(text)
+
+
+def test_memcmp_with_constant_time_helper_is_left_alone():
+    text = ("if (CRYPTO_memcmp(expected_tag, computed_tag, 32) != 0) return 0;\n")
+    assert "constant-time-compare" not in keys(text)
+
+
+def test_plain_memcmp_is_not_a_secret_comparison():
+    text = "if (memcmp(a, b, n) != 0) {}\n"
+    assert "constant-time-compare" not in keys(text)
+
+
+def test_scan_path_reports_the_misuse_asset(tmp_path: Path):
+    (tmp_path / "kzg.c").write_text(
+        "blst_p1_affine point;\nblst_p1_uncompress(&point, compressed);\n",
+        encoding="utf-8")
+    result = ScanResult()
+
+    scan_path(tmp_path, result)
+
+    assert "bls-unchecked-point" in [asset.algorithm.key for asset in result.assets]

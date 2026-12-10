@@ -168,6 +168,7 @@ def _finding_contexts(findings, *, limit: int = 3) -> list:
                 total=0,
                 kev=0,
                 refs=[],
+                scope=getattr(finding, "scope", "runtime"),
             )
             grouped[key] = ctx
         ctx.total += 1
