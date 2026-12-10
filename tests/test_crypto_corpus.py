@@ -1,3 +1,4 @@
+import csv
 import gzip
 import json
 import sys
@@ -590,7 +591,110 @@ def test_strip_furniture_keeps_a_long_pdf_paragraph():
     boiler = "All rights reserved.\n\nStatus of this memo\n\nReal text here."
     assert "Real text here." in audit.strip_furniture(boiler)
     assert "Status of this memo" not in audit.strip_furniture(boiler)
+
     single = ("Table of Contents\n1.1 Scope .... 3\n" + "Body sentence about AES modes. " * 40)
     stripped = audit.strip_furniture(single)
     assert stripped.startswith("Body sentence about AES modes.")
     assert "Table of Contents" not in stripped and ".... 3" not in stripped
+
+
+SEARCH_PAGE = """<html><body>
+<div class="mb-4"><a title="2026/3166" class="paperlink" href="/2026/3166">2026/3166</a>
+<strong>One for One: Key Recovery</strong></div>
+<div class="mb-4"><a title="2026/3102" class="paperlink" href="/2026/3102">2026/3102</a>
+<strong>Fault Attacks on &amp; RSA</strong></div></body></html>"""
+
+PAPER_PAGE = """<html><head>
+<meta name="citation_title" content="Nonce reuse in ECDSA">
+<meta name="citation_author" content="Ada Lovelace">
+<meta name="citation_author" content="Alan Turing">
+<meta name="citation_date" content="2026-11-30">
+</head><body>
+<h5 class="mt-3">Abstract</h5>
+<p style="white-space: pre-wrap;">Reusing the nonce lets an attacker recover the
+private key from two signatures, over the same curve, with linear algebra.</p>
+<dt>Primary Category</dt>
+<dd>Attacks and cryptanalysis</dd>
+<dd class="keywords"><a class="keyword" href="/search?q=ECDSA">ECDSA</a>
+<a class="keyword" href="/search?q=nonce">nonce reuse</a></dd>
+</body></html>"""
+
+
+def test_eprint_search_page_gives_paper_ids_and_titles():
+    """Страница поиска ePrint: из неё берутся номера статей и заголовки —
+    без этого слой молча собирает ноль документов."""
+    import collect_crypto_extra as extra
+
+    assert extra.parse_search(SEARCH_PAGE) == [
+        ("2026/3166", "One for One: Key Recovery"),
+        ("2026/3102", "Fault Attacks on & RSA")]
+
+
+def test_eprint_paper_becomes_a_corpus_document_with_authors():
+    import collect_crypto_extra as extra
+
+    paper = extra.parse_paper(PAPER_PAGE)
+    assert paper["authors"] == ["Ada Lovelace", "Alan Turing"]
+    assert paper["category"] == "Attacks and cryptanalysis"
+    assert paper["keywords"] == ["ECDSA", "nonce reuse"]
+    paper["id"] = "2026/3102"
+    row = {"id": "eprint-2026-3102", "kind": "paper", "source": "iacr-eprint",
+           "title": paper["title"], "url": "https://eprint.iacr.org/2026/3102",
+           "authors": paper["authors"], "keywords": paper["keywords"]}
+    doc = v2.document(row, extra.paper_html(paper), row["url"])
+    assert doc["status"] == "ok"
+    assert doc["kind"] == "paper" and doc["source"] == "iacr-eprint"
+    assert "Reusing the nonce" in doc["text"]
+    assert doc["authors"] == ["Ada Lovelace", "Alan Turing"]
+    assert doc["keywords"] == ["ECDSA", "nonce reuse"]
+
+
+def test_ghsa_document_names_severity_and_affected_ranges():
+    import collect_crypto_extra as extra
+
+    entry = {
+        "ghsa_id": "GHSA-aaaa-bbbb-cccc", "cve_id": "CVE-2024-0001",
+        "summary": "openssl: heap overflow while parsing a certificate",
+        "severity": "high", "published_at": "2024-03-01T00:00:00Z",
+        "html_url": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+        "description": "A malformed certificate can make the parser write past the "
+                       "end of the buffer, which an attacker can use to crash the "
+                       "process or, in some builds, to run code.",
+        "cvss": {"score": 7.5, "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N"},
+        "vulnerabilities": [{"package": {"ecosystem": "crates.io", "name": "openssl"},
+                             "vulnerable_version_range": "< 0.10.56"}],
+    }
+    row = {"id": "ghsa-aaaa-bbbb-cccc", "kind": "advisory", "source": "github",
+           "title": entry["summary"], "url": entry["html_url"]}
+    doc = v2.document(row, extra.ghsa_document(entry), entry["html_url"])
+    assert doc["kind"] == "advisory"
+    assert "severity: high" in doc["text"]
+    assert "CVE-2024-0001" in doc["text"]
+    assert "crates.io/openssl < 0.10.56" in doc["text"]
+    assert "heap overflow" in doc["text"]
+
+
+def test_update_index_appends_new_rows_and_leaves_known_ones(tmp_path):
+    """index.csv — оглавление сборки: докачанные документы должны попасть в него,
+    а уже собранные строки — остаться как были."""
+    import collect_crypto_extra as extra
+
+    path = tmp_path / "index.csv"
+    path.write_text("id,kind,source,title,url,chars,topics\n"
+                    "rfc-8446,rfc,rfc-editor,TLS 1.3,https://example.org/8446,100,certificate\n",
+                    encoding="utf-8")
+    rows = [
+        {"id": "eprint-2026-3102", "kind": "paper", "source": "iacr-eprint",
+         "title": "Nonce reuse in ECDSA", "url": "https://eprint.iacr.org/2026/3102",
+         "chars": 900, "topics": ["signature", "ecdsa"]},
+        {"id": "rfc-8446", "kind": "rfc", "source": "rfc-editor",
+         "title": "другое имя", "url": "https://example.org/8446", "chars": 1, "topics": []},
+    ]
+    assert extra.update_index(path, rows) == 1
+    with path.open(newline="", encoding="utf-8") as handle:
+        written = list(csv.DictReader(handle))
+    assert [r["id"] for r in written] == ["rfc-8446", "eprint-2026-3102"]
+    assert written[0]["title"] == "TLS 1.3"
+    assert written[1]["topics"] == "signature,ecdsa"
+    assert written[1]["chars"] == "900"
+

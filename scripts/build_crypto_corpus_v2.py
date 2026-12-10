@@ -88,12 +88,16 @@ def fetch(url: str) -> tuple[str, bytes]:
     raise last if last else RuntimeError("fetch failed")
 
 
+def cache_name(url: str) -> str:
+    """Имя исходника в `--source-cache`: последние 180 символов ссылки."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", url)[-180:]
+
+
 def cached_fetch(url: str) -> tuple[str, bytes]:
     """Скачать один раз: исходник остаётся на диске, повторный пересбор его берёт оттуда."""
     if SOURCE_CACHE is None:
         return fetch(url)
-    name = re.sub(r"[^A-Za-z0-9._-]+", "_", url)[-180:]
-    path = SOURCE_CACHE / name
+    path = SOURCE_CACHE / cache_name(url)
     if path.exists():
         return "", path.read_bytes()
     _, body = fetch(url)
@@ -882,10 +886,60 @@ def rfc_sources(rfc_id: str) -> list[tuple[str, str]]:
     return [(base + ".xml", "rfcxml"), (base + ".txt", "rfcplain"), (base + ".html", "rfchtml")]
 
 
+def body_structure(body: bytes, doc_id: str) -> tuple[dict | None, str]:
+    """Выбрать разбор по самим байтам: PDF, HTML или обычный текст."""
+    if body.startswith(b"%PDF"):
+        cache = Path("/data/home/pdf-cache")
+        cache.mkdir(exist_ok=True)
+        path = cache / f"{doc_id}.pdf"
+        path.write_bytes(body)
+        return pdf_structure(path), "docling"
+    if b"<html" in body[:4000].lower() or b"<!doctype" in body[:4000].lower():
+        return html_structure(body), "html"
+    return txt_structure(body), "txt"  # IETF drafts are served as the raw text
+
+
+def finish(doc: dict) -> dict:
+    """Общий хвост: полный текст, темы, хеш, статус."""
+    text = flatten(doc["sections"])[:MAX_TEXT]
+    if len(text) < 200:
+        raise RuntimeError(f"extracted only {len(text)} chars")
+    doc["text"] = text
+    doc["chars"] = len(text)
+    doc["formulas"] = sum(1 for s in doc["sections"] for b in s["blocks"]
+                          if b["type"] == "formula")
+    doc["tables"] = sum(1 for s in doc["sections"] for b in s["blocks"]
+                        if b["type"] == "table")
+    assign_topics(doc)
+    doc["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    doc["status"] = "ok"
+    return doc
+
+
+def document(row: dict, body: bytes, origin: str = "") -> dict:
+    """Собрать документ корпуса из уже скачанного исходника.
+
+    Тот же путь, что у `extract`, но без сети: им пользуются слои, которые
+    качают страницы через машину instabox и приносят байты сюда.
+    """
+    structure, fmt = body_structure(body, row["id"])
+    if not structure or not structure.get("sections"):
+        raise RuntimeError("extraction produced nothing")
+    doc = {"id": row["id"], "kind": row["kind"], "source": row["source"],
+           "title": structure.get("title") or row["title"], "url": row["url"],
+           "format": fmt, "fetched_from": origin or row["url"],
+           "sections": structure["sections"]}
+    if row.get("authors"):
+        doc["authors"] = row["authors"]
+    if row.get("keywords"):
+        doc["keywords"] = row["keywords"]
+    return finish(doc)
+
+
 def extract(row: dict) -> dict:
+    started = time.time()
     doc = {"id": row["id"], "kind": row["kind"], "source": row["source"],
            "title": row["title"], "url": row["url"]}
-    started = time.time()
     try:
         if row["kind"] == "rfc":
             structure, origin, fmt = None, "", ""
@@ -911,40 +965,10 @@ def extract(row: dict) -> dict:
             if structure.get("title"):
                 doc["title"] = structure["title"]
             doc["sections"] = structure["sections"]
+            doc = finish(doc)
         else:
-            cache = Path("/data/home/pdf-cache")
-            cache.mkdir(exist_ok=True)
-            pdf_path = cache / f"{row['id']}.pdf"
-            body = pdf_path.read_bytes() if pdf_path.exists() else b""
-            if not body.startswith(b"%PDF"):
-                _, body = fetch(row["url"])
-                pdf_path.write_bytes(body)
-            if body.startswith(b"%PDF"):
-                structure = pdf_structure(pdf_path)
-                fmt = "docling"
-            elif b"<html" in body[:4000].lower() or b"<!doctype" in body[:4000].lower():
-                structure = html_structure(body)
-                fmt = "html"
-            else:  # IETF drafts are served as the raw text of the document
-                structure = txt_structure(body)
-                fmt = "txt"
-            if not structure:
-                raise RuntimeError("extraction produced nothing")
-            doc["format"] = fmt
-            doc["fetched_from"] = row["url"]
-            doc["sections"] = structure["sections"]
-        text = flatten(doc["sections"])[:MAX_TEXT]
-        if len(text) < 200:
-            raise RuntimeError(f"extracted only {len(text)} chars")
-        doc["text"] = text
-        doc["chars"] = len(text)
-        doc["formulas"] = sum(1 for s in doc["sections"] for b in s["blocks"]
-                              if b["type"] == "formula")
-        doc["tables"] = sum(1 for s in doc["sections"] for b in s["blocks"]
-                            if b["type"] == "table")
-        assign_topics(doc)
-        doc["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        doc["status"] = "ok"
+            _, body = cached_fetch(row["url"])
+            doc = document(row, body, row["url"])
     except Exception as exc:  # noqa: BLE001
         doc["status"] = f"error: {exc}"
     doc["seconds"] = round(time.time() - started, 1)
