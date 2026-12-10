@@ -663,8 +663,10 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PQ readiness: {html.escape(target_label(target))}</title>
 <style>
-:root {{ color-scheme: light dark; --fg:#16181d; --muted:#5b6472; --line:#d8dde5; --bg:#fff; --accent:#0b5cff; }}
-@media (prefers-color-scheme: dark) {{ :root {{ --fg:#e8ecf3; --muted:#9aa4b2; --line:#2a303a; --bg:#12151a; --accent:#7aa2ff; }} }}
+:root {{ color-scheme: light dark; --fg:#16181d; --muted:#5b6472; --line:#d8dde5; --bg:#fff; --accent:#0b5cff;
+  --sev-critical:#c1121f; --sev-high:#a83a00; --sev-medium:#8a6508; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --fg:#e8ecf3; --muted:#9aa4b2; --line:#2a303a; --bg:#12151a; --accent:#7aa2ff;
+  --sev-critical:#ff8f96; --sev-high:#ffa94d; --sev-medium:#e8c05a; }} }}
 body {{ margin:0 auto; max-width:960px; padding:40px 20px 64px; background:var(--bg); color:var(--fg);
   font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }}
 h1 {{ font-size:26px; line-height:1.22; margin:0 0 4px; }} h2 {{ font-size:19px; margin:36px 0 12px; }}
@@ -682,8 +684,8 @@ table {{ width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; d
 th,td {{ text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }}
 th {{ color:var(--muted); font-weight:600; }}
 code {{ font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }}
-.sev-critical {{ color:#c1121f; font-weight:600; }} .sev-high {{ color:#d9480f; font-weight:600; }}
-.sev-medium {{ color:#b8860b; }} .sev-low {{ color:var(--muted); }}
+.sev-critical {{ color:var(--sev-critical); font-weight:600; }} .sev-high {{ color:var(--sev-high); font-weight:600; }}
+.sev-medium {{ color:var(--sev-medium); }} .sev-low {{ color:var(--muted); }}
 article {{ border-left:3px solid var(--line); padding:2px 0 2px 16px; margin:18px 0; }}
 article h3 {{ margin:0 0 8px; }} article h3 code {{ font-size:15px; word-break:break-all; }}
 .place {{ margin:12px 0 16px; }} .place h4 {{ margin:0 0 4px; font-size:14px; }}
