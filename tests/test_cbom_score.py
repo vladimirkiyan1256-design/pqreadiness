@@ -6,7 +6,7 @@ import jsonschema
 from pqreadiness import registry
 from pqreadiness.cbom import build_cbom
 from pqreadiness.models import CryptoAsset, ScanResult
-from pqreadiness.score import grade_for, score
+from pqreadiness.score import grade_for, score, top_findings
 
 SCHEMA_PATH = Path(__file__).parent / "schemas" / "bom-1.6.schema.json"
 
@@ -164,3 +164,15 @@ def test_vendored_assets_are_inventory_only():
         if c.get("evidence", {}).get("occurrences", [{}])[0].get("location", "").startswith("vendor/")
     ]
     assert props and props[0] == [{"name": "pqreadiness:vendored", "value": "true"}]
+
+
+def test_top_findings_rank_an_unreachable_place_below_a_reachable_one():
+    scan = ScanResult()
+    unreachable = asset("bls-unchecked-point", location="blst/bindings/blst.hpp", line=116)
+    unreachable.reachability = "unreachable"
+    reachable = asset("bls-unchecked-point", location="src/setup/blob.c", line=42)
+    reachable.reachability = "reachable"
+    scan.add(unreachable)
+    scan.add(reachable)
+    assert [item.location for item in top_findings(scan)] == [
+        "src/setup/blob.c", "blst/bindings/blst.hpp"]

@@ -86,6 +86,33 @@ def test_go_secret_key_deserialize_is_not_a_point():
     assert keys(text, "go") == []
 
 
+def test_point_parsed_from_a_trusted_setup_is_not_flagged():
+    text = (
+        "C_KZG_RET load_trusted_setup(\n"
+        "    KZGSettings *out,\n"
+        "    const uint8_t *g1_monomial_bytes,\n"
+        "    uint64_t precompute\n"
+        ") {\n"
+        "    blst_p1_affine g1_affine;\n"
+        "    blst_p1_uncompress(&g1_affine, g1_monomial_bytes);\n"
+    )
+    assert keys(text) == []
+
+
+def test_point_parsed_from_a_trusted_buffer_is_not_flagged():
+    text = ("blst_p1_uncompress(&g1_affine, trusted_setup_bytes);\n")
+    assert keys(text) == []
+
+
+def test_the_same_parse_outside_a_trusted_loader_is_still_flagged():
+    text = (
+        "int parse_blob(const uint8_t *compressed) {\n"
+        "    blst_p1_affine point;\n"
+        "    blst_p1_uncompress(&point, compressed);\n"
+    )
+    assert "bls-unchecked-point" in keys(text)
+
+
 def test_scan_path_reports_the_misuse_asset(tmp_path: Path):
     (tmp_path / "kzg.c").write_text(
         "blst_p1_affine point;\nblst_p1_uncompress(&point, compressed);\n",

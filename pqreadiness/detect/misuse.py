@@ -77,15 +77,45 @@ def _is_declaration(text: str, match: re.Match) -> bool:
     return bool(POINTER_PARAM.match(args)) and "&" not in args
 
 
+FUNC_HEAD = re.compile(
+    r"(?m)^[ \t]*(?!(?:if|for|while|switch|return|else|do|case|typedef)\b)"
+    r"[A-Za-z_][\w \t\*&:<>,]*?\b([A-Za-z_]\w*)\s*\([^;{}]*?\)\s*(?:const\s*)?\{")
+TRUSTED = re.compile(r"(?i)trusted")
+
+
+def _enclosing_function(text: str, index: int) -> str:
+    name = ""
+    for match in FUNC_HEAD.finditer(text):
+        if match.end() > index:
+            break
+        name = match.group(1)
+    return name
+
+
+def _trusted_source(text: str, match: re.Match) -> bool:
+    """The parsed bytes come from a trusted setup, not from the network.
+
+    c-kzg loads the ceremony output in `load_trusted_setup` and then checks the
+    whole setup with a pairing equation, so "point without a subgroup check"
+    there is a claim about input nobody supplies from outside. Only an explicit
+    trusted name counts: the declaration of the enclosing function or of the
+    argument being parsed.
+    """
+    if TRUSTED.search(_enclosing_function(text, match.start())):
+        return True
+    end = text.find(")", match.end())
+    args = text[match.end():end] if end >= 0 else ""
+    return bool(TRUSTED.search(args))
+
+
 def _first_unguarded(text: str, trigger: re.Pattern, guard: re.Pattern):
-    match = trigger.search(text)
-    if match is None:
-        return None
     if guard.search(text):
         return None
-    if _is_declaration(text, match):
-        return None
-    return match
+    for match in trigger.finditer(text):
+        if _is_declaration(text, match) or _trusted_source(text, match):
+            continue
+        return match
+    return None
 
 
 def _window(text: str, index: int, lines: int) -> str:

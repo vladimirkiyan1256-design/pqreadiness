@@ -186,10 +186,16 @@ def score(result: ScanResult, dependency_findings=None, *,
     )
 
 
+REACH_RANK = {"reachable": 0, "unknown": 1, "": 1, "unreachable": 2}
+
+
 def top_findings(result: ScanResult, limit: int = 10) -> list[CryptoAsset]:
+    """Highest risk first; a place the call graph cannot reach from the public
+    API ranks below an equally severe one that is reachable."""
     ranked = sorted(
         result.assets,
         key=lambda asset: (-severity_rank(asset.algorithm.severity),
+                           REACH_RANK.get(getattr(asset, "reachability", ""), 1),
                            asset.algorithm.quantum_vulnerable,
                            asset.location),
     )
