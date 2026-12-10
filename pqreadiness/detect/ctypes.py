@@ -122,7 +122,8 @@ class Types:
 
 DESIGNATED = re.compile(r"\.\s*(%s)\s*=\s*&?\s*(%s)\b" % (IDENT, IDENT))
 TABLE_START = re.compile(
-    r"\b(%s|struct\s+%s)\s*(%s)\s*(?:\[[^\]]*\])?\s*=\s*\{" % (IDENT, IDENT, IDENT))
+    r"\b(?:static\s+|const\s+|volatile\s+)*"
+    r"(%s|struct\s+%s)\s*(%s)\s*(?:\[[^\]]*\])?\s*=\s*\{" % (IDENT, IDENT, IDENT))
 
 
 def parse_tables(types: Types, text: str) -> list[tuple[str, str]]:
@@ -135,7 +136,7 @@ def parse_tables(types: Types, text: str) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     for match in TABLE_START.finditer(text):
         kind = types.canonical(match.group(1).replace("struct ", "").strip())
-        if kind not in types.structs:
+        if kind not in types.structs and not types.is_fnptr(kind):
             continue
         start = match.end() - 1
         depth = 0
@@ -146,7 +147,14 @@ def parse_tables(types: Types, text: str) -> list[tuple[str, str]]:
             elif char == "}":
                 depth -= 1
                 if depth == 0:
-                    body = text[start + 1:position]
+                    # Conditional blocks pick entries at build time; every
+                    # branch may be compiled, so the directives are dropped
+                    # and all entries are kept.
+                    body = strip_directives(text[start + 1:position])
+                    if kind not in types.structs:
+                        if types.is_fnptr(kind):
+                            _fnptr_array(kind, body, found)
+                        break
                     for field in DESIGNATED.finditer(body):
                         key = types.field_type(kind, field.group(1))
                         if key:
@@ -155,6 +163,44 @@ def parse_tables(types: Types, text: str) -> list[tuple[str, str]]:
                         _positional(types, kind, body, found)
                     break
     return found
+
+
+def _fnptr_array(kind: str, body: str,
+                 found: list[tuple[str, str]]) -> None:
+    """`static import_fn imports[] = {import_rsa, import_ec}`: every entry.
+
+    The array element is the callback slot, so each function in the list is an
+    implementation of that type.
+    """
+    for piece in _split(body):
+        text = piece.strip()
+        if text.startswith("["):
+            close = text.find("]")
+            if close < 0 or not text[close + 1:].lstrip().startswith("="):
+                continue
+            text = text[close + 1:].lstrip()[1:].strip()
+        for _ in range(3):
+            if not text.startswith("("):
+                break
+            close = _matching_paren(text)
+            if close < 0:
+                break
+            text = text[close + 1:].strip()
+        if text in {"NULL", "nullptr", "0"}:
+            continue
+        target = re.fullmatch(r"&?\s*(%s)" % IDENT, text)
+        if target:
+            found.append((kind, target.group(1)))
+
+
+def strip_directives(text: str) -> str:
+    """Drop preprocessor lines so table elements keep their declared order.
+
+    Nothing is removed but the directives: every branch may be compiled, so
+    each entry stays and the union is what the analysis reports.
+    """
+    return "\n".join(line for line in text.splitlines()
+                     if not line.lstrip().startswith("#"))
 
 
 def _positional(types: Types, kind: str, body: str,
@@ -174,6 +220,8 @@ def _positional(types: Types, kind: str, body: str,
             _positional(types, kind, text[1:-1].strip(), found, depth + 1)
             continue
         if expected is _MISSING:
+            continue
+        if text in {"NULL", "nullptr", "0", "false", "true"}:
             continue
         target = re.fullmatch(r"&?\s*(%s)" % IDENT, text)
         if target:

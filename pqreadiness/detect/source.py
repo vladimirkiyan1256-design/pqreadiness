@@ -266,5 +266,8 @@ def scan_path(root: str | Path, result: ScanResult | None = None, *,
                 if asset.algorithm.key in reach.AUDIT_KEYS:
                     asset.reachability, asset.reach_entry, asset.tainted = (
                         analysis.classify(asset.location, asset.line))
+                    asset.reach_targets = sorted(
+                        analysis.site_targets.get(
+                            (asset.location, asset.line), ()))
     result.dedupe()
     return result

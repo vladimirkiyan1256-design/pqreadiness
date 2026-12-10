@@ -139,19 +139,38 @@ def _scope_note(scope: str) -> str:
     return f" ({note})" if note else ""
 
 
+TARGET_LIMIT = 6
+
+
+def targets_ru(asset) -> str:
+    """Which callback runs at this call, when the analysis can name it."""
+    names = [name for name in getattr(asset, "reach_targets", []) if name]
+    if not names:
+        return ""
+    if len(names) == 1:
+        return f" Выполняется `{names[0]}`."
+    shown = ", ".join(f"`{name}`" for name in names[:TARGET_LIMIT])
+    extra = (f" и ещё {len(names) - TARGET_LIMIT}"
+             if len(names) > TARGET_LIMIT else "")
+    return f" Возможные цели: {shown}{extra}."
+
+
 def reachability_ru(asset) -> str:
     """What the call-graph and taint pass found for a source finding."""
     verdict = getattr(asset, "reachability", "")
+    found = targets_ru(asset)
     if verdict == "reachable":
         entry = getattr(asset, "reach_entry", "")
         where = f" из точки входа `{entry}`" if entry else ""
         if getattr(asset, "tainted", False):
-            return f"Достижимо{where}, аргументы приходят из её параметров."
-        return f"Достижимо{where}."
+            return f"Достижимо{where}, аргументы приходят из её параметров.{found}"
+        return f"Достижимо{where}.{found}"
     if verdict == "unreachable":
-        return "Пути от публичного API к этому месту в пределах проекта не найдено."
+        return ("Пути от публичного API к этому месту в пределах проекта "
+                f"не найдено.{found}")
     if verdict == "unknown":
-        return "Достижимость не определена: место вне распознанных функций."
+        return (f"Достижимость не определена: место вне распознанных функций."
+                f"{found}")
     return ""
 
 

@@ -928,3 +928,104 @@ def test_a_wiring_helper_installs_into_the_callers_object(tmp_path: Path):
     assert analysis.callback_targets["codec.digest"] == {
         "fast_digest", "safe_digest"}
     assert analysis.site_targets[("api.c", 27)] == {"fast_digest"}
+
+
+CONDITIONAL_TABLE_C = """\
+#include "api.h"
+static int parse_one(const char *data) { return 0; }
+static int parse_two(const char *data) { return 0; }
+static int init_two(const char *name) { return 0; }
+static const struct ops table[] = {
+#ifdef ONE
+    { "one", 1, NULL, parse_one },
+#endif
+#ifdef TWO
+    { "two", 2, init_two, parse_two },
+#endif
+};
+int start(const char *data) {
+    int i = 0;
+    return table[i].parse(data);
+}
+"""
+
+CONDITIONAL_TABLE_H = """\
+typedef int (*parse_t)(const char *data);
+typedef int (*init_t)(const char *name);
+struct ops {
+    const char *name;
+    int id;
+    init_t init;
+    parse_t parse;
+};
+int start(const char *data);
+"""
+
+
+def test_a_conditional_table_entry_maps_by_slot(tmp_path: Path):
+    (tmp_path / "api.h").write_text(CONDITIONAL_TABLE_H, encoding="utf-8")
+    (tmp_path / "api.c").write_text(CONDITIONAL_TABLE_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    # Every branch may be compiled, so both entries are real; slots are told
+    # apart by field order and a NULL slot installs nothing.
+    assert analysis.callback_targets["ops.parse"] == {"parse_one", "parse_two"}
+    assert analysis.callback_targets["ops.init"] == {"init_two"}
+    assert analysis.site_targets[("api.c", 15)] == {"parse_one", "parse_two"}
+
+
+FNPTR_ARRAY_C = """\
+#include "api.h"
+static int rsa_import(const char *name, void *out) { return 0; }
+static int ec_import(const char *name, void *out) { return 0; }
+static int unused_import(const char *name, void *out) { return 0; }
+static const import_fn imports[2] = {
+    [0] = (import_fn)rsa_import,
+    [1] = (import_fn)ec_import,
+};
+int start(const char *name, void *out) {
+    int k = 0;
+    return imports[k](name, out);
+}
+"""
+
+FNPTR_ARRAY_H = """\
+typedef int (*import_fn)(const char *name, void *out);
+int start(const char *name, void *out);
+"""
+
+
+def test_a_fnptr_array_names_only_its_entries(tmp_path: Path):
+    (tmp_path / "api.h").write_text(FNPTR_ARRAY_H, encoding="utf-8")
+    (tmp_path / "api.c").write_text(FNPTR_ARRAY_C, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    # Index designators and the cast are skipped; a same-signature function
+    # that is not in the array is not an implementation of the slot.
+    assert analysis.callback_targets["import_fn"] == {"rsa_import", "ec_import"}
+
+
+def test_report_names_the_callback_that_runs():
+    class Asset:
+        reachability = "reachable"
+        reach_entry = "start"
+        tainted = False
+        reach_targets = ["fast_digest"]
+
+    text = reachability_ru(Asset())
+
+    assert "Выполняется `fast_digest`" in text
+
+
+def test_report_lists_every_callback_target_it_knows():
+    class Asset:
+        reachability = "reachable"
+        reach_entry = "start"
+        tainted = False
+        reach_targets = ["a", "b", "c", "d", "e", "f", "g"]
+
+    text = reachability_ru(Asset())
+
+    assert "Возможные цели: `a`, `b`, `c`, `d`, `e`, `f` и ещё 1." in text

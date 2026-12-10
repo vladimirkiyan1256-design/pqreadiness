@@ -31,6 +31,7 @@ class CryptoAsset:
     reachability: str = ""   # "" not analysed, "reachable", "unreachable", "unknown"
     reach_entry: str = ""
     tainted: bool = False
+    reach_targets: list[str] = field(default_factory=list)
 
     @property
     def asset_id(self) -> str:
