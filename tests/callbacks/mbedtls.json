@@ -1,30 +1,85 @@
 [
-  {"file": "library/ssl_msg.c", "line": 193, "function": "mbedtls_ssl_set_timer",
-   "key": "mbedtls_ssl_context.f_set_timer",
-   "expected": ["mbedtls_timing_set_delay"],
-   "note": "DTLS timer callbacks come from mbedtls_ssl_set_timer_cb; tests and programs pass mbedtls_timing_set_delay."},
-  {"file": "library/ssl_msg.c", "line": 205, "function": "mbedtls_ssl_check_timer",
-   "key": "mbedtls_ssl_context.f_get_timer",
-   "expected": ["mbedtls_timing_get_delay"],
-   "note": "Same configuration point, the matching reader."},
-  {"file": "library/ssl_msg.c", "line": 2020, "function": "mbedtls_ssl_fetch_input",
-   "key": "mbedtls_ssl_context.f_recv",
-   "expected": ["mbedtls_net_recv"],
-   "note": "Default transport installed by mbedtls_ssl_set_bio in programs/ssl."},
-  {"file": "library/ssl_msg.c", "line": 2016, "function": "mbedtls_ssl_fetch_input",
-   "key": "mbedtls_ssl_context.f_recv_timeout",
-   "expected": ["mbedtls_net_recv_timeout"],
-   "note": "Fourth argument of the same mbedtls_ssl_set_bio call."},
-  {"file": "library/ssl_msg.c", "line": 2082, "function": "mbedtls_ssl_flush_output",
-   "key": "mbedtls_ssl_context.f_send",
-   "expected": ["mbedtls_net_send"],
-   "note": "Default transport installed by mbedtls_ssl_set_bio in programs/ssl."},
-  {"file": "library/ssl_tls.c", "line": 6531, "function": "ssl_compute_master",
-   "key": "mbedtls_ssl_handshake_params.tls_prf",
-   "expected": ["tls_prf_sha256", "tls_prf_sha384"],
-   "note": "One of the two depending on the negotiated hash; both are implementations of the field."},
-  {"file": "library/ssl_tls.c", "line": 6383, "function": "ssl_compute_master",
-   "key": "mbedtls_ssl_handshake_params.calc_verify",
-   "expected": ["ssl_calc_verify_tls_sha256", "ssl_calc_verify_tls_sha384"],
-   "note": "Version-dependent pair, set in ssl_set_handshake_prfs and mbedtls_ssl_set_calc_verify_md."}
+  {
+    "file": "library/ssl_msg.c",
+    "line": 193,
+    "function": "mbedtls_ssl_set_timer",
+    "key": "mbedtls_ssl_context.f_set_timer",
+    "expected": [
+      "mbedtls_timing_set_delay"
+    ],
+    "note": "DTLS timer callbacks come from mbedtls_ssl_set_timer_cb; tests and programs pass mbedtls_timing_set_delay."
+  },
+  {
+    "file": "library/ssl_msg.c",
+    "line": 205,
+    "function": "mbedtls_ssl_check_timer",
+    "key": "mbedtls_ssl_context.f_get_timer",
+    "expected": [
+      "mbedtls_timing_get_delay"
+    ],
+    "note": "Same configuration point, the matching reader."
+  },
+  {
+    "file": "library/ssl_msg.c",
+    "line": 2020,
+    "function": "mbedtls_ssl_fetch_input",
+    "key": "mbedtls_ssl_context.f_recv",
+    "expected": [
+      "delayed_recv",
+      "fuzz_recv",
+      "mbedtls_net_recv",
+      "mbedtls_test_mock_tcp_recv_msg",
+      "mbedtls_test_mock_tcp_recv_nb",
+      "recv_cb"
+    ],
+    "note": "One object, several runtime modes: programs install net_recv, recv_cb and delayed_recv (opt.nbio), tests install mocks and fuzz. Expected is the union of real installers."
+  },
+  {
+    "file": "library/ssl_msg.c",
+    "line": 2016,
+    "function": "mbedtls_ssl_fetch_input",
+    "key": "mbedtls_ssl_context.f_recv_timeout",
+    "expected": [
+      "fuzz_recv_timeout",
+      "mbedtls_net_recv_timeout"
+    ],
+    "note": "Installers of the timeout variant across the tree (programs use mbedtls_net_recv_timeout, the fuzz suite its own)."
+  },
+  {
+    "file": "library/ssl_msg.c",
+    "line": 2082,
+    "function": "mbedtls_ssl_flush_output",
+    "key": "mbedtls_ssl_context.f_send",
+    "expected": [
+      "delayed_send",
+      "dummy_send",
+      "mbedtls_net_send",
+      "mbedtls_test_mock_tcp_send_msg",
+      "mbedtls_test_mock_tcp_send_nb",
+      "send_cb"
+    ],
+    "note": "Same union rule as f_recv: programs (net_send, send_cb, delayed_send) and tests (mocks, dummy_send)."
+  },
+  {
+    "file": "library/ssl_tls.c",
+    "line": 6531,
+    "function": "ssl_compute_master",
+    "key": "mbedtls_ssl_handshake_params.tls_prf",
+    "expected": [
+      "tls_prf_sha256",
+      "tls_prf_sha384"
+    ],
+    "note": "One of the two depending on the negotiated hash; both are implementations of the field."
+  },
+  {
+    "file": "library/ssl_tls.c",
+    "line": 6383,
+    "function": "ssl_compute_master",
+    "key": "mbedtls_ssl_handshake_params.calc_verify",
+    "expected": [
+      "ssl_calc_verify_tls_sha256",
+      "ssl_calc_verify_tls_sha384"
+    ],
+    "note": "Version-dependent pair, set in ssl_set_handshake_prfs and mbedtls_ssl_set_calc_verify_md."
+  }
 ]
