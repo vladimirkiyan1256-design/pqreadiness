@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from . import profiles
 from .models import CryptoAsset, ScanResult
 from .registry import severity_rank
 
@@ -13,7 +14,7 @@ MAX_ASSET_PENALTY = 30.0
 REPEAT_FACTORS = (1.0, 0.5, 0.25)
 REPEAT_FLOOR = 0.1
 AXIS_CAP = {"risk": 85.0, "pq": 75.0}
-PROFILES = {"enterprise", "web3"}
+REDESIGN_PREFIX = "no drop-in"
 
 
 @dataclass
@@ -27,6 +28,10 @@ class ScoreReport:
     zk_curve_penalties: float = 0.0
     zk_pq_score: float = 100.0
     zk_pq_grade: str = "A"
+    migration_score: float = 100.0
+    migration_swap: int = 0
+    migration_redesign: int = 0
+    migration_redesign_labels: list[str] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
     by_surface: dict[str, int] = field(default_factory=dict)
     quantum_vulnerable: int = 0
@@ -92,8 +97,7 @@ def damped_total(penalties: list[float]) -> float:
 def score(result: ScanResult, dependency_findings=None, *,
           dependencies_checked: bool = False, dependency_base: str = "",
           profile: str = "enterprise") -> ScoreReport:
-    if profile not in PROFILES:
-        raise ValueError(f"unknown profile {profile!r}; expected one of {sorted(PROFILES)}")
+    prof = profiles.resolve(profile)
     counts: dict[str, int] = {key: 0 for key in ("critical", "high", "medium", "low", "info")}
     by_surface: dict[str, int] = {}
     penalties: list[tuple[str, float]] = []
@@ -103,6 +107,9 @@ def score(result: ScanResult, dependency_findings=None, *,
     deprecated = 0
     zk_curves = 0
     zk_curve_penalties: list[float] = []
+    migration_swap = 0
+    migration_redesign = 0
+    redesign_labels: set[str] = set()
 
     vendored = 0
     for asset in result.assets:
@@ -115,15 +122,24 @@ def score(result: ScanResult, dependency_findings=None, *,
         counts[info.severity] = counts.get(info.severity, 0) + 1
         if info.quantum_vulnerable:
             quantum += 1
+            if info.replacement.lower().startswith(REDESIGN_PREFIX):
+                migration_redesign += 1
+                redesign_labels.add(info.label)
+            else:
+                migration_swap += 1
         if info.deprecated:
             deprecated += 1
         penalty = SEVERITY_PENALTY.get(info.severity, 0.0) * SURFACE_WEIGHT.get(asset.surface, 1.0)
-        if info.quantum_vulnerable and asset.surface in {"tls", "certificate"}:
+        if prof.surface_weights:
+            # Enterprise PQC weighs what is actually exposed: endpoints, certificates and
+            # shipped dependencies matter more than generated source.
+            penalty *= prof.surface_weights.get(asset.surface, 1.0)
+        elif info.quantum_vulnerable and asset.surface in {"tls", "certificate"}:
             penalty *= 1.4
         penalty = min(penalty, MAX_ASSET_PENALTY)
         if not penalty:
             continue
-        if profile == "web3" and info.primitive == "pairing":
+        if prof.exclude_zk_curves and info.primitive == "pairing":
             # BN254 and BLS12-381 are the arithmetic the proof system is built on, not a
             # replaceable signature: counting them in the PQ axis scored every zkVM 25/100
             # no matter what else it did. They keep their own metric instead.
@@ -172,6 +188,8 @@ def score(result: ScanResult, dependency_findings=None, *,
     zk_penalty_total = round(min(damped_total(zk_curve_penalties), AXIS_CAP["pq"]), 1) \
         if zk_curve_penalties else 0.0
     zk_pq_final = round(max(0.0, 100.0 - zk_penalty_total), 1)
+    migration_total = migration_swap + migration_redesign
+    migration_final = round(100.0 * migration_swap / migration_total, 1) if migration_total else 100.0
 
     grade = grade_for(final)
     risk_counts = axis_counts["risk"]
@@ -187,11 +205,15 @@ def score(result: ScanResult, dependency_findings=None, *,
         grade=grade,
         pq_score=pq_final,
         pq_grade=grade_for(pq_final),
-        profile=profile,
+        profile=prof.key,
         zk_curve_count=zk_curves,
         zk_curve_penalties=zk_penalty_total,
         zk_pq_score=zk_pq_final,
         zk_pq_grade=grade_for(zk_pq_final),
+        migration_score=migration_final,
+        migration_swap=migration_swap,
+        migration_redesign=migration_redesign,
+        migration_redesign_labels=sorted(redesign_labels),
         counts=counts,
         by_surface=by_surface,
         quantum_vulnerable=quantum,

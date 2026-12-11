@@ -59,6 +59,13 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
             f"({score.zk_pq_score} из 100) — кривых BN254/BLS12-381: {score.zk_curve_count}, "
             f"из PQ-оценки выше исключены: это математическая основа доказательств, "
             f"готовой замены нет")
+    if getattr(score, "profile", "") == "enterprise-pqc" and \
+            score.migration_swap + score.migration_redesign:
+        labels = ", ".join(score.migration_redesign_labels[:5]) or "нет"
+        lines.append(
+            f"Готовность к миграции: {score.migration_score}% квантово-уязвимых находок "
+            f"закрываются заменой на месте (swap {score.migration_swap}); требуют переработки "
+            f"схемы (redesign {score.migration_redesign}): {labels}")
     if getattr(score, "dependency_total", 0):
         kev = f", из них KEV {score.dependency_kev}" if score.dependency_kev else ""
         dev = (f", из них dev-зависимостей {score.dependency_dev}"
@@ -731,6 +738,10 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
     if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
         zk_html = ('<div class="grade pq"><span class="grade-label">PQ для ZK</span>'
                    f'{html.escape(score.zk_pq_grade)}</div>')
+    elif getattr(score, "profile", "") == "enterprise-pqc" and \
+            score.migration_swap + score.migration_redesign:
+        zk_html = ('<div class="grade pq"><span class="grade-label">Миграция</span>'
+                   f'{int(round(score.migration_score))}%</div>')
     changes_html = _changes_html(changes) if changes is not None else ""
     rows = "".join(_asset_row(asset) for asset in sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0)))
     strengths_html = ""

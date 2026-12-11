@@ -11,6 +11,7 @@ from . import __version__
 from . import deps
 from . import excludes
 from . import manifests
+from . import profiles
 from .cbom import build_cbom
 from .detect import source as source_detect
 from .detect import tls
@@ -244,9 +245,9 @@ def build_parser() -> argparse.ArgumentParser:
                            "since --compare")
     scan.add_argument("--baseline", metavar="FILE",
                       help="suppress findings recorded in a baseline file")
-    scan.add_argument("--profile", choices=["enterprise", "web3"], default="enterprise",
-                      help="scoring profile; web3 keeps ZK pairing curves (BN254, BLS12-381) "
-                           "out of the PQ axis and reports them as a separate metric")
+    scan.add_argument("--profile", choices=profiles.keys(), default="enterprise",
+                      help="scoring profile; enterprise-pqc weighs exposure and reports swap vs "
+                           "redesign, web3 keeps ZK pairing curves out of the PQ axis")
     scan.add_argument("--pdf", action="store_true", help="also write report.pdf")
     scan.add_argument("--pdf-font", metavar="TTF", help="TrueType font used for the PDF")
     scan.add_argument("--dataset", metavar="DIR",
@@ -832,7 +833,7 @@ def main(argv: list[str] | None = None) -> int:
     dep_check = deps.collect(result, dataset, snapshot_path=cve_base_path(args))
     dep_findings = dep_check.findings
     report = score(result, dep_findings, dependencies_checked=dep_check.checked,
-                   dependency_base=deps.describe_base(dep_check))
+                   dependency_base=deps.describe_base(dep_check), profile=args.profile)
     from . import changes as _changes
 
     diff = None
@@ -901,6 +902,9 @@ def main(argv: list[str] | None = None) -> int:
             "zk_pq_score": report.zk_pq_score,
             "zk_curve_count": report.zk_curve_count,
             "zk_curve_penalty": report.zk_curve_penalties,
+            "migration_score": report.migration_score,
+            "migration_swap": report.migration_swap,
+            "migration_redesign": report.migration_redesign,
             "assets": len(result.assets),
             "counts": report.counts,
             "quantum_vulnerable": report.quantum_vulnerable,
@@ -925,6 +929,9 @@ def main(argv: list[str] | None = None) -> int:
         if report.profile == "web3" and report.zk_curve_count:
             print(f"  ZK primitives (out of PQ axis): PQ for ZK {report.zk_pq_grade} "
                   f"({report.zk_pq_score}/100), pairing curves {report.zk_curve_count}")
+        if report.profile == "enterprise-pqc":
+            print(f"  migration: swap {report.migration_swap}, redesign "
+                  f"{report.migration_redesign} ({report.migration_score}% replaceable)")
         if result.suppressed:
             print(f"  suppressed by baseline: {result.suppressed}")
         if result.hybrid_covered:

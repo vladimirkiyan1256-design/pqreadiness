@@ -43,6 +43,7 @@ class Snapshot:
     zk_pq_grade: str = ""
     zk_pq_score: float = 0.0
     zk_curve_count: int = 0
+    migration_score: float = 100.0
     created: str = ""
     target: str = ""
 
@@ -59,6 +60,7 @@ class Snapshot:
             "zk_pq_grade": self.zk_pq_grade,
             "zk_pq_score": self.zk_pq_score,
             "zk_curve_count": self.zk_curve_count,
+            "migration_score": self.migration_score,
             "findings": self.findings,
             "dependencies": self.dependencies,
         }
@@ -78,6 +80,7 @@ class Snapshot:
             zk_pq_grade=payload.get("zk_pq_grade", ""),
             zk_pq_score=float(payload.get("zk_pq_score") or 0.0),
             zk_curve_count=int(payload.get("zk_curve_count") or 0),
+            migration_score=float(payload.get("migration_score") or 0.0),
             created=payload.get("created", ""),
             target=payload.get("target", ""),
         )
@@ -135,6 +138,7 @@ def build(result, report, dep_findings=(), *, created: str = "", target: str = "
                     pq_grade=report.pq_grade, pq_score=report.pq_score,
                     profile=report.profile, zk_pq_grade=report.zk_pq_grade,
                     zk_pq_score=report.zk_pq_score, zk_curve_count=report.zk_curve_count,
+                    migration_score=report.migration_score,
                     created=created, target=target)
 
 

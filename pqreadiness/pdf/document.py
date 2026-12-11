@@ -326,6 +326,13 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
             f"Профиль web3: кривые BN254/BLS12-381 ({report.zk_curve_count}) — математическая "
             f"основа доказательств, из PQ-оценки исключены и оцениваются отдельно: "
             f"{report.zk_pq_grade} ({report.zk_pq_score} из 100).", 9.0)
+    if getattr(report, "profile", "") == "enterprise-pqc":
+        doc.text(
+            f"Профиль Enterprise PQC: вес находки зависит от поверхности (эндпоинты, "
+            f"сертификаты, зависимости важнее исходников); готовность к миграции "
+            f"{report.migration_score}% — заменой закрываются {report.migration_swap} находок, "
+            f"переработки схемы требуют {report.migration_redesign} "
+            f"({', '.join(report.migration_redesign_labels) or 'нет'}).", 9.0)
     doc.gap(16)
 
     doc.text("Риск сегодня", 11.0)
@@ -444,6 +451,11 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
         doc.text(f"PQ для ZK {report.zk_pq_grade} ({report.zk_pq_score} из 100) · "
                  f"кривых BN254/BLS12-381 {report.zk_curve_count}, вне PQ-оценки",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if getattr(report, "profile", "") == "enterprise-pqc" and \
+            report.migration_swap + report.migration_redesign:
+        doc.text(f"Миграция: {report.migration_score}% заменяемы (swap {report.migration_swap}), "
+                 f"переработка схемы {report.migration_redesign}",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
     doc.text(
         f"активов {len(result.assets)}: критично {report.counts.get('critical', 0)}, "
