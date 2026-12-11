@@ -321,6 +321,11 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
     doc.gap(12)
     doc.text(f"В этом отчёте: риск сегодня {report.grade} ({report.score} из 100), "
              f"PQ-готовность {report.pq_grade} ({report.pq_score} из 100).", 9.0)
+    if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
+        doc.text(
+            f"Профиль web3: кривые BN254/BLS12-381 ({report.zk_curve_count}) — математическая "
+            f"основа доказательств, из PQ-оценки исключены и оцениваются отдельно: "
+            f"{report.zk_pq_grade} ({report.zk_pq_score} из 100).", 9.0)
     doc.gap(16)
 
     doc.text("Риск сегодня", 11.0)
@@ -436,6 +441,10 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc.y -= 2
     doc.text(f"Риск сегодня {report.score} из 100 · PQ-готовность {report.pq_score} из 100",
              9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
+        doc.text(f"PQ для ZK {report.zk_pq_grade} ({report.zk_pq_score} из 100) · "
+                 f"кривых BN254/BLS12-381 {report.zk_curve_count}, вне PQ-оценки",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
     doc.text(
         f"активов {len(result.assets)}: критично {report.counts.get('critical', 0)}, "
         f"высоких {report.counts.get('high', 0)}, средних {report.counts.get('medium', 0)}",

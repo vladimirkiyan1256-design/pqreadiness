@@ -13,6 +13,7 @@ MAX_ASSET_PENALTY = 30.0
 REPEAT_FACTORS = (1.0, 0.5, 0.25)
 REPEAT_FLOOR = 0.1
 AXIS_CAP = {"risk": 85.0, "pq": 75.0}
+PROFILES = {"enterprise", "web3"}
 
 
 @dataclass
@@ -21,6 +22,11 @@ class ScoreReport:
     grade: str
     pq_score: float = 100.0
     pq_grade: str = "A"
+    profile: str = "enterprise"
+    zk_curve_count: int = 0
+    zk_curve_penalties: float = 0.0
+    zk_pq_score: float = 100.0
+    zk_pq_grade: str = "A"
     counts: dict[str, int] = field(default_factory=dict)
     by_surface: dict[str, int] = field(default_factory=dict)
     quantum_vulnerable: int = 0
@@ -84,7 +90,10 @@ def damped_total(penalties: list[float]) -> float:
 
 
 def score(result: ScanResult, dependency_findings=None, *,
-          dependencies_checked: bool = False, dependency_base: str = "") -> ScoreReport:
+          dependencies_checked: bool = False, dependency_base: str = "",
+          profile: str = "enterprise") -> ScoreReport:
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile {profile!r}; expected one of {sorted(PROFILES)}")
     counts: dict[str, int] = {key: 0 for key in ("critical", "high", "medium", "low", "info")}
     by_surface: dict[str, int] = {}
     penalties: list[tuple[str, float]] = []
@@ -92,6 +101,8 @@ def score(result: ScanResult, dependency_findings=None, *,
     axis_counts: dict[str, dict[str, int]] = {"risk": {}, "pq": {}}
     quantum = 0
     deprecated = 0
+    zk_curves = 0
+    zk_curve_penalties: list[float] = []
 
     vendored = 0
     for asset in result.assets:
@@ -111,6 +122,14 @@ def score(result: ScanResult, dependency_findings=None, *,
             penalty *= 1.4
         penalty = min(penalty, MAX_ASSET_PENALTY)
         if not penalty:
+            continue
+        if profile == "web3" and info.primitive == "pairing":
+            # BN254 and BLS12-381 are the arithmetic the proof system is built on, not a
+            # replaceable signature: counting them in the PQ axis scored every zkVM 25/100
+            # no matter what else it did. They keep their own metric instead.
+            zk_curves += 1
+            zk_curve_penalties.append(penalty)
+            penalties.append((f"{info.label} at {asset.location}", round(penalty, 1)))
             continue
         axis_counts[axis][info.severity] = axis_counts[axis].get(info.severity, 0) + 1
         per_algorithm.setdefault((axis, info.key), []).append(penalty)
@@ -150,6 +169,9 @@ def score(result: ScanResult, dependency_findings=None, *,
 
     final = round(max(0.0, 100.0 - totals["risk"] - dep_total_penalty), 1)
     pq_final = round(max(0.0, 100.0 - totals["pq"]), 1)
+    zk_penalty_total = round(min(damped_total(zk_curve_penalties), AXIS_CAP["pq"]), 1) \
+        if zk_curve_penalties else 0.0
+    zk_pq_final = round(max(0.0, 100.0 - zk_penalty_total), 1)
 
     grade = grade_for(final)
     risk_counts = axis_counts["risk"]
@@ -165,6 +187,11 @@ def score(result: ScanResult, dependency_findings=None, *,
         grade=grade,
         pq_score=pq_final,
         pq_grade=grade_for(pq_final),
+        profile=profile,
+        zk_curve_count=zk_curves,
+        zk_curve_penalties=zk_penalty_total,
+        zk_pq_score=zk_pq_final,
+        zk_pq_grade=grade_for(zk_pq_final),
         counts=counts,
         by_surface=by_surface,
         quantum_vulnerable=quantum,

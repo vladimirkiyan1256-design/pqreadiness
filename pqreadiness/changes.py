@@ -39,6 +39,10 @@ class Snapshot:
     score: float = 0.0
     pq_grade: str = ""
     pq_score: float = 0.0
+    profile: str = ""
+    zk_pq_grade: str = ""
+    zk_pq_score: float = 0.0
+    zk_curve_count: int = 0
     created: str = ""
     target: str = ""
 
@@ -51,6 +55,10 @@ class Snapshot:
             "score": self.score,
             "pq_grade": self.pq_grade,
             "pq_score": self.pq_score,
+            "profile": self.profile,
+            "zk_pq_grade": self.zk_pq_grade,
+            "zk_pq_score": self.zk_pq_score,
+            "zk_curve_count": self.zk_curve_count,
             "findings": self.findings,
             "dependencies": self.dependencies,
         }
@@ -66,6 +74,10 @@ class Snapshot:
             score=float(payload.get("score") or 0.0),
             pq_grade=payload.get("pq_grade", ""),
             pq_score=float(payload.get("pq_score") or 0.0),
+            profile=payload.get("profile", ""),
+            zk_pq_grade=payload.get("zk_pq_grade", ""),
+            zk_pq_score=float(payload.get("zk_pq_score") or 0.0),
+            zk_curve_count=int(payload.get("zk_curve_count") or 0),
             created=payload.get("created", ""),
             target=payload.get("target", ""),
         )
@@ -121,6 +133,8 @@ def build(result, report, dep_findings=(), *, created: str = "", target: str = "
     return Snapshot(findings=findings, dependencies=dependencies,
                     grade=report.grade, score=report.score,
                     pq_grade=report.pq_grade, pq_score=report.pq_score,
+                    profile=report.profile, zk_pq_grade=report.zk_pq_grade,
+                    zk_pq_score=report.zk_pq_score, zk_curve_count=report.zk_curve_count,
                     created=created, target=target)
 
 

@@ -31,6 +31,17 @@ CONFIG_NAMES = {
 
 MAX_FILE_BYTES = 2_000_000
 MAX_BINARY_BYTES = 64_000_000
+# Above MAX_FILE_BYTES a source file is cut into function-aligned chunks instead of skipped:
+# generated field arithmetic (risc0, sp1) lives in files of several megabytes and the whole
+# point of the scan is the crypto inside them.
+MAX_TEXT_BYTES = 64_000_000
+CHUNK_BYTES = 256_000
+# A chunk starts where a top-level definition does, so a rule never sees half a function.
+_CHUNK_START = re.compile(
+    r"^\s{0,8}(?:pub(?:\([^)]*\))?\s+|async\s+|unsafe\s+|extern\s+\"C\"\s+)*"
+    r"(?:fn|func|function|def|impl|mod|class|struct|enum|trait|contract|interface|library)\b"
+    r"|^\s{0,4}(?:pub\s+)?(?:static\s+)?(?:inline\s+)?[A-Za-z_][\w:<>\[\], \*&]*\s+\**[A-Za-z_]\w*\s*\([^;{]*$"
+)
 
 # Containers and documents: string markers inside them are coincidence, not use.
 C_EXTENSIONS = {"c", "h", "cc", "cpp", "cxx", "hpp"}
@@ -67,6 +78,46 @@ def _relative(path: Path, root: Path) -> str:
         return str(path)
 
 
+def split_chunks(text: str, chunk_bytes: int = CHUNK_BYTES) -> list[tuple[int, str]]:
+    """Cut text into byte-bounded pieces that begin at a function boundary.
+
+    Returns ``(first_line, chunk)`` pairs, 1-based lines in the original file, so every
+    finding can be mapped back to the line a human would open in an editor.
+    """
+    lines = text.splitlines(keepends=True)
+    if not lines:
+        return [(1, text)]
+    prefix = [0]
+    for line in lines:
+        prefix.append(prefix[-1] + len(line))
+
+    chunks: list[tuple[int, str]] = []
+    start = 0
+    boundary: int | None = None
+    for index, line in enumerate(lines):
+        if index > start and prefix[index + 1] - prefix[start] > chunk_bytes:
+            cut = boundary if boundary is not None and boundary > start and \
+                prefix[boundary] - prefix[start] >= chunk_bytes // 2 else index
+            chunks.append((start + 1, "".join(lines[start:cut])))
+            start = cut
+            boundary = None
+        if _CHUNK_START.match(line):
+            boundary = index
+    if start < len(lines):
+        chunks.append((start + 1, "".join(lines[start:])))
+    return chunks
+
+
+def _scan_code(location: str, text: str, extension: str) -> list[tuple]:
+    found: list[tuple] = []
+    for first_line, chunk in split_chunks(text):
+        for info, line, snippet in patterns.scan_text(location, chunk, extension):
+            found.append((info, line + first_line - 1, snippet))
+        for info, line, snippet in misuse.scan_file(location, chunk, extension):
+            found.append((info, line + first_line - 1, snippet))
+    return found
+
+
 def scan_file(path: Path, root: Path, result: ScanResult) -> None:
     try:
         size = path.stat().st_size
@@ -74,9 +125,11 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
         result.errors.append(f"{path}: {exc}")
         return
     is_binary = binary.is_binary(path)
-    limit = MAX_BINARY_BYTES if is_binary else MAX_FILE_BYTES
-    if size > limit:
-        result.errors.append(f"{path}: skipped, {size} bytes exceeds {limit} byte limit")
+    if is_binary and size > MAX_BINARY_BYTES:
+        result.errors.append(f"{path}: skipped, {size} bytes exceeds {MAX_BINARY_BYTES} byte limit")
+        return
+    if not is_binary and size > MAX_TEXT_BYTES:
+        result.errors.append(f"{path}: skipped, {size} bytes exceeds {MAX_TEXT_BYTES} byte limit")
         return
 
     location = _relative(path, root)
@@ -112,8 +165,11 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
             result.errors.append(f"{path}: python parse failed ({exc.msg}), used pattern fallback")
             found = patterns.scan_text(location, text, extension)
     elif extension in CODE_EXTENSIONS:
-        found = patterns.scan_text(location, text, extension)
-        found += misuse.scan_file(location, text, extension)
+        if size > MAX_FILE_BYTES:
+            found = _scan_code(location, text, extension)
+        else:
+            found = patterns.scan_text(location, text, extension)
+            found += misuse.scan_file(location, text, extension)
     elif path.name in CONFIG_NAMES or config.looks_like_config(str(path), text):
         found = config.scan_config(location, text)
 

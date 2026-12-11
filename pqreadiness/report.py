@@ -53,6 +53,12 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
         f"Просканировано файлов: {result.scanned_files}; эндпоинтов: {result.scanned_endpoints}",
     ]
+    if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
+        lines.append(
+            f"PQ-готовность ZK-примитивов (отдельная метрика): {score.zk_pq_grade} "
+            f"({score.zk_pq_score} из 100) — кривых BN254/BLS12-381: {score.zk_curve_count}, "
+            f"из PQ-оценки выше исключены: это математическая основа доказательств, "
+            f"готовой замены нет")
     if getattr(score, "dependency_total", 0):
         kev = f", из них KEV {score.dependency_kev}" if score.dependency_kev else ""
         dev = (f", из них dev-зависимостей {score.dependency_dev}"
@@ -721,6 +727,10 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
     origin_html = (f' · <a href="{html.escape(origin)}">{html.escape(origin)}</a>'
                    if origin else "")
     summary = "".join(f"<li>{html.escape(line)}</li>" for line in _summary_lines(result, score))
+    zk_html = ""
+    if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
+        zk_html = ('<div class="grade pq"><span class="grade-label">PQ для ZK</span>'
+                   f'{html.escape(score.zk_pq_grade)}</div>')
     changes_html = _changes_html(changes) if changes is not None else ""
     rows = "".join(_asset_row(asset) for asset in sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0)))
     strengths_html = ""
@@ -806,7 +816,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 <div class="panel"><div class="scores">
 <div class="grade"><span class="grade-label">Риск сегодня</span>{html.escape(score.grade)}</div>
 <div class="grade pq"><span class="grade-label">PQ-готовность</span>{html.escape(score.pq_grade)}</div>
-</div><ul>{summary}</ul></div>
+{zk_html}</div><ul>{summary}</ul></div>
 {changes_html}
 <h2>Что делать в первую очередь</h2>
 <table><thead><tr><th>Поверхность</th><th>Где</th><th>Алгоритм</th><th>Риск</th><th>Замена</th></tr></thead>

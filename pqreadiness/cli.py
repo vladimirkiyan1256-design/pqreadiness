@@ -92,7 +92,7 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                   dependencies_checked: bool | None = None,
                   dependency_base: str | None = None,
                   snapshot_path: Path | None = None,
-                  changes=None) -> dict[str, Path]:
+                  changes=None, profile: str = "enterprise") -> dict[str, Path]:
     from . import changes as _changes
     from . import deps as _deps
 
@@ -105,7 +105,7 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
     if dependency_base is None:
         dependency_base = _deps.describe_base(check) if check is not None else ""
     report = score(result, dep_findings, dependencies_checked=dependencies_checked,
-                   dependency_base=dependency_base)
+                   dependency_base=dependency_base, profile=profile)
     context = build_context(result, dataset, dep_findings)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
@@ -244,6 +244,9 @@ def build_parser() -> argparse.ArgumentParser:
                            "since --compare")
     scan.add_argument("--baseline", metavar="FILE",
                       help="suppress findings recorded in a baseline file")
+    scan.add_argument("--profile", choices=["enterprise", "web3"], default="enterprise",
+                      help="scoring profile; web3 keeps ZK pairing curves (BN254, BLS12-381) "
+                           "out of the PQ axis and reports them as a separate metric")
     scan.add_argument("--pdf", action="store_true", help="also write report.pdf")
     scan.add_argument("--pdf-font", metavar="TTF", help="TrueType font used for the PDF")
     scan.add_argument("--dataset", metavar="DIR",
@@ -851,14 +854,15 @@ def main(argv: list[str] | None = None) -> int:
                                 dependencies_checked=dep_check.checked,
                                 dependency_base=deps.describe_base(dep_check),
                                 snapshot_path=cve_base_path(args),
-                                changes=diff)
+                                changes=diff, profile=args.profile)
     except FileNotFoundError as exc:
         print(f"error: dataset: {exc}", file=sys.stderr)
         return 2
     except FontError as exc:
         print(f"warning: pdf not generated: {exc}", file=sys.stderr)
         written = write_outputs(result, out_dir, target, dataset=dataset,
-                                compliance=args.requirements, scope=scope, changes=diff)
+                                compliance=args.requirements, scope=scope, changes=diff,
+                                profile=args.profile)
 
     if args.git_history:
         from .git import GitError, history_report, is_repo
@@ -892,6 +896,11 @@ def main(argv: list[str] | None = None) -> int:
             "pq_grade": report.pq_grade,
             "pq_score": report.pq_score,
             "pq_penalty": report.pq_penalties,
+            "profile": report.profile,
+            "zk_pq_grade": report.zk_pq_grade,
+            "zk_pq_score": report.zk_pq_score,
+            "zk_curve_count": report.zk_curve_count,
+            "zk_curve_penalty": report.zk_curve_penalties,
             "assets": len(result.assets),
             "counts": report.counts,
             "quantum_vulnerable": report.quantum_vulnerable,
@@ -913,6 +922,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  critical {report.counts.get('critical', 0)}, high {report.counts.get('high', 0)}, "
               f"medium {report.counts.get('medium', 0)}, low {report.counts.get('low', 0)}")
         print(f"  quantum-vulnerable {report.quantum_vulnerable}, deprecated {report.deprecated}")
+        if report.profile == "web3" and report.zk_curve_count:
+            print(f"  ZK primitives (out of PQ axis): PQ for ZK {report.zk_pq_grade} "
+                  f"({report.zk_pq_score}/100), pairing curves {report.zk_curve_count}")
         if result.suppressed:
             print(f"  suppressed by baseline: {result.suppressed}")
         if result.hybrid_covered:
