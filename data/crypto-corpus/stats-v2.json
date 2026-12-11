@@ -1,12 +1,12 @@
 {
- "documents": 1122,
- "chars": 45710253,
+ "documents": 1121,
+ "chars": 45698116,
  "formulas": 724,
  "tables": 1029,
  "by_kind": {
   "advisory": 127,
   "draft": 3,
-  "guidance": 13,
+  "guidance": 12,
   "paper": 140,
   "policy": 3,
   "registry": 2,
@@ -17,7 +17,7 @@
  "by_source": {
   "github": 127,
   "ietf": 3,
-  "cisa": 6,
+  "cisa": 5,
   "enisa": 3,
   "ncsc": 1,
   "nist": 41,
@@ -33,7 +33,7 @@
   "openssl": 3
  },
  "by_format": {
-  "html": 285,
+  "html": 284,
   "txt": 3,
   "docling": 44,
   "markdown": 3,
@@ -43,7 +43,7 @@
  "topics": {
   "keymgmt": 556,
   "certificate": 429,
-  "signature": 418,
+  "signature": 417,
   "rsa": 377,
   "sha1": 314,
   "sha2": 301,
@@ -53,7 +53,7 @@
   "md5": 176,
   "aead": 167,
   "prng": 135,
-  "pqc": 129,
+  "pqc": 128,
   "tls13": 116,
   "des": 95,
   "tls1": 64,

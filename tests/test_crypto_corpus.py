@@ -736,3 +736,50 @@ def test_update_index_appends_new_rows_and_leaves_known_ones(tmp_path):
     assert written[1]["topics"] == "signature,ecdsa"
     assert written[1]["chars"] == "900"
 
+
+
+def test_machine_download_reads_past_the_truncated_file_api(monkeypatch):
+    """Файловый API отдаёт не больше 256 КиБ: страница молча обрезалась до
+    262 144 байт и в корпус попадал хвост без конца. Остаток дочитывается
+    кусками через exec."""
+    import base64
+    import re
+
+    import collect_crypto_extra as extra
+
+    body = bytes(range(256)) * 3000  # 768 000 байт, больше лимита API
+    served = body[:262_144]
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def read(self):
+            return self.payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(request, timeout=None):
+        envelope = {"contentBase64": base64.b64encode(served).decode()}
+        return Response(json.dumps(envelope).encode())
+
+    machine = extra.Machine(name="m", token="t")
+    machine._id = "m"
+
+    def fake_exec(cmd, timeout=300):
+        if cmd.startswith("stat -c %s"):
+            return f"{len(body)}\n"
+        match = re.fullmatch(r"tail -c \+(\d+) \S+ \| head -c (\d+) \| base64 -w0", cmd)
+        assert match, cmd
+        start = int(match.group(1)) - 1
+        count = int(match.group(2))
+        return base64.b64encode(body[start:start + count]).decode()
+
+    monkeypatch.setattr(machine, "exec", fake_exec)
+    monkeypatch.setattr(extra.urllib.request, "urlopen", fake_urlopen)
+
+    assert machine.download("/tmp/page.html") == body

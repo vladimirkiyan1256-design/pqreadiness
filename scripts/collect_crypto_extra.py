@@ -68,9 +68,6 @@ GHSA_PACKAGES = [
 ]
 
 GUIDANCE_PAGES = [
-    ("cisa-pqc-migration", "guidance", "cisa",
-     "CISA: Quantum-readiness и миграция на постквантовую криптографию",
-     "https://www.cisa.gov/quantum"),
     ("cisa-pqc-vendor-questions", "guidance", "cisa",
      "CISA: какие вопросы задать поставщикам о постквантовой криптографии",
      "https://www.cisa.gov/resources-tools/resources/post-quantum-questions-ask-your-vendors"),
@@ -138,7 +135,8 @@ class Machine:
         """Байты файла с машины (страницы бывают больше лимита вывода exec).
 
         Файловый API отвечает JSON-конвертом: ``content`` — текст, а двоичное
-        приходит в ``contentBase64``.
+        приходит в ``contentBase64``. Ответ обрезается на 256 КиБ, поэтому
+        недобранный файл дочитывается кусками через exec.
         """
         query = urllib.parse.urlencode({"path": path})
         request = urllib.request.Request(
@@ -149,13 +147,29 @@ class Machine:
         try:
             envelope = json.loads(raw)
         except ValueError:
-            return raw
-        if isinstance(envelope, dict) and "content" in envelope:
-            content = envelope["content"]
-            return content.encode("utf-8") if isinstance(content, str) else base64.b64decode(content)
-        if isinstance(envelope, dict) and "contentBase64" in envelope:
-            return base64.b64decode(envelope["contentBase64"])
-        return raw
+            data = raw
+        else:
+            if isinstance(envelope, dict) and "content" in envelope:
+                content = envelope["content"]
+                data = content.encode("utf-8") if isinstance(content, str) else base64.b64decode(content)
+            elif isinstance(envelope, dict) and "contentBase64" in envelope:
+                data = base64.b64decode(envelope["contentBase64"])
+            else:
+                data = raw
+        size = int(self.exec(f"stat -c %s {path}").strip() or 0)
+        if size > len(data):
+            data = self._download_chunks(path, size)
+        return data
+
+    def _download_chunks(self, path: str, size: int, chunk: int = 64 * 1024) -> bytes:
+        """Дочитать файл кусками: вывод exec обрезается примерно на 128 КиБ."""
+        parts: list[bytes] = []
+        offset = 0
+        while offset < size:
+            cmd = f"tail -c +{offset + 1} {path} | head -c {chunk} | base64 -w0"
+            parts.append(base64.b64decode(self.exec(cmd)))
+            offset += chunk
+        return b"".join(parts)
 
     def fetch_many(self, urls: list[str], batch: int = 12) -> dict[str, bytes]:
         """Скачать страницы машиной: она пишет их файлами, мы забираем байты.
