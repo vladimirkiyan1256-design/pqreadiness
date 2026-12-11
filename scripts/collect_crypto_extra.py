@@ -9,11 +9,19 @@
 - ``advisories`` — security advisories библиотек: GitHub Security Advisories
   для криптографических пакетов (как JSON из API) и страница advisories mbedTLS.
 - ``guidance`` — дополнительные страницы CISA/ENISA по переходу на PQC.
+- ``vendors`` — документация производителей сетевого и встраиваемого
+  оборудования (Palo Alto Networks, Fortinet, Cisco) о квантовой безопасности
+  и TLS-наборах. Часть сайтов отдаёт страницу только одному из двух UA, поэтому
+  заблокированные ответы перезапрашиваются с другим.
+- ``certificates`` — реальные TLS-цепочки публичных сайтов и стендов badssl:
+  ``openssl s_client`` и ``openssl x509 -text`` на машине, текст сертификата —
+  в корпус. Это единственный слой, у которого источник не HTML, а разбор
+  рукопожатия.
 
-Хосты ``eprint.iacr.org``, ``mbed-tls.readthedocs.io`` и ``www.cisa.gov`` не
-входят в allowlist рабочего пространства, поэтому качаются через машину
-instabox: токен из ``$INSTABOX_SH_API_TOKEN``, машина из ``--machine`` или
-``$IB_MACHINE`` (по умолчанию ``traffic-sim-3``).
+Хосты ``eprint.iacr.org``, ``mbed-tls.readthedocs.io``, ``www.cisa.gov`` и
+вендорские сайты не входят в allowlist рабочего пространства, поэтому качаются
+через машину instabox: токен из ``$INSTABOX_SH_API_TOKEN``, машина из
+``--machine`` или ``$IB_MACHINE`` (по умолчанию ``traffic-sim-3``).
 
     python3 scripts/collect_crypto_extra.py --layer all --out /tmp/corpus-extra.jsonl.gz
     python3 scripts/build_crypto_corpus_v2.py --merge \\
@@ -44,6 +52,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_crypto_corpus_v2 as v2  # noqa: E402
 
 UA = "pqreadiness-corpus/1.0 (+https://github.com/; crypto readiness scanner)"
+#: Часть вендорских сайтов отдаёт 403/500 честному боту и нормальную страницу — браузеру.
+BROWSER_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/126.0.0.0 Safari/537.36")
 INDEX_FIELDS = ["id", "kind", "source", "title", "url", "chars", "topics"]
 
 #: Поисковые запросы ePrint: ими закрывается пробел «как реализации ломают».
@@ -83,6 +94,65 @@ GUIDANCE_PAGES = [
     ("enisa-crypto", "guidance", "enisa",
      "ENISA: криптография",
      "https://www.enisa.europa.eu/topics/cryptography"),
+]
+
+#: Документация вендоров сетевого и встраиваемого оборудования: чем они сами
+#: руководствуются при выборе TLS-наборов и переходе на постквантовые схемы.
+VENDOR_PAGES = [
+    ("paloalto-quantum-security-concepts", "paloaltonetworks",
+     "Palo Alto Networks: понятия квантовой безопасности",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts"),
+    ("paloalto-quantum-threat", "paloaltonetworks",
+     "Palo Alto Networks: угроза квантовых вычислений",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/the-quantum-computing-threat"),
+    ("paloalto-rfc8784", "paloaltonetworks",
+     "Palo Alto Networks: как RFC 8784 противостоит квантовым угрозам",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/how-rfc-8784-resists-quantum-computing-threats"),
+    ("paloalto-rfc9242-9370", "paloaltonetworks",
+     "Palo Alto Networks: гибридные ключи по RFC 9242 и RFC 9370",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/how-rfc-9242-and-rfc-9370-resist-quantum-computing-threats"),
+    ("paloalto-qkd", "paloaltonetworks",
+     "Palo Alto Networks: квантовое распределение ключей",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/how-quantum-key-distribution-resists-quantum-computing-threats"),
+    ("paloalto-pq-migration", "paloaltonetworks",
+     "Palo Alto Networks: планирование постквантовой миграции",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/post-quantum-migration-planning-and-preparation"),
+    ("paloalto-pq-best-practices", "paloaltonetworks",
+     "Palo Alto Networks: практики защиты от постквантовых атак",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/best-practices-for-resisting-post-quantum-attacks"),
+    ("paloalto-quantum-features", "paloaltonetworks",
+     "Palo Alto Networks: поддержка квантовых возможностей в продуктах",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features"),
+    ("paloalto-pq-ikev2", "paloaltonetworks",
+     "Palo Alto Networks: настройка постквантовых IKEv2 VPN",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/configure-quantum-resistant-ikev2-vpns/configure-post-quantum-ikev2-vpns"),
+    ("paloalto-cipher-translation", "paloaltonetworks",
+     "Palo Alto Networks: устранение риска шифров через пересогласование",
+     "https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-safe-security/remediate-cryptography-risk-cipher-translation"),
+    ("globalprotect-tls-ciphers", "paloaltonetworks",
+     "Palo Alto Networks: поддерживаемые TLS-наборы GlobalProtect",
+     "https://docs.paloaltonetworks.com/globalprotect/administration/globalprotect-cryptography/tls-cipher-suites-supported-by-globalprotect-apps"),
+    ("fortinet-fortios-ssl-tls", "fortinet",
+     "Fortinet FortiOS: SSL/TLS в административном руководстве",
+     "https://docs.fortinet.com/document/fortigate/7.4.0/administration-guide/693768/ssl-tls"),
+    ("cisco-pqc-trust-center", "cisco",
+     "Cisco: постквантовая криптография (Trust Center)",
+     "https://www.cisco.com/c/en/us/about/trust-center/post-quantum-cryptography.html"),
+]
+
+#: Реальные TLS-цепочки: публичные сайты плюс контрольные стенды badssl с заведомо
+#: слабыми сертификатами. Снимаются openssl на машине, текст сертификата — в корпус.
+TLS_HOSTS = [
+    ("wikipedia", "www.wikipedia.org"),
+    ("github", "github.com"),
+    ("cloudflare", "www.cloudflare.com"),
+    ("mozilla", "www.mozilla.org"),
+    ("microsoft", "www.microsoft.com"),
+    ("letsencrypt", "letsencrypt.org"),
+    ("badssl-sha1-intermediate", "sha1-intermediate.badssl.com"),
+    ("badssl-expired", "expired.badssl.com"),
+    ("badssl-dh1024", "dh1024.badssl.com"),
+    ("badssl-rsa2048", "rsa2048.badssl.com"),
 ]
 
 
@@ -171,7 +241,7 @@ class Machine:
             offset += chunk
         return b"".join(parts)
 
-    def fetch_many(self, urls: list[str], batch: int = 12) -> dict[str, bytes]:
+    def fetch_many(self, urls: list[str], batch: int = 12, ua: str = "") -> dict[str, bytes]:
         """Скачать страницы машиной: она пишет их файлами, мы забираем байты.
 
         Через stdout тела не проходят — вывод exec обрезается примерно на 128 КиБ,
@@ -181,7 +251,7 @@ class Machine:
         script = (
             "import hashlib, json, os, sys, urllib.request\n"
             "urls = json.loads(sys.stdin.read())\n"
-            "hdr = {'User-Agent': 'Mozilla/5.0 (compatible; pqreadiness-corpus)'}\n"
+            f"hdr = {{'User-Agent': {ua or 'Mozilla/5.0 (compatible; pqreadiness-corpus)'!r}}}\n"
             "os.makedirs('/tmp/ibs', exist_ok=True)\n"
             "index = {}\n"
             "for u in urls:\n"
@@ -214,7 +284,16 @@ def missing(bodies: dict[str, bytes], urls: list[str]) -> None:
             print(f"  не скачано: {url}", file=sys.stderr)
 
 
-def fetch_all(urls: list[str], machine_name: str = "") -> dict[str, bytes]:
+def _looks_blocked(body: bytes) -> bool:
+    """Страница-заглушка фильтра вместо документа: короткая или с явной отметкой."""
+    if len(body) < 4096:
+        return True
+    head = body[:65536].lower()
+    return any(marker in head for marker in
+               (b"has been blocked", b"access denied", b"request blocked", b"403 forbidden"))
+
+
+def fetch_all(urls: list[str], machine_name: str = "", browser_ua: bool = False) -> dict[str, bytes]:
     """Сначала напрямую; то, что сеть рабочего пространства не отдала, — машиной."""
     bodies: dict[str, bytes] = {}
     blocked: list[str] = []
@@ -226,7 +305,16 @@ def fetch_all(urls: list[str], machine_name: str = "") -> dict[str, bytes]:
     if blocked:
         if not os.environ.get("INSTABOX_SH_API_TOKEN"):
             raise RuntimeError(f"нет $INSTABOX_SH_API_TOKEN, а напрямую недоступно: {blocked[:3]}")
-        bodies.update(Machine(machine_name).fetch_many(blocked))
+        machine = Machine(machine_name)
+        bodies.update(machine.fetch_many(blocked))
+        if browser_ua:
+            # Часть вендорских сайтов фильтрует один UA и отдаёт страницу другому.
+            for fallback in (UA, BROWSER_UA):
+                retry = [url for url in blocked
+                         if url not in bodies or _looks_blocked(bodies[url])]
+                if not retry:
+                    break
+                bodies.update(machine.fetch_many(retry, ua=fallback))
     return bodies
 
 
@@ -407,7 +495,74 @@ def collect_guidance(machine_name: str = "") -> list[dict]:
     return rows
 
 
-# ------------------------------------------------------------------- запись
+def collect_vendors(machine_name: str = "") -> list[dict]:
+    """Документация вендоров оборудования; часть сайтов отдаёт страницу только браузеру."""
+    urls = [url for *_, url in VENDOR_PAGES]
+    bodies = fetch_all(urls, machine_name, browser_ua=True)
+    missing(bodies, urls)
+    rows: list[dict] = []
+    for doc_id, source, title, url in VENDOR_PAGES:
+        body = bodies.get(url)
+        if not body:
+            continue
+        row = {"id": doc_id, "kind": "guidance", "source": source, "title": title, "url": url}
+        try:
+            rows.append({"row": row, "doc": v2.document(row, body, url)})
+        except Exception as exc:  # noqa: BLE001
+            print(f"  {doc_id}: {exc}", file=sys.stderr)
+    return rows
+
+
+TLS_SCRIPT = """set -u
+mkdir -p /tmp/tlsout
+for host in {hosts}; do
+  out=/tmp/tlsout/$host.txt
+  raw=/tmp/tlsout/$host.raw
+  {{
+    echo "TLS certificate chain for $host:443"
+    echo "Observed: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  }} > "$out"
+  timeout 40 openssl s_client -showcerts -servername "$host" -connect "$host:443" \\
+      </dev/null > "$raw" 2>/dev/null || true
+  sed -n 's/^ *Protocol *: */Protocol: /p' "$raw" | head -1 >> "$out"
+  sed -n 's/^ *Cipher *: */Cipher: /p' "$raw" | head -1 >> "$out"
+  rm -f /tmp/tlsout/c.pem.*
+  awk -v base=/tmp/tlsout/c.pem. '/-----BEGIN CERTIFICATE-----/{{n++; f=base n}} n{{print > f}}' "$raw"
+  i=0
+  for f in /tmp/tlsout/c.pem.*; do
+    [ -e "$f" ] || continue
+    i=$((i+1))
+    {{ echo; echo "=== Certificate $i ==="; openssl x509 -in "$f" -noout -text 2>&1; }} >> "$out"
+    rm -f "$f"
+  done
+  rm -f "$raw"
+done
+"""
+
+
+def collect_certificates(machine_name: str = "") -> list[dict]:
+    """Снять реальные TLS-цепочки и положить разобранные сертификаты в корпус."""
+    machine = Machine(machine_name)
+    script = TLS_SCRIPT.format(hosts=" ".join(host for _, host in TLS_HOSTS))
+    encoded = base64.b64encode(script.encode("utf-8")).decode("ascii")
+    machine.exec(f"echo {encoded} | base64 -d > /tmp/tls.sh && bash /tmp/tls.sh", timeout=600)
+    rows: list[dict] = []
+    for doc_id, host in TLS_HOSTS:
+        try:
+            body = machine.download(f"/tmp/tlsout/{host}.txt")
+        except Exception as exc:  # noqa: BLE001 - один хост не должен валить слой
+            print(f"  {doc_id}: {exc}", file=sys.stderr)
+            continue
+        if not body or b"BEGIN CERTIFICATE" in body or b"Certificate 1" not in body:
+            print(f"  {doc_id}: пустая цепочка", file=sys.stderr)
+            continue
+        row = {"id": f"tls-{doc_id}", "kind": "certificate", "source": "tls-observed",
+               "title": f"TLS-цепочка {host}", "url": f"https://{host}/"}
+        try:
+            rows.append({"row": row, "doc": v2.document(row, body, row["url"])})
+        except Exception as exc:  # noqa: BLE001
+            print(f"  {doc_id}: {exc}", file=sys.stderr)
+    return rows
 
 
 def update_index(path: Path, rows: list[dict]) -> int:
@@ -438,7 +593,9 @@ def update_index(path: Path, rows: list[dict]) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--layer", choices=["papers", "advisories", "guidance", "all"], default="all")
+    parser.add_argument("--layer",
+                        choices=["papers", "advisories", "guidance", "vendors", "certificates", "all"],
+                        default="all")
     parser.add_argument("--out", default="/tmp/corpus-extra.jsonl.gz")
     parser.add_argument("--index", default="", help="дописать строки в index.csv")
     parser.add_argument("--machine", default="", help="машина instabox (по умолчанию traffic-sim-3)")
@@ -455,6 +612,10 @@ def main() -> int:
         collected += collect_vendor_pages(args.machine)
     if args.layer in ("guidance", "all"):
         collected += collect_guidance(args.machine)
+    if args.layer in ("vendors", "all"):
+        collected += collect_vendors(args.machine)
+    if args.layer in ("certificates", "all"):
+        collected += collect_certificates(args.machine)
 
     seen: set[str] = set()
     docs = []

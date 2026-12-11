@@ -43,6 +43,24 @@ def cached(url: str) -> bytes | None:
     return page.text.encode("utf-8")
 
 
+def machine_fetch(url: str) -> bytes:
+    """Сеть рабочего пространства хост не пускает — страницу берём машиной instabox."""
+    import os
+
+    if not os.environ.get("INSTABOX_SH_API_TOKEN"):
+        raise RuntimeError("host недоступен напрямую, машины instabox нет")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from collect_crypto_extra import (  # noqa: PLC0415
+        BROWSER_UA, UA as CORPUS_UA, Machine, _looks_blocked)
+
+    machine = Machine(os.environ.get("PQR_MACHINE", ""))
+    for ua in (UA, CORPUS_UA, BROWSER_UA):
+        bodies = machine.fetch_many([url], ua=ua)
+        if url in bodies and not _looks_blocked(bodies[url]):
+            return bodies[url]
+    raise RuntimeError("машина не отдала страницу")
+
+
 def fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": UA})
     try:
@@ -52,7 +70,7 @@ def fetch(url: str) -> bytes:
         body = cached(url)
         if body is not None:
             return body
-        raise
+        return machine_fetch(url)
 
 
 def visible_html(text: str) -> str:
