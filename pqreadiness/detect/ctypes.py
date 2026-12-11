@@ -689,7 +689,7 @@ ASSIGN = re.compile(
     r"(?m)(?<![=!<>+\-*/])\b([A-Za-z_]\w*(?:(?:\.|->)\s*%s|\[[^\]]*\])*)"
     r"\s*=(?!=)\s*([^;{}\n]+)" % FIELD)
 CALL_OPEN = re.compile(r"(?<=[A-Za-z0-9_)\]])[ \t]*\(")
-EXPRESSION_TAIL = re.compile(r"[^;{},=\n]+$")
+_TAIL_STOPS = frozenset(";{},=\n")
 MACRO_FIELD_ACCESS = re.compile(r"(?:->|\.)\s*[A-Z][A-Z0-9_]*$")
 
 
@@ -770,12 +770,26 @@ def callback_calls(body: str):
 
     The expression is whatever text sits before the `(`, back to the last
     statement break — `((struct ops *)ctx)->parse` included, casts and all.
+
+    The tail is found with a cursor that only moves forward: slicing the whole
+    prefix for every call was quadratic, and a 7 MB generated C++ file took
+    minutes instead of seconds.
     """
+    cursor = 0
     for match in CALL_OPEN.finditer(body):
-        tail = EXPRESSION_TAIL.search(body[:match.start()])
+        start = match.start()
+        stop = cursor
+        index = start - 1
+        while index >= cursor:
+            if body[index] in _TAIL_STOPS:
+                stop = index + 1
+                break
+            index -= 1
+        cursor = stop
+        tail = body[stop:start]
         if not tail:
             continue
-        expression = callee_expression(tail.group(0))
+        expression = callee_expression(tail)
         if MACRO_FIELD_ACCESS.search(expression):
             # `conf->MBEDTLS_PRIVATE(endpoint)` is a field read: this `(` opens
             # the macro, and the callee is the macro name, not a member. A real

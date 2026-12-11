@@ -1079,3 +1079,18 @@ def test_report_explains_a_callback_without_an_implementation():
     text = reachability_ru(Asset())
 
     assert "реализация которого вне проекта" in text
+
+
+def test_callback_calls_reads_the_callee_after_any_separator():
+    from pqreadiness.detect.ctypes import callback_calls
+
+    body = (
+        "x = a->read(p);\n"
+        "if (b->write(q)) { c[0](r); }\n"
+        "d->parse(s), e->free();\n"
+        "plain_call(t);\n"
+    )
+
+    assert [expr for _, expr in callback_calls(body)] == [
+        "a->read", "b->write", "c[0]", "d->parse", "e->free",
+    ]

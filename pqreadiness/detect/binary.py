@@ -26,14 +26,17 @@ OID_STRINGS = {
     "1.2.840.10046.2.1": "dh",
 }
 
+# (pattern, registry key, needs NUL terminator). A bare three-letter name such
+# as "MD5" occurs by chance inside multi-megabyte proof blobs; a symbol string
+# is NUL terminated, a coincidence in packed data is not.
 STRING_HINTS = [
-    (re.compile(rb"\bMD5(?:_Init|_Update|_Final)?\b"), "md5"),
-    (re.compile(rb"\bSHA1(?:_Init|_Update|_Final)?\b"), "sha1"),
-    (re.compile(rb"\bSHA-1\b"), "sha1"),
-    (re.compile(rb"\bDES_ecb_encrypt\b|\bEVP_des_\w+\b"), "des"),
-    (re.compile(rb"\bRC4(?:_set_key|_encrypt)?\b"), "rc4"),
-    (re.compile(rb"\bAES_encrypt\b|\bEVP_aes_128_cbc\b"), "aes"),
-    (re.compile(rb"\bTLSv1_?0_method\b|\bSSLv3_method\b"), "tlsv1.0"),
+    (re.compile(rb"\bMD5(?:_Init|_Update|_Final)?\b"), "md5", True),
+    (re.compile(rb"\bSHA1(?:_Init|_Update|_Final)?\b"), "sha1", True),
+    (re.compile(rb"\bSHA-1\b"), "sha1", True),
+    (re.compile(rb"\bDES_ecb_encrypt\b|\bEVP_des_\w+\b"), "des", False),
+    (re.compile(rb"\bRC4(?:_set_key|_encrypt)?\b"), "rc4", True),
+    (re.compile(rb"\bAES_encrypt\b|\bEVP_aes_128_cbc\b"), "aes", False),
+    (re.compile(rb"\bTLSv1_?0_method\b|\bSSLv3_method\b"), "tlsv1.0", False),
 ]
 
 
@@ -70,9 +73,11 @@ def scan_binary(location: str, data: bytes) -> list[tuple[AlgorithmInfo, int | N
         offset = data.find(oid)
         found.append((info, None, f"DER OID {dotted} at offset {offset}"))
 
-    for pattern, key in STRING_HINTS:
+    for pattern, key, terminated in STRING_HINTS:
         match = pattern.search(data)
         if match is None:
+            continue
+        if terminated and data[match.end():match.end() + 1] not in (b"\x00", b""):
             continue
         info = registry.lookup(key)
         if info is None:

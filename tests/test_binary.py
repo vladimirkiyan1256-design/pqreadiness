@@ -70,3 +70,10 @@ def test_scan_path_skips_documents_and_archives(tmp_path):
     locations = {asset.location for asset in result.assets}
     assert locations == {"libcrypto.so"}
     assert result.scanned_files == 1
+
+
+def test_bare_names_inside_packed_data_are_not_crypto(tmp_path):
+    blob = tmp_path / "vk_map.bin"
+    blob.write_bytes(b"\x00\xff\x1cMD5\xfd\x91\xa6=\x00\x9eRC4\x1dwrapped")
+    assert binary.scan_binary("vk_map.bin", blob.read_bytes()) == []
+    assert scan_path(tmp_path).assets == []

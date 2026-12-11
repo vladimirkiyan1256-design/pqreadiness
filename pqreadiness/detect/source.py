@@ -21,7 +21,7 @@ SKIP_DIRS = {
 CODE_EXTENSIONS = {
     "py", "java", "kt", "scala", "go", "js", "ts", "jsx", "tsx",
     "c", "h", "cc", "cpp", "hpp", "cs", "php", "rb", "rs", "swift",
-    "pl", "sh",
+    "pl", "sh", "sol",
 }
 
 CONFIG_NAMES = {

@@ -142,8 +142,8 @@ def _weak_digest(match: re.Match[str]) -> list[AlgorithmInfo]:
 
 
 def _pairing_curve(match: re.Match[str]) -> list[AlgorithmInfo]:
-    text = match.group(0).lower()
-    key = "bls12-381" if "381" in text or text.startswith("blst_") else "bn254"
+    text = match.group(0).lower().replace("-", "_")
+    key = "bls12-381" if "381" in text or "bls12" in text or text.startswith("blst") else "bn254"
     return [a for a in (registry.lookup(key),) if a]
 
 
@@ -450,6 +450,34 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
             r'|\b(?:alt_bn128|bn(?:254|128))\w*'
         ),
         _pairing_curve,
+    ),
+    (
+        frozenset({"rs", "go"}),
+        re.compile(
+            r'\b(?:ark[-_]bn254|ark[-_]bls12[-_]?381|halo2curves)\w*'
+            r'|\b(?:alt_bn128|altbn128|bn254|bn128|bn256)\b'
+            r'|\bbls12[-_]?381\b|\bblst\b'
+            r'|\bblst_(?:pairing|miller_loop|final_exp|map_to_g[12]|p1|p2|fp12|fp6|fp2)\w*\b'
+        ),
+        _pairing_curve,
+    ),
+    (
+        frozenset({"sol"}),
+        re.compile(r'\becrecover\b|\bECDSA\b|\bsecp256k1\b'),
+        lambda m: [a for a in (registry.lookup("ecdsa"),) if a],
+    ),
+    (
+        frozenset({"sol"}),
+        re.compile(
+            r'\b(?:\w*[Pp]airing\w*|ecAdd|ecMul)\b'
+            r'|\b(?:alt_bn128|bn254|bn128|bls12[-_]?381)\b'
+        ),
+        _pairing_curve,
+    ),
+    (
+        frozenset({"sol"}),
+        re.compile(r'\bEd25519\b'),
+        lambda m: [a for a in (registry.lookup("ed25519"),) if a],
     ),
     (
         frozenset({"c", "h", "cc", "cpp", "hpp"}),

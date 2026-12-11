@@ -232,3 +232,42 @@ def test_vendored_code_is_scanned_but_not_penalised(tmp_path):
     vendored = [c for c in bom["components"]
                 if {"name": "pqreadiness:vendored", "value": "true"} in (c.get("properties") or [])]
     assert len(vendored) == 1
+
+
+RUST_ZK = """
+use ark_bn254::{Bn254, Fr};
+use bls12_381::pairing;
+use blst::min_pk::SecretKey;
+use sp1_curves::bn254::pairing_check;
+"""
+
+SOLIDITY_VERIFIER = """
+pragma solidity ^0.8.0;
+
+contract Verifier {
+    uint16 constant pPairing = 128;
+
+    function recover(bytes32 h, uint8 v, bytes32 r, bytes32 s) public pure returns (address) {
+        return ecrecover(h, v, r, s);
+    }
+}
+"""
+
+
+def test_rust_pairing_curves_are_detected(tmp_path):
+    project = tmp_path / "proj"
+    (project / "prover" / "src").mkdir(parents=True)
+    (project / "prover" / "src" / "curve.rs").write_text(RUST_ZK, encoding="utf-8")
+    result = source.scan_path(project)
+    labels = {asset.algorithm.label for asset in result.assets}
+    assert {"BN254", "BLS12-381"} <= labels
+
+
+def test_solidity_contracts_are_scanned(tmp_path):
+    project = tmp_path / "proj"
+    (project / "contracts").mkdir(parents=True)
+    (project / "contracts" / "Verifier.sol").write_text(SOLIDITY_VERIFIER, encoding="utf-8")
+    result = source.scan_path(project)
+    labels = {asset.algorithm.label for asset in result.assets}
+    assert {"ECDSA", "BN254"} <= labels
+    assert result.scanned_files == 1
