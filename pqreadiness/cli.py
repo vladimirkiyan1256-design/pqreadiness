@@ -91,7 +91,9 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                   compliance: bool = False, scope=None, dep_findings=None,
                   dependencies_checked: bool | None = None,
                   dependency_base: str | None = None,
-                  snapshot_path: Path | None = None) -> dict[str, Path]:
+                  snapshot_path: Path | None = None,
+                  changes=None) -> dict[str, Path]:
+    from . import changes as _changes
     from . import deps as _deps
 
     check = _deps.collect(result, dataset, snapshot_path=snapshot_path) \
@@ -107,15 +109,20 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
     context = build_context(result, dataset, dep_findings)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    current = _changes.build(result, report, dep_findings, created=stamp, target=target)
+    current.write(out_dir / _changes.SNAPSHOT_NAME)
+    written[_changes.SNAPSHOT_NAME] = out_dir / _changes.SNAPSHOT_NAME
+    diff = changes
     payloads = {
         "cbom.json": json.dumps(build_cbom(result, report, target=target), indent=2, ensure_ascii=False),
         "sarif.json": json.dumps(build_sarif(result, target=target,
                                              dependency_findings=dep_findings),
                                  indent=2, ensure_ascii=False),
         "report.md": to_markdown(result, report, target=target, context=context,
-                                 compliance=compliance, scope=scope),
+                                 compliance=compliance, scope=scope, changes=diff),
         "report.html": to_html(result, report, target=target, context=context,
-                               compliance=compliance, scope=scope),
+                               compliance=compliance, scope=scope, changes=diff),
     }
     for name, content in payloads.items():
         path = out_dir / name
@@ -125,7 +132,7 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
         from .pdf import FontError, render
 
         pdf_bytes = render(result, report, target=target, font_path=pdf_font, context=context,
-                           compliance=compliance, scope=scope)
+                           compliance=compliance, scope=scope, changes=diff)
         path = out_dir / "report.pdf"
         path.write_bytes(pdf_bytes)
         written["report.pdf"] = path
@@ -230,6 +237,11 @@ def build_parser() -> argparse.ArgumentParser:
                       help="exit with status 1 when the grade is worse than this letter")
     scan.add_argument("--fail-on-pq", choices=list("ABCDEF"),
                       help="exit with status 1 when the PQ readiness grade is worse than this letter")
+    scan.add_argument("--compare", metavar="DIR|FILE",
+                      help="compare with the snapshot.json of a previous scan and report the diff")
+    scan.add_argument("--fail-on-new", choices=["none"] + list(("critical", "high", "medium", "low")),
+                      help="exit with status 1 when a finding of this severity or worse is new "
+                           "since --compare")
     scan.add_argument("--baseline", metavar="FILE",
                       help="suppress findings recorded in a baseline file")
     scan.add_argument("--pdf", action="store_true", help="also write report.pdf")
@@ -818,20 +830,35 @@ def main(argv: list[str] | None = None) -> int:
     dep_findings = dep_check.findings
     report = score(result, dep_findings, dependencies_checked=dep_check.checked,
                    dependency_base=deps.describe_base(dep_check))
+    from . import changes as _changes
+
+    diff = None
+    if args.compare:
+        try:
+            previous = _changes.load(args.compare)
+        except (OSError, ValueError) as exc:
+            print(f"error: snapshot {args.compare}: {exc}", file=sys.stderr)
+            return 2
+        current = _changes.build(result, report, dep_findings, target=target)
+        diff = _changes.compare(previous, current)
+    elif args.fail_on_new:
+        print("error: --fail-on-new needs --compare", file=sys.stderr)
+        return 2
     try:
         written = write_outputs(result, out_dir, target, pdf=args.pdf, pdf_font=args.pdf_font,
                                 dataset=dataset, compliance=args.requirements, scope=scope,
                                 dep_findings=dep_findings,
                                 dependencies_checked=dep_check.checked,
                                 dependency_base=deps.describe_base(dep_check),
-                                snapshot_path=cve_base_path(args))
+                                snapshot_path=cve_base_path(args),
+                                changes=diff)
     except FileNotFoundError as exc:
         print(f"error: dataset: {exc}", file=sys.stderr)
         return 2
     except FontError as exc:
         print(f"warning: pdf not generated: {exc}", file=sys.stderr)
         written = write_outputs(result, out_dir, target, dataset=dataset,
-                                compliance=args.requirements, scope=scope)
+                                compliance=args.requirements, scope=scope, changes=diff)
 
     if args.git_history:
         from .git import GitError, history_report, is_repo
@@ -877,6 +904,7 @@ def main(argv: list[str] | None = None) -> int:
             "exclude_default": list(result.default_exclude),
             "warnings": result.warnings,
             "errors": result.errors,
+            "changes": diff.to_json() if diff is not None else None,
             "outputs": {name: str(path) for name, path in written.items()},
         }, indent=2, ensure_ascii=False))
     else:
@@ -921,6 +949,17 @@ def main(argv: list[str] | None = None) -> int:
         if result.errors:
             print(f"  warnings: {len(result.errors)} (see report)")
 
+    if diff is not None:
+        when = diff.created_before or "прошлого скана"
+        if diff.empty and not diff.grade_moved:
+            print(f"  since {when}: no change")
+        else:
+            print(f"  since {when}: new {len(diff.new)} finding(s), "
+                  f"{len(diff.new_dependencies)} new vulnerable dependency(ies); "
+                  f"fixed {len(diff.fixed)}, closed {len(diff.fixed_dependencies)}")
+            if diff.grade_moved:
+                print(f"  grade {diff.grade_before} ({diff.score_before:g}) -> "
+                      f"{diff.grade_after} ({diff.score_after:g})")
     if args.fail_on:
         threshold = "FDCBA".index(args.fail_on)
         if "FDCBA".index(report.grade) < threshold:
@@ -935,6 +974,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"PQ readiness {report.pq_grade} is worse than required {args.fail_on_pq}",
                   file=sys.stderr)
             return 1
+    if args.fail_on_new and diff is not None:
+        if args.fail_on_new != "none":
+            worst = diff.worst_new
+            rank = _changes.SEVERITY_ORDER.index(args.fail_on_new)
+            if worst is not None and _changes.SEVERITY_ORDER.index(worst) <= rank:
+                print(f"new {worst} finding since {diff.created_before or 'the previous scan'}",
+                      file=sys.stderr)
+                for item in diff.new + diff.new_dependencies:
+                    if _changes.SEVERITY_ORDER.index(item.get("severity", "low")) <= rank:
+                        label = item.get("algorithm") or item.get("id")
+                        print(f"  {label} — {item.get('location')}", file=sys.stderr)
+                return 1
     return 0
 
 

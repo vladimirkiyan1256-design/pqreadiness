@@ -11,6 +11,11 @@ on:
         type: choice
         default: F
         options: [A, B, C, D, E, F]
+      fail-on-new:
+        description: "Fail when a finding of this severity or worse is new since the last run"
+        type: choice
+        default: critical
+        options: [none, critical, high, medium, low]
       exclude:
         description: "Space-separated path globs to skip, relative to the repository root"
         type: string
@@ -30,6 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FAIL_ON: ${{ inputs.fail-on || 'F' }}
+      FAIL_ON_NEW: ${{ inputs['fail-on-new'] || 'critical' }}
       EXCLUDE: ${{ inputs.exclude || 'examples/** tests/**' }}
     steps:
       - uses: actions/checkout@v4
@@ -43,19 +49,38 @@ jobs:
       - name: Install pqreadiness
         run: pip install .
 
+      - name: Restore the previous snapshot
+        uses: actions/cache@v4
+        with:
+          path: pq-out-previous
+          key: pq-snapshot-${{ github.ref }}-${{ github.run_id }}
+          restore-keys: |
+            pq-snapshot-${{ github.ref }}-
+
       - name: Scan cryptography
         id: scan
         run: |
           mkdir -p pq-out
           EXCLUDES=()
           for glob in $EXCLUDE; do EXCLUDES+=(--exclude "$glob"); done
+          COMPARE=()
+          if [ -f pq-out-previous/snapshot.json ]; then
+            COMPARE=(--compare pq-out-previous --fail-on-new "$FAIL_ON_NEW")
+          fi
           pqreadiness scan . \
             --out pq-out \
             "${EXCLUDES[@]}" \
+            "${COMPARE[@]}" \
             --fail-on "$FAIL_ON" \
             --git-history \
             --json > pq-out/summary.json
         shell: bash
+
+      - name: Keep this snapshot for the next run
+        if: always() && hashFiles('pq-out/snapshot.json') != ''
+        run: |
+          mkdir -p pq-out-previous
+          cp pq-out/snapshot.json pq-out-previous/snapshot.json
 
       - name: Show summary
         if: always()

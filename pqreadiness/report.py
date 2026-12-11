@@ -107,6 +107,87 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
     return lines
 
 
+def _changes_md(changes) -> list[str]:
+    when = changes.created_before or "прошлого скана"
+    lines = ["## Изменения с прошлого скана", ""]
+    moved = ""
+    if changes.grade_before and changes.grade_after and (
+            changes.grade_before != changes.grade_after
+            or changes.score_before != changes.score_after):
+        moved = (f": риск {changes.grade_before} ({changes.score_before:g}) → "
+                 f"{changes.grade_after} ({changes.score_after:g})")
+    lines.append(f"Сравнение со снимком от {when}{moved}.")
+    lines.append("")
+
+    def _list(title: str, items, where) -> None:
+        if not items:
+            return
+        counts = changes.severity_counts(items)
+        parts = ", ".join(f"{SEVERITY_RU.get(name, name)} {count}"
+                          for name, count in counts.items())
+        lines.append(f"**{title}: {len(items)}** ({parts})")
+        lines.append("")
+        for item in items[:10]:
+            lines.append(f"- {where(item)}")
+        if len(items) > 10:
+            lines.append(f"- ещё {len(items) - 10} — в разделе инвентаря")
+        lines.append("")
+
+    _list("Новые находки", changes.new,
+          lambda item: f"{item.get('algorithm')} — {item.get('location')}"
+                       f"{':' + str(item['line']) if item.get('line') else ''} "
+                       f"({SEVERITY_RU.get(item.get('severity'), item.get('severity'))})")
+    _list("Новые уязвимые зависимости", changes.new_dependencies,
+          lambda item: f"{item.get('package')} {item.get('version')} — {item.get('id')} "
+                       f"(CVSS {item.get('cvss')})")
+    lines.append(f"Исправлено находок: {len(changes.fixed)}; "
+                 f"закрыто уязвимых зависимостей: {len(changes.fixed_dependencies)}")
+    if changes.empty:
+        lines.append("")
+        lines.append("Состав находок не изменился.")
+    lines.append("")
+    return lines
+
+
+def _changes_html(changes) -> str:
+    lines = _changes_md(changes)
+    body: list[str] = []
+    for line in lines[1:]:
+        if not line:
+            continue
+        if line.startswith("## "):
+            continue
+        if line.startswith("**"):
+            body.append(f"<p>{_inline(line)}</p>")
+        elif line.startswith("- "):
+            body.append(f"<li>{_inline(line[2:])}</li>")
+        else:
+            body.append(f"<p>{_inline(line)}</p>")
+    text = []
+    in_list = False
+    for chunk in body:
+        if chunk.startswith("<li>"):
+            if not in_list:
+                text.append("<ul>")
+                in_list = True
+            text.append(chunk)
+            continue
+        if in_list:
+            text.append("</ul>")
+            in_list = False
+        text.append(chunk)
+    if in_list:
+        text.append("</ul>")
+    return "<h2>Изменения с прошлого скана</h2>" + "".join(text)
+
+
+def _inline(text: str) -> str:
+    """Крошечный инлайн-формат: **жирный** и обратные кавычки."""
+    escaped = html.escape(text)
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
+
+
 def _split_context(context):
     """Contexts arrive as {"topics": [...], "versions": [...]} or a bare list."""
     if isinstance(context, dict):
@@ -440,7 +521,8 @@ def strengths_rows(result: ScanResult) -> list[tuple[str, object]]:
 
 
 def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
-                context: list | None = None, compliance: bool = False, scope=None) -> str:
+                context: list | None = None, compliance: bool = False, scope=None,
+                changes=None) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     origin = repo_origin(target)
     lines = [
@@ -456,6 +538,8 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         "",
     ]
     lines += [f"- {line}" for line in _summary_lines(result, score)]
+    if changes is not None:
+        lines += [""] + _changes_md(changes)
     lines += ["", "## Что делать в первую очередь", ""]
 
     findings = top_findings(result)
@@ -630,12 +714,14 @@ def _places_html(result: ScanResult) -> str:
 
 
 def to_html(result: ScanResult, score: ScoreReport, *, target: str,
-            context: list | None = None, compliance: bool = False, scope=None) -> str:
+            context: list | None = None, compliance: bool = False, scope=None,
+            changes=None) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     origin = repo_origin(target)
     origin_html = (f' · <a href="{html.escape(origin)}">{html.escape(origin)}</a>'
                    if origin else "")
     summary = "".join(f"<li>{html.escape(line)}</li>" for line in _summary_lines(result, score))
+    changes_html = _changes_html(changes) if changes is not None else ""
     rows = "".join(_asset_row(asset) for asset in sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0)))
     strengths_html = ""
     if strengths_rows(result):
@@ -721,6 +807,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 <div class="grade"><span class="grade-label">Риск сегодня</span>{html.escape(score.grade)}</div>
 <div class="grade pq"><span class="grade-label">PQ-готовность</span>{html.escape(score.pq_grade)}</div>
 </div><ul>{summary}</ul></div>
+{changes_html}
 <h2>Что делать в первую очередь</h2>
 <table><thead><tr><th>Поверхность</th><th>Где</th><th>Алгоритм</th><th>Риск</th><th>Замена</th></tr></thead>
 <tbody>{rows or '<tr><td colspan="5">Активы не найдены.</td></tr>'}</tbody></table>

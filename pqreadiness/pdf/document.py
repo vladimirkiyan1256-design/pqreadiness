@@ -376,8 +376,44 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
              8.5, color=GRAY, width=usable)
 
 
+def _changes_block(doc, changes, usable: float) -> None:
+    from ..report import SEVERITY_RU
+
+    doc.text("Изменения с прошлого скана", 11.0)
+    doc.gap(4)
+    when = changes.created_before or "прошлого скана"
+    moved = ""
+    if changes.grade_before and changes.grade_after:
+        moved = (f": риск {changes.grade_before} ({changes.score_before:g}) → "
+                 f"{changes.grade_after} ({changes.score_after:g})")
+    doc.text(f"Сравнение со снимком от {when}{moved}.", 9.0, color=GRAY,
+             width=usable)
+    for title, items in (("новые находки", changes.new),
+                         ("новые уязвимые зависимости", changes.new_dependencies)):
+        if not items:
+            continue
+        counts = changes.severity_counts(items)
+        parts = ", ".join(f"{SEVERITY_RU.get(name, name)} {count}"
+                          for name, count in counts.items())
+        doc.text(f"{title}: {len(items)} ({parts})", 9.0, width=usable)
+        for item in items[:3]:
+            if "package" in item:
+                doc.text(f"  {item.get('package')} {item.get('version')} — {item.get('id')}",
+                         8.5, color=GRAY, width=usable - 8)
+            else:
+                where = item.get("location") or ""
+                line = f":{item['line']}" if item.get("line") else ""
+                doc.text(f"  {item.get('algorithm')} — {where}{line}", 8.5,
+                         color=GRAY, width=usable - 8)
+    doc.text(f"исправлено находок: {len(changes.fixed)}; "
+             f"закрыто уязвимых зависимостей: {len(changes.fixed_dependencies)}",
+             9.0, color=GRAY, width=usable)
+    doc.gap(14)
+
+
 def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: TtfFont,
-               context: list | None = None, compliance: bool = False, scope=None) -> bytes:
+               context: list | None = None, compliance: bool = False, scope=None,
+               changes=None) -> bytes:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     doc = Document(font)
     usable = PAGE_SIZE[0] - 2 * MARGIN
@@ -431,6 +467,9 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         doc.text(f"сверено по: {base}", 8.0, x=summary_x, color=GRAY,
                  width=usable - 106)
     doc.gap(16)
+
+    if changes is not None:
+        _changes_block(doc, changes, usable)
 
     doc.text("Что делать в первую очередь", 11.0)
     doc.gap(6)
