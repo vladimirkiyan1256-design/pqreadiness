@@ -29,12 +29,13 @@ class Orchestrator:
     """
 
     def __init__(self, out_dir: str | Path, target: str, llm_client=None,
-                 memory=None, recall_search=None) -> None:
+                 memory=None, recall_search=None, profile: str = "enterprise") -> None:
         self.out_dir = Path(out_dir)
         self.target = target
         self.llm_client = llm_client
         self.memory = memory
         self.recall_search = recall_search
+        self.profile = profile
         self.trace: list[TraceEvent] = []
 
     def _step(self, agent: Agent, payload, action: str):
@@ -53,7 +54,7 @@ class Orchestrator:
 
     def run(self, paths: list[str], endpoints: list[tuple[str, int]]) -> PipelineResult:
         intake = IntakeAgent()
-        plan = self._step(intake, (paths, endpoints), "build scan plan")
+        plan = self._step(intake, (paths, endpoints, self.profile), "build scan plan")
 
         discovery = DiscoveryAgent()
         scan = self._step(discovery, plan, "scan sources and endpoints")
@@ -83,7 +84,7 @@ class Orchestrator:
             self.trace.append(event(recall_agent, "recall earlier reports", "ok",
                                     f"{found} of {len(history)} algorithm(s) have history"))
 
-        risk_agent = RiskAgent()
+        risk_agent = RiskAgent(self.profile)
         risk = self._step(risk_agent, scan, "score risk")
 
         planner = PlannerAgent()
@@ -94,7 +95,7 @@ class Orchestrator:
         if not review.ok:
             self.trace.append(event(critic, "review findings", "warn", f"{len(review.issues)} issues"))
 
-        reporter = ReporterAgent(self.out_dir, self.target)
+        reporter = ReporterAgent(self.out_dir, self.target, self.profile)
         artifacts = self._step(reporter, scan, "write artifacts")
 
         explainer = ExplainerAgent(self.out_dir, self.llm_client, history=history)

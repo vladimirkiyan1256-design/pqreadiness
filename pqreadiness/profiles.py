@@ -34,7 +34,19 @@ PROFILES: dict[str, Profile] = {
     ),
     "web3": Profile(
         "web3", "Web3 / ZK",
+        # Deployed contracts and signing keys cannot be rotated: a weak primitive in on-chain
+        # source, a deploy config or a keystore stays live as long as the contract does, while
+        # the operator's TLS front end can be replaced in an afternoon.
+        surface_weights={
+            "keystore": 1.5,
+            "config": 1.4,
+            "source": 1.3,
+            "dependency": 1.1,
+            "tls": 0.8,
+            "certificate": 0.8,
+        },
         exclude_zk_curves=True,
+        migration=True,
     ),
 }
 

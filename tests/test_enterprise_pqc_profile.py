@@ -47,8 +47,52 @@ def test_migration_is_not_reported_for_other_profiles():
     result = ScanResult()
     result.add(asset("bn254", "source"))
 
-    assert score(result).migration_redesign == 1
-    assert score(result, profile="web3").profile == "web3"
+    report = score(result)
+    assert report.migration_score is None
+    assert report.migration_redesign == 0
+    assert report.zk_pq_score is None
+    web3 = score(result, profile="web3")
+    assert web3.profile == "web3"
+    assert web3.migration_score is not None
+
+
+def test_today_risk_axis_does_not_depend_on_the_profile():
+    result = ScanResult()
+    result.add(asset("sha1", "source"))
+    result.add(asset("rsa", "tls"))
+
+    legacy = score(result)
+    pqc = score(result, profile="enterprise-pqc")
+    assert pqc.score == legacy.score
+    assert pqc.grade == legacy.grade
+    assert pqc.pq_score < legacy.pq_score
+
+
+def test_web3_profile_weighs_exposure_even_without_pairing_curves():
+    result = ScanResult()
+    result.add(asset("rsa", "keystore"))
+    result.add(asset("rsa", "source"))
+
+    legacy = score(result)
+    web3 = score(result, profile="web3")
+    assert web3.profile == "web3"
+    assert web3.pq_score < legacy.pq_score
+    assert web3.score == legacy.score
+
+
+def test_agent_pipeline_carries_the_profile(tmp_path):
+    from pqreadiness.agents import Orchestrator
+    from pqreadiness.cli import build_parser
+
+    args = build_parser().parse_args(["agent", str(tmp_path), "--profile", "web3"])
+    assert args.profile == "web3"
+
+    project = tmp_path / "chain"
+    project.mkdir()
+    (project / "main.rs").write_text("use sha1::Sha1;\n", encoding="utf-8")
+    pipeline = Orchestrator(tmp_path / "out", str(project), profile="web3").run(
+        [str(project)], [])
+    assert pipeline.plan.profile == "web3"
 
 
 def test_profile_alias_resolves_to_enterprise_pqc():

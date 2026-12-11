@@ -9,6 +9,7 @@ class ScanPlan:
     paths: tuple[str, ...]
     endpoints: tuple[tuple[str, int], ...]
     notes: tuple[str, ...] = ()
+    profile: str = "enterprise"
 
 
 @dataclass(frozen=True)

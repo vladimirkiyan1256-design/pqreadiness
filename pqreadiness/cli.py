@@ -317,6 +317,8 @@ def build_parser() -> argparse.ArgumentParser:
     agent.add_argument("--tls", action="append", default=[], metavar="HOST[:PORT]",
                        help="TLS endpoint to probe, repeatable")
     agent.add_argument("--out", default="pqreadiness-out", help="output directory")
+    agent.add_argument("--profile", choices=profiles.keys(), default="enterprise",
+                       help="scoring profile; the same one the scan command takes")
     agent.add_argument("--timeout", type=float, default=5.0, help="TLS probe timeout in seconds")
     agent.add_argument("--json", action="store_true", help="print the pipeline summary as JSON")
     agent.add_argument("--explain", action="store_true",
@@ -418,7 +420,8 @@ def run_agent_command(args) -> int:
 
     try:
         pipeline = Orchestrator(args.out, target, client, memory=memory,
-                                recall_search=recall_search).run(args.paths, endpoints)
+                                recall_search=recall_search,
+                                profile=args.profile).run(args.paths, endpoints)
     except AgentError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -899,7 +902,7 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
 
     if args.json:
-        print(json.dumps({
+        payload = {
             "target": target,
             "grade": report.grade,
             "score": report.score,
@@ -907,13 +910,8 @@ def main(argv: list[str] | None = None) -> int:
             "pq_score": report.pq_score,
             "pq_penalty": report.pq_penalties,
             "profile": report.profile,
-            "zk_pq_grade": report.zk_pq_grade,
-            "zk_pq_score": report.zk_pq_score,
             "zk_curve_count": report.zk_curve_count,
             "zk_curve_penalty": report.zk_curve_penalties,
-            "migration_score": report.migration_score,
-            "migration_swap": report.migration_swap,
-            "migration_redesign": report.migration_redesign,
             "dependencies_unverified": report.dependency_unverified,
             "assets": len(result.assets),
             "counts": report.counts,
@@ -929,7 +927,15 @@ def main(argv: list[str] | None = None) -> int:
             "errors": result.errors,
             "changes": diff.to_json() if diff is not None else None,
             "outputs": {name: str(path) for name, path in written.items()},
-        }, indent=2, ensure_ascii=False))
+        }
+        if report.profile == "web3":
+            payload["zk_pq_grade"] = report.zk_pq_grade
+            payload["zk_pq_score"] = report.zk_pq_score
+        if report.migration_score is not None:
+            payload["migration_score"] = report.migration_score
+            payload["migration_swap"] = report.migration_swap
+            payload["migration_redesign"] = report.migration_redesign
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         print(f"risk today {report.grade} ({report.score}/100), "
               f"PQ readiness {report.pq_grade} ({report.pq_score}/100), {len(result.assets)} assets")

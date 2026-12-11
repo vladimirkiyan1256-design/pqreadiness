@@ -14,7 +14,7 @@ MAX_ASSET_PENALTY = 30.0
 REPEAT_FACTORS = (1.0, 0.5, 0.25)
 REPEAT_FLOOR = 0.1
 AXIS_CAP = {"risk": 85.0, "pq": 75.0}
-REDESIGN_PREFIX = "no drop-in"
+QUANTUM_EXPOSED_SURFACES = {"tls", "certificate"}
 
 
 @dataclass
@@ -26,9 +26,10 @@ class ScoreReport:
     profile: str = "enterprise"
     zk_curve_count: int = 0
     zk_curve_penalties: float = 0.0
-    zk_pq_score: float = 100.0
-    zk_pq_grade: str = "A"
-    migration_score: float = 100.0
+    # None = the profile does not ask the question, so there is no number to report.
+    zk_pq_score: float | None = None
+    zk_pq_grade: str | None = None
+    migration_score: float | None = None
     migration_swap: int = 0
     migration_redesign: int = 0
     migration_redesign_labels: list[str] = field(default_factory=list)
@@ -123,21 +124,24 @@ def score(result: ScanResult, dependency_findings=None, *,
         counts[info.severity] = counts.get(info.severity, 0) + 1
         if info.quantum_vulnerable:
             quantum += 1
-            if info.replacement.lower().startswith(REDESIGN_PREFIX):
-                migration_redesign += 1
-                redesign_labels.add(info.label)
-            else:
-                migration_swap += 1
+            if prof.migration:
+                if info.redesign:
+                    migration_redesign += 1
+                    redesign_labels.add(info.label)
+                else:
+                    migration_swap += 1
         if info.deprecated:
             deprecated += 1
-        penalty = SEVERITY_PENALTY.get(info.severity, 0.0) * SURFACE_WEIGHT.get(asset.surface, 1.0)
+        base = SEVERITY_PENALTY.get(info.severity, 0.0) * SURFACE_WEIGHT.get(asset.surface, 1.0)
+        legacy = base * 1.4 if info.quantum_vulnerable and asset.surface in QUANTUM_EXPOSED_SURFACES \
+            else base
         if prof.surface_weights:
-            # Enterprise PQC weighs what is actually exposed: endpoints, certificates and
-            # shipped dependencies matter more than generated source.
-            penalty *= prof.surface_weights.get(asset.surface, 1.0)
-        elif info.quantum_vulnerable and asset.surface in {"tls", "certificate"}:
-            penalty *= 1.4
-        penalty = min(penalty, MAX_ASSET_PENALTY)
+            # Exposure weights describe the migration question only. What is broken today is
+            # broken in every deployment: choosing the PQC profile must not move this axis.
+            weighted = base * prof.surface_weights.get(asset.surface, 1.0)
+        else:
+            weighted = legacy
+        penalty = min(legacy if axis == "risk" else weighted, MAX_ASSET_PENALTY)
         if not penalty:
             continue
         if prof.exclude_zk_curves and info.primitive == "pairing":
@@ -145,7 +149,7 @@ def score(result: ScanResult, dependency_findings=None, *,
             # replaceable signature: counting them in the PQ axis scored every zkVM 25/100
             # no matter what else it did. They keep their own metric instead.
             zk_curves += 1
-            zk_curve_penalties.append(penalty)
+            zk_curve_penalties.append(min(weighted, MAX_ASSET_PENALTY))
             penalties.append((f"{info.label} at {asset.location}", round(penalty, 1)))
             continue
         axis_counts[axis][info.severity] = axis_counts[axis].get(info.severity, 0) + 1
@@ -196,7 +200,10 @@ def score(result: ScanResult, dependency_findings=None, *,
         if zk_curve_penalties else 0.0
     zk_pq_final = round(max(0.0, 100.0 - zk_penalty_total), 1)
     migration_total = migration_swap + migration_redesign
-    migration_final = round(100.0 * migration_swap / migration_total, 1) if migration_total else 100.0
+    migration_final = None
+    if prof.migration:
+        migration_final = round(100.0 * migration_swap / migration_total, 1) \
+            if migration_total else 100.0
 
     grade = grade_for(final)
     risk_counts = axis_counts["risk"]
@@ -215,8 +222,8 @@ def score(result: ScanResult, dependency_findings=None, *,
         profile=prof.key,
         zk_curve_count=zk_curves,
         zk_curve_penalties=zk_penalty_total,
-        zk_pq_score=zk_pq_final,
-        zk_pq_grade=grade_for(zk_pq_final),
+        zk_pq_score=zk_pq_final if prof.exclude_zk_curves else None,
+        zk_pq_grade=grade_for(zk_pq_final) if prof.exclude_zk_curves else None,
         migration_score=migration_final,
         migration_swap=migration_swap,
         migration_redesign=migration_redesign,

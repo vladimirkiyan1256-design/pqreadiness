@@ -23,8 +23,9 @@ from .contracts import (
 class IntakeAgent(Agent):
     name = "intake"
 
-    def run(self, payload: tuple[list[str], list[tuple[str, int]]]) -> ScanPlan:
-        paths, endpoints = payload
+    def run(self, payload: tuple) -> ScanPlan:
+        paths, endpoints, *rest = payload
+        profile = rest[0] if rest else "enterprise"
         if not paths:
             raise AgentError("no scan targets given")
         missing = [path for path in paths if not Path(path).exists()]
@@ -35,7 +36,7 @@ class IntakeAgent(Agent):
                 raise AgentError("empty endpoint host")
             if not 0 < int(port) < 65536:
                 raise AgentError(f"bad port for {host}: {port}")
-        return ScanPlan(paths=tuple(paths), endpoints=tuple(endpoints))
+        return ScanPlan(paths=tuple(paths), endpoints=tuple(endpoints), profile=profile)
 
 
 class DiscoveryAgent(Agent):
@@ -63,8 +64,11 @@ class DiscoveryAgent(Agent):
 class RiskAgent(Agent):
     name = "risk"
 
+    def __init__(self, profile: str = "enterprise") -> None:
+        self.profile = profile
+
     def run(self, result: ScanResult) -> RiskAssessment:
-        report = score(result)
+        report = score(result, profile=self.profile)
         top = tuple(asset_to_finding(asset) for asset in top_findings(result))
         return RiskAssessment(
             score=report.score,
@@ -191,16 +195,17 @@ class ExplainerAgent(Agent):
 class ReporterAgent(Agent):
     name = "reporter"
 
-    def __init__(self, out_dir: Path, target: str) -> None:
+    def __init__(self, out_dir: Path, target: str, profile: str = "enterprise") -> None:
         self.out_dir = out_dir
         self.target = target
+        self.profile = profile
 
     def run(self, result: ScanResult) -> dict[str, str]:
         from ..cbom import build_cbom
         from ..report import to_html, to_markdown
         from ..sarif import build_sarif
 
-        report = score(result)
+        report = score(result, profile=self.profile)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         payloads = {
             "cbom.json": _dump(build_cbom(result, report, target=self.target)),

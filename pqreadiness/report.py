@@ -59,7 +59,7 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
             f"({score.zk_pq_score} из 100) — кривых BN254/BLS12-381: {score.zk_curve_count}, "
             f"из PQ-оценки выше исключены: это математическая основа доказательств, "
             f"готовой замены нет")
-    if getattr(score, "profile", "") == "enterprise-pqc" and \
+    if score.migration_score is not None and \
             score.migration_swap + score.migration_redesign:
         labels = ", ".join(score.migration_redesign_labels[:5]) or "нет"
         lines.append(
@@ -752,7 +752,7 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
     if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
         zk_html = ('<div class="grade pq"><span class="grade-label">PQ для ZK</span>'
                    f'{html.escape(score.zk_pq_grade)}</div>')
-    elif getattr(score, "profile", "") == "enterprise-pqc" and \
+    elif score.migration_score is not None and \
             score.migration_swap + score.migration_redesign:
         zk_html = ('<div class="grade pq"><span class="grade-label">Миграция</span>'
                    f'{int(round(score.migration_score))}%</div>')

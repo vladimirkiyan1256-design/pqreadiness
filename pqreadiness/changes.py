@@ -40,15 +40,16 @@ class Snapshot:
     pq_grade: str = ""
     pq_score: float = 0.0
     profile: str = ""
-    zk_pq_grade: str = ""
-    zk_pq_score: float = 0.0
+    # None = the profile does not ask the question; the key is left out of the snapshot.
+    zk_pq_grade: str | None = None
+    zk_pq_score: float | None = None
     zk_curve_count: int = 0
-    migration_score: float = 100.0
+    migration_score: float | None = None
     created: str = ""
     target: str = ""
 
     def to_json(self) -> dict:
-        return {
+        payload = {
             "version": SNAPSHOT_VERSION,
             "created": self.created,
             "target": self.target,
@@ -57,18 +58,22 @@ class Snapshot:
             "pq_grade": self.pq_grade,
             "pq_score": self.pq_score,
             "profile": self.profile,
-            "zk_pq_grade": self.zk_pq_grade,
-            "zk_pq_score": self.zk_pq_score,
             "zk_curve_count": self.zk_curve_count,
-            "migration_score": self.migration_score,
             "findings": self.findings,
             "dependencies": self.dependencies,
         }
+        for key in ("zk_pq_grade", "zk_pq_score", "migration_score"):
+            value = getattr(self, key)
+            if value is not None:
+                payload[key] = value
+        return payload
 
     @classmethod
     def from_json(cls, payload: dict) -> "Snapshot":
         if payload.get("version") != SNAPSHOT_VERSION:
             raise ValueError(f"unsupported snapshot version: {payload.get('version')}")
+        zk_score = payload.get("zk_pq_score")
+        migration = payload.get("migration_score")
         return cls(
             findings=dict(payload.get("findings") or {}),
             dependencies=dict(payload.get("dependencies") or {}),
@@ -77,10 +82,10 @@ class Snapshot:
             pq_grade=payload.get("pq_grade", ""),
             pq_score=float(payload.get("pq_score") or 0.0),
             profile=payload.get("profile", ""),
-            zk_pq_grade=payload.get("zk_pq_grade", ""),
-            zk_pq_score=float(payload.get("zk_pq_score") or 0.0),
+            zk_pq_grade=payload.get("zk_pq_grade"),
+            zk_pq_score=None if zk_score is None else float(zk_score),
             zk_curve_count=int(payload.get("zk_curve_count") or 0),
-            migration_score=float(payload.get("migration_score") or 0.0),
+            migration_score=None if migration is None else float(migration),
             created=payload.get("created", ""),
             target=payload.get("target", ""),
         )

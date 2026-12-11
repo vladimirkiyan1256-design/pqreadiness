@@ -16,6 +16,7 @@ def _a(
     quantum: bool = False,
     deprecated: bool = False,
     note: str = "",
+    redesign: bool = False,
 ) -> AlgorithmInfo:
     return AlgorithmInfo(
         key=key,
@@ -27,6 +28,7 @@ def _a(
         severity=severity,
         replacement=replacement,
         note=note,
+        redesign=redesign,
     )
 
 
@@ -132,6 +134,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         "is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature "
         "uses). ML-DSA is a signature scheme and does not replace a pairing curve",
         quantum=True,
+        redesign=True,
         note="Pairing-friendly curve: BLS signatures and KZG commitments over it rest on the "
              "discrete logarithm problem, which falls to Shor's algorithm. Sound classically, "
              "so nothing here is broken today, but the whole scheme has to be replaced.",
@@ -142,6 +145,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         "proof system is what changes (hash-based or lattice commitments). ML-DSA is a "
         "signature scheme and does not replace a pairing curve",
         quantum=True,
+        redesign=True,
         note="Pairing-friendly curve used by zk-SNARK verifiers (alt_bn128): the same discrete "
              "logarithm assumption that Shor's algorithm breaks.",
     ),

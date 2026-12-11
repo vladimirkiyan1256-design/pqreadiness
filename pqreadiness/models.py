@@ -18,6 +18,7 @@ class AlgorithmInfo:
     replacement: str = ""
     note: str = ""
     parameter: Optional[str] = None
+    redesign: bool = False   # no drop-in swap: the scheme around the algorithm changes
 
 
 @dataclass
