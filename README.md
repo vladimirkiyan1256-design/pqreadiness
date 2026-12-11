@@ -112,7 +112,7 @@ pqreadiness scan . --requirements --scope scope.yaml --pdf
 
 #### База OSV для пакетных экосистем
 
-Снимок NVD описывает продукты по CPE, и для пакета из реестра «уязвимых версий не найдено» означало бы лишь «их нет в этой базе». Поэтому рядом лежит офлайн-срез [OSV](https://osv.dev): `pqreadiness/data/osv/<экосистема>.json.gz` для crates.io, PyPI, npm, Go, Maven, RubyGems, Packagist и NuGet — 8,8 МБ gzip, 292 744 записи на срез 2026-12-08.
+Снимок NVD описывает продукты по CPE, и для пакета из реестра «уязвимых версий не найдено» означало бы лишь «их нет в этой базе». Поэтому рядом лежит офлайн-срез [OSV](https://osv.dev): `pqreadiness/data/osv/<экосистема>.json.gz` для crates.io, PyPI, npm, Go, Maven, RubyGems, Packagist и NuGet — 8,9 МБ gzip, 293 329 записей на срез 2026-12-11.
 
 - `pqreadiness/ecosystems.py` — сверка версии с диапазоном OSV (`introduced`/`fixed`/`last_affected`/`limit`), сравнение версий под semver, PEP 440, Go-псевдоверсии и ведущую `v`; `fix_for()` называет ближайшую исправленную версию.
 - Алиасы схлопнуты при сборке: GHSA, PYSEC и GO-запись одного и того же дефекта — одна строка с CVE в качестве идентификатора, остальные номера остаются в `aliases`. Отозванные (`withdrawn`) и информационные (`informational: unmaintained`) записи в базу не попадают.
