@@ -171,6 +171,7 @@ def test_trait_bound_and_module_declaration_are_not_assets(tmp_path):
     (tmp_path / "field.rs").write_text(
         "use k256::elliptic_curve::PrimeField;\n"
         "pub mod bn254;\n"
+        "pub mod bls12_381;\n"
         "fn f<T: PrimeField>(x: T) -> T { x }\n",
         encoding="utf-8",
     )

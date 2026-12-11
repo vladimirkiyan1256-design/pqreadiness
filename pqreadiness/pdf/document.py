@@ -267,7 +267,7 @@ def _versions_pdf(doc: "Document", versions, font: TtfFont, usable: float,
             if ref.url:
                 doc._room(LINE)
                 doc.text(ref.url, 7.0, x=MARGIN + 16, color=GRAY, width=usable - 26)
-        if ctx.total > len(ctx.refs):
+        if git_only and ctx.total > len(ctx.refs):
             doc._room(LINE)
             doc.text(f"· и ещё {ctx.total - len(ctx.refs)} крейт(ов) этого форка",
                      8.0, x=MARGIN + 8, color=GRAY, width=usable - 10)
