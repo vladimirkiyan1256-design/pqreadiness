@@ -886,8 +886,35 @@ def rfc_sources(rfc_id: str) -> list[tuple[str, str]]:
     return [(base + ".xml", "rfcxml"), (base + ".txt", "rfcplain"), (base + ".html", "rfchtml")]
 
 
+MARKDOWN_HEADING = re.compile(r"^#{1,6} \S", re.M)
+SETEXT_HEADING = re.compile(r"^[^\n]+\n(?==+|--+$)", re.M)
+MD_LINK = re.compile(r'<a href="([^"]+)">(.*?)</a>', re.S)
+
+
+def markdown_html(body: bytes) -> bytes | None:
+    """Markdown-исходники (CHANGES.md, FIPS.md, policy.md) переводятся в HTML.
+
+    Текстовый разбор принимает `### Changes between 3.5 and 3.6` за абзац: у
+    openssl-changes оставался один раздел вместо 441. Ссылка остаётся текстом
+    вместе с адресом: корпус ищет и по URL (сертификаты NIST, CVE). Без
+    markdown-it (он приходит с extra `corpus`) разбора нет и страница
+    остаётся текстом, как раньше.
+    """
+    try:
+        from markdown_it import MarkdownIt
+    except ImportError:  # noqa: BLE001 - extra `corpus` не установлен
+        return None
+    text = body.decode("utf-8", "replace").lstrip("\ufeff \t\r\n")
+    if not (MARKDOWN_HEADING.search(text[:4000]) or SETEXT_HEADING.search(text[:4000])):
+        return None
+    html = MarkdownIt("commonmark", {"html": False}).enable("table").render(text)
+    html = MD_LINK.sub(lambda m: m.group(1) if m.group(1) == m.group(2)
+                       else f"{m.group(2)} ({m.group(1)})", html)
+    return html.encode("utf-8")
+
+
 def body_structure(body: bytes, doc_id: str) -> tuple[dict | None, str]:
-    """Выбрать разбор по самим байтам: PDF, HTML или обычный текст."""
+    """Выбрать разбор по самим байтам: PDF, HTML, Markdown или обычный текст."""
     if body.startswith(b"%PDF"):
         cache = Path(os.environ.get("CRYPTO_PDF_CACHE", "/data/home/pdf-cache"))
         cache.mkdir(parents=True, exist_ok=True)
@@ -896,6 +923,9 @@ def body_structure(body: bytes, doc_id: str) -> tuple[dict | None, str]:
         return pdf_structure(path), "docling"
     if b"<html" in body[:4000].lower() or b"<!doctype" in body[:4000].lower():
         return html_structure(body), "html"
+    markdown = markdown_html(body)
+    if markdown is not None:
+        return html_structure(markdown), "markdown"
     return txt_structure(body), "txt"  # IETF drafts are served as the raw text
 
 

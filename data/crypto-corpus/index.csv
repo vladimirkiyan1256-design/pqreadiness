@@ -250,7 +250,7 @@ eprint-2026-3057,paper,iacr-eprint,Classical Key Agreement with Near-Quadratic Q
 eprint-2026-3060,paper,iacr-eprint,Exploring Redundant PMNS Arithmetic for Side-Channel Leakage Reduction in ML-DSA,https://eprint.iacr.org/2026/3060,2006,"ecc,pqc"
 eprint-2026-3063,paper,iacr-eprint,Rotten CHERIs - A Comprehensive Study of Faults in CHERI RISC-V,https://eprint.iacr.org/2026/3063,1701,
 eprint-2026-3064,paper,iacr-eprint,"Faulting the Proof: Key Recovery Attacks on MQOM, SDitH and FAEST",https://eprint.iacr.org/2026/3064,1450,"pqc,signature"
-eprint-2026-3076,paper,iacr-eprint,Exact Post-Quantum Security Analysis of Ascon Authenticated Encryption under Nonce Misuse,https://eprint.iacr.org/2026/3076,2378,"aead,pqc"
+eprint-2026-3076,paper,iacr-eprint,Exact Post-Quantum Security Analysis of Ascon Authenticated Encryption under Nonce Misuse,https://eprint.iacr.org/2026/3076,2664,"aead,pqc"
 eprint-2026-3089,paper,iacr-eprint,"Bit-Exact Symmetric Cryptography on Commercial Edge AI Accelerators: Exactness, Wall-Plug Energy, and Five Silent Failures",https://eprint.iacr.org/2026/3089,2779,"aead,aes,sha3"
 eprint-2026-3095,paper,iacr-eprint,Falcon Punch: A Practical Electromagnetic Fault Attack on Falcon Signature Verification,https://eprint.iacr.org/2026/3095,1270,"pqc,signature"
 eprint-2026-3100,paper,iacr-eprint,Correct Sampling Is a Proof Hypothesis: Passive Key Recovery from HAETAE,https://eprint.iacr.org/2026/3100,1745,pqc
@@ -282,7 +282,7 @@ eprint-2026-3214,paper,iacr-eprint,Integral cryptanalysis of ARADI,https://eprin
 eprint-2026-3228,paper,iacr-eprint,On the (In)Security of Zero-Knowledge Quantized Inference,https://eprint.iacr.org/2026/3228,1892,
 eprint-2026-3229,paper,iacr-eprint,A Practical Preimage Attack on the 31-Step MD5 Compression Function,https://eprint.iacr.org/2026/3229,1759,md5
 eprint-2026-990,paper,iacr-eprint,Single-Trace Power Analysis of LESS Key Generation,https://eprint.iacr.org/2026/990,2174,"keymgmt,pqc,signature"
-apple-root-program,policy,apple,Apple Root Certificate Program,https://raw.githubusercontent.com/apple/apple-root-program/main/policy.md,32019,"certificate,ecc,keymgmt,rsa"
+apple-root-program,policy,apple,Apple Root Certificate Program,https://raw.githubusercontent.com/apple/apple-root-program/main/policy.md,31352,"certificate,ecc,keymgmt,rsa"
 cabforum-tls-br,policy,cabforum,CA/Browser Forum: TLS Baseline Requirements,https://cabforum.org/working-groups/server/baseline-requirements/requirements/,302646,"aead,certificate,ecc,keymgmt,prng,rsa,sha1,sha2,signature,tls13"
 mozilla-root-store-policy,policy,mozilla,Mozilla Root Store Policy,https://www.mozilla.org/en-US/about/governance/policies/security-group/certs/policy/,87187,"certificate,ecc,keymgmt,prng,rsa,sha1,sha2"
 iana-jose,registry,iana,IANA: JSON Object Signing and Encryption (JOSE),https://www.iana.org/assignments/jose/jose.xhtml,23440,"aead,aes,certificate,ecc,hmac,pqc,rsa,sha1,sha2,signature"
@@ -1116,8 +1116,8 @@ nist-sp-800-67-r2,standard,nist,SP 800-67 Rev.2: Recommendation for the Triple D
 nist-sp-800-90a-r1,standard,nist,SP 800-90A Rev.1: Recommendation for Random Number Generation Using Deterministic Random Bit Generators,https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-90Ar1.pdf,217309,"aead,aes,ecc,hmac,keymgmt,prng,rsa,sha1,sha2,signature"
 nist-sp-800-90b,standard,nist,SP 800-90B: Recommendation for the Entropy Sources Used for Random Bit Generation,https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-90B.pdf,173356,"aes,hmac,keymgmt,prng,sha1,sha2,sha3"
 nist-sp-800-90c,standard,nist,SP 800-90C: Recommendation for Random Bit Generator (RBG) Constructions,https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-90C.pdf,297642,"aes,hmac,keymgmt,prng,sha2,sha3"
-awslc-fips,vendor,aws-lc,AWS-LC: FIPS module,https://raw.githubusercontent.com/aws/aws-lc/main/crypto/fipsmodule/FIPS.md,22578,"aes,hmac,prng"
+awslc-fips,vendor,aws-lc,AWS-LC: FIPS module,https://raw.githubusercontent.com/aws/aws-lc/main/crypto/fipsmodule/FIPS.md,23527,"aes,hmac,prng"
 mbedtls-advisories,vendor,mbedtls,Security Advisories — Mbed TLS  documentation,https://mbed-tls.readthedocs.io/en/latest/security-advisories/,13290,"aead,aes,certificate,ecc,keymgmt,prng,rsa,tls13"
-openssl-changes,vendor,openssl,OpenSSL CHANGES,https://raw.githubusercontent.com/openssl/openssl/master/CHANGES.md,913981,"aead,aes,certificate,des,ecc,hmac,keymgmt,md5,pqc,prng,rc4,rsa,sha1,sha2,sha3,signature,tls1,tls13"
+openssl-changes,vendor,openssl,OpenSSL CHANGES,https://raw.githubusercontent.com/openssl/openssl/master/CHANGES.md,892777,"aead,aes,certificate,des,ecc,hmac,keymgmt,md5,pqc,prng,rc4,rsa,sha1,sha2,sha3,signature,tls1,tls13"
 openssl-security-policy,vendor,openssl,OpenSSL Security Policy,https://www.openssl.org/policies/general/security-policy.html,8768,
 openssl-vulnerabilities,vendor,openssl,OpenSSL Vulnerabilities,https://www.openssl.org/news/vulnerabilities.html,370204,"aead,aes,certificate,des,ecc,hmac,keymgmt,md5,pqc,prng,rc4,rsa,tls1,tls13"

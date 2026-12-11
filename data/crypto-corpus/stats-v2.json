@@ -1,6 +1,6 @@
 {
  "documents": 1122,
- "chars": 45730889,
+ "chars": 45710253,
  "formulas": 724,
  "tables": 1029,
  "by_kind": {
@@ -33,9 +33,10 @@
   "openssl": 3
  },
  "by_format": {
-  "html": 288,
+  "html": 285,
   "txt": 3,
   "docling": 44,
+  "markdown": 3,
   "rfcplain": 585,
   "rfcxml": 202
  },

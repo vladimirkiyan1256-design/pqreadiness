@@ -158,6 +158,34 @@ def test_pdf_body_lands_in_the_configured_pdf_cache(tmp_path, monkeypatch):
     assert (tmp_path / "pdf-cache" / "nist-sp-800-38d.pdf").read_bytes() == body
 
 
+def test_markdown_source_keeps_headings_and_link_targets():
+    body = (
+        b"OpenSSL CHANGES\n===============\n\nIntro paragraph.\n\n"
+        b"### Changes between 3.5 and 3.6\n\n"
+        b"See [dynamic module](https://csrc.nist.gov/example.pdf) and\n"
+        b"[https://support.apple.com/103272](https://support.apple.com/103272).\n\n"
+        b"#### Fixes\n\nPlain text.\n"
+    )
+    structure, format_ = v2.body_structure(body, "openssl-changes")
+    if structure is None or format_ != "markdown":
+        # markdown-it приходит с extra `corpus`; без него разбор остаётся текстовым
+        assert format_ == "txt"
+        return
+    flat = v2.flatten(structure["sections"])
+    headings = [s["heading"] for s in structure["sections"]]
+    assert headings == ["OpenSSL CHANGES", "Changes between 3.5 and 3.6", "Fixes"]
+    assert "Fixes" in flat
+    assert "https://csrc.nist.gov/example.pdf" in flat
+    assert flat.count("https://support.apple.com/103272") == 1
+
+
+def test_plain_text_draft_is_not_mistaken_for_markdown():
+    body = b"Network Working Group\nInternet-Draft\n\n1.  Introduction\n\nThe text #3 is not a heading.\n"
+    structure, format_ = v2.body_structure(body, "draft-ietf-tls-mlkem")
+    assert format_ == "txt"
+    assert structure is not None
+
+
 def test_formula_fixes_repair_replace_and_drop(tmp_path):
     corpus = tmp_path / "corpus-v2.jsonl.gz"
     doc = {
