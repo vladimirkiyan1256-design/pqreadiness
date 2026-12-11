@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from .. import registry
+from . import lexer
 
 POINT_PARSE = re.compile(r"\bblst_p[12]_(?:uncompress|deserialize)\w*\s*\(")
 POINT_GUARD = re.compile(
@@ -164,6 +165,7 @@ def _scan_rust(text: str) -> list[tuple]:
 
 def scan_file(location: str, text: str, extension: str) -> list[tuple]:
     """Findings for C/C++, Go and Rust sources; the guards are the blst idioms."""
+    text = lexer.blank_comments(text, extension)
     if extension == "go":
         return _scan_go(text)
     if extension == "rs":

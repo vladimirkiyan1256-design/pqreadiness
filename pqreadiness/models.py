@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
+from . import redact
+
 
 @dataclass(frozen=True)
 class AlgorithmInfo:
@@ -59,6 +61,8 @@ class ScanResult:
     manifest_files: list[str] = field(default_factory=list)
 
     def add(self, asset: CryptoAsset) -> None:
+        if asset.evidence:
+            asset.evidence = redact.mask_secrets(asset.evidence)
         self.assets.append(asset)
 
     def dedupe(self) -> None:

@@ -149,6 +149,8 @@ _TEST_DIRS = {
     "tests", "test", "__tests__", "spec", "specs",
     "testdata", "test-data", "test-vectors", "testvectors",
     "bogo", "bogo_shim", "fuzz", "fuzzers", "fuzzing",
+    "testool", "patch-testing", "patch_testing",
+    "test-artifacts", "test_artifacts", "test-artifact",
 }
 
 
@@ -170,6 +172,7 @@ def looks_like_test(relative: str) -> bool:
     name = parts[-1]
     return (
         name.startswith("test_")
+        or name in {"test.rs", "tests.rs", "test.py", "tests.py"}
         or "_test." in name
         or ".test." in name
         or ".spec." in name

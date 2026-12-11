@@ -127,16 +127,20 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         note="64-bit block; superseded by AES everywhere.",
     ),
     "bls12-381": _a(
-        "bls12-381", "BLS12-381", "signature", "signature", "high",
-        "Hybrid ML-DSA-65 + ECDSA during migration",
+        "bls12-381", "BLS12-381", "signature", "pairing", "high",
+        "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme "
+        "is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature "
+        "uses). ML-DSA is a signature scheme and does not replace a pairing curve",
         quantum=True,
         note="Pairing-friendly curve: BLS signatures and KZG commitments over it rest on the "
              "discrete logarithm problem, which falls to Shor's algorithm. Sound classically, "
              "so nothing here is broken today, but the whole scheme has to be replaced.",
     ),
     "bn254": _a(
-        "bn254", "BN254", "signature", "signature", "high",
-        "Hybrid ML-DSA-65 + ECDSA during migration",
+        "bn254", "BN254", "signature", "pairing", "high",
+        "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the "
+        "proof system is what changes (hash-based or lattice commitments). ML-DSA is a "
+        "signature scheme and does not replace a pairing curve",
         quantum=True,
         note="Pairing-friendly curve used by zk-SNARK verifiers (alt_bn128): the same discrete "
              "logarithm assumption that Shor's algorithm breaks.",

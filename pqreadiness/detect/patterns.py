@@ -5,6 +5,7 @@ from typing import Callable, Iterable
 
 from .. import registry
 from ..models import AlgorithmInfo
+from . import lexer
 
 Resolver = Callable[[re.Match[str]], list[AlgorithmInfo] | AlgorithmInfo | None]
 
@@ -454,12 +455,18 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     (
         frozenset({"rs", "go"}),
         re.compile(
-            r'\b(?:ark[-_]bn254|ark[-_]bls12[-_]?381|halo2curves)\w*'
+            r'\b(?:ark[-_]bn254|ark[-_]bls12[-_]?381)\w*'
+            r'|\bhalo2(?:curves|_proofs)(?:::halo2curves)?::(?:bn256|bn254|bls12381|bls12_381)\b'
             r'|\b(?:alt_bn128|altbn128|bn254|bn128|bn256)\b'
             r'|\bbls12[-_]?381\b|\bblst\b'
             r'|\bblst_(?:pairing|miller_loop|final_exp|map_to_g[12]|p1|p2|fp12|fp6|fp2)\w*\b'
         ),
         _pairing_curve,
+    ),
+    (
+        frozenset({"rs", "go"}),
+        re.compile(r'\bhalo2(?:curves|_proofs)(?:::halo2curves)?::(?:secp256k1|p256|p384)\b'),
+        lambda m: [a for a in (registry.lookup("ecdsa"),) if a],
     ),
     (
         frozenset({"sol"}),
@@ -494,10 +501,17 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
 def scan_text(path: str, text: str, extension: str) -> list[tuple[AlgorithmInfo, int, str]]:
     ext = extension.lower().lstrip(".")
     hits: list[tuple[AlgorithmInfo, int, str]] = []
+    masked = lexer.Text(text, ext)
     for extensions, pattern, resolver in RULES:
         if ext not in extensions:
             continue
+        keep_strings = lexer.allows_strings(pattern)
         for match in pattern.finditer(text):
+            kind = masked.kind(match.start())
+            if kind == "comment" and not lexer.is_provenance(masked.region(match.start())):
+                continue
+            if kind == "string" and not keep_strings:
+                continue
             found = resolver(match)
             if not found:
                 continue

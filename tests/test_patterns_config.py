@@ -209,7 +209,8 @@ def test_go_ristretto255():
 def test_c_pairing_curve():
     assert "BLS12-381" in labels("blst_miller_loop(ret, Q, P);", "c")
     assert "BLS12-381" in labels("blst_p1_affine a;", "c")
-    assert "BLS12-381" in labels("// BLS12-381 helper functions", "c")
+    # A comment naming a curve is prose, not code that uses it.
+    assert labels("// BLS12-381 helper functions", "c") == set()
     assert "BN254" in labels("bn254_scalar_mul(out, a, s);", "c")
     assert "BN254" in labels("alt_bn128 pairing", "c")
 
