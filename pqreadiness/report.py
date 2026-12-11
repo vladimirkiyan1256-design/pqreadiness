@@ -89,6 +89,10 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
             f"Зависимостей в манифестах: 0 (прочитано: {read}) — внешних зависимостей нет")
     elif base and getattr(score, "dependency_total", 0):
         lines.append(f"Сверено по: {base}")
+    if getattr(score, "dependency_unverified", 0):
+        lines.append(
+            f"Git-зависимости: {score.dependency_unverified} — форк закреплён на коммите, "
+            f"его версия с базой уязвимостей не сравнивается (источник не проверен)")
     if result.suppressed:
         lines.append(f"Подавлено по базе исключений: {result.suppressed}")
     if result.hybrid_covered:
@@ -290,10 +294,17 @@ def _versions_md(versions) -> list[str]:
         "",
     ]
     for ctx in versions:
+        git_only = bool(ctx.refs) and all(ref.kind == "git" for ref in ctx.refs)
         kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
-        lines += [f"### {ctx.label}", "",
-                  f"Манифест: `{ctx.where}`{_scope_note(getattr(ctx, 'scope', ''))}. "
-                  f"Совпадений по версии: {ctx.total}{kev}.", ""]
+        if git_only:
+            lines += [f"### {ctx.label}", "",
+                      f"Манифест: `{ctx.where}`{_scope_note(getattr(ctx, 'scope', ''))}. "
+                      f"Git-зависимость закреплена на коммите: версия форка с базой "
+                      f"уязвимостей не сверяется.", ""]
+        else:
+            lines += [f"### {ctx.label}", "",
+                      f"Манифест: `{ctx.where}`{_scope_note(getattr(ctx, 'scope', ''))}. "
+                      f"Совпадений по версии: {ctx.total}{kev}.", ""]
         for ref in ctx.refs:
             bits = _ref_bits(ref)
             if ref.vendor:
@@ -310,6 +321,7 @@ def _versions_html(versions) -> str:
         return ""
     cards = []
     for ctx in versions:
+        git_only = bool(ctx.refs) and all(ref.kind == "git" for ref in ctx.refs)
         kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
         items = "".join(
             f"<li><code>{html.escape(ref.id)}</code> "
@@ -319,11 +331,13 @@ def _versions_html(versions) -> str:
             + "</li>"
             for ref in ctx.refs
         )
+        note = ("Git-зависимость закреплена на коммите: версия форка с базой уязвимостей "
+                "не сверяется." if git_only else f"Совпадений по версии: {ctx.total}{kev}.")
         cards.append(
             f"<article><h3>{html.escape(ctx.label)}</h3>"
             f"<p class='note'>Манифест: <code>{html.escape(ctx.where)}</code>"
             f"{html.escape(_scope_note(getattr(ctx, 'scope', '')))}. "
-            f"Совпадений по версии: {ctx.total}{html.escape(kev)}.</p>"
+            f"{note}</p>"
             f"<ul class='refs'>{items}</ul></article>"
         )
     return ("<h2>Версии зависимостей</h2>"

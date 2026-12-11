@@ -45,6 +45,7 @@ class ScoreReport:
     dependency_kev: int = 0
     dependency_dev: int = 0
     dependency_dev_penalties: float = 0.0
+    dependency_unverified: int = 0
     dependency_count: int = 0
     manifest_count: int = 0
     dependencies_checked: bool = False
@@ -156,9 +157,15 @@ def score(result: ScanResult, dependency_findings=None, *,
     dep_total = 0
     dep_kev = 0
     dep_dev = 0
+    dep_unverified = 0
     dep_dev_penalty = 0.0
     seen_refs: set[tuple[str, str]] = set()
     for finding in dependency_findings or []:
+        if getattr(finding, "source", "") == "git":
+            # A fork's version string says nothing about the upstream crate: it is
+            # reported, but never counted as a vulnerable or a safe version.
+            dep_unverified += 1
+            continue
         key = (finding.label, finding.ref_id)
         if key in seen_refs:
             continue
@@ -227,6 +234,7 @@ def score(result: ScanResult, dependency_findings=None, *,
         dependency_kev=dep_kev,
         dependency_dev=dep_dev,
         dependency_dev_penalties=round(dep_dev_penalty, 1),
+        dependency_unverified=dep_unverified,
         dependency_count=len(getattr(result, "dependencies", []) or []),
         manifest_count=len(getattr(result, "manifest_files", []) or []),
         dependencies_checked=dependencies_checked,

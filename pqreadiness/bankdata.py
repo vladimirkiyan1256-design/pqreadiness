@@ -64,6 +64,7 @@ KIND_RU = {
     "detect": "правило детекта", "h1": "HackerOne", "vt": "VirusTotal",
     "mb": "MalwareBazaar", "otx": "AlienVault OTX", "abusech": "abuse.ch",
     "research": "исследование", "report": "отчёт", "dag": "DAG-граф",
+    "git": "git-зависимость",
 }
 
 # record_type in the SQLite layer -> the kind used by the CSV layers

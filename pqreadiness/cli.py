@@ -93,11 +93,13 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                   dependencies_checked: bool | None = None,
                   dependency_base: str | None = None,
                   snapshot_path: Path | None = None,
-                  changes=None, profile: str = "enterprise") -> dict[str, Path]:
+                  changes=None, profile: str = "enterprise",
+                  verify_git: bool = False) -> dict[str, Path]:
     from . import changes as _changes
     from . import deps as _deps
 
-    check = _deps.collect(result, dataset, snapshot_path=snapshot_path) \
+    check = _deps.collect(result, dataset, snapshot_path=snapshot_path,
+                          verify_git=verify_git) \
         if dep_findings is None else None
     if check is not None:
         dep_findings = check.findings
@@ -189,7 +191,8 @@ def _finding_contexts(findings, *, limit: int = 3) -> list:
                 else f"Исправлено в {finding.fixed}"
         ctx.refs.append(Ref(
             id=finding.ref_id,
-            kind="osv" if finding.source == "osv" else "cve",
+            kind="git" if getattr(finding, "source", "") == "git"
+            else ("osv" if finding.source == "osv" else "cve"),
             title=finding.title,
             vendor="",
             product=finding.dependency,
@@ -248,6 +251,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--profile", choices=profiles.keys(), default="enterprise",
                       help="scoring profile; enterprise-pqc weighs exposure and reports swap vs "
                            "redesign, web3 keeps ZK pairing curves out of the PQ axis")
+    scan.add_argument("--verify-git-deps", action="store_true",
+                      help="shallow-fetch the commit of each Cargo.lock git dependency and read "
+                           "its Cargo.toml; needs network, never matched against the advisory base")
     scan.add_argument("--pdf", action="store_true", help="also write report.pdf")
     scan.add_argument("--pdf-font", metavar="TTF", help="TrueType font used for the PDF")
     scan.add_argument("--dataset", metavar="DIR",
@@ -830,7 +836,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: scope: {exc}", file=sys.stderr)
             return 2
 
-    dep_check = deps.collect(result, dataset, snapshot_path=cve_base_path(args))
+    dep_check = deps.collect(result, dataset, snapshot_path=cve_base_path(args),
+                             verify_git=getattr(args, "verify_git_deps", False))
     dep_findings = dep_check.findings
     report = score(result, dep_findings, dependencies_checked=dep_check.checked,
                    dependency_base=deps.describe_base(dep_check), profile=args.profile)
@@ -855,7 +862,8 @@ def main(argv: list[str] | None = None) -> int:
                                 dependencies_checked=dep_check.checked,
                                 dependency_base=deps.describe_base(dep_check),
                                 snapshot_path=cve_base_path(args),
-                                changes=diff, profile=args.profile)
+                                changes=diff, profile=args.profile,
+                                verify_git=getattr(args, "verify_git_deps", False))
     except FileNotFoundError as exc:
         print(f"error: dataset: {exc}", file=sys.stderr)
         return 2
@@ -863,7 +871,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"warning: pdf not generated: {exc}", file=sys.stderr)
         written = write_outputs(result, out_dir, target, dataset=dataset,
                                 compliance=args.requirements, scope=scope, changes=diff,
-                                profile=args.profile)
+                                profile=args.profile,
+                                verify_git=getattr(args, "verify_git_deps", False))
 
     if args.git_history:
         from .git import GitError, history_report, is_repo
@@ -905,6 +914,7 @@ def main(argv: list[str] | None = None) -> int:
             "migration_score": report.migration_score,
             "migration_swap": report.migration_swap,
             "migration_redesign": report.migration_redesign,
+            "dependencies_unverified": report.dependency_unverified,
             "assets": len(result.assets),
             "counts": report.counts,
             "quantum_vulnerable": report.quantum_vulnerable,

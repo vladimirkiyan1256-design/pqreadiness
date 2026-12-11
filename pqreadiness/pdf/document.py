@@ -486,6 +486,10 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         read = ", ".join(getattr(result, "manifest_files", [])[:4]) or "манифесты"
         doc.text(f"зависимости: 0 (прочитано: {read}), внешних зависимостей нет",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if getattr(report, "dependency_unverified", 0):
+        doc.text(f"git-зависимости: {report.dependency_unverified} на коммите, "
+                 f"версия форка с базой не сверяется",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
     base = getattr(report, "dependency_base", "")
     if base and getattr(report, "dependency_count", 0) and report.dependencies_checked:
         doc.text(f"сверено по: {base}", 8.0, x=summary_x, color=GRAY,

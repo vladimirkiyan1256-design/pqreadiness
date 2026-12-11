@@ -65,6 +65,8 @@ class Dependency:
     line: int | None = None
     exact: bool = True
     scope: str = "runtime"
+    # "git+https://...?rev=<sha>#<sha>" for Cargo.lock entries pinned to a fork.
+    origin: str = ""
 
     @property
     def purl(self) -> str:
@@ -76,9 +78,12 @@ class Dependency:
         return f"{self.name} {self.version}" if self.exact else f"{self.name} ≥ {self.version}"
 
     def as_dict(self) -> dict:
-        return {"name": self.name, "version": self.version, "ecosystem": self.ecosystem,
+        data = {"name": self.name, "version": self.version, "ecosystem": self.ecosystem,
                 "location": self.location, "line": self.line, "purl": self.purl,
                 "exact": self.exact, "scope": self.scope}
+        if self.origin:
+            data["origin"] = self.origin
+        return data
 
 
 def _line_of(text: str, index: int) -> int:
@@ -261,9 +266,8 @@ def _pom(text: str, location: str) -> list[Dependency]:
     return found
 
 
-CARGO_LOCK_RE = re.compile(
-    r'\[\[package\]\]\s*\nname\s*=\s*"([^"]+)"\s*\nversion\s*=\s*"([^"]+)"'
-)
+CARGO_PACKAGE_RE = re.compile(r"\[\[package\]\]")
+CARGO_FIELD_RE = re.compile(r'^(\w+)\s*=\s*"([^"]*)"', re.MULTILINE)
 CARGO_SECTIONS = {"dependencies", "dev-dependencies", "build-dependencies"}
 CARGO_TOML_RE = re.compile(
     r'^\s*([A-Za-z0-9_-]+)\s*=\s*(?:"([^"]*)"|\{[^}]*?version\s*=\s*"([^"]*)")'
@@ -271,10 +275,25 @@ CARGO_TOML_RE = re.compile(
 
 
 def _cargo_lock(text: str, location: str) -> list[Dependency]:
-    """Cargo.lock pins versions but never says dev or runtime; marked "lock"."""
-    return [Dependency(match.group(1), match.group(2), "cargo", location,
-                       _line_of(text, match.start()), scope="lock")
-            for match in CARGO_LOCK_RE.finditer(text)]
+    """Cargo.lock pins versions but never says dev or runtime; marked "lock".
+
+    A package pinned to a git fork carries ``source = "git+...#<sha>"``; its version
+    string says nothing about the upstream crate, so the origin is kept with it and
+    the caller must not match that version against the advisory base.
+    """
+    found = []
+    matches = list(CARGO_PACKAGE_RE.finditer(text))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        fields = dict(CARGO_FIELD_RE.findall(text[match.end():end]))
+        name, version = fields.get("name"), fields.get("version")
+        if not name or not version:
+            continue
+        source = fields.get("source", "")
+        origin = source if source.startswith("git+") else ""
+        found.append(Dependency(name, version, "cargo", location,
+                                _line_of(text, match.start()), scope="lock", origin=origin))
+    return found
 
 
 def _cargo_toml(text: str, location: str) -> list[Dependency]:
