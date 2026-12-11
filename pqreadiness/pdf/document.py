@@ -223,7 +223,10 @@ def _versions_pdf(doc: "Document", versions, font: TtfFont, usable: float,
         doc._room(LINE * 4)
         doc.text(ctx.label, 9.0)
         kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
-        doc.text(f"Манифест: {ctx.where}. Совпадений по версии: {ctx.total}{kev}.", 8.0,
+        git_only = bool(ctx.refs) and all(ref.kind == "git" for ref in ctx.refs)
+        note = ("Git-зависимость закреплена на коммите: версия форка с базой уязвимостей "
+                "не сверяется." if git_only else f"Совпадений по версии: {ctx.total}{kev}.")
+        doc.text(f"Манифест: {ctx.where}. {note}", 8.0,
                  x=MARGIN + 8, color=GRAY, width=usable - 10)
         for ref in ctx.refs:
             doc._room(LINE * 3)

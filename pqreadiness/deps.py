@@ -206,18 +206,16 @@ def verify_git_origin(origin: str, crate: str = "", *, timeout: int = 120) -> tu
 def _git_finding(dep, *, verify: bool = False) -> VersionFinding:
     url, sha = git_meta(dep.origin)
     short = sha[:12]
-    title = f"источник не проверен: git-зависимость {url or dep.origin}"
-    if short:
-        title = f"источник не проверен: git-зависимость {url}@{short}"
+    title = "источник не проверен: форк закреплён на коммите"
     if verify:
         verified_sha, manifest_version = verify_git_origin(dep.origin, dep.name)
         if verified_sha:
             found = (f", в Cargo.toml версия {manifest_version}" if manifest_version
                      else ", версия в Cargo.toml не указана (workspace)")
-            title = (f"источник проверен: {url}@{verified_sha[:12]}{found}; "
+            title = (f"источник проверен: коммит {verified_sha[:12]}{found}; "
                      f"версия форка с базой уязвимостей не сверяется")
         else:
-            title += " (загрузить коммит не удалось)"
+            title += ", загрузить коммит не удалось"
     return VersionFinding(
         ref_id=f"git@{short}" if short else "git",
         dependency=dep.name,
