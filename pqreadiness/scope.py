@@ -33,6 +33,9 @@ class Verdict:
 class Scope:
     pci_dss: bool = True
     dora: bool = True
+    cra: bool = True  # CRA covers products placed on the EU market; opt out per product
+    fips140_3: bool = False  # US federal CMVP validation: opt in
+    hipaa: bool = False  # US health data: opt in
     saq: str = ""
     entity_size: str = ""  # "small"/"micro" enables the DORA simplified note
     cde_paths: list[str] = field(default_factory=list)
@@ -72,8 +75,8 @@ class Scope:
 
     # --- verdicts --------------------------------------------------------
     def evaluate(self, requirement, asset) -> Verdict:
-        is_pci = requirement.framework.startswith("PCI DSS")
-        if is_pci:
+        key = _framework_key(requirement)
+        if key == "pci":
             if not self.pci_dss:
                 return Verdict(OUT_OF_SCOPE, "PCI DSS исключён заявленной областью охвата")
             if not self.cde_paths and not self.cde_hosts:
@@ -88,6 +91,18 @@ class Scope:
                 if self.saq and self.saq.upper() == "A":
                     return Verdict(OUT_OF_SCOPE, f"SAQ {self.saq}: 4.2.1 не отчётный пункт")
             return Verdict(APPLIES, "актив в границе CDE по заявленной области охвата")
+        if key == "cra":
+            if not self.cra:
+                return Verdict(OUT_OF_SCOPE, "CRA исключён заявленной областью охвата")
+            return Verdict(APPLIES, "продукт с цифровыми элементами на рынке ЕС")
+        if key == "fips":
+            if not self.fips140_3:
+                return Verdict(OUT_OF_SCOPE, "FIPS 140-3 не заявлен в области охвата")
+            return Verdict(APPLIES, "модуль заявлен на валидацию FIPS 140-3 (CMVP)")
+        if key == "hipaa":
+            if not self.hipaa:
+                return Verdict(OUT_OF_SCOPE, "HIPAA не заявлен в области охвата")
+            return Verdict(APPLIES, "ePHI обрабатывается системой по заявленной области охвата")
         # DORA
         if not self.dora:
             return Verdict(OUT_OF_SCOPE, "DORA исключена заявленной областью охвата")
@@ -98,6 +113,14 @@ class Scope:
         else:
             note = "система ИКТ финансовой организации"
         return Verdict(APPLIES, note)
+
+
+def _framework_key(requirement) -> str:
+    """The scope flag a requirement is gated by; older callers without a key fall back to name."""
+    key = getattr(requirement, "key", "")
+    if key:
+        return key
+    return "pci" if requirement.framework.startswith("PCI DSS") else "dora"
 
 
 def _split_pair(line: str) -> tuple[str, str] | None:
@@ -156,7 +179,8 @@ def from_mapping(data: dict) -> Scope:
         raise ValueError(f"unknown scope keys: {', '.join(sorted(unknown))}")
     lists = {k: (v if isinstance(v, list) else [str(v)]) for k, v in data.items()
              if k in {"cde_paths", "cde_hosts", "public_endpoints", "critical_functions"}}
-    flags = {k: bool(v) for k, v in data.items() if k in {"pci_dss", "dora"}}
+    flags = {k: bool(v) for k, v in data.items()
+             if k in {"pci_dss", "dora", "cra", "fips140_3", "hipaa"}}
     strings = {k: str(v) for k, v in data.items() if k in {"saq", "entity_size"}}
     return Scope(**{**lists, **flags, **strings})
 

@@ -19,7 +19,7 @@
 | Модель и оценка | `models.py`, `registry.py`, `findings.py`, `score.py`, `cbom.py` | Алгоритмы и уровни стойкости, дедупликация находок, шкала A–F для риска и PQ-готовности, CycloneDX 1.6 CBOM |
 | Зависимости | `manifests.py`, `deps.py`, `ecosystems.py`, `versions.py`, `data/osv/*.json.gz`, `scripts/fetch_osv.py` | `Cargo.toml`/`Cargo.lock`, `go.mod`, `requirements`/`pyproject.toml`/`setup.py`/`setup.cfg`, полный офлайн-снимок NVD (468 268 записей, 440 422 CVE, KEV и EPSS) по умолчанию, курированный снимок (404 записи) через `--cve-base curated`, офлайн-срез OSV (8 экосистем, 293 329 записей) |
 | Отчёты | `report.py`, `web.py`, `pdf/document.py`, `pdf/fonts.py` | Markdown, адаптивный HTML, PDF без внешних зависимостей (свой TrueType-рендер), SARIF, план миграции, цитаты первоисточников |
-| Соответствие | `requirements.py`, `scope.py` | PCI DSS 4.0.1 и DORA, привязка только к релевантным находкам, вердикты «применяется / вне охвата / нужно решение» |
+| Соответствие | `requirements.py`, `scope.py` | PCI DSS 4.0.1, DORA, CRA (ЕС) 2024/2847, FIPS 140-3, HIPAA; привязка только к релевантным находкам, вердикты «применяется / вне охвата / нужно решение» |
 | Внешний контекст | `bankdata.py`, `collect.py` | Банковский датасет CVE/KEV/инцидентов, кэш страниц, сверка по темам и CWE |
 | Агенты и LLM | `agents/*`, `llm/explain.py`, `semantic.py`, `memory.py` | Стадии скана, объяснения, семантический поиск, память прогонов |
 | Инфраструктура | `cli.py`, `git.py`, `snapshot.py`, `external.py`, `cloud*.py`, `backfill.py` | CLI (925 строк), git-контекст, снимки, внешние CBOM/KMS, backfill |
