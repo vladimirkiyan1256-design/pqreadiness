@@ -21,6 +21,10 @@ QUANTUM_EXPOSED_SURFACES = {"tls", "certificate"}
 class ScoreReport:
     score: float
     grade: str
+    # Set when the letter is lower than the score alone would give ("D" at 76.0), with the
+    # reason in words: a report that shows both without saying why reads as a bug.
+    grade_cap: str = ""
+    grade_cap_reason: str = ""
     pq_score: float = 100.0
     pq_grade: str = "A"
     profile: str = "enterprise"
@@ -207,16 +211,23 @@ def score(result: ScanResult, dependency_findings=None, *,
 
     grade = grade_for(final)
     risk_counts = axis_counts["risk"]
+    cap_reason = ""
     if risk_counts.get("critical") and "FDCBA".index(grade) > "FDCBA".index("D"):
         grade = "D"
+        cap_reason = f"критичная находка в коде ({risk_counts['critical']})"
     elif risk_counts.get("high") and "FDCBA".index(grade) > "FDCBA".index("B"):
         grade = "B"
+        cap_reason = f"находки высокого риска ({risk_counts['high']})"
     if dep_counts.get("critical") and "FDCBA".index(grade) > "FDCBA".index("D"):
         grade = "D"
+        cap_reason = (f"критичные CVE в зависимостях ({dep_counts['critical']}): "
+                      "снимаются обновлением пакетов, а не правкой своего кода")
 
     return ScoreReport(
         score=final,
         grade=grade,
+        grade_cap=grade if cap_reason else "",
+        grade_cap_reason=cap_reason,
         pq_score=pq_final,
         pq_grade=grade_for(pq_final),
         profile=prof.key,

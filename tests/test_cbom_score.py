@@ -33,12 +33,44 @@ def test_grade_is_capped_by_worst_finding():
     from pqreadiness import registry
 
     high_only = ScanResult()
-    high_only.add(CryptoAsset(registry.lookup("tlsv1.0"), "tls", "h:443"))
-    assert score(high_only).grade == "B"
+    high_only.add(CryptoAsset(registry.lookup("sha1"), "source", "a.py", 1, "x"))
+    capped = score(high_only)
+    assert capped.score >= 85
+    assert capped.grade == "B"
+    assert capped.grade_cap == "B"
+    assert "высокого риска" in capped.grade_cap_reason
 
     critical = ScanResult()
     critical.add(CryptoAsset(registry.lookup("md5"), "source", "a.py", 1, "x"))
-    assert score(critical).grade == "D"
+    report = score(critical)
+    assert report.grade == "D"
+    assert report.grade_cap == "D"
+    assert "критичная находка" in report.grade_cap_reason
+
+
+def test_grade_cap_names_critical_dependency():
+    from pqreadiness.deps import VersionFinding
+
+    result = ScanResult()
+    result.add(asset("sha256"))
+    dep = VersionFinding(
+        ref_id="CVE-2026-1", dependency="pkg", version="1.0", ecosystem="cargo",
+        location="Cargo.lock", line=3, severity="critical", cvss=9.8, kev=False,
+        title="x", url="https://example.invalid/CVE-2026-1")
+    report = score(result, [dep])
+    assert report.score > 70
+    assert report.grade == "D"
+    assert report.grade_cap == "D"
+    assert "зависимостях" in report.grade_cap_reason
+
+
+def test_no_cap_leaves_reason_empty():
+    result = ScanResult()
+    result.add(asset("sha256"))
+    report = score(result)
+    assert report.grade == "A"
+    assert report.grade_cap == ""
+    assert report.grade_cap_reason == ""
 
 
 def test_clean_scan_scores_100():

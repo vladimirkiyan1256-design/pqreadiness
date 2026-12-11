@@ -25,7 +25,7 @@ from .findings import (
 from .models import CryptoAsset, ScanResult
 from .registry import ALGORITHMS
 from .planning import migration_steps
-from .score import ScoreReport, top_findings
+from .score import ScoreReport, grade_for, top_findings
 
 SEVERITY_RU = {
     "critical": "критично",
@@ -53,6 +53,10 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
         f"Просканировано файлов: {result.scanned_files}; эндпоинтов: {result.scanned_endpoints}",
     ]
+    if score.grade_cap:
+        lines.append(
+            f"Буква {score.grade_cap} ниже балла: {score.grade_cap_reason}. "
+            f"Балл {score.score:g} сам по себе соответствует букве {grade_for(score.score)}.")
     if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
         lines.append(
             f"PQ-готовность ZK-примитивов (отдельная метрика): {score.zk_pq_grade} "
@@ -666,6 +670,9 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         "«PQ-готовность» считает квантово-уязвимое, что пока работает штатно: RSA, ECDH, ECDSA, DH.",
         "- Штраф за повторные находки одного алгоритма затухает (100%, 50%, 25%, дальше 10%), "
         "поэтому десять адресов с ECDH не стоят столько же, сколько десять разных дефектов.",
+        "- Буква может быть ниже балла: критичная находка ограничивает оценку буквой D, "
+        "высокая — буквой B, критичный CVE в зависимости — тоже буквой D. Причина ограничения "
+        "печатается под оценкой, чтобы D при 76 баллах не читалась как ошибка.",
         "- Источники: статический анализ кода, конфигураций и живая TLS-проба эндпоинтов.",
         "- Не проверяются: ключевой материал, HSM, прошивки устройств, трафик внутри шифрованных каналов.",
         "- Отсутствие находки не доказывает отсутствие проблемы: правила покрывают известные API и шаблоны.",

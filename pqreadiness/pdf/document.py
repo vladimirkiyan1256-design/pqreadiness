@@ -23,7 +23,7 @@ from ..models import ScanResult
 from ..report import strengths_rows
 from ..planning import migration_steps
 from ..report import repo_origin
-from ..score import ScoreReport, top_findings
+from ..score import ScoreReport, grade_for, top_findings
 from .fonts import TtfFont, build_pdf, encode_text, text_width, wrap_text
 
 PAGE_SIZE = (595.0, 842.0)
@@ -55,6 +55,7 @@ GRADE_COLORS = {"A": (0.17, 0.54, 0.24), "B": (0.17, 0.54, 0.24),
 
 COLUMNS = (66.0, 150.0, 84.0, 60.0)
 COLUMN_TITLES = ("Поверхность", "Где", "Алгоритм", "Риск")
+INVENTORY_COLUMNS = (66.0, 170.0, 130.0, 60.0)
 
 
 class Document:
@@ -130,6 +131,32 @@ class Document:
             self.draw(chunk, 8.0, x, color=GRAY)
             self.y -= LINE
         self.y -= 13.5 - LINE
+
+    def inventory_header(self) -> None:
+        self._room(LINE)
+        x = MARGIN
+        for title, width in zip(COLUMN_TITLES, INVENTORY_COLUMNS):
+            self.draw(title, 7.5, x, color=GRAY)
+            x += width + 6
+        self.y -= 13.5
+
+    def inventory_row(self, asset) -> None:
+        """One compact line per asset: the same cards as "Проблемные места" for every
+        info-level asset repeated the whole report (8 spare pages on sp1)."""
+        where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+        cells = (
+            (SURFACE_RU.get(asset.surface, asset.surface), DARK),
+            (_clip_tail(self.font, where, 8.0, INVENTORY_COLUMNS[1]), DARK),
+            (_clip(self.font, asset.algorithm.label, 8.0, INVENTORY_COLUMNS[2]), DARK),
+            (SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity),
+             SEVERITY_COLOR.get(asset.algorithm.severity, GRAY)),
+        )
+        self._room(LINE)
+        x = MARGIN
+        for (value, color), width in zip(cells, INVENTORY_COLUMNS):
+            self.draw(value, 8.0, x, color=color)
+            x += width + 6
+        self.y -= 13.5
 
 
 def _clip(font: TtfFont, value: str, size: float, width: float) -> str:
@@ -388,7 +415,8 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
              "штрафуется всё слабее (100%, 50%, 25%, дальше 10%), один актив снимает "
              "не больше 30 баллов, шкала целиком — не больше 85 по риску и 75 по PQ. "
              "Уязвимые зависимости снимают до 24 баллов. Критичная находка ограничивает "
-             "оценку буквой D, высокая — буквой B.",
+             "оценку буквой D, высокая — буквой B, критичный CVE в зависимости — тоже "
+             "буквой D. Когда буква ниже балла, первая страница называет причину.",
              8.5, color=GRAY, width=usable)
 
 
@@ -461,6 +489,11 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         doc.text(f"Миграция: {report.migration_score}% заменяемы (swap {report.migration_swap}), "
                  f"переработка схемы {report.migration_redesign}",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if report.grade_cap:
+        doc.text(
+            f"Буква {report.grade_cap} ниже балла: {report.grade_cap_reason} "
+            f"(балл {report.score:g} — это буква {grade_for(report.score)})",
+            9.0, x=summary_x, color=GRAY, width=usable - 106)
     doc.text(
         f"активов {len(result.assets)}: критично {report.counts.get('critical', 0)}, "
         f"высоких {report.counts.get('high', 0)}, средних {report.counts.get('medium', 0)}",
@@ -571,13 +604,15 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc.gap(16)
     doc.text("Полный инвентарь", 11.0)
     doc.gap(2)
-    inv_groups, total_assets = merged_groups(result, INVENTORY_LIMIT, include_info=True)
-    shown = [row for _, file_rows in inv_groups for row in file_rows]
-    doc.text(f"Все найденные активы: {total_assets}. Место, фрагмент, риск и замена по каждому.",
-             8.5, color=GRAY)
+    all_assets = sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0))
+    total_assets = len(all_assets)
+    doc.text(f"Все найденные активы: {total_assets}. Новый человек читает эту таблицу, "
+             "а разбор с заменой — в «Проблемных местах» выше.", 8.5, color=GRAY)
     doc.gap(6)
-    if shown:
-        _place_blocks(doc, shown, font, usable)
+    if all_assets:
+        doc.inventory_header()
+        for asset in all_assets[:INVENTORY_LIMIT]:
+            doc.inventory_row(asset)
         if total_assets > INVENTORY_LIMIT:
             doc.gap(2)
             doc.text(f"Показаны первые {INVENTORY_LIMIT} из {total_assets}; "
