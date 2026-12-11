@@ -13,6 +13,12 @@
   "note": "FIPS 180-4 5.1.1 (с. 18): это рисунок выравнивания, а не формула"
  },
  {
+  "doc": "nist-fips-180-4",
+  "old": "\\begin{array} { r l",
+  "action": "drop",
+  "note": "FIPS 180-4 6.2.2 (с. 21), шаг 2: docling вырвал из таблицы присвоений a..h = H(i-1)0..7 только зачин \\begin{array}; текст шага (Initialize the eight working variables) в корпусе есть, формула без тела — мусор"
+ },
+ {
   "doc": "nist-fips-203",
   "old": "\\ D e c { \\text {compress} _ { d }",
   "new": "\\text {Decompress} _ { d } \\colon \\mathbb { Z } _ { 2 ^ { d } } \\longrightarrow \\mathbb { Z } _ { q } , \\quad y \\longmapsto \\lceil ( q / 2 ^ { d } ) \\cdot y \\rceil .",
