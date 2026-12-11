@@ -373,7 +373,10 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     ),
     (
         frozenset({"rs"}),
-        re.compile(r'\b(rsa|ecdsa|ed25519_dalek|dsa)::|\b(p256|p384|p521|k256)::'),
+        # `k256::elliptic_curve::PrimeField` is a trait bound, not a curve operation:
+        # matching it made every generic bound look like an ECDSA use site.
+        re.compile(r'\b(rsa|ecdsa|ed25519_dalek|dsa)::'
+                   r'|\b(p256|p384|p521|k256)::(?!elliptic_curve)'),
         lambda m: _native_key(m.group(1) or m.group(2)),
     ),
     (
@@ -457,7 +460,7 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         re.compile(
             r'\b(?:ark[-_]bn254|ark[-_]bls12[-_]?381)\w*'
             r'|\bhalo2(?:curves|_proofs)(?:::halo2curves)?::(?:bn256|bn254|bls12381|bls12_381)\b'
-            r'|\b(?:alt_bn128|altbn128|bn254|bn128|bn256)\b'
+            r'|(?<!mod )\b(?:alt_bn128|altbn128|bn254|bn128|bn256)\b(?!\s*;)'
             r'|\bbls12[-_]?381\b|\bblst\b'
             r'|\bblst_(?:pairing|miller_loop|final_exp|map_to_g[12]|p1|p2|fp12|fp6|fp2)\w*\b'
         ),

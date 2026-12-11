@@ -167,6 +167,20 @@ def test_hybrid_mlkem_hides_classical_half(tmp_path):
     assert result.hybrid_covered == 1
 
 
+def test_trait_bound_and_module_declaration_are_not_assets(tmp_path):
+    (tmp_path / "field.rs").write_text(
+        "use k256::elliptic_curve::PrimeField;\n"
+        "pub mod bn254;\n"
+        "fn f<T: PrimeField>(x: T) -> T { x }\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "curve.rs").write_text("let g = bn254::G1Projective::generator();\n",
+                                       encoding="utf-8")
+    result = source.scan_path(tmp_path)
+
+    assert {a.location for a in result.assets} == {"curve.rs"}
+
+
 def test_layer_names_accept_plural_and_reject_typos():
     from pqreadiness.cli import _resolve_layers
 
