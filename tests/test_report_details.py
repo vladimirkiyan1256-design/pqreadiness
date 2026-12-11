@@ -2,7 +2,7 @@ import re
 
 from pqreadiness import registry
 from pqreadiness.findings import position_label, problem_groups, replacement_ru, why_ru
-from pqreadiness.models import CryptoAsset, ScanResult
+from pqreadiness.models import AlgorithmInfo, CryptoAsset, ScanResult
 from pqreadiness.pdf import render
 from pqreadiness.report import to_html, to_markdown
 from pqreadiness.score import score
@@ -63,6 +63,30 @@ def test_ecdh_256_is_not_called_weak():
     info = registry.ec_info("P-256")
     found = CryptoAsset(info, "source", "tls.py", 9, "ECDH(P-256)")
     assert "ослабленный" not in why_ru(found)
+
+
+def test_signature_threat_is_forgery_not_decryption():
+    info = registry.parameterized("rsa", 2048, "RSA-2048")
+    found = CryptoAsset(info, "source", "sign.py", 4, "sign(key, msg)")
+    reason = why_ru(found)
+    assert "подделать подпись" in reason
+    assert "трафик расшифруют" not in reason
+
+
+def test_key_agreement_threat_keeps_harvest_now():
+    info = registry.ec_info("P-256")
+    found = CryptoAsset(info, "tls", "api.example:443", None, "ECDHE")
+    reason = why_ru(found)
+    assert "трафик расшифруют позже" in reason
+    assert "подделать подпись" not in reason
+
+
+def test_hash_threat_counts_grover_halving():
+    info = AlgorithmInfo("k12", "KangarooTwelve", "hash", "hash", quantum_vulnerable=True)
+    found = CryptoAsset(info, "source", "h.py", 2, "k12(msg)")
+    reason = why_ru(found)
+    assert "Гровера" in reason
+    assert "трафик расшифруют" not in reason
 
 
 def test_binary_findings_point_at_byte_offset():
