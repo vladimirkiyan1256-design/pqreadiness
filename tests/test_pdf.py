@@ -171,3 +171,17 @@ def test_pdf_prints_the_standard_citation(result, font):
             continue
     assert encode_text("Первоисточник: «", font).encode() in content
     assert encode_text(citation.label(), font).encode() in content
+
+
+def test_long_table_row_moves_to_a_new_page_instead_of_the_footer(font):
+    from pqreadiness.pdf.document import LINE, MARGIN, Document
+
+    doc = Document(font)
+    doc.y = MARGIN + 40
+    doc.table_row("код", "src/proof.rs", "BN254", "high",
+                  "No drop-in PQ replacement: " + "a pairing curve lives inside the scheme " * 12)
+
+    assert len(doc.pages) == 2, "a 6-line row near the bottom must start a new page"
+    baselines = [float(op.split(" Td ")[0].split()[-1]) for op in doc.pages[1].ops if " Td " in op]
+    assert baselines and min(baselines) >= MARGIN
+    assert doc.y >= MARGIN + 24 - LINE

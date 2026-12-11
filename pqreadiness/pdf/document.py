@@ -110,7 +110,6 @@ class Document:
         self.y -= 13.5
 
     def table_row(self, surface: str, where: str, algorithm: str, severity: str, replacement: str) -> None:
-        self._room(LINE)
         x = MARGIN
         cells = (
             _clip(self.font, surface, 8.0, COLUMNS[0]),
@@ -123,7 +122,11 @@ class Document:
         self.draw(SEVERITY_RU.get(severity, severity), 8.0, x, color=SEVERITY_COLOR.get(severity, GRAY))
         x += COLUMNS[3] + 6
         remaining = PAGE_SIZE[0] - MARGIN - x
-        for chunk in wrap_text(self.font, replacement, 8.0, remaining):
+        # The replacement wraps over several lines; keep the whole row atomic, or the tail
+        # runs under the page number (sp1 and zkevm-circuits printed 5-8 line rows there).
+        lines = wrap_text(self.font, replacement, 8.0, remaining)
+        self._room(LINE * len(lines) + 13.5)
+        for chunk in lines:
             self.draw(chunk, 8.0, x, color=GRAY)
             self.y -= LINE
         self.y -= 13.5 - LINE
