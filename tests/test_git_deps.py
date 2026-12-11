@@ -82,6 +82,30 @@ def test_report_says_the_source_is_unverified(tmp_path):
     assert "Git-зависимости: 2" in markdown
 
 
+def test_git_dependencies_group_by_repository_and_commit():
+    from pqreadiness.cli import _finding_contexts
+
+    def finding(crate, version, url, sha):
+        return deps.VersionFinding(
+            ref_id=f"git@{sha}", dependency=crate, version=version, ecosystem="cargo",
+            location="Cargo.lock", line=1, severity="info", cvss=None, kev=False,
+            title=f"источник не проверен: git-зависимость {url}@{sha}",
+            url=url, exact=False, source="git", scope="lock")
+
+    fork = "https://github.com/matter-labs/franklin-crypto"
+    other = "https://github.com/scroll-tech/snark-verifier"
+    contexts = _finding_contexts([
+        finding("franklin-crypto", "0.0.1", fork, "1b3f56a"),
+        finding("boojum-cuda", "0.1.0", fork, "1b3f56a"),
+        finding("snark-verifier", "0.1.0", other, "d6aaf66"),
+    ])
+
+    assert len(contexts) == 2
+    grouped = [c for c in contexts if c.label.startswith(fork)][0]
+    assert grouped.total == 2
+    assert [ref.product for ref in grouped.refs] == ["franklin-crypto 0.0.1", "boojum-cuda 0.1.0"]
+
+
 def test_verify_git_fetches_only_crypto_crates(tmp_path, monkeypatch):
     path = tmp_path / "Cargo.lock"
     path.write_text(LOCK + """

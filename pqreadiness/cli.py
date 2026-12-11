@@ -167,13 +167,19 @@ def _finding_contexts(findings, *, limit: int = 3) -> list:
 
     grouped: dict[tuple[str, str, str], FindingContext] = {}
     for finding in findings:
-        key = (finding.dependency, finding.version, finding.location)
+        if getattr(finding, "source", "") == "git":
+            # One card per repository and commit, with its crates inside: a Cargo.lock
+            # with 39 crates from 12 forks printed 39 identical cards (6 pages).
+            key = ("git", finding.url or finding.dependency, finding.ref_id)
+        else:
+            key = (finding.dependency, finding.version, finding.location)
         ctx = grouped.get(key)
         if ctx is None:
+            git = key[0] == "git"
             ctx = FindingContext(
                 where=finding.location,
                 places=[f"{finding.location}:{finding.line}" if finding.line else finding.location],
-                label=finding.label,
+                label=(f"{finding.url} @ {finding.ref_id}" if git else finding.label),
                 topic="version",
                 total=0,
                 kev=0,
@@ -183,19 +189,30 @@ def _finding_contexts(findings, *, limit: int = 3) -> list:
             grouped[key] = ctx
         ctx.total += 1
         ctx.kev += int(finding.kev)
-        if len(ctx.refs) >= limit or any(ref.id == finding.ref_id for ref in ctx.refs):
+        git = getattr(finding, "source", "") == "git"
+        product = f"{finding.dependency} {finding.version}" if git and finding.version \
+            else finding.dependency
+        # Crates from one fork share the `git@<sha>` id: for git refs the crate name is
+        # part of the identity, otherwise the second crate was dropped from the card.
+        ident = (finding.ref_id, product if git else "")
+        if len(ctx.refs) >= limit or any(
+                (ref.id, ref.product if ref.kind == "git" else "") == ident
+                for ref in ctx.refs):
             continue
         description = finding.title
+        if git:
+            # The card is the fork: the note already stands in its header, so each line
+            # is just the crate and the version the fork pinned.
+            description = ""
         if finding.fixed:
             description = f"{description}. Исправлено в {finding.fixed}" if description \
                 else f"Исправлено в {finding.fixed}"
         ctx.refs.append(Ref(
             id=finding.ref_id,
-            kind="git" if getattr(finding, "source", "") == "git"
-            else ("osv" if finding.source == "osv" else "cve"),
+            kind="git" if git else ("osv" if finding.source == "osv" else "cve"),
             title=finding.title,
             vendor="",
-            product=finding.dependency,
+            product=product,
             severity=finding.severity,
             score=finding.cvss,
             date="",
@@ -218,8 +235,12 @@ def _merge_versions(*groups) -> list:
                 continue
             known.total += ctx.total
             known.kev += ctx.kev
-            ids = {ref.id for ref in known.refs}
-            known.refs += [ref for ref in ctx.refs if ref.id not in ids]
+            # Two crates from one fork share the `git@<sha>` id, so the crate name is part
+            # of the key for git refs; for CVEs the id alone is the identity.
+            def key_of(ref):
+                return (ref.id, ref.product if ref.kind == "git" else "")
+            ids = {key_of(ref) for ref in known.refs}
+            known.refs += [ref for ref in ctx.refs if key_of(ref) not in ids]
     return list(merged.values())
 
 

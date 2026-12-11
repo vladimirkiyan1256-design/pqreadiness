@@ -304,7 +304,12 @@ def _versions_md(versions) -> list[str]:
             lines += [f"### {ctx.label}", "",
                       f"Манифест: `{ctx.where}`{_scope_note(getattr(ctx, 'scope', ''))}. "
                       f"Git-зависимость закреплена на коммите: версия форка с базой "
-                      f"уязвимостей не сверяется.", ""]
+                      f"уязвимостей не сверяется. Крейтов из этого форка: {ctx.total}.", ""]
+            lines += [f"- {ref.product}" for ref in ctx.refs]
+            if ctx.total > len(ctx.refs):
+                lines.append(f"- и ещё {ctx.total - len(ctx.refs)}")
+            lines.append("")
+            continue
         else:
             lines += [f"### {ctx.label}", "",
                       f"Манифест: `{ctx.where}`{_scope_note(getattr(ctx, 'scope', ''))}. "
@@ -328,15 +333,17 @@ def _versions_html(versions) -> str:
         git_only = bool(ctx.refs) and all(ref.kind == "git" for ref in ctx.refs)
         kev = f", из них {ctx.kev} в каталоге CISA KEV" if ctx.kev else ""
         items = "".join(
-            f"<li><code>{html.escape(ref.id)}</code> "
-            + ("· CVSS {0:g} ".format(ref.score) if ref.score else "")
-            + (f"{html.escape(ref.description)} " if ref.description else "")
-            + (f"<a href='{html.escape(ref.url)}'>{html.escape(ref.url)}</a>" if ref.url else "")
-            + "</li>"
+            (f"<li><code>{html.escape(ref.product)}</code></li>" if ref.kind == "git" else
+             f"<li><code>{html.escape(ref.id)}</code> "
+             + ("· CVSS {0:g} ".format(ref.score) if ref.score else "")
+             + (f"{html.escape(ref.description)} " if ref.description else "")
+             + (f"<a href='{html.escape(ref.url)}'>{html.escape(ref.url)}</a>" if ref.url else "")
+             + "</li>")
             for ref in ctx.refs
         )
         note = ("Git-зависимость закреплена на коммите: версия форка с базой уязвимостей "
-                "не сверяется." if git_only else f"Совпадений по версии: {ctx.total}{kev}.")
+                f"не сверяется. Крейтов из этого форка: {ctx.total}." if git_only
+                else f"Совпадений по версии: {ctx.total}{kev}.")
         cards.append(
             f"<article><h3>{html.escape(ctx.label)}</h3>"
             f"<p class='note'>Манифест: <code>{html.escape(ctx.where)}</code>"
