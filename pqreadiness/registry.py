@@ -194,6 +194,25 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "leaks how much of a MAC, tag or signature matched and enables byte-by-byte "
              "forgery. Comparison of secret material must be constant-time.",
     ),
+    "tls-verify-disabled": _a(
+        "tls-verify-disabled", "TLS certificate verification disabled", "tls", "tls", "high",
+        "Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False "
+        "and pin or trust the CA instead",
+        note="With verification off any certificate is accepted, so a network attacker answers "
+             "with their own key and reads or rewrites the traffic (CWE-295). It is the usual "
+             "shortcut on a self-signed test endpoint that then ships, and bounty programmes "
+             "pay for it. Confirm the call sits on a path that reaches a network peer: a client "
+             "built for a test harness is not a bug.",
+    ),
+    "rsa-pkcs1-encrypt": _a(
+        "rsa-pkcs1-encrypt", "RSA encryption with PKCS#1 v1.5 padding", "key-agreement",
+        "rsa", "high",
+        "RSA-OAEP for encryption (or a hybrid KEM); keep PKCS#1 v1.5 for signatures only",
+        note="PKCS#1 v1.5 encryption is the Bleichenbacher padding oracle: an attacker who can "
+             "tell a padding error from a valid plaintext recovers it byte by byte (ROBOT, "
+             "CVE-2017-13099). The padding mode is fine for signatures, so this finding is the "
+             "encrypt path only: confirm the call encrypts rather than verifies.",
+    ),
     "ml-kem": _a(
         "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
         "no change (FIPS 203)",
@@ -310,4 +329,6 @@ BUG_KEYS = frozenset({
     "bls-unchecked-scalar",
     "batch-verification",
     "constant-time-compare",
+    "tls-verify-disabled",
+    "rsa-pkcs1-encrypt",
 })

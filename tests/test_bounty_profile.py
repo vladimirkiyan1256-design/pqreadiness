@@ -131,6 +131,19 @@ def test_bounty_reports_drop_the_pq_migration_plan():
     assert needle in pdf_text("enterprise")
 
 
+def test_tls_verification_bug_sits_on_the_bounty_axis():
+    result = ScanResult()
+    result.add(asset("tls-verify-disabled", location="client.py"))
+
+    report = score(result, profile="bounty")
+    assert report.bug_findings == 1
+    assert report.bug_high == 1
+    assert report.bug_grade == "A"  # one high finding costs 12 of 100
+    md = to_markdown(result, report, target="svc")
+    assert "TLS certificate verification disabled" in md
+    assert "Почему это баг" in md
+
+
 def test_bounty_reports_hide_the_pq_framing():
     result = ScanResult()
     result.add(asset("sha1", location="src/hash.rs"))

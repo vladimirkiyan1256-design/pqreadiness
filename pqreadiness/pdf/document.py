@@ -382,7 +382,7 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
             f"Профиль Bounty: ось — баги криптографии в собственном коде ({report.bug_grade}, "
             f"{report.bug_score} из 100): unchecked point, non-canonical scalar, "
             f"непостоянное по времени сравнение секрета, доверенный вход батч-проверки. "
-            f"Слабые зависимости весят 0.4 в этой оси.", 9.0)
+            f"Уязвимые зависимости в эту ось не входят.", 9.0)
     if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
         doc.text(
             f"Профиль web3: кривые BN254/BLS12-381 ({report.zk_curve_count}) — математическая "
@@ -423,8 +423,8 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
         doc.text("Оценка детерминированная: находка снимает баллы по своей серьёзности "
                  "(критично 22, высоко 12, средне 6, низко 2), повтор одного класса багов "
                  "штрафуется всё слабее (100%, 50%, 25%, дальше 10%), ось целиком снимает "
-                 "не больше 75 баллов. Уязвимые зависимости весят 0.4. Устаревшие алгоритмы и "
-                 "постквантовая устойчивость в эту оценку не входят: это отдельная шкала.",
+                 "не больше 75 баллов. Уязвимые зависимости в эту ось не входят, как и "
+                 "устаревшие алгоритмы и постквантовая устойчивость: это отдельные шкалы.",
                  8.5, color=GRAY, width=usable)
         return
 
@@ -586,7 +586,8 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     if getattr(report, "dependency_total", 0):
         kev = f", KEV {report.dependency_kev}" if report.dependency_kev else ""
         doc.text(f"зависимости: {report.dependency_total} CVE{kev} "
-                 f"(−{report.dependency_penalties:g} к оценке)",
+                 + ("(в ось багов не входят)" if report.bug_score is not None
+                    else f"(−{report.dependency_penalties:g} к оценке)"),
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
     elif getattr(report, "dependency_count", 0) and report.dependencies_checked:
         doc.text(f"зависимости: {report.dependency_count} в манифестах, уязвимых версий нет",

@@ -113,6 +113,39 @@ def test_the_same_parse_outside_a_trusted_loader_is_still_flagged():
     assert "bls-unchecked-point" in keys(text)
 
 
+def test_tls_verification_off_is_flagged_in_every_language():
+    assert "tls-verify-disabled" in keys(
+        "tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}\n", "go")
+    assert "tls-verify-disabled" in keys("requests.get(url, verify=False)\n", "py")
+    assert "tls-verify-disabled" in keys(
+        "https.request({rejectUnauthorized: false})\n", "js")
+    assert "tls-verify-disabled" in keys(
+        "SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, NULL);\n", "c")
+
+
+def test_tls_verification_left_on_is_not_flagged():
+    assert "tls-verify-disabled" not in keys(
+        "cfg := &tls.Config{MinVersion: tls.VersionTLS13}\n", "go")
+    assert "tls-verify-disabled" not in keys(
+        "SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);\n", "c")
+
+
+def test_rsa_encryption_with_pkcs1_v15_is_flagged():
+    assert "rsa-pkcs1-encrypt" in keys(
+        "RSA_public_encrypt(len, in, out, rsa, RSA_PKCS1_PADDING);\n")
+    assert "rsa-pkcs1-encrypt" in keys("rsa.EncryptPKCS1v15(rand, pub, msg)\n", "go")
+    assert "rsa-pkcs1-encrypt" in keys("cipher = PKCS1_v1_5.new(key)\n", "py")
+    assert "rsa-pkcs1-encrypt" in keys(
+        "let padding = Pkcs1v15Encrypt;\n", "rs")
+
+
+def test_rsa_encryption_with_oaep_or_signing_is_left_alone():
+    assert "rsa-pkcs1-encrypt" not in keys(
+        "RSA_public_encrypt(len, in, out, rsa, RSA_PKCS1_OAEP_PADDING);\n")
+    assert "rsa-pkcs1-encrypt" not in keys(
+        "RSA_sign(NID_sha256, digest, len, sig, &siglen, rsa);\n")
+
+
 def test_scan_path_reports_the_misuse_asset(tmp_path: Path):
     (tmp_path / "kzg.c").write_text(
         "blst_p1_affine point;\nblst_p1_uncompress(&point, compressed);\n",

@@ -90,7 +90,8 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
                if getattr(score, "dependency_dev", 0) else "")
         lines.append(
             f"Уязвимых версий в манифестах: {score.dependency_total}{kev}{dev} "
-            f"(−{score.dependency_penalties:g} к оценке)")
+            + ("(в ось багов не входят)" if score.bug_score is not None
+               else f"(−{score.dependency_penalties:g} к оценке)"))
     base = getattr(score, "dependency_base", "")
     if getattr(score, "dependency_count", 0) and not getattr(score, "dependencies_checked", False):
         lines.append(
@@ -581,7 +582,8 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     title = ("Баги криптографии: bug-bounty" if bounty
              else "Отчёт о готовности к постквантовой миграции")
     lines = [
-        f"# {title} — {target_label(target)}",
+        (f"# {title} — {target_label(target)}" if bounty
+         else f"# {title}: {target_label(target)}"),
         "",
         f"Дата: {stamp}. Инструмент: pqreadiness.",
         "",

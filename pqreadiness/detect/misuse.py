@@ -44,6 +44,26 @@ GO_POINT_PARSE = re.compile(
 GO_POINT_GUARD = re.compile(
     r"\.\s*(?:KeyValidate|SigValidate|InG1|InG2)\s*\(|"
     r"\bblst_p[12]_(?:affine_)?in_g[12]\s*\(")
+TLS_OFF = {
+    "c": re.compile(r"\bSSL_CTX_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b|"
+                    r"\bSSL_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b"),
+    "go": re.compile(r"\bInsecureSkipVerify\s*:\s*true\b"),
+    "js": re.compile(r"\brejectUnauthorized\s*:\s*false\b|"
+                     r"\bNODE_TLS_REJECT_UNAUTHORIZED\s*=\s*[\"']?0"),
+    "py": re.compile(r"\b(?:verify|check_hostname)\s*=\s*False\b|\bCERT_NONE\b|"
+                     r"\b_create_unverified_context\b"),
+    "rs": re.compile(r"\bdanger_accept_invalid_certs\s*\(\s*true\s*\)|"
+                     r"\bdangerous\s*\(\s*\)[\s.]*set_certificate_verifier"),
+}
+PKCS1_ENCRYPT = {
+    "c": re.compile(r"\bRSA_public_encrypt\s*\([^;\n]*\bRSA_PKCS1_PADDING\b|"
+                    r"\bRSA_PKCS1_PADDING\b[^;\n]*\b(?:RSA_public_encrypt|EVP_PKEY_encrypt)\w*\b"),
+    "go": re.compile(r"\brsa\.EncryptPKCS1v15\s*\("),
+    "js": re.compile(r"\bpublicEncrypt\s*\([^;\n]*\bRSA_PKCS1_PADDING\b"),
+    "py": re.compile(r"\bPKCS1_v1_5\b|\bPKCS1v15\s*\(\s*[A-Za-z_]\w*key[A-Za-z_]\w*\s*\)"),
+    "rs": re.compile(r"\b[Pp]kcs1v15Encrypt\b|\bEncryptPKCS1v15\b"),
+}
+OAEP = re.compile(r"\bRSA_PKCS1_OAEP_PADDING\b|\bOAEP\b|\bOaep\b|\boaep\b")
 # Rust clients (Lighthouse on blst) deserialise through wrappers that call
 # key_validate; a direct `uncompress` call is the one place the check is the
 # caller's job. The negative lookbehind keeps `serialize_uncompressed` out.
@@ -163,15 +183,57 @@ def _scan_rust(text: str) -> list[tuple]:
              _line_of(text, match.start()), line)]
 
 
+LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py",
+               "js": "js", "jsx": "js", "ts": "js", "tsx": "js", "mjs": "js",
+               **{ext: "c" for ext in C_EXTENSIONS}}
+
+
+def _scan_bug_classes(text: str, lang: str) -> list[tuple]:
+    """Two classes a language-agnostic matcher cannot see: verification of the peer's
+    certificate switched off, and RSA encryption left in the padding mode that leaks.
+
+    Both fire on the call, not on a keyword: `verify=False` in a test client and
+    `RSA_PKCS1_PADDING` in a signing call are not findings, so the caller reviews
+    the line the report quotes.
+    """
+    found: list[tuple] = []
+    tls = TLS_OFF.get(lang)
+    if tls is not None:
+        for match in tls.finditer(text):
+            found.append((registry.ALGORITHMS["tls-verify-disabled"],
+                          _line_of(text, match.start()), _snippet(text, match.start())))
+            if _capped(found, "tls-verify-disabled") >= MAX_FINDINGS:
+                break
+    encrypt = PKCS1_ENCRYPT.get(lang)
+    if encrypt is not None:
+        for match in encrypt.finditer(text):
+            if OAEP.search(_window(text, match.start(), 3)):
+                continue
+            found.append((registry.ALGORITHMS["rsa-pkcs1-encrypt"],
+                          _line_of(text, match.start()), _snippet(text, match.start())))
+            if _capped(found, "rsa-pkcs1-encrypt") >= MAX_FINDINGS:
+                break
+    return found
+
+
 def scan_file(location: str, text: str, extension: str) -> list[tuple]:
-    """Findings for C/C++, Go and Rust sources; the guards are the blst idioms."""
+    """Findings for C/C++, Go, Rust and JS/Python sources; the guards are the blst idioms."""
     text = lexer.blank_comments(text, extension)
-    if extension == "go":
-        return _scan_go(text)
-    if extension == "rs":
-        return _scan_rust(text)
-    if extension not in C_EXTENSIONS:
-        return []
+    lang = LANG_OF_EXT.get(extension)
+    if lang == "go":
+        found = _scan_go(text)
+    elif lang == "rs":
+        found = _scan_rust(text)
+    elif lang == "c":
+        found = _scan_c(text)
+    else:
+        found = []
+    if lang is not None:
+        found += _scan_bug_classes(text, lang)
+    return found
+
+
+def _scan_c(text: str) -> list[tuple]:
     found: list[tuple] = []
 
     point = _first_unguarded(text, POINT_PARSE, POINT_GUARD)
