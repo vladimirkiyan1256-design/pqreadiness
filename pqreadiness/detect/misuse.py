@@ -92,9 +92,11 @@ _PY_DECRYPT_NEAR = re.compile(r"\.\s*decrypt\s*\(")
 _PY_ENCRYPT_NEAR = re.compile(r"\.\s*encrypt\s*\(")
 OAEP = re.compile(r"\bRSA_PKCS1_OAEP_PADDING\b|\bOAEP\b|\bOaep\b|\boaep\b")
 WEAK_RANDOM = {
+    # the package may be aliased (`import mrand "math/rand"`), so the selector is
+    # checked by name in the loop below, not fixed here
     "go": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
-                     r"[^;\n]*\brand\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b"
-                     r"|\brand\.Read\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)",
+                     r"[^;\n]*\b\w+\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b"
+                     r"|\b\w+\.Read\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)",
                      re.I),
     "js": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
                      r"[^;\n]*\bMath\.random\s*\(", re.I),
@@ -286,6 +288,27 @@ def _first_unguarded(text: str, trigger: re.Pattern, guard: re.Pattern):
     return None
 
 
+def _go_imports(text: str) -> dict[str, str]:
+    """Selector -> import path for a Go file (`mrand` -> `math/rand`)."""
+    paths: dict[str, str] = {}
+    for match in _GO_IMPORT.finditer(text):
+        alias, path = match.group(1), match.group(2)
+        if alias is None:
+            # `math/rand/v2` still declares `package rand`
+            selector = "rand" if path.startswith("math/rand") else path.rsplit("/", 1)[-1]
+        else:
+            selector = alias
+        if selector != ".":
+            paths[selector] = path
+    return paths
+
+
+_GO_IMPORT = re.compile(
+    r'^[ \t]*(?:import[ \t]+)?(?:(\w+|\.)[ \t]+)?"([\w./\-]+)"', re.M)
+_GO_RAND_CALL = re.compile(
+    r"\b(\w+)\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b", re.I)
+
+
 def _window(text: str, index: int, lines: int) -> str:
     pos = index
     for _ in range(lines):
@@ -419,10 +442,14 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             continue
         for match in pattern.finditer(text):
             line = _snippet(text, match.start())
-            # `rand.Read` exists in math/rand and in crypto/rand: only the file
-            # that imports math/rand has the weak one
-            if lang == "go" and "rand.Read" in line and '"math/rand"' not in text:
-                continue
+            # `rand.Read` exists in math/rand and in crypto/rand: a selector bound
+            # to another package is trusted, an unknown one is taken for math/rand
+            if lang == "go" and key == "weak-random-key":
+                imports = _go_imports(text)
+                if not any(
+                        imports.get(m.group(1), "math/rand").startswith("math/rand")
+                        for m in _GO_RAND_CALL.finditer(line)):
+                    continue
             # `typeof tag === 'string'` compares a type, not a tag
             if _TYPE_CHECK_LINE.search(line) or _reviewed(source, text, match.start()):
                 continue

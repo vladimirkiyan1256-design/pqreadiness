@@ -486,5 +486,14 @@ def test_weak_randomness_is_read_in_the_idiom_of_the_language():
     assert "weak-random-key" not in keys(
         'import "crypto/rand"\nfunc f() { key := make([]byte, 32); rand.Read(key) }\n',
         "go")
+    # an aliased import is how math/rand is normally kept apart from crypto/rand
+    assert "weak-random-key" in keys(
+        'import mrand "math/rand"\nfunc f() { key := make([]byte, 32); mrand.Read(key) }\n',
+        "go")
+    assert "weak-random-key" in keys(
+        'import (\n\tmrand "math/rand"\n)\nfunc f() { key := mrand.Intn(256) }\n', "go")
+    assert "weak-random-key" not in keys(
+        'import crand "crypto/rand"\nfunc f() { key := make([]byte, 32); crand.Read(key) }\n',
+        "go")
 
 
