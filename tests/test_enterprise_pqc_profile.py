@@ -98,7 +98,7 @@ def test_agent_pipeline_carries_the_profile(tmp_path):
 def test_profile_alias_resolves_to_enterprise_pqc():
     assert profiles.resolve("pqc").key == "enterprise-pqc"
     assert profiles.resolve("standard").key == "enterprise"
-    assert set(profiles.keys()) == {"enterprise", "enterprise-pqc", "web3"}
+    assert set(profiles.keys()) == {"enterprise", "enterprise-pqc", "web3", "bounty"}
 
 
 def test_cli_enterprise_pqc_writes_migration_metric(tmp_path, capsys):

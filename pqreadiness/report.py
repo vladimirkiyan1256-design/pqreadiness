@@ -23,7 +23,7 @@ from .findings import (
     why_ru,
 )
 from .models import CryptoAsset, ScanResult
-from .registry import ALGORITHMS
+from .registry import ALGORITHMS, BUG_KEYS
 from .planning import migration_steps
 from .score import ScoreReport, grade_for, top_findings
 
@@ -53,11 +53,17 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
         f"Просканировано файлов: {result.scanned_files}; эндпоинтов: {result.scanned_endpoints}",
     ]
+    if score.bug_score is not None:
+        # A bounty report leads with the exploitable-bug axis; PQ readiness is a different
+        # product and only stated in the methodology for this profile.
+        lines[1] = (f"Баги криптографии (bounty): {score.bug_grade} ({score.bug_score} из 100) — "
+                    f"критично {score.bug_critical}, высоких {score.bug_high}, "
+                    f"всего {score.bug_findings}")
     if score.grade_cap:
         lines.append(
             f"Буква {score.grade_cap} ниже балла: {score.grade_cap_reason}. "
             f"Балл {score.score:g} сам по себе соответствует букве {grade_for(score.score)}.")
-    if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
+    if getattr(score, "profile", "enterprise") in ("web3", "bounty") and score.zk_curve_count:
         lines.append(
             f"PQ-готовность ZK-примитивов (отдельная метрика): {score.zk_pq_grade} "
             f"({score.zk_pq_score} из 100) — кривых BN254/BLS12-381: {score.zk_curve_count}, "
@@ -629,6 +635,8 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 reason = why_ru(asset)
                 if reason:
                     lines += [f"Причина: {reason}", ""]
+                if asset.algorithm.key in BUG_KEYS and asset.algorithm.note:
+                    lines += [f"Почему это баг: {asset.algorithm.note}", ""]
                 lines += [f"Замена: {replacement_ru(asset)}", ""]
                 reach = reachability_ru(asset)
                 if reach:
@@ -718,6 +726,8 @@ def _place_card(asset: CryptoAsset, occurrences: list[int] | None = None) -> str
     reason = why_ru(asset)
     if reason:
         parts.append(f"<p>{html.escape(reason)}</p>")
+    if asset.algorithm.key in BUG_KEYS and asset.algorithm.note:
+        parts.append(f"<p class='note'>Почему это баг: {html.escape(asset.algorithm.note)}</p>")
     evidence = snippet(asset)
     if evidence:
         if is_code(asset):
@@ -763,7 +773,7 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
                    if origin else "")
     summary = "".join(f"<li>{html.escape(line)}</li>" for line in _summary_lines(result, score))
     zk_html = ""
-    if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
+    if getattr(score, "profile", "enterprise") in ("web3", "bounty") and score.zk_curve_count:
         zk_html = ('<div class="grade pq"><span class="grade-label">PQ для ZK</span>'
                    f'{html.escape(score.zk_pq_grade)}</div>')
     elif score.migration_score is not None and \
@@ -854,7 +864,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 <div class="meta">{html.escape(target_label(target))}{origin_html} · {stamp}</div>
 <div class="panel"><div class="scores">
 <div class="grade"><span class="grade-label">Риск сегодня</span>{html.escape(score.grade)}</div>
-<div class="grade pq"><span class="grade-label">PQ-готовность</span>{html.escape(score.pq_grade)}</div>
+<div class="grade pq"><span class="grade-label">{"Баги криптографии" if score.bug_grade else "PQ-готовность"}</span>{html.escape(score.bug_grade or score.pq_grade)}</div>
 {zk_html}</div><ul>{summary}</ul></div>
 {changes_html}
 <h2>Что делать в первую очередь</h2>

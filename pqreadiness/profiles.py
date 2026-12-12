@@ -13,6 +13,11 @@ class Profile:
     exclude_zk_curves: bool = False
     # Report the share of findings that a drop-in swap closes versus a redesign.
     migration: bool = False
+    # Score the crypto implementation bugs (unchecked point, non-canonical scalar,
+    # non-constant-time compare) as their own axis: that is what a bounty pays for.
+    bugs: bool = False
+    # A vulnerable crate is not the target's own bug: scale the dependency penalty.
+    dependency_scale: float = 1.0
 
 
 PROFILES: dict[str, Profile] = {
@@ -48,9 +53,27 @@ PROFILES: dict[str, Profile] = {
         exclude_zk_curves=True,
         migration=True,
     ),
+    "bounty": Profile(
+        "bounty", "Bounty: баги криптографии (web3)",
+        # A bounty is paid for the target's own code: a weak spot in on-chain source, a deploy
+        # config or a keystore is the report, while the front end and third-party crates are
+        # usually out of scope.
+        surface_weights={
+            "source": 1.7,
+            "config": 1.5,
+            "keystore": 1.5,
+            "dependency": 0.4,
+            "tls": 0.4,
+            "certificate": 0.4,
+        },
+        exclude_zk_curves=True,
+        bugs=True,
+        dependency_scale=0.4,
+    ),
 }
 
-ALIASES = {"standard": "enterprise", "pqc": "enterprise-pqc"}
+ALIASES = {"standard": "enterprise", "pqc": "enterprise-pqc",
+           "web3-bounty": "bounty", "bug-bounty": "bounty"}
 
 
 def resolve(name: str) -> Profile:

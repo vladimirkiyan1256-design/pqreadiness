@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from . import profiles
 from .models import CryptoAsset, ScanResult
-from .registry import severity_rank
+from .registry import BUG_KEYS, severity_rank
 
 SEVERITY_PENALTY = {"critical": 22.0, "high": 12.0, "medium": 6.0, "low": 2.0, "info": 0.0}
 DEP_PENALTY = {"critical": 9.0, "high": 6.0, "medium": 3.0, "low": 1.0, "info": 0.0}
@@ -56,6 +56,13 @@ class ScoreReport:
     dependencies_checked: bool = False
     dependency_base: str = ""
     penalties: list[tuple[str, float]] = field(default_factory=list)
+    # Bounty profile only: implementation bugs in the target's own crypto code.
+    bug_findings: int = 0
+    bug_critical: int = 0
+    bug_high: int = 0
+    bug_penalties: float = 0.0
+    bug_score: float | None = None
+    bug_grade: str | None = None
 
     @property
     def grade_order(self) -> int:
@@ -113,6 +120,8 @@ def score(result: ScanResult, dependency_findings=None, *,
     deprecated = 0
     zk_curves = 0
     zk_curve_penalties: list[float] = []
+    bug_penalties: list[float] = []
+    bug_findings = bug_critical = bug_high = 0
     migration_swap = 0
     migration_redesign = 0
     redesign_labels: set[str] = set()
@@ -148,6 +157,11 @@ def score(result: ScanResult, dependency_findings=None, *,
         penalty = min(legacy if axis == "risk" else weighted, MAX_ASSET_PENALTY)
         if not penalty:
             continue
+        if prof.bugs and info.key in BUG_KEYS:
+            bug_penalties.append(penalty)
+            bug_findings += 1
+            bug_critical += int(info.severity == "critical")
+            bug_high += int(info.severity == "high")
         if prof.exclude_zk_curves and info.primitive == "pairing":
             # BN254 and BLS12-381 are the arithmetic the proof system is built on, not a
             # replaceable signature: counting them in the PQ axis scored every zkVM 25/100
@@ -190,7 +204,8 @@ def score(result: ScanResult, dependency_findings=None, *,
         if penalty:
             dep_penalties.append(penalty)
             penalties.append((f"{finding.label} · {finding.ref_id}", round(penalty, 1)))
-    dep_total_penalty = min(damped_total(dep_penalties), DEP_CAP) if dep_penalties else 0.0
+    dep_total_penalty = min(damped_total(dep_penalties) * prof.dependency_scale,
+                            DEP_CAP * prof.dependency_scale) if dep_penalties else 0.0
 
     totals = {"risk": 0.0, "pq": 0.0}
     for (axis, _key), values in per_algorithm.items():
@@ -208,6 +223,9 @@ def score(result: ScanResult, dependency_findings=None, *,
     if prof.migration:
         migration_final = round(100.0 * migration_swap / migration_total, 1) \
             if migration_total else 100.0
+    bug_penalty_total = round(min(damped_total(bug_penalties), AXIS_CAP["pq"]), 1) \
+        if bug_penalties else 0.0
+    bug_final = round(max(0.0, 100.0 - bug_penalty_total), 1) if prof.bugs else None
 
     grade = grade_for(final)
     risk_counts = axis_counts["risk"]
@@ -258,6 +276,12 @@ def score(result: ScanResult, dependency_findings=None, *,
         dependencies_checked=dependencies_checked,
         dependency_base=dependency_base,
         penalties=sorted(penalties, key=lambda item: -item[1])[:10],
+        bug_findings=bug_findings,
+        bug_critical=bug_critical,
+        bug_high=bug_high,
+        bug_penalties=bug_penalty_total,
+        bug_score=bug_final,
+        bug_grade=grade_for(bug_final) if bug_final is not None else None,
     )
 
 

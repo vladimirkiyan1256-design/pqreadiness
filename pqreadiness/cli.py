@@ -950,13 +950,19 @@ def main(argv: list[str] | None = None) -> int:
             "changes": diff.to_json() if diff is not None else None,
             "outputs": {name: str(path) for name, path in written.items()},
         }
-        if report.profile == "web3":
+        if report.profile in ("web3", "bounty"):
             payload["zk_pq_grade"] = report.zk_pq_grade
             payload["zk_pq_score"] = report.zk_pq_score
         if report.migration_score is not None:
             payload["migration_score"] = report.migration_score
             payload["migration_swap"] = report.migration_swap
             payload["migration_redesign"] = report.migration_redesign
+        if report.bug_score is not None:
+            payload["bug_grade"] = report.bug_grade
+            payload["bug_score"] = report.bug_score
+            payload["bug_findings"] = report.bug_findings
+            payload["bug_critical"] = report.bug_critical
+            payload["bug_high"] = report.bug_high
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         print(f"risk today {report.grade} ({report.score}/100), "
@@ -964,9 +970,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  critical {report.counts.get('critical', 0)}, high {report.counts.get('high', 0)}, "
               f"medium {report.counts.get('medium', 0)}, low {report.counts.get('low', 0)}")
         print(f"  quantum-vulnerable {report.quantum_vulnerable}, deprecated {report.deprecated}")
-        if report.profile == "web3" and report.zk_curve_count:
+        if report.profile in ("web3", "bounty") and report.zk_curve_count:
             print(f"  ZK primitives (out of PQ axis): PQ for ZK {report.zk_pq_grade} "
                   f"({report.zk_pq_score}/100), pairing curves {report.zk_curve_count}")
+        if report.bug_score is not None:
+            print(f"  crypto bugs (bounty): {report.bug_grade} ({report.bug_score}/100), "
+                  f"findings {report.bug_findings} "
+                  f"(critical {report.bug_critical}, high {report.bug_high})")
         if report.profile == "enterprise-pqc":
             print(f"  migration: swap {report.migration_swap}, redesign "
                   f"{report.migration_redesign} ({report.migration_score}% replaceable)")

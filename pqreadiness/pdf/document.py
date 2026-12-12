@@ -20,6 +20,7 @@ from ..findings import (
 from ..bankdata import KIND_RU
 from ..corpus import citation_for, format_citation
 from ..models import ScanResult
+from ..registry import BUG_KEYS
 from ..report import strengths_rows
 from ..planning import migration_steps
 from ..report import repo_origin
@@ -209,6 +210,9 @@ def _place_blocks(doc: "Document", rows, font: TtfFont, usable: float) -> None:
         reason = why_ru(asset)
         if reason:
             doc.text(reason, 8.0, x=MARGIN + 8, color=GRAY, width=usable - 12)
+        if asset.algorithm.key in BUG_KEYS and asset.algorithm.note:
+            doc.text(f"Почему это баг: {asset.algorithm.note}", 8.0, x=MARGIN + 8,
+                     color=GRAY, width=usable - 12)
         doc.text(f"Замена: {replacement_ru(asset)}", 8.0, x=MARGIN + 8,
                  color=GRAY, width=usable - 12)
         citation = citation_for(asset.algorithm.label)
@@ -363,7 +367,13 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
     doc.gap(12)
     doc.text(f"В этом отчёте: риск сегодня {report.grade} ({report.score} из 100), "
              f"PQ-готовность {report.pq_grade} ({report.pq_score} из 100).", 9.0)
-    if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
+    if report.bug_grade:
+        doc.text(
+            f"Профиль Bounty: ось — баги криптографии в собственном коде ({report.bug_grade}, "
+            f"{report.bug_score} из 100): unchecked point, non-canonical scalar, "
+            f"непостоянное по времени сравнение секрета, доверенный вход батч-проверки. "
+            f"Слабые зависимости весят 0.4, PQ-готовность показана для справки.", 9.0)
+    if getattr(report, "profile", "enterprise") in ("web3", "bounty") and report.zk_curve_count:
         doc.text(
             f"Профиль web3: кривые BN254/BLS12-381 ({report.zk_curve_count}) — математическая "
             f"основа доказательств, из PQ-оценки исключены и оцениваются отдельно: "
@@ -484,12 +494,17 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc.cs.fill_rect(MARGIN, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
     doc.draw(report.grade, 22.0, MARGIN + 12, color=colors.get(report.grade, GRAY))
     doc.cs.fill_rect(MARGIN + 46, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
-    doc.draw(report.pq_grade, 22.0, MARGIN + 58, color=colors.get(report.pq_grade, GRAY))
+    second = report.bug_grade or report.pq_grade
+    doc.draw(second, 22.0, MARGIN + 58, color=colors.get(second, GRAY))
     summary_x = MARGIN + 100
     doc.y -= 2
-    doc.text(f"Риск сегодня {report.score} из 100 · PQ-готовность {report.pq_score} из 100",
-             9.0, x=summary_x, color=GRAY, width=usable - 106)
-    if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
+    if report.bug_grade:
+        doc.text(f"Риск сегодня {report.score} из 100 · баги криптографии {report.bug_score} из 100",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
+    else:
+        doc.text(f"Риск сегодня {report.score} из 100 · PQ-готовность {report.pq_score} из 100",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if getattr(report, "profile", "enterprise") in ("web3", "bounty") and report.zk_curve_count:
         doc.text(f"PQ для ZK {report.zk_pq_grade} ({report.zk_pq_score} из 100) · "
                  f"кривых BN254/BLS12-381 {report.zk_curve_count}, вне PQ-оценки",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)

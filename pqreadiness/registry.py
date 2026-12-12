@@ -298,3 +298,16 @@ def parameterized(base_key: str, parameter: str | None, label: str | None = None
 
 def severity_rank(severity: str) -> int:
     return SEVERITY_ORDER.get(severity, 0)
+
+
+# Implementation bugs in the target's own crypto code: unchecked point, non-canonical scalar,
+# a Fiat-Shamir transcript with a field missing, a secret compared with memcmp. These are what
+# a bug bounty pays for, as opposed to a weak-but-sound choice of algorithm. The bounty profile
+# scores them on their own axis; `unchecked-allocation` is a DoS bug, not a crypto one, and stays
+# on the risk axis only.
+BUG_KEYS = frozenset({
+    "bls-unchecked-point",
+    "bls-unchecked-scalar",
+    "batch-verification",
+    "constant-time-compare",
+})
