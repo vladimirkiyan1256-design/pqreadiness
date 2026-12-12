@@ -98,8 +98,22 @@ MAC_EQUAL = {
     "py": re.compile(r"\b(?:mac|hmac|tag)\b\s*[!=]=\s*[\w\"']|[\w\"']\s*[!=]=\s*"
                      r"\b(?:mac|hmac|tag)\b", re.I),
 }
+_TYPE_CHECK_LINE = re.compile(r"\btypeof\b|\binstanceof\b")
 _RANDOM_SOURCE = re.compile(
     r"\brand\b|RAND_bytes|urandom|getrandom|\bOsRng\b|randomBytes|SystemRandom", re.I)
+# ECB gives every equal plaintext block the same ciphertext block, so structure
+# survives encryption (the ECB penguin). The match is the mode itself.
+ECB_MODE = re.compile(
+    r"\bmodes\.ECB\s*\(\s*\)|\bMODE_ECB\b"
+    r"|\bcreateCipheriv\s*\(\s*[\"'][\w-]*ecb[\"']"
+    r"|\bEVP_aes_\d+_ecb\s*\(", re.I)
+# Rust is left out on purpose: there `Ecb` is a type name, and AES key wrap
+# (RFC 3394) legitimately drives ECB as its primitive — both are names, not modes.
+# Textbook RSA: no padding at all, so encryption is deterministic and
+# multiplicative and raw-RSA signatures are forgeable.
+RSA_NO_PAD = re.compile(r"\bRSA_NO_PADDING\b|\bNoPadding\b", re.I)
+_FIXED_SIDE_CALL = re.compile(r"\b[\w$]*(?:decrypt|sign|verify)\w*\s*\(")
+_USE_OR_IMPORT = re.compile(r"\b(?:pub\s+)?use\s+\b|\bimport\s+\b")
 _SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(    r"\b(?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
     r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*,\s*0\s*\)|"
@@ -298,8 +312,12 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
         if pattern is None:
             continue
         for match in pattern.finditer(text):
+            line = _snippet(text, match.start())
+            # `typeof tag === 'string'` compares a type, not a tag
+            if _TYPE_CHECK_LINE.search(line):
+                continue
             found.append((registry.ALGORITHMS[key],
-                          _line_of(text, match.start()), _snippet(text, match.start())))
+                          _line_of(text, match.start()), line))
             if _capped(found, key) >= MAX_FINDINGS:
                 break
     for match in STATIC_IV.finditer(text):
@@ -309,6 +327,21 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                       _line_of(text, match.start()), _snippet(text, match.start())))
         if _capped(found, "static-iv") >= MAX_FINDINGS:
             break
+    for key, pattern in (("ecb-mode", ECB_MODE), ("rsa-no-padding", RSA_NO_PAD)):
+        for match in pattern.finditer(text):
+            line = _snippet(source if source is not None else text, match.start())
+            # a constant name is not a mode: `EVP_aes_128_ecb` in a lookup table, or
+            # the fixed side of a scheme (decrypt/sign), is reviewed by the caller
+            context = _context_before(source if source is not None else text, match.start())
+            if _SUPPRESSED.search(context) or _USE_OR_IMPORT.search(line):
+                continue
+            # no-padding on the decrypt/sign side is the scheme's fixed half, not a choice
+            if key == "rsa-no-padding" and _FIXED_SIDE_CALL.search(line):
+                continue
+            found.append((registry.ALGORITHMS[key],
+                          _line_of(text, match.start()), line))
+            if _capped(found, key) >= MAX_FINDINGS:
+                break
     return found
 
 

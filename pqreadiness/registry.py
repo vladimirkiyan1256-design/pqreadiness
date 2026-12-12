@@ -241,6 +241,21 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "from one nonce reuse (CWE-329). Confirm the value is an IV, not a test vector or "
              "a format constant.",
     ),
+    "ecb-mode": _a(
+        "ecb-mode", "AES in ECB mode", "cipher", "aes", "high",
+        "AES-GCM or ChaCha20-Poly1305 (AEAD), or CBC with a random IV and a MAC",
+        note="ECB encrypts each block independently, so equal plaintext blocks give equal "
+             "ciphertext blocks and the structure of the data survives encryption (the ECB "
+             "penguin, CWE-327). Confirm the mode carries data rather than a single key block.",
+    ),
+    "rsa-no-padding": _a(
+        "rsa-no-padding", "RSA without padding (textbook RSA)", "key-agreement", "rsa", "high",
+        "RSA-OAEP with SHA-256 for encryption, or a hybrid KEM",
+        note="Unpadded RSA is deterministic and multiplicative: ciphertexts can be combined "
+             "without the key and a guessed plaintext is confirmed by one encryption, and raw "
+             "RSA signatures are forgeable (CWE-780). Confirm the call is encryption, not the "
+             "fixed side of a verified scheme.",
+    ),
     "ml-kem": _a(
         "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
         "no change (FIPS 203)",
@@ -362,4 +377,6 @@ BUG_KEYS = frozenset({
     "weak-random-key",
     "mac-compare-non-constant",
     "static-iv",
+    "ecb-mode",
+    "rsa-no-padding",
 })

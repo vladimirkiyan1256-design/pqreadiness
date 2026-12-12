@@ -221,3 +221,81 @@ def test_scan_path_reports_the_misuse_asset(tmp_path: Path):
     scan_path(tmp_path, result)
 
     assert "bls-unchecked-point" in [asset.algorithm.key for asset in result.assets]
+
+
+def test_aes_ecb_mode_is_flagged_where_the_mode_is_named():
+    assert "ecb-mode" in keys("c = Cipher(algorithms.AES(key), modes.ECB())\n", "py")
+    assert "ecb-mode" in keys("c = AES.new(key, AES.MODE_ECB)\n", "py")
+    assert "ecb-mode" in keys(
+        "const c = createCipheriv('aes-128-ecb', key, null);\n", "js")
+    assert "ecb-mode" in keys(
+        "EVP_EncryptInit_ex(ctx, EVP_aes_128_ecb(), NULL, key, NULL);\n", "c")
+
+
+def test_aes_ecb_names_and_other_modes_are_left_alone():
+    assert "ecb-mode" not in keys("c = Cipher(algorithms.AES(key), modes.GCM(iv))\n", "py")
+    assert "ecb-mode" not in keys("c = AES.new(key, AES.MODE_CBC, iv)\n", "py")
+    # Rust: `Ecb` is a type name and key wrap drives ECB as a primitive
+    assert "ecb-mode" not in keys("let ecb = types::ECB.get(py)?;\n", "rs")
+    assert "ecb-mode" not in keys(
+        "let c = openssl::cipher::Cipher::aes_128_ecb();\n", "rs")
+
+
+def test_rsa_without_padding_is_flagged_only_on_the_encrypt_path():
+    assert "rsa-no-padding" in keys(
+        "RSA_public_encrypt(n, in, out, rsa, RSA_NO_PADDING);\n", "c")
+    assert "rsa-no-padding" in keys("c = Cipher(algorithms.RSA, modes.NoPadding)\n", "py")
+    assert "rsa-no-padding" not in keys(
+        "RSA_private_decrypt(n, in, out, rsa, RSA_NO_PADDING);\n", "c")
+    assert "rsa-no-padding" not in keys(
+        "from Crypto.Cipher import PKCS1_v1_5\n", "py")
+
+
+# A pattern that only matches the *name* of a scheme fires on imports, type
+# declarations and the fixed side of a scheme — the false positives that made
+# rsa-pkcs1-encrypt report 10 findings where 0 were real. Every pattern must
+# therefore either match a call (`(` in the regex) or be listed here with the
+# reason why matching a bare name or a field assignment is the intended signal.
+_NAME_MATCH_OK = {
+    r"\b[Pp]kcs1v15Encrypt\b|\bEncryptPKCS1v15\b":
+        "in Rust the scheme is a value, not a call; _RS_NOT_ENCRYPT drops imports, "
+        "definitions and the decrypt side, so the bare name is the trigger on purpose",
+    r"\bRSA_NO_PADDING\b|\bNoPadding\b":
+        "the padding constant is the argument itself; the scan drops imports and "
+        "the decrypt/sign side",
+    r"\bInsecureSkipVerify\s*:\s*true\b":
+        "a struct field, the disabling is the value",
+    r"\brejectUnauthorized\s*:\s*false\b|"
+    r"\bNODE_TLS_REJECT_UNAUTHORIZED\s*=\s*[\"']?0":
+        "an option field and an env assignment, both values",
+    r"\b(?:verify|check_hostname)\s*=\s*False\b|\bCERT_NONE\b|"
+    r"\b_create_unverified_context\b":
+        "a keyword argument, a constant and a helper name — all values",
+}
+
+
+def _patterns():
+    from pqreadiness.detect import misuse
+
+    tables = [misuse.PKCS1_ENCRYPT, misuse.WEAK_RANDOM, misuse.MAC_EQUAL,
+              misuse.TLS_OFF, misuse.ECB_MODE, misuse.RSA_NO_PAD,
+              misuse.STATIC_IV]
+    seen = []
+    for table in tables:
+        for pattern in (table.values() if isinstance(table, dict) else [table]):
+            if pattern not in seen:
+                seen.append(pattern)
+    return seen
+
+
+def test_every_name_matching_pattern_is_a_known_exception():
+    unexplained = [p.pattern for p in _patterns()
+                   if "(" not in p.pattern and p.pattern not in _NAME_MATCH_OK]
+    assert unexplained == []
+
+
+def test_tag_in_a_type_check_is_not_a_mac_comparison():
+    assert "mac-compare-non-constant" not in keys(
+        "if (typeof tag === 'string') {\n", "js")
+    assert "mac-compare-non-constant" in keys(
+        "if (tag === expectedTag) {\n", "js")
