@@ -69,6 +69,44 @@ def test_bounty_reports_name_the_bug_axis():
     assert "Баги криптографии" in page
 
 
+def test_bounty_reports_drop_the_pq_migration_plan():
+    import re
+    import zlib
+
+    from pqreadiness.pdf import find_default_font, load_font, render
+    from pqreadiness.pdf.fonts import encode_text
+
+    result = ScanResult()
+    result.add(asset("sha1", location="src/hash.rs"))
+
+    md = to_markdown(result, score(result, profile="bounty"), target="chain")
+    page = to_html(result, score(result, profile="bounty"), target="chain")
+    assert "План миграции" not in md
+    assert "План миграции" not in page
+    assert "при миграции" not in md and "при миграции" not in page
+
+    enterprise_md = to_markdown(result, score(result), target="chain")
+    enterprise_page = to_html(result, score(result), target="chain")
+    assert "## План миграции" in enterprise_md
+    assert "<h2>План миграции</h2>" in enterprise_page
+
+    face = load_font(find_default_font())
+    needle = encode_text("План миграции", face).encode()
+
+    def pdf_text(profile):
+        pdf = render(result, score(result, profile=profile), target="chain", font_path=None)
+        content = b""
+        for chunk in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+            try:
+                content += zlib.decompress(chunk)
+            except zlib.error:
+                continue
+        return content
+
+    assert needle not in pdf_text("bounty")
+    assert needle in pdf_text("enterprise")
+
+
 def test_bounty_reports_carry_the_why_column_in_html_and_pdf():
     import re
     import zlib

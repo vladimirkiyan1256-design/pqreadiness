@@ -613,20 +613,22 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     strengths = strengths_rows(result)
     if strengths:
         lines += ["", "## Сильные стороны", "",
-                  "Современные алгоритмы, которые можно не трогать при миграции.", ""]
+                  ("Современные алгоритмы, в которых нет багов реализации." if bounty
+                   else "Современные алгоритмы, которые можно не трогать при миграции."), ""]
         for label, citation in strengths:
             lines.append(f"- **{label}** — «{citation.quote}» — {format_citation(citation)}")
         lines.append("")
 
-    lines += ["", "## План миграции", ""]
-    waves = migration_steps(result.assets)
-    if waves:
-        for step in waves:
-            lines += [f"### {step.title}", "", step.rationale, ""]
-            lines += [f"- {action}" for action in step.actions]
-            lines.append("")
-    else:
-        lines.append("Миграция не требуется по текущим найденным активам.")
+    if not bounty:
+        lines += ["", "## План миграции", ""]
+        waves = migration_steps(result.assets)
+        if waves:
+            for step in waves:
+                lines += [f"### {step.title}", "", step.rationale, ""]
+                lines += [f"- {action}" for action in step.actions]
+                lines.append("")
+        else:
+            lines.append("Миграция не требуется по текущим найденным активам.")
 
     lines += ["## Проблемные места", ""]
     groups, total_problems = merged_groups(result)
@@ -780,6 +782,7 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             context: list | None = None, compliance: bool = False, scope=None,
             changes=None) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    bounty = getattr(score, "profile", "") == "bounty"
     origin = repo_origin(target)
     origin_html = (f' · <a href="{html.escape(origin)}">{html.escape(origin)}</a>'
                    if origin else "")
@@ -831,9 +834,12 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             return (f"<li><strong>{html.escape(label)}</strong> — "
                     f"«{html.escape(citation.quote)}» — {cite_label}</li>")
         items = "".join(_item(pair) for pair in strengths_rows(result))
+        strengths_note = ("Современные алгоритмы, в которых нет багов реализации."
+                          if bounty else
+                          "Современные алгоритмы, которые можно не трогать при миграции.")
         strengths_html = (
             "<h2>Сильные стороны</h2>"
-            "<p class='meta'>Современные алгоритмы, которые можно не трогать при миграции.</p>"
+            f"<p class='meta'>{strengths_note}</p>"
             f"<ul class='refs'>{items}</ul>"
         )
     waves_html = "".join(
@@ -841,6 +847,10 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
         + "".join(f"<li>{html.escape(action)}</li>" for action in step.actions)
         + "</ul></section>"
         for step in migration_steps(result.assets)
+    )
+    migration_html = "" if bounty else (
+        "<h2>План миграции</h2>"
+        + (waves_html or "<p>Миграция не требуется по текущим найденным активам.</p>")
     )
     return f"""<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
@@ -916,7 +926,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {_external_html(context)}
 {_compliance_html(result, scope) if compliance else ''}
 {strengths_html}
-<h2>План миграции</h2>{waves_html or '<p>Миграция не требуется по текущим найденным активам.</p>'}
+{migration_html}
 <footer>Отчёт сформирован pqreadiness. Оценка детерминированная; отсутствие находки не доказывает отсутствие проблемы.</footer>
 </body></html>
 """
