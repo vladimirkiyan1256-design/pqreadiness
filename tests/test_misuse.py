@@ -343,3 +343,30 @@ def test_pbkdf2_modern_counts_and_other_calls_are_left_alone():
         "crypto.pbkdf2Sync(password, salt, 210000, 32, 'sha256')\n", "js")
     assert "pbkdf2-low-iterations" not in keys(
         "new PBEKeySpec(password, salt, ROUNDS, KEY_BITS)\n", "java")
+
+
+def test_pbkdf2_named_constant_is_resolved_from_the_same_file():
+    assert "pbkdf2-low-iterations" in keys(
+        "const PBKDF2_SHA256_ITERATIONS: u32 = 10;\n"
+        'pbkdf2::<Hmac<Sha256>>(b"pw", salt, PBKDF2_SHA256_ITERATIONS, &mut buf);\n', "rs")
+    assert "pbkdf2-low-iterations" in keys(
+        "ITERATIONS = 1000\nh = hashlib.pbkdf2_hmac('sha256', pw, salt, ITERATIONS)\n", "py")
+    assert "pbkdf2-low-iterations" in keys(
+        "static final int ROUNDS = 4096;\n"
+        "new PBEKeySpec(password, salt, ROUNDS, 256);\n", "java")
+    assert "pbkdf2-low-iterations" not in keys(
+        "static final int ROUNDS = 600_000;\n"
+        "new PBEKeySpec(password, salt, ROUNDS, 256);\n", "java")
+    assert "pbkdf2-low-iterations" not in keys(
+        "h = hashlib.pbkdf2_hmac('sha256', pw, salt, UNKNOWN_CONSTANT)\n", "py")
+
+
+def test_pbkdf2_call_wrapped_over_several_lines():
+    assert "pbkdf2-low-iterations" in keys(
+        "const PBKDF2_SHA256_ITERATIONS: u32 = 10;\n"
+        "let h = pbkdf2_hmac_array::<Sha256, 32>(\n"
+        "    &password.as_bytes(),\n"
+        "    &salt,\n"
+        "    PBKDF2_SHA256_ITERATIONS,\n"
+        ")\n"
+        ".into();\n", "rs")

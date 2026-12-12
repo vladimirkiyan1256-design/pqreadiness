@@ -133,7 +133,7 @@ MAX_FINDINGS = 3
 # so the table pairs the call with that place. The count is read from the call itself:
 # a bare constant elsewhere (`final int ROUNDS = 1000`) is not the finding.
 MIN_KDF_ITERATIONS = 100_000
-_KDF_ARGS = r"((?:[^()\n]|\([^()\n]*\))*)"
+_KDF_ARGS = r"((?>[^()]|\([^()]*\))*)"
 KDF_LOW_ITERS = {
     "py": ((re.compile(r"\b(?:hashlib\.)?pbkdf2_hmac\s*\(" + _KDF_ARGS + r"\)", re.I), 3),
            (re.compile(r"\bPBKDF2\s*\(" + _KDF_ARGS + r"\)"), 3)),
@@ -147,6 +147,13 @@ KDF_LOW_ITERS = {
 }
 _NUMBER_LITERAL = re.compile(
     r"^(?:\w+\s*=\s*)?(\d[\d_]*)\s*(?:[iu](?:8|16|32|64|128)|ULL|UL|L)?$", re.I)
+
+
+def _const_value(text: str, name: str) -> int | None:
+    """A same-file `const NAME = 1000` / `NAME: u32 = 1000` / `static final int NAME = 1000`."""
+    match = re.search(r"\b" + re.escape(name) +
+                      r"\s*(?::\s*[\w<>\[\]]+)?\s*=\s*(\d[\d_]*)", text)
+    return int(match.group(1).replace("_", "")) if match else None
 
 
 def _split_top(args: str) -> list[str]:
@@ -397,6 +404,10 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             if len(args) <= place:
                 continue
             count = _iteration_literal(args[place])
+            if count is None:
+                name = args[place].strip()
+                if re.fullmatch(r"[A-Za-z_$][\w$]*", name):
+                    count = _const_value(text, name)
             if count is None or count >= MIN_KDF_ITERATIONS:
                 continue
             context = _context_before(source if source is not None else text, match.start())

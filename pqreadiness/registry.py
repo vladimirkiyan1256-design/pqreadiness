@@ -261,8 +261,8 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         "600 000 iterations for PBKDF2-HMAC-SHA256 (OWASP 2023), or Argon2id",
         note="An iteration count of a few thousand lets a GPU try billions of candidate "
              "passwords per second, so a stolen hash database falls at a fraction of the "
-             "intended cost (CWE-916). The count is the argument the call itself takes; a "
-             "number below 100 000 in that position is the finding.",
+             "intended cost (CWE-916). The count is the argument the call itself takes: a "
+             "literal, or a constant defined in the same file, below 100 000 is the finding.",
     ),
     "ml-kem": _a(
         "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
