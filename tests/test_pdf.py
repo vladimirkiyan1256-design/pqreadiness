@@ -179,9 +179,10 @@ def test_long_table_row_moves_to_a_new_page_instead_of_the_footer(font):
     doc = Document(font)
     doc.y = MARGIN + 40
     doc.table_row("код", "src/proof.rs", "BN254", "high",
-                  "No drop-in PQ replacement: " + "a pairing curve lives inside the scheme " * 12)
+                  "No drop-in PQ replacement: " + "a pairing curve lives inside the scheme " * 40)
 
     assert len(doc.pages) == 2, "a 6-line row near the bottom must start a new page"
+    assert not doc.pages[0].ops, "the row must not be split: cells on one page, replacement on the next"
     baselines = [float(op.split(" Td ")[0].split()[-1]) for op in doc.pages[1].ops if " Td " in op]
     assert baselines and min(baselines) >= MARGIN
     assert doc.y >= MARGIN + 24 - LINE

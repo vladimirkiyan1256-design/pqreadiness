@@ -107,30 +107,31 @@ class Document:
         for title, width in zip(COLUMN_TITLES, COLUMNS):
             self.draw(title, 7.5, x, color=GRAY)
             x += width + 6
-        self.draw("Замена", 7.5, x, color=GRAY)
         self.y -= 13.5
 
     def table_row(self, surface: str, where: str, algorithm: str, severity: str, replacement: str) -> None:
-        x = MARGIN
         cells = (
             _clip(self.font, surface, 8.0, COLUMNS[0]),
             _clip_tail(self.font, where, 8.0, COLUMNS[1]),
             _clip(self.font, algorithm, 8.0, COLUMNS[2]),
         )
+        # The replacement gets its own full-width line: in a 131 pt column a 300-character
+        # replacement wrapped over ten lines and left the other columns blank (page 1 of sp1).
+        usable = PAGE_SIZE[0] - 2 * MARGIN
+        lines = wrap_text(self.font, "Замена: " + replacement, 8.0, usable)
+        # Keep the row and its replacement atomic, or the row lands on one page and the
+        # replacement on the next.
+        self._room(13.5 + LINE * len(lines) + 10)
+        x = MARGIN
         for value, width in zip(cells, COLUMNS[:3]):
             self.draw(value, 8.0, x)
             x += width + 6
         self.draw(SEVERITY_RU.get(severity, severity), 8.0, x, color=SEVERITY_COLOR.get(severity, GRAY))
-        x += COLUMNS[3] + 6
-        remaining = PAGE_SIZE[0] - MARGIN - x
-        # The replacement wraps over several lines; keep the whole row atomic, or the tail
-        # runs under the page number (sp1 and zkevm-circuits printed 5-8 line rows there).
-        lines = wrap_text(self.font, replacement, 8.0, remaining)
-        self._room(LINE * len(lines) + 13.5)
+        self.y -= 13.5
         for chunk in lines:
-            self.draw(chunk, 8.0, x, color=GRAY)
+            self.draw(chunk, 8.0, MARGIN, color=GRAY)
             self.y -= LINE
-        self.y -= 13.5 - LINE
+        self.y -= 10
 
     def inventory_header(self) -> None:
         self._room(LINE)
