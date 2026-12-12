@@ -154,11 +154,31 @@ _CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\bCipherUtilities\.GetCip
 _RSA_NAME = re.compile(r"\bRSA\b")
 _SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(
-    r"\b(?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
+    r"\b((?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*)(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
     r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*(?:,\s*0\s*)?\)|"
     r"new byte\[\s*\d+\s*\]|\{[^{}\n]*\b0\b[^{}\n]*\}|[\"'][0-9a-fA-F]{16,}[\"']|"
     r"make\s*\(\s*\[\]byte\s*,|bytes\s*\(\s*\d+\s*\)|\[\s*0(?:u8)?\s*;\s*\d+\s*\])"
     r"|\b(?:Nonce|Iv|Nonce12)\s*::\s*from_slice\s*\(\s*b?[\"']0+[\"']")
+# `x := make([]byte, 16)` allocates zeros, but in Go that is how a buffer for a
+# nonce or salt is normally taken: a copy, a counter written into it, a random
+# read or a key-derivation helper fills it on the next lines. Those are not a
+# constant IV — bcrypt's salt copy, ssh's seqNum nonce and generateKeyMaterial
+# were each reported as one.
+_GO_MAKE = re.compile(r"\bmake\s*\(\s*\[\]byte\s*,")
+_GO_FILL_SITE = (
+    r"\bcopy\s*\(\s*{t}\b"
+    r"|\b{t}\s*\[[^\]\n]*\]\s*=(?!=)"
+    r"|\b\w+(?:\.\w+)*\s*\(\s*{t}\s*\["
+    r"|\b\w*(?:generate|derive|expandKey|hkdf|pbkdf2|scrypt)\w*\s*\(\s*[^)\n]*\b{t}\b")
+
+
+def _go_make_filled(text: str, match: re.Match) -> bool:
+    """A zeroed Go buffer that the following lines fill is not a fixed IV."""
+    if not _GO_MAKE.search(match.group(0)) or not match.groups():
+        return False
+    target = r"(?:[\w$]+\.)*" + re.escape(match.group(1))
+    tail = "\n".join(text[match.end():].split("\n")[:10])
+    return re.search(_GO_FILL_SITE.replace("{t}", target), tail, re.I) is not None
 # Rust clients (Lighthouse on blst) deserialise through wrappers that call
 # key_validate; a direct `uncompress` call is the one place the check is the
 # caller's job. The negative lookbehind keeps `serialize_uncompressed` out.
@@ -172,6 +192,10 @@ MAX_FINDINGS = 3
 # so the table pairs the call with that place. The count is read from the call itself:
 # a bare constant elsewhere (`final int ROUNDS = 1000`) is not the finding.
 MIN_KDF_ITERATIONS = 100_000
+# scrypt (RFC 7914 § 4) and Argon2 are defined in terms of PBKDF2 driven with a
+# single iteration, so that constant is the algorithm, not a weak parameter:
+# x/crypto/scrypt was reported twice as "PBKDF2 with 1 iteration".
+_KDF_IMPL_PACKAGE = re.compile(r"^\s*package\s+(?:scrypt|argon2\w*)\b", re.M)
 _KDF_ARGS = r"((?>[^()]|\([^()]*\))*)"
 KDF_LOW_ITERS = {
     "py": ((re.compile(r"\b(?:hashlib\.)?pbkdf2_hmac\s*\(" + _KDF_ARGS + r"\)", re.I), 3),
@@ -475,6 +499,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                 break
     for match in STATIC_IV.finditer(text):
         if _RANDOM_SOURCE.search(_window(text, match.start(), 3)) \
+                or _go_make_filled(text, match) \
                 or _reviewed(source, text, match.start()):
             continue
         found.append((registry.ALGORITHMS["static-iv"],
@@ -512,6 +537,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                 if re.fullmatch(r"[A-Za-z_$][\w$]*", name):
                     count = _const_value(text, name)
             if count is None or count >= MIN_KDF_ITERATIONS:
+                continue
+            if lang == "go" and _KDF_IMPL_PACKAGE.search(text):
                 continue
             context = _context_before(source if source is not None else text, match.start())
             if _SUPPRESSED.search(context):

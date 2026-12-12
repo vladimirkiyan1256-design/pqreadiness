@@ -431,6 +431,24 @@ def test_static_iv_idioms_are_read_per_language():
         "byte[] iv = new byte[16];\nnew SecureRandom().nextBytes(iv);\n", "java")
     assert "static-iv" in keys(
         "byte[] iv = new byte[16];\nnew Random(1).nextBytes(iv);\n", "java")
+    # a zeroed Go buffer that the next lines fill is not a constant nonce
+    assert "static-iv" not in keys(
+        "nonce := make([]byte, 12)\nbinary.BigEndian.PutUint32(nonce[8:], seqNum)\n", "go")
+    assert "static-iv" not in keys(
+        "iv := make([]byte, cipherMode.ivSize)\ngenerateKeyMaterial(iv, tag, kex)\n", "go")
+    assert "static-iv" not in keys(
+        "p.salt = make([]byte, 16)\ncopy(p.salt, hashedSecret[:16])\n", "go")
+
+
+def test_scrypt_uses_one_pbkdf2_iteration_by_definition():
+    # RFC 7914 § 4 drives PBKDF2 with c = 1 inside scrypt itself
+    assert "pbkdf2-low-iterations" not in keys(
+        "package scrypt\n\nfunc Key(password, salt []byte) []byte {\n"
+        "\tb := pbkdf2.Key(password, salt, 1, 128, sha256.New)\n"
+        "\treturn b\n}\n", "go")
+    assert "pbkdf2-low-iterations" in keys(
+        "package main\n\nfunc f(pw, salt []byte) []byte {\n"
+        "\treturn pbkdf2.Key(pw, salt, 1, 32, sha256.New)\n}\n", "go")
 
 
 def test_disabled_verification_idioms_of_each_language():
