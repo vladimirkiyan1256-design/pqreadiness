@@ -214,6 +214,20 @@ LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py",
                **{ext: "c" for ext in C_EXTENSIONS}}
 
 
+def _context_before(text: str, index: int, lines: int = 3) -> str:
+    """The line of the match plus the two above it: a reviewed exception often sits
+    on the line above the call (`//nolint:gosec` before a function with an unsafe cfg)."""
+    start = index
+    for _ in range(lines):
+        prev = text.rfind("\n", 0, max(start - 1, 0))
+        if prev < 0:
+            start = 0
+            break
+        start = prev + 1
+    end = text.find("\n", index)
+    return text[start:end if end >= 0 else len(text)]
+
+
 def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[tuple]:
     """Two classes a language-agnostic matcher cannot see: verification of the peer's
     certificate switched off, and RSA encryption left in the padding mode that leaks.
@@ -227,7 +241,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
     if tls is not None:
         for match in tls.finditer(text):
             line = _snippet(source if source is not None else text, match.start())
-            if _SUPPRESSED.search(line):
+            context = _context_before(source if source is not None else text, match.start())
+            if _SUPPRESSED.search(context):
                 continue
             found.append((registry.ALGORITHMS["tls-verify-disabled"],
                           _line_of(text, match.start()), line))
