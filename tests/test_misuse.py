@@ -301,6 +301,21 @@ def test_tag_in_a_type_check_is_not_a_mac_comparison():
         "if (tag === expectedTag) {\n", "js")
 
 
+def test_mac_name_variants_are_read_without_reading_dom_tags():
+    for src, ext in (("if bytes.Equal(mac1, mac2) {\n", "go"),
+                     ("if bytes.Equal(expected, hmac_value) {\n", "go"),
+                     ("if (received_mac != hmac_value) {\n", "js"),
+                     ("if mac1 != computed_mac:\n", "py")):
+        assert "mac-compare-non-constant" in keys(src, ext), src
+    for src, ext in (("if (tag != null) {\n", "js"),
+                     ("if (tagCount !== tagLimit) {\n", "js"),
+                     ("if (tagName != 'DIV') {\n", "js"),
+                     ("if (m.signature === methodSignature) {\n", "js"),
+                     ("if bytes.Equal(a, b) {\n", "go"),
+                     ("if tag is not None:\n", "py")):
+        assert "mac-compare-non-constant" not in keys(src, ext), src
+
+
 def test_java_and_dotnet_name_ecb_in_the_transformation_or_mode():
     assert "ecb-mode" in keys(
         'Cipher c = Cipher.getInstance("AES/ECB/PKCS5Padding");\n', "java")
@@ -370,3 +385,32 @@ def test_pbkdf2_call_wrapped_over_several_lines():
         "    PBKDF2_SHA256_ITERATIONS,\n"
         ")\n"
         ".into();\n", "rs")
+
+
+def test_aes_transformation_with_no_padding_is_not_textbook_rsa():
+    got = keys('Cipher c = Cipher.getInstance("AES/GCM/NoPadding");\n', "java")
+    assert "rsa-no-padding" not in got
+    got = keys('Cipher c = Cipher.getInstance("AES/ECB/NoPadding");\n', "java")
+    assert "rsa-no-padding" not in got and "ecb-mode" in got
+
+
+def test_a_reviewed_exception_suppresses_every_class():
+    assert keys("//nolint:gosec\nkey = rand();\n", "c") == []
+    assert keys("cipher = AES.new(k, AES.MODE_ECB)  # nosec\n", "py") == []
+    assert keys("byte[] iv = new byte[16]; // lgtm[java/hardcoded-credentials]\n",
+                "java") == []
+    assert keys("//nolint:gosec\nkey = rand();\n" + "\n" * 7 + "salt = rand();\n",
+                "c") == ["weak-random-key"]
+
+
+def test_static_iv_idioms_are_read_per_language():
+    assert "static-iv" in keys("iv := make([]byte, aes.BlockSize)\n", "go")
+    assert "static-iv" in keys("iv = bytes(16)\n", "py")
+    assert "static-iv" in keys("let nonce = [0u8; 12];\n", "rs")
+    assert "static-iv" in keys('let nonce = Nonce::from_slice(b"000000000000");\n', "rs")
+    assert "static-iv" not in keys(
+        "iv := make([]byte, 16)\nio.ReadFull(crand.Reader, iv)\n", "go")
+    assert "static-iv" not in keys(
+        "byte[] iv = new byte[16];\nnew SecureRandom().nextBytes(iv);\n", "java")
+    assert "static-iv" in keys(
+        "byte[] iv = new byte[16];\nnew Random(1).nextBytes(iv);\n", "java")

@@ -77,6 +77,8 @@ _RS_NOT_ENCRYPT = re.compile(
 # Same for Python: `PKCS1_v1_5.new(key)` is the cipher object, `.decrypt(ct)` is
 # the fixed side, and the import merely names the module; only `.encrypt(` is the oracle.
 _PY_NOT_ENCRYPT = re.compile(r"\.\s*decrypt\s*\(|^\s*(?:from\s+\w[\w.]*\s+)?import\s\b")
+_PY_DECRYPT_NEAR = re.compile(r"\.\s*decrypt\s*\(")
+_PY_ENCRYPT_NEAR = re.compile(r"\.\s*encrypt\s*\(")
 OAEP = re.compile(r"\bRSA_PKCS1_OAEP_PADDING\b|\bOAEP\b|\bOaep\b|\boaep\b")
 WEAK_RANDOM = {
     "go": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
@@ -91,16 +93,26 @@ WEAK_RANDOM = {
     "rs": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*"
                      r"[^;\n]*\bSmallRng\b", re.I),
 }
+_MACISH = r"[\w$]*(?:mac|hmac|digest|tag|expected|computed|actual|received)[\w$]*"
+# the bare side must carry the MAC word as a whole name, with digits (`mac1`) or
+# its snake_case head (`hmac_value`); `tagCount` and a DOM `tag != null` stay out.
+# `signature` is left out on purpose: in JS and web3 it names an RPC method
+# signature (`m.signature === methodSignature`), not a MAC.
+_MAC_WORD = r"\b(?:mac|hmac|digest|tag)(?:[0-9]+|_[A-Za-z0-9_$]+)?\b"
 MAC_EQUAL = {
-    "go": re.compile(r"\bbytes\.Equal\s*\([^)\n]*\b(?:mac|tag|digest|hmac)\b", re.I),
-    "js": re.compile(r"\b(?:mac|hmac|tag)\b\s*[!=]==?\s*[\w\"']|[\w\"']\s*[!=]==?\s*"
-                     r"\b(?:mac|hmac|tag)\b", re.I),
-    "py": re.compile(r"\b(?:mac|hmac|tag)\b\s*[!=]=\s*[\w\"']|[\w\"']\s*[!=]=\s*"
-                     r"\b(?:mac|hmac|tag)\b", re.I),
+    "go": re.compile(r"\bbytes\.Equal\s*\([^)\n]*" + _MAC_WORD, re.I),
+    # a bare `tag != null` is DOM code, so the MAC word has to stand on both sides
+    "js": re.compile(_MAC_WORD + r"\s*[!=]==?\s*" + _MACISH +
+                     r"|" + _MACISH + r"\s*[!=]==?\s*" + _MAC_WORD,
+                     re.I),
+    "py": re.compile(_MAC_WORD + r"\s*[!=]=\s*" + _MACISH +
+                     r"|" + _MACISH + r"\s*[!=]=\s*" + _MAC_WORD,
+                     re.I),
 }
 _TYPE_CHECK_LINE = re.compile(r"\btypeof\b|\binstanceof\b")
 _RANDOM_SOURCE = re.compile(
-    r"\brand\b|RAND_bytes|urandom|getrandom|\bOsRng\b|randomBytes|SystemRandom", re.I)
+    r"\brand\b|\bcrand\b|RAND_bytes|urandom|getrandom|\bOsRng\b|randomBytes|SystemRandom"
+    r"|\bSecureRandom\b|\bRandomNumberGenerator\b", re.I)
 # ECB gives every equal plaintext block the same ciphertext block, so structure
 # survives encryption (the ECB penguin). The match is the mode itself.
 ECB_MODE = re.compile(
@@ -116,10 +128,14 @@ RSA_NO_PAD = re.compile(r"\bRSA_NO_PADDING\b|\bNoPadding\b", re.I)
 _FIXED_SIDE_CALL = re.compile(r"\b[\w$]*(?:decrypt|sign|verify)\w*\s*\(")
 _USE_OR_IMPORT = re.compile(r"\b(?:pub\s+)?use\s+\b|\bimport\s+\b")
 _CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\b\w*[Ee]ncrypt\w*\s*\(|\bdoFinal\s*\(")
+_RSA_NAME = re.compile(r"\bRSA\b")
 _SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
-STATIC_IV = re.compile(    r"\b(?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
+STATIC_IV = re.compile(
+    r"\b(?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
     r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*,\s*0\s*\)|"
-    r"new byte\[\s*\d+\s*\]|\{[^{}\n]*\b0\b[^{}\n]*\}|[\"'][0-9a-fA-F]{16,}[\"'])")
+    r"new byte\[\s*\d+\s*\]|\{[^{}\n]*\b0\b[^{}\n]*\}|[\"'][0-9a-fA-F]{16,}[\"']|"
+    r"make\s*\(\s*\[\]byte\s*,|bytes\s*\(\s*\d+\s*\)|\[\s*0(?:u8)?\s*;\s*\d+\s*\])"
+    r"|\b(?:Nonce|Iv|Nonce12)\s*::\s*from_slice\s*\(\s*b?[\"']0+[\"']")
 # Rust clients (Lighthouse on blst) deserialise through wrappers that call
 # key_validate; a direct `uncompress` call is the one place the check is the
 # caller's job. The negative lookbehind keeps `serialize_uncompressed` out.
@@ -300,7 +316,7 @@ LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py",
 
 
 def _context_before(text: str, index: int, lines: int = 5) -> str:
-    """The line of the match plus the three above it: a reviewed exception sits either
+    """The line of the match plus the five above it: a reviewed exception sits either
     on the call itself or above the declaration the call is inside
     (`//nolint:gosec` before a function with an unsafe cfg)."""
     start = index
@@ -314,13 +330,17 @@ def _context_before(text: str, index: int, lines: int = 5) -> str:
     return text[start:end if end >= 0 else len(text)]
 
 
-def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[tuple]:
-    """Two classes a language-agnostic matcher cannot see: verification of the peer's
-    certificate switched off, and RSA encryption left in the padding mode that leaks.
+def _reviewed(source: str | None, text: str, index: int) -> bool:
+    """True when `//nolint:gosec`, `# nosec` or `lgtm[…]` sits on or just above the line."""
+    return bool(_SUPPRESSED.search(_context_before(source if source is not None else text,
+                                                  index)))
 
-    Both fire on the call, not on a keyword: `verify=False` in a test client and
-    `RSA_PKCS1_PADDING` in a signing call are not findings, so the caller reviews
-    the line the report quotes.
+
+def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[tuple]:
+    """The classes a rule-per-primitive matcher cannot see: the peer check switched off,
+    RSA left in the padding mode that leaks, fixed IVs, ECB, PBKDF2 with a weak count,
+    a MAC compared with `==`. Each fires on the call (or the value the call takes), not
+    on a keyword, and `//nolint:gosec` / `# nosec` on the line or just above suppresses it.
     """
     found: list[tuple] = []
     tls = TLS_OFF.get(lang)
@@ -337,7 +357,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
     encrypt = PKCS1_ENCRYPT.get(lang)
     if encrypt is not None:
         for match in encrypt.finditer(text):
-            if OAEP.search(_window(text, match.start(), 3)):
+            if OAEP.search(_window(text, match.start(), 3)) \
+                    or _reviewed(source, text, match.start()):
                 continue
             line = _line_at(text, match.start())
             if lang == "rs":
@@ -351,8 +372,14 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                         any(_RS_NOT_ENCRYPT.search(h) and "use" in h.split(":")[0]
                             for h in header)):
                     continue
-            elif lang == "py" and _PY_NOT_ENCRYPT.search(line):
-                continue
+            elif lang == "py":
+                # `PKCS1_v1_5.new(key)` is the cipher object: a file that only
+                # decrypts with it is the fixed side, not an encryption
+                near = _window(text, match.start(), 3)
+                if _PY_NOT_ENCRYPT.search(line) or (
+                        _PY_DECRYPT_NEAR.search(near)
+                        and not _PY_ENCRYPT_NEAR.search(near)):
+                    continue
             found.append((registry.ALGORITHMS["rsa-pkcs1-encrypt"],
                           _line_of(text, match.start()), _snippet(text, match.start())))
             if _capped(found, "rsa-pkcs1-encrypt") >= MAX_FINDINGS:
@@ -365,14 +392,15 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
         for match in pattern.finditer(text):
             line = _snippet(text, match.start())
             # `typeof tag === 'string'` compares a type, not a tag
-            if _TYPE_CHECK_LINE.search(line):
+            if _TYPE_CHECK_LINE.search(line) or _reviewed(source, text, match.start()):
                 continue
             found.append((registry.ALGORITHMS[key],
                           _line_of(text, match.start()), line))
             if _capped(found, key) >= MAX_FINDINGS:
                 break
     for match in STATIC_IV.finditer(text):
-        if _RANDOM_SOURCE.search(_window(text, match.start(), 3)):
+        if _RANDOM_SOURCE.search(_window(text, match.start(), 3)) \
+                or _reviewed(source, text, match.start()):
             continue
         found.append((registry.ALGORITHMS["static-iv"],
                       _line_of(text, match.start()), _snippet(text, match.start())))
@@ -389,10 +417,10 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             # no-padding on the decrypt/sign side is the scheme's fixed half, not a choice
             if key == "rsa-no-padding" and _FIXED_SIDE_CALL.search(line):
                 continue
-            # Java and C# pass padding to a cipher call; `map.put("RSA_NO_PADDING", "NONE")`
-            # is a table of constants (sonar-crypto/OpenSslApi.java:482)
-            if key == "rsa-no-padding" and lang in ("java", "cs") \
-                    and not _CIPHER_CALL.search(line):
+            # Java and C# pass padding to a cipher call, and only an RSA transformation
+            # carries a padding choice: `AES/GCM/NoPadding` is not textbook RSA
+            if key == "rsa-no-padding" and lang in ("java", "cs") and not (
+                    _CIPHER_CALL.search(line) and _RSA_NAME.search(line)):
                 continue
             found.append((registry.ALGORITHMS[key],
                           _line_of(text, match.start()), line))

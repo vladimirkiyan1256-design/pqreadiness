@@ -262,7 +262,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         note="An iteration count of a few thousand lets a GPU try billions of candidate "
              "passwords per second, so a stolen hash database falls at a fraction of the "
              "intended cost (CWE-916). The count is the argument the call itself takes: a "
-             "literal, or a constant defined in the same file, below 100 000 is the finding.",
+             "literal, or a value defined in the same file, below 100 000 is the finding.",
     ),
     "ml-kem": _a(
         "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
