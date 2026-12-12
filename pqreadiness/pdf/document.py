@@ -24,7 +24,7 @@ from ..registry import BUG_KEYS
 from ..report import strengths_rows
 from ..planning import migration_steps
 from ..report import repo_origin
-from ..score import ScoreReport, grade_for, top_findings
+from ..score import ScoreReport, bug_findings, grade_for, top_findings
 from .fonts import TtfFont, build_pdf, encode_text, text_width, wrap_text
 
 PAGE_SIZE = (595.0, 842.0)
@@ -110,7 +110,8 @@ class Document:
             x += width + 6
         self.y -= 13.5
 
-    def table_row(self, surface: str, where: str, algorithm: str, severity: str, replacement: str) -> None:
+    def table_row(self, surface: str, where: str, algorithm: str, severity: str, replacement: str,
+                  *, label: str = "Замена") -> None:
         cells = (
             _clip(self.font, surface, 8.0, COLUMNS[0]),
             _clip_tail(self.font, where, 8.0, COLUMNS[1]),
@@ -119,7 +120,7 @@ class Document:
         # The replacement gets its own full-width line: in a 131 pt column a 300-character
         # replacement wrapped over ten lines and left the other columns blank (page 1 of sp1).
         usable = PAGE_SIZE[0] - 2 * MARGIN
-        lines = wrap_text(self.font, "Замена: " + replacement, 8.0, usable)
+        lines = wrap_text(self.font, f"{label}: " + replacement, 8.0, usable)
         # Keep the row and its replacement atomic, or the row lands on one page and the
         # replacement on the next.
         self._room(13.5 + LINE * len(lines) + 10)
@@ -481,7 +482,8 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc = Document(font)
     usable = PAGE_SIZE[0] - 2 * MARGIN
 
-    doc.text("Готовность к постквантовой миграции", 17.0)
+    doc.text("Баги криптографии: bug-bounty" if report.bug_grade
+             else "Готовность к постквантовой миграции", 17.0)
     doc.gap(2)
     doc.text(f"{target_label(target)} · {stamp}", 8.0, color=GRAY)
     origin = repo_origin(target)
@@ -559,16 +561,34 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
 
     doc.text("Что делать в первую очередь", 11.0)
     doc.gap(6)
-    findings = top_findings(result)
-    if findings:
-        doc.table_header()
-        for asset in findings:
-            where = f"{asset.location}:{asset.line}" if asset.line else asset.location
-            doc.table_row(SURFACE_RU.get(asset.surface, asset.surface), where, asset.algorithm.label,
-                          asset.algorithm.severity, asset.algorithm.replacement)
+    bounty = getattr(report, "bug_score", None) is not None
+    if bounty:
+        bugs = bug_findings(result)
+        doc.text("Баги реализации криптографии — то, за что платит bounty.", 8.5, color=GRAY)
+        doc.gap(4)
+        if bugs:
+            doc.table_header()
+            for asset in bugs:
+                where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+                doc.table_row(SURFACE_RU.get(asset.surface, asset.surface), where,
+                              asset.algorithm.label, asset.algorithm.severity,
+                              asset.algorithm.note or asset.algorithm.replacement,
+                              label="Почему это баг")
+        else:
+            doc.text("Багов реализации криптографии не найдено.", 9.0, color=GRAY)
+        doc.gap(16)
     else:
-        doc.text("Значимых находок нет.", 9.0, color=GRAY)
-    doc.gap(16)
+        findings = top_findings(result)
+        if findings:
+            doc.table_header()
+            for asset in findings:
+                where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+                doc.table_row(SURFACE_RU.get(asset.surface, asset.surface), where,
+                              asset.algorithm.label, asset.algorithm.severity,
+                              asset.algorithm.replacement)
+        else:
+            doc.text("Значимых находок нет.", 9.0, color=GRAY)
+        doc.gap(16)
 
     doc.text("План миграции", 11.0)
     doc.gap(6)

@@ -288,6 +288,19 @@ def score(result: ScanResult, dependency_findings=None, *,
 REACH_RANK = {"reachable": 0, "unknown": 1, "": 1, "unreachable": 2}
 
 
+def bug_findings(result: ScanResult, limit: int = 10) -> list[CryptoAsset]:
+    """Implementation bugs in code that calls the target's crypto libraries,
+    highest severity first: what a bug bounty pays for."""
+    ranked = sorted(
+        (asset for asset in result.assets
+         if asset.algorithm.key in BUG_KEYS and asset.algorithm.severity != "info"),
+        key=lambda asset: (-severity_rank(asset.algorithm.severity),
+                           REACH_RANK.get(getattr(asset, "reachability", ""), 1),
+                           asset.location),
+    )
+    return ranked[:limit]
+
+
 def top_findings(result: ScanResult, limit: int = 10) -> list[CryptoAsset]:
     """Highest risk first; a place the call graph cannot reach from the public
     API ranks below an equally severe one that is reachable."""

@@ -69,6 +69,34 @@ def test_bounty_reports_name_the_bug_axis():
     assert "Баги криптографии" in page
 
 
+def test_bounty_reports_carry_the_why_column_in_html_and_pdf():
+    import re
+    import zlib
+
+    from pqreadiness.pdf import render
+
+    result = ScanResult()
+    result.add(asset("bls-unchecked-point", location="src/verify.rs", line=10))
+
+    page = to_html(result, score(result, profile="bounty"), target="chain")
+    assert "<th>Почему это баг</th>" in page
+    assert "data-label='Почему это баг'" in page
+    assert "<th>Почему это баг</th>" not in to_html(result, score(result), target="chain")
+
+    pdf = render(result, score(result, profile="bounty"), target="chain", font_path=None)
+    content = b""
+    for chunk in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+        try:
+            content += zlib.decompress(chunk)
+        except zlib.error:
+            continue
+    from pqreadiness.pdf import find_default_font, load_font
+    from pqreadiness.pdf.fonts import encode_text
+
+    face = load_font(find_default_font())
+    assert encode_text("Почему это баг:", face).encode() in content
+
+
 def test_cli_bounty_profile_scan(tmp_path, capsys):
     project = tmp_path / "chain"
     project.mkdir()

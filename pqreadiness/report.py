@@ -25,7 +25,7 @@ from .findings import (
 from .models import CryptoAsset, ScanResult
 from .registry import ALGORITHMS, BUG_KEYS
 from .planning import migration_steps
-from .score import ScoreReport, grade_for, top_findings
+from .score import ScoreReport, bug_findings, grade_for, top_findings
 
 SEVERITY_RU = {
     "critical": "критично",
@@ -569,6 +569,7 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 changes=None) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     origin = repo_origin(target)
+    bounty = getattr(score, "profile", "") == "bounty"
     lines = [
         f"# Отчёт о готовности к постквантовой миграции: {target_label(target)}",
         "",
@@ -586,8 +587,17 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         lines += [""] + _changes_md(changes)
     lines += ["", "## Что делать в первую очередь", ""]
 
-    findings = top_findings(result)
-    if findings:
+    findings = bug_findings(result) if bounty else top_findings(result)
+    if findings and bounty:
+        lines += ["Баги реализации криптографии — то, за что платит bounty.", "",
+                  "| Актив | Где | Риск | Почему это баг |", "|---|---|---|---|"]
+        for asset in findings:
+            where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+            lines.append(
+                f"| {asset.algorithm.label} | {where} | {SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity)} "
+                f"| {asset.algorithm.note or asset.algorithm.replacement} |"
+            )
+    elif findings:
         lines += ["| Актив | Где | Риск | Замена |", "|---|---|---|---|"]
         for asset in findings:
             where = f"{asset.location}:{asset.line}" if asset.line else asset.location
@@ -595,6 +605,8 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 f"| {asset.algorithm.label} | {where} | {SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity)} "
                 f"| {asset.algorithm.replacement} |"
             )
+    elif bounty:
+        lines.append("Багов реализации криптографии не найдено.")
     else:
         lines.append("Значимых находок нет.")
 
@@ -772,6 +784,8 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
     origin_html = (f' · <a href="{html.escape(origin)}">{html.escape(origin)}</a>'
                    if origin else "")
     summary = "".join(f"<li>{html.escape(line)}</li>" for line in _summary_lines(result, score))
+    page_title = ("Баги криптографии: bug-bounty" if score.bug_grade
+                  else "Готовность к постквантовой миграции")
     zk_html = ""
     if getattr(score, "profile", "enterprise") in ("web3", "bounty") and score.zk_curve_count:
         zk_html = ('<div class="grade pq"><span class="grade-label">PQ для ZK</span>'
@@ -782,6 +796,31 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
                    f'{int(round(score.migration_score))}%</div>')
     changes_html = _changes_html(changes) if changes is not None else ""
     rows = "".join(_asset_row(asset) for asset in sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0)))
+    if getattr(score, "profile", "") == "bounty":
+        bug_rows = []
+        for asset in bug_findings(result):
+            where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+            severity = html.escape(asset.algorithm.severity)
+            bug_rows.append(
+                "<tr>"
+                f"<td data-label='Алгоритм'>{html.escape(asset.algorithm.label)}</td>"
+                f"<td data-label='Где'><code>{html.escape(where)}</code></td>"
+                f"<td data-label='Риск' class='sev-{severity}'>"
+                f"{html.escape(SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity))}</td>"
+                f"<td data-label='Почему это баг'>"
+                f"{html.escape(asset.algorithm.note or asset.algorithm.replacement)}</td>"
+                "</tr>"
+            )
+        body = "".join(bug_rows) or "<tr><td colspan='4'>Багов реализации криптографии не найдено.</td></tr>"
+        first_note = "<p class='meta'>Баги реализации криптографии — то, за что платит bounty.</p>"
+        first_html = ("<table><thead><tr><th>Алгоритм</th><th>Где</th><th>Риск</th>"
+                      f"<th>Почему это баг</th></tr></thead><tbody>{body}</tbody></table>")
+    else:
+        empty = '<tr><td colspan="5">Активы не найдены.</td></tr>'
+        first_note = ""
+        first_html = ("<table><thead><tr><th>Поверхность</th><th>Где</th><th>Алгоритм</th>"
+                      "<th>Риск</th><th>Замена</th></tr></thead>"
+                      f"<tbody>{rows or empty}</tbody></table>")
     strengths_html = ""
     if strengths_rows(result):
         def _item(pair):
@@ -806,7 +845,7 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
     return f"""<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PQ readiness: {html.escape(target_label(target))}</title>
+<title>{html.escape(page_title)}: {html.escape(target_label(target))}</title>
 <style>
 :root {{ color-scheme: light dark; --fg:#16181d; --muted:#5b6472; --line:#d8dde5; --bg:#fff; --accent:#0b5cff;
   --sev-critical:#c1121f; --sev-high:#a83a00; --sev-medium:#8a6508; }}
@@ -826,7 +865,8 @@ h3 {{ font-size:16px; margin:20px 0 6px; }}
 .scores {{ display:flex; gap:12px; flex-wrap:wrap; }}
 ul {{ padding-left:20px; }} li {{ margin:4px 0; }}
 table {{ width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; display:block; overflow-x:auto; }}
-th,td {{ text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }}
+th,td {{ text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }}
+th:last-child,td:last-child {{ white-space:normal; overflow-wrap:anywhere; }}
 th {{ color:var(--muted); font-weight:600; }}
 code {{ font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }}
 .sev-critical {{ color:var(--sev-critical); font-weight:600; }} .sev-high {{ color:var(--sev-high); font-weight:600; }}
@@ -860,7 +900,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
   .grade {{ font-size:36px; padding:10px 16px; }}
 }}
 </style></head><body>
-<h1>Готовность к постквантовой миграции</h1>
+<h1>{html.escape(page_title)}</h1>
 <div class="meta">{html.escape(target_label(target))}{origin_html} · {stamp}</div>
 <div class="panel"><div class="scores">
 <div class="grade"><span class="grade-label">Риск сегодня</span>{html.escape(score.grade)}</div>
@@ -868,8 +908,8 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {zk_html}</div><ul>{summary}</ul></div>
 {changes_html}
 <h2>Что делать в первую очередь</h2>
-<table><thead><tr><th>Поверхность</th><th>Где</th><th>Алгоритм</th><th>Риск</th><th>Замена</th></tr></thead>
-<tbody>{rows or '<tr><td colspan="5">Активы не найдены.</td></tr>'}</tbody></table>
+{first_note}
+{first_html}
 <h2>Проблемные места</h2>
 <p class="meta">Файл, строка, фрагмент кода и замена — по убыванию риска.</p>
 {_places_html(result)}
