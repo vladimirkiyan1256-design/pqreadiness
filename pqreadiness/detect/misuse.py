@@ -169,6 +169,8 @@ _GO_FILL_SITE = (
     r"\bcopy\s*\(\s*{t}\b"
     r"|\b{t}\s*\[[^\]\n]*\]\s*=(?!=)"
     r"|\b\w+(?:\.\w+)*\s*\(\s*{t}\s*\["
+    r"|\b\w*[Rr]and\w*\s*\.\s*\w+\s*\(\s*{t}\b"
+    r"|\bReadFull\s*\([^)\n]*\b{t}\b"
     r"|\b\w*(?:generate|derive|expandKey|hkdf|pbkdf2|scrypt)\w*\s*\(\s*[^)\n]*\b{t}\b")
 
 
@@ -331,12 +333,33 @@ _GO_IMPORT = re.compile(
     r'^[ \t]*(?:import[ \t]+)?(?:(\w+|\.)[ \t]+)?"([\w./\-]+)"', re.M)
 _GO_RAND_CALL = re.compile(
     r"\b(\w+)\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b", re.I)
+
+
+def _go_pkg_of(alias: str, imports: dict[str, str]) -> str:
+    """Package a selector belongs to; an unimported alias is guessed by its name.
+
+    A file always imports what it selects, so this only covers partial text —
+    but guessing `math/rand` for `cryptorand.Read` reported crypto/rand as weak.
+    """
+    if alias in imports:
+        return imports[alias]
+    low = alias.lower()
+    return "crypto/rand" if "crypto" in low or low == "crand" else "math/rand"
 # `import . "math/rand"` binds Intn/Read in file scope, with no selector at all
 _GO_DOT_RAND = re.compile(
     r'^[ \t]*(?:import[ \t]+)?\.[ \t]+"math/rand(?:/v2)?"', re.M)
+_GO_DOT_RAND_V2 = re.compile(
+    r'^[ \t]*(?:import[ \t]+)?\.[ \t]+"math/rand/v2"', re.M)
+# A dot import of io or crypto/rand also binds a bare Read, and math/rand/v2 has
+# no Read at all: in those files `Read(buf)` says nothing about math/rand.
+_GO_DOT_READER = re.compile(
+    r'^[ \t]*(?:import[ \t]+)?\.[ \t]+"(?:io|crypto/rand)"', re.M)
 _GO_BARE_RAND = re.compile(
     r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
-    r"[^;\n]*\b(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\s*\("
+    r"[^;\n]*\b(?:Intn|Int63|Int31|Int|Uint32|Uint64|Uint)\s*\(", re.I)
+_GO_BARE_READ = re.compile(
+    r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
+    r"[^;\n]*\bRead\s*\("
     r"|\bRead\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)", re.I)
 
 
@@ -478,7 +501,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             if lang == "go" and key == "weak-random-key":
                 imports = _go_imports(text)
                 if not any(
-                        imports.get(m.group(1), "math/rand").startswith("math/rand")
+                        _go_pkg_of(m.group(1), imports).startswith("math/rand")
                         for m in _GO_RAND_CALL.finditer(line)):
                     continue
             # `typeof tag === 'string'` compares a type, not a tag
@@ -490,13 +513,17 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                 break
     # `import . "math/rand"` binds Intn/Read in file scope, with no selector
     if lang == "go" and _GO_DOT_RAND.search(text):
-        for match in _GO_BARE_RAND.finditer(text):
-            if _reviewed(source, text, match.start()):
-                continue
-            found.append((registry.ALGORITHMS["weak-random-key"],
-                          _line_of(text, match.start()), _snippet(text, match.start())))
-            if _capped(found, "weak-random-key") >= MAX_FINDINGS:
-                break
+        patterns = [_GO_BARE_RAND]
+        if not (_GO_DOT_READER.search(text) or _GO_DOT_RAND_V2.search(text)):
+            patterns.append(_GO_BARE_READ)
+        for pattern in patterns:
+            for match in pattern.finditer(text):
+                if _reviewed(source, text, match.start()):
+                    continue
+                found.append((registry.ALGORITHMS["weak-random-key"],
+                              _line_of(text, match.start()), _snippet(text, match.start())))
+                if _capped(found, "weak-random-key") >= MAX_FINDINGS:
+                    break
     for match in STATIC_IV.finditer(text):
         if _RANDOM_SOURCE.search(_window(text, match.start(), 3)) \
                 or _go_make_filled(text, match) \

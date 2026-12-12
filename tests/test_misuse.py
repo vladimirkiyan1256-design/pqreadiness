@@ -438,6 +438,13 @@ def test_static_iv_idioms_are_read_per_language():
         "iv := make([]byte, cipherMode.ivSize)\ngenerateKeyMaterial(iv, tag, kex)\n", "go")
     assert "static-iv" not in keys(
         "p.salt = make([]byte, 16)\ncopy(p.salt, hashedSecret[:16])\n", "go")
+    # a buffer filled from crypto/rand or io is not a constant either
+    assert "static-iv" not in keys(
+        "nonce := make([]byte, 12)\ncryptorand.Read(nonce)\n", "go")
+    assert "static-iv" not in keys(
+        "key := make([]byte, 32)\nio.ReadFull(r, key)\n", "go")
+    assert "static-iv" in keys(
+        "nonce := make([]byte, 12)\nc.Seal(dst, nonce, msg, ad)\n", "go")
 
 
 def test_scrypt_uses_one_pbkdf2_iteration_by_definition():
@@ -520,5 +527,21 @@ def test_weak_randomness_is_read_in_the_idiom_of_the_language():
         'import . "math/rand"\nfunc f() { key := make([]byte, 32); Read(key) }\n', "go")
     assert "weak-random-key" not in keys(
         "func f() { key := Intn(256) }\n", "go")
+    # an unimported selector named after crypto/rand is not math/rand
+    assert "weak-random-key" not in keys(
+        "func f() { nonce := make([]byte, 12); cryptorand.Read(nonce) }\n", "go")
+    # a dot-imported io or crypto/rand also binds a bare Read, and v2 has none
+    assert "weak-random-key" not in keys(
+        'import (\n\t. "io"\n\t. "math/rand"\n)\n'
+        'func f(r Reader) { key := make([]byte, 8); Read(key) }\n', "go")
+    assert "weak-random-key" not in keys(
+        'import (\n\t. "crypto/rand"\n\t. "math/rand"\n)\n'
+        'func f() { key := make([]byte, 8); Read(key) }\n', "go")
+    assert "weak-random-key" not in keys(
+        'import . "math/rand/v2"\nfunc f() { key := make([]byte, 8); Read(key) }\n',
+        "go")
+    assert "weak-random-key" in keys(
+        'import (\n\t. "io"\n\t. "math/rand"\n)\nfunc f(r Reader) { key := Intn(256) }\n',
+        "go")
 
 
