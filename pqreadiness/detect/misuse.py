@@ -307,6 +307,13 @@ _GO_IMPORT = re.compile(
     r'^[ \t]*(?:import[ \t]+)?(?:(\w+|\.)[ \t]+)?"([\w./\-]+)"', re.M)
 _GO_RAND_CALL = re.compile(
     r"\b(\w+)\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b", re.I)
+# `import . "math/rand"` binds Intn/Read in file scope, with no selector at all
+_GO_DOT_RAND = re.compile(
+    r'^[ \t]*(?:import[ \t]+)?\.[ \t]+"math/rand(?:/v2)?"', re.M)
+_GO_BARE_RAND = re.compile(
+    r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
+    r"[^;\n]*\b(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\s*\("
+    r"|\bRead\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)", re.I)
 
 
 def _window(text: str, index: int, lines: int) -> str:
@@ -456,6 +463,15 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             found.append((registry.ALGORITHMS[key],
                           _line_of(text, match.start()), line))
             if _capped(found, key) >= MAX_FINDINGS:
+                break
+    # `import . "math/rand"` binds Intn/Read in file scope, with no selector
+    if lang == "go" and _GO_DOT_RAND.search(text):
+        for match in _GO_BARE_RAND.finditer(text):
+            if _reviewed(source, text, match.start()):
+                continue
+            found.append((registry.ALGORITHMS["weak-random-key"],
+                          _line_of(text, match.start()), _snippet(text, match.start())))
+            if _capped(found, "weak-random-key") >= MAX_FINDINGS:
                 break
     for match in STATIC_IV.finditer(text):
         if _RANDOM_SOURCE.search(_window(text, match.start(), 3)) \
