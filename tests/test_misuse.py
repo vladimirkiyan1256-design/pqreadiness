@@ -113,6 +113,29 @@ def test_the_same_parse_outside_a_trusted_loader_is_still_flagged():
     assert "bls-unchecked-point" in keys(text)
 
 
+def test_key_from_a_non_crypto_rng_is_flagged():
+    assert "weak-random-key" in keys("key := rand.Intn(1 << 20)\n", "go")
+    assert "weak-random-key" in keys("nonce = random.getrandbits(128)\n", "py")
+    assert "weak-random-key" in keys("const iv = Math.random().toString(36)\n", "js")
+    assert "weak-random-key" not in keys("nonce = os.urandom(12)\n", "py")
+    # a jitter or a retry delay is not key material
+    assert "weak-random-key" not in keys("delay := rand.Intn(100)\n", "go")
+
+
+def test_mac_compared_with_equality_is_flagged():
+    assert "mac-compare-non-constant" in keys("if bytes.Equal(mac, want) {\n", "go")
+    assert "mac-compare-non-constant" in keys("if tag == expected_tag:\n", "py")
+    assert "mac-compare-non-constant" in keys("if (tag === received) {\n", "js")
+
+
+def test_fixed_iv_is_flagged_only_without_a_random_source():
+    assert "static-iv" in keys("unsigned char iv[16] = {0};\n")
+    assert "static-iv" in keys("iv := []byte{0, 0, 0, 0}\n", "go")
+    assert "static-iv" in keys("const iv = Buffer.alloc(16, 0)\n", "js")
+    assert "static-iv" not in keys(
+        "unsigned char iv[16] = {0};\nRAND_bytes(iv, 16);\n")
+
+
 def test_tls_verification_off_is_flagged_in_every_language():
     assert "tls-verify-disabled" in keys(
         "tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}\n", "go")

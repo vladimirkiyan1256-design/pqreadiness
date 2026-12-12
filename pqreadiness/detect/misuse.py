@@ -64,6 +64,31 @@ PKCS1_ENCRYPT = {
     "rs": re.compile(r"\b[Pp]kcs1v15Encrypt\b|\bEncryptPKCS1v15\b"),
 }
 OAEP = re.compile(r"\bRSA_PKCS1_OAEP_PADDING\b|\bOAEP\b|\bOaep\b|\boaep\b")
+WEAK_RANDOM = {
+    "go": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
+                     r"[^;\n]*\brand\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b", re.I),
+    "js": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
+                     r"[^;\n]*\bMath\.random\s*\(", re.I),
+    "py": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
+                     r"[^;\n]*\brandom\.(?:random|randint|randrange|getrandbits|choice)\s*\(",
+                     re.I),
+    "c": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*[^;\n]*\brand\s*\(\s*\)",
+                    re.I),
+    "rs": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*"
+                     r"[^;\n]*\bSmallRng\b", re.I),
+}
+MAC_EQUAL = {
+    "go": re.compile(r"\bbytes\.Equal\s*\([^)\n]*\b(?:mac|tag|digest|hmac)\w*", re.I),
+    "js": re.compile(r"\b(?:mac|hmac|tag)\w*\s*[!=]==?\s*\w|\w\s*[!=]==?\s*"
+                     r"(?:mac|hmac|tag)\w*", re.I),
+    "py": re.compile(r"\b(?:mac|hmac|tag)\w*\s*[!=]=\s*\w|\w\s*[!=]=\s*(?:mac|hmac|tag)\w*",
+                     re.I),
+}
+_RANDOM_SOURCE = re.compile(
+    r"\brand\b|RAND_bytes|urandom|getrandom|\bOsRng\b|randomBytes|SystemRandom", re.I)
+STATIC_IV = re.compile(    r"\b(?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
+    r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*,\s*0\s*\)|"
+    r"new byte\[\s*\d+\s*\]|\{[^{}\n]*\b0\b[^{}\n]*\}|[\"'][0-9a-fA-F]{16,}[\"'])")
 # Rust clients (Lighthouse on blst) deserialise through wrappers that call
 # key_validate; a direct `uncompress` call is the one place the check is the
 # caller's job. The negative lookbehind keeps `serialize_uncompressed` out.
@@ -213,6 +238,23 @@ def _scan_bug_classes(text: str, lang: str) -> list[tuple]:
                           _line_of(text, match.start()), _snippet(text, match.start())))
             if _capped(found, "rsa-pkcs1-encrypt") >= MAX_FINDINGS:
                 break
+    for key, table in (("weak-random-key", WEAK_RANDOM),
+                       ("mac-compare-non-constant", MAC_EQUAL)):
+        pattern = table.get(lang)
+        if pattern is None:
+            continue
+        for match in pattern.finditer(text):
+            found.append((registry.ALGORITHMS[key],
+                          _line_of(text, match.start()), _snippet(text, match.start())))
+            if _capped(found, key) >= MAX_FINDINGS:
+                break
+    for match in STATIC_IV.finditer(text):
+        if _RANDOM_SOURCE.search(_window(text, match.start(), 3)):
+            continue
+        found.append((registry.ALGORITHMS["static-iv"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "static-iv") >= MAX_FINDINGS:
+            break
     return found
 
 

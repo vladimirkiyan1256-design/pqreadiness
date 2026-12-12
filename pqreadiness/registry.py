@@ -213,6 +213,34 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "CVE-2017-13099). The padding mode is fine for signatures, so this finding is the "
              "encrypt path only: confirm the call encrypts rather than verifies.",
     ),
+    "weak-random-key": _a(
+        "weak-random-key", "Key or nonce from a non-cryptographic RNG", "random", "random",
+        "high",
+        "crypto/rand (Go), os.urandom or secrets (Python), crypto.randomBytes (Node), "
+        "getrandom(2) or RAND_bytes (C), OsRng (Rust)",
+        note="math/rand, Math.random, random.random and rand() are seeded predictable generators: "
+             "their output can be recovered from a few values, so a key, nonce or salt taken "
+             "from them is guessable and every signature or ciphertext built on it is forgeable. "
+             "Confirm the variable feeds key material: a jitter or a retry delay is not a bug.",
+    ),
+    "mac-compare-non-constant": _a(
+        "mac-compare-non-constant", "MAC or tag compared with == or bytes.Equal", "mac",
+        "signature", "medium",
+        "hmac.compare_digest (Python), crypto.timingSafeEqual (Node), subtle.ConstantTimeCompare "
+        "(Go), CRYPTO_memcmp (C)",
+        note="bytes.Equal, == and === stop at the first differing byte, so the time a check "
+             "takes leaks how much of a MAC or tag matched; an attacker recovers the rest byte "
+             "by byte (CWE-208). The guard is the name: a comparison of a version or a length "
+             "is not a finding.",
+    ),
+    "static-iv": _a(
+        "static-iv", "Fixed IV or nonce", "kex", "aes", "high",
+        "Random IV per message (os.urandom, crypto/rand) or a counter that never repeats",
+        note="A constant IV with CBC/CTR/GCM makes the keystream repeat: two messages XOR away "
+             "to the XOR of their plaintexts, and in GCM the authentication key is recoverable "
+             "from one nonce reuse (CWE-329). Confirm the value is an IV, not a test vector or "
+             "a format constant.",
+    ),
     "ml-kem": _a(
         "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
         "no change (FIPS 203)",
@@ -331,4 +359,7 @@ BUG_KEYS = frozenset({
     "constant-time-compare",
     "tls-verify-disabled",
     "rsa-pkcs1-encrypt",
+    "weak-random-key",
+    "mac-compare-non-constant",
+    "static-iv",
 })
