@@ -174,6 +174,31 @@ def test_tls_verification_left_on_is_not_flagged():
 def test_rsa_encryption_with_pkcs1_v15_is_flagged():
     assert "rsa-pkcs1-encrypt" in keys(
         "RSA_public_encrypt(len, in, out, rsa, RSA_PKCS1_PADDING);\n")
+    assert "rsa-pkcs1-encrypt" in keys(
+        "let ct = key.encrypt(&mut rng, Pkcs1v15Encrypt, &msg)?;\n", "rs")
+    assert "rsa-pkcs1-encrypt" in keys(
+        "fn seal(k: &RsaPrivateKey, pad: Pkcs1v15Encrypt) -> Vec<u8> {\n", "rs")
+    assert "rsa-pkcs1-encrypt" in keys("cipher = PKCS1_v1_5.new(key)\n", "py")
+
+
+def test_rsa_pkcs1_name_without_encrypt_call_is_not_flagged():
+    for src in ["use rsa::{Pkcs1v15Encrypt, Pkcs1v15Sign};\n",
+                "pub use crate::pkcs1v15::{Pkcs1v15Encrypt};\n",
+                "pub struct Pkcs1v15Encrypt;\n",
+                "impl PaddingScheme for Pkcs1v15Encrypt {}\n",
+                "key.decrypt(&mut rng, Pkcs1v15Encrypt, &ct)?;\n",
+                "key.decrypt_blinded(&mut rng, Pkcs1v15Encrypt, ct)\n",
+                "Pkcs1v15Encrypt.decrypt::<ThreadRng>(None, &key, ct)\n",
+                "/// [`Pkcs1v15Encrypt`] uses implicit rejection.\n",
+                "use rsa::pkcs1v15::{\n    Pkcs1v15Encrypt,\n};\n"]:
+        assert "rsa-pkcs1-encrypt" not in keys(src, "rs"), src
+    assert "rsa-pkcs1-encrypt" not in keys(
+        "m, err := rsa.DecryptPKCS1v15(rand.Reader, priv, ct)\n", "go")
+    assert "rsa-pkcs1-encrypt" not in keys(
+        "from Crypto.Cipher import PKCS1_v1_5\ncipher = PKCS1_v1_5.new(key).decrypt(ct)\n",
+        "py")
+    assert "rsa-pkcs1-encrypt" not in keys(
+        "n = RSA_private_decrypt(n, in, out, rsa, RSA_PKCS1_PADDING);\n", "c")
     assert "rsa-pkcs1-encrypt" in keys("rsa.EncryptPKCS1v15(rand, pub, msg)\n", "go")
     assert "rsa-pkcs1-encrypt" in keys("cipher = PKCS1_v1_5.new(key)\n", "py")
     assert "rsa-pkcs1-encrypt" in keys(

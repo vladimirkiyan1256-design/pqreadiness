@@ -63,6 +63,20 @@ PKCS1_ENCRYPT = {
     "py": re.compile(r"\bPKCS1_v1_5\b|\bPKCS1v15\s*\(\s*[A-Za-z_]\w*key[A-Za-z_]\w*\s*\)"),
     "rs": re.compile(r"\b[Pp]kcs1v15Encrypt\b|\bEncryptPKCS1v15\b"),
 }
+# A bare scheme name in Rust is a value: `use rsa::Pkcs1v15Encrypt;` and
+# `pub struct Pkcs1v15Encrypt;` are definitions, `decrypt(Pkcs1v15Encrypt, …)`
+# exercises the fixed side of the oracle, and doc comments merely mention it.
+# The finding is the encrypt path only, so the whole line must look like one.
+_RS_NOT_ENCRYPT = re.compile(
+    r"^\s*(?://[!/]?|/\*)"                          # doc / regular comment
+    r"|\bdecrypt\w*\s*\("
+    r"|\buse\s\b|^\s*\w[\w:]*\s*\{$"                # import stmt or its wrapped group head
+    r"|\b(?:pub\s+)?(?:struct|enum|trait|type|mod)\s[^{;]*\b[Pp]kcs1v15Encrypt\b"
+    r"|\bimpl\s[^{;]*\b[Pp]kcs1v15Encrypt\b"
+    r"|\b[Pp]kcs1v15Encrypt\s*\.\w", re.X)          # value-receiver (decrypt) call
+# Same for Python: `PKCS1_v1_5.new(key)` is the cipher object, `.decrypt(ct)` is
+# the fixed side, and the import merely names the module; only `.encrypt(` is the oracle.
+_PY_NOT_ENCRYPT = re.compile(r"\.\s*decrypt\s*\(|^\s*(?:from\s+\w[\w.]*\s+)?import\s\b")
 OAEP = re.compile(r"\bRSA_PKCS1_OAEP_PADDING\b|\bOAEP\b|\bOaep\b|\boaep\b")
 WEAK_RANDOM = {
     "go": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
@@ -102,6 +116,12 @@ MAX_FINDINGS = 3
 
 def _line_of(text: str, index: int) -> int:
     return text.count("\n", 0, index) + 1
+
+
+def _line_at(text: str, index: int) -> str:
+    start = text.rfind("\n", 0, index) + 1
+    end = text.find("\n", index)
+    return text[start:end if end >= 0 else len(text)]
 
 
 def _snippet(text: str, index: int) -> str:
@@ -253,6 +273,20 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
     if encrypt is not None:
         for match in encrypt.finditer(text):
             if OAEP.search(_window(text, match.start(), 3)):
+                continue
+            line = _line_at(text, match.start())
+            if lang == "rs":
+                # a use-group may wrap, and a value-receiver call may wrap too:
+                # `Pkcs1v15Encrypt\n    .decrypt(…)` puts the decrypt on the next line
+                lines = text.split("\n")
+                ln = _line_of(text, match.start())
+                header = lines[max(0, ln - 7):ln - 1]
+                following = lines[ln] if ln < len(lines) else ""
+                if _RS_NOT_ENCRYPT.search(line + "\n" + following) or (
+                        any(_RS_NOT_ENCRYPT.search(h) and "use" in h.split(":")[0]
+                            for h in header)):
+                    continue
+            elif lang == "py" and _PY_NOT_ENCRYPT.search(line):
                 continue
             found.append((registry.ALGORITHMS["rsa-pkcs1-encrypt"],
                           _line_of(text, match.start()), _snippet(text, match.start())))
