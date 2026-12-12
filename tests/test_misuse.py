@@ -299,3 +299,19 @@ def test_tag_in_a_type_check_is_not_a_mac_comparison():
         "if (typeof tag === 'string') {\n", "js")
     assert "mac-compare-non-constant" in keys(
         "if (tag === expectedTag) {\n", "js")
+
+
+def test_java_and_dotnet_name_ecb_in_the_transformation_or_mode():
+    assert "ecb-mode" in keys(
+        'Cipher c = Cipher.getInstance("AES/ECB/PKCS5Padding");\n', "java")
+    assert "ecb-mode" in keys(
+        "aes.Mode = CipherMode.ECB;\n", "cs")
+    assert "ecb-mode" not in keys(
+        'Cipher c = Cipher.getInstance("AES/GCM/NoPadding");\n', "java")
+
+
+def test_java_padding_constant_in_a_lookup_table_is_not_an_encryption():
+    assert "rsa-no-padding" not in keys(
+        'map.put("RSA_NO_PADDING", "NONE");\n', "java")
+    assert "rsa-no-padding" in keys(
+        'Cipher c = Cipher.getInstance("RSA/ECB/NoPadding");\n', "java")

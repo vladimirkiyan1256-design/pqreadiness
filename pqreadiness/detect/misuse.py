@@ -104,8 +104,9 @@ _RANDOM_SOURCE = re.compile(
 # ECB gives every equal plaintext block the same ciphertext block, so structure
 # survives encryption (the ECB penguin). The match is the mode itself.
 ECB_MODE = re.compile(
-    r"\bmodes\.ECB\s*\(\s*\)|\bMODE_ECB\b"
+    r"\bmodes\.ECB\s*\(\s*\)|\bMODE_ECB\b|\bCipherMode\.ECB\b"
     r"|\bcreateCipheriv\s*\(\s*[\"'][\w-]*ecb[\"']"
+    r"|\bCipher\.getInstance\s*\(\s*[\"']AES[\w]*/ECB/"
     r"|\bEVP_aes_\d+_ecb\s*\(", re.I)
 # Rust is left out on purpose: there `Ecb` is a type name, and AES key wrap
 # (RFC 3394) legitimately drives ECB as its primitive — both are names, not modes.
@@ -114,6 +115,7 @@ ECB_MODE = re.compile(
 RSA_NO_PAD = re.compile(r"\bRSA_NO_PADDING\b|\bNoPadding\b", re.I)
 _FIXED_SIDE_CALL = re.compile(r"\b[\w$]*(?:decrypt|sign|verify)\w*\s*\(")
 _USE_OR_IMPORT = re.compile(r"\b(?:pub\s+)?use\s+\b|\bimport\s+\b")
+_CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\b\w*[Ee]ncrypt\w*\s*\(|\bdoFinal\s*\(")
 _SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(    r"\b(?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
     r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*,\s*0\s*\)|"
@@ -245,6 +247,7 @@ def _scan_rust(text: str) -> list[tuple]:
 
 LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py",
                "js": "js", "jsx": "js", "ts": "js", "tsx": "js", "mjs": "js",
+               "java": "java", "kt": "java", "scala": "java", "cs": "cs",
                **{ext: "c" for ext in C_EXTENSIONS}}
 
 
@@ -337,6 +340,11 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                 continue
             # no-padding on the decrypt/sign side is the scheme's fixed half, not a choice
             if key == "rsa-no-padding" and _FIXED_SIDE_CALL.search(line):
+                continue
+            # Java and C# pass padding to a cipher call; `map.put("RSA_NO_PADDING", "NONE")`
+            # is a table of constants (sonar-crypto/OpenSslApi.java:482)
+            if key == "rsa-no-padding" and lang in ("java", "cs") \
+                    and not _CIPHER_CALL.search(line):
                 continue
             found.append((registry.ALGORITHMS[key],
                           _line_of(text, match.start()), line))
