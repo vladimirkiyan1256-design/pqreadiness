@@ -141,14 +141,17 @@ def problem_groups(result: ScanResult, limit: int = PROBLEM_LIMIT,
 
 
 def merged_groups(result: ScanResult, limit: int = PROBLEM_LIMIT,
-                  *, include_info: bool = False) -> tuple[list[tuple[str, list[tuple[CryptoAsset, list[int]]]]], int]:
+                  *, include_info: bool = False, keys: frozenset[str] | None = None) -> tuple[list[tuple[str, list[tuple[CryptoAsset, list[int]]]]], int]:
     """Like problem_groups, but repeats of one algorithm in one file collapse into one row.
 
     A generated source file calling RSA on twenty consecutive lines is one problem with
     twenty places, not twenty problems; the per-occurrence rows made a 108-page PDF.
+    `keys` narrows the report to one axis (a bounty report shows implementation bugs only).
     """
     problems = [asset for asset in result.assets
                 if include_info or asset.algorithm.severity != "info"]
+    if keys is not None:
+        problems = [asset for asset in problems if asset.algorithm.key in keys]
     problems.sort(key=_order)
     groups: dict[str, list[tuple[CryptoAsset, list[int]]]] = {}
     total = 0

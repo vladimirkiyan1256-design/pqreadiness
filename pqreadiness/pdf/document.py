@@ -185,7 +185,8 @@ def _clip_tail(font: TtfFont, value: str, size: float, width: float) -> str:
     return _clip(font, "…/" + tail, size, width)
 
 
-def _place_blocks(doc: "Document", rows, font: TtfFont, usable: float) -> None:
+def _place_blocks(doc: "Document", rows, font: TtfFont, usable: float,
+                  *, bounty: bool = False) -> None:
     """One self-contained block per finding: location, risk, code fragment, reason, replacement.
 
     ``rows`` holds (asset, line numbers); repeats of one algorithm in one file arrive as a
@@ -217,6 +218,8 @@ def _place_blocks(doc: "Document", rows, font: TtfFont, usable: float) -> None:
         doc.text(f"Замена: {replacement_ru(asset)}", 8.0, x=MARGIN + 8,
                  color=GRAY, width=usable - 12)
         citation = citation_for(asset.algorithm.label)
+        if citation and bounty and asset.algorithm.key in BUG_KEYS:
+            citation = None
         if citation:
             doc.text(f"Первоисточник: «{citation.quote}» — {format_citation(citation)}",
                      8.0, x=MARGIN + 8, color=GRAY, width=usable - 12)
@@ -362,19 +365,25 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
     doc.gap(4)
     doc.text(
         "Обе шкалы — от 0 до 100, буква одна и та же: "
-        "A — 85–100, B — 70–84, C — 55–69, D — 40–54, F — 0–39.",
+        "A — 85–100, B — 70–84, C — 55–69, D — 40–54, F — 0–39."
+        if not report.bug_grade else
+        "Шкала — от 0 до 100, буква: A — 85–100, B — 70–84, C — 55–69, D — 40–54, F — 0–39.",
         9.0, color=GRAY, width=usable,
     )
     doc.gap(12)
-    doc.text(f"В этом отчёте: риск сегодня {report.grade} ({report.score} из 100), "
-             f"PQ-готовность {report.pq_grade} ({report.pq_score} из 100).", 9.0)
+    if report.bug_grade:
+        doc.text(f"В этом отчёте: баги криптографии {report.bug_grade} ({report.bug_score} из 100).",
+                 9.0)
+    else:
+        doc.text(f"В этом отчёте: риск сегодня {report.grade} ({report.score} из 100), "
+                 f"PQ-готовность {report.pq_grade} ({report.pq_score} из 100).", 9.0)
     if report.bug_grade:
         doc.text(
             f"Профиль Bounty: ось — баги криптографии в собственном коде ({report.bug_grade}, "
             f"{report.bug_score} из 100): unchecked point, non-canonical scalar, "
             f"непостоянное по времени сравнение секрета, доверенный вход батч-проверки. "
-            f"Слабые зависимости весят 0.4, PQ-готовность показана для справки.", 9.0)
-    if getattr(report, "profile", "enterprise") in ("web3", "bounty") and report.zk_curve_count:
+            f"Слабые зависимости весят 0.4 в этой оси.", 9.0)
+    if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
         doc.text(
             f"Профиль web3: кривые BN254/BLS12-381 ({report.zk_curve_count}) — математическая "
             f"основа доказательств, из PQ-оценки исключены и оцениваются отдельно: "
@@ -385,6 +394,39 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
             f"сертификаты, зависимости важнее исходников); ось «риск сегодня» от профиля "
             f"не зависит.", 9.0)
     doc.gap(16)
+
+    if report.bug_grade:
+        doc.text("Баги криптографии", 11.0)
+        doc.gap(4)
+        doc.text("Насколько опасно то, что код сам делает с криптографией: принимает ли точку "
+                 "без проверки подгруппы, скаляр без канонизации, сравнивает ли секрет "
+                 "непостоянно по времени, доверяет ли входу батч-проверки.", 8.5,
+                 color=GRAY, width=usable)
+        doc.gap(6)
+        risk_rows = (
+            ("A", "85–100", "багов реализации не найдено"),
+            ("B", "70–84", "единичные слабости на редких путях"),
+            ("C", "55–69", "заметные баги: неполная проверка точки или скаляра"),
+            ("D", "40–54", "несколько багов, часть достижима из публичного API"),
+            ("F", "0–39", "критичный баг в проверке подписи или доказательства"),
+        )
+        doc.gap(2)
+        for letter, points, meaning in risk_rows:
+            doc._room(LINE)
+            doc.draw(letter, 9.5, MARGIN, color=GRADE_COLORS[letter])
+            doc.text(f"{points} — {meaning}", 8.5, x=MARGIN + 24, width=usable - 24)
+            doc.gap(1)
+        doc.gap(16)
+
+        doc.text("Как считается", 11.0)
+        doc.gap(4)
+        doc.text("Оценка детерминированная: находка снимает баллы по своей серьёзности "
+                 "(критично 22, высоко 12, средне 6, низко 2), повтор одного класса багов "
+                 "штрафуется всё слабее (100%, 50%, 25%, дальше 10%), ось целиком снимает "
+                 "не больше 75 баллов. Уязвимые зависимости весят 0.4. Устаревшие алгоритмы и "
+                 "постквантовая устойчивость в эту оценку не входят: это отдельная шкала.",
+                 8.5, color=GRAY, width=usable)
+        return
 
     doc.text("Риск сегодня", 11.0)
     doc.gap(4)
@@ -494,19 +536,25 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc._room(44)
     colors = GRADE_COLORS
     doc.cs.fill_rect(MARGIN, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
-    doc.draw(report.grade, 22.0, MARGIN + 12, color=colors.get(report.grade, GRAY))
-    doc.cs.fill_rect(MARGIN + 46, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
-    second = report.bug_grade or report.pq_grade
-    doc.draw(second, 22.0, MARGIN + 58, color=colors.get(second, GRAY))
+    lead = report.bug_grade or report.grade
+    doc.draw(lead, 22.0, MARGIN + 12, color=colors.get(lead, GRAY))
+    if report.bug_grade:
+        second = None
+    else:
+        doc.cs.fill_rect(MARGIN + 46, doc.y - 12, 40, 34, (0.96, 0.97, 0.99))
+        second = report.pq_grade
+        doc.draw(second, 22.0, MARGIN + 58, color=colors.get(second, GRAY))
     summary_x = MARGIN + 100
     doc.y -= 2
     if report.bug_grade:
-        doc.text(f"Риск сегодня {report.score} из 100 · баги криптографии {report.bug_score} из 100",
+        doc.text(f"баги криптографии {report.bug_grade} ({report.bug_score} из 100): "
+                 f"критично {report.bug_critical}, высоких {report.bug_high}, "
+                 f"всего {report.bug_findings}",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
     else:
         doc.text(f"Риск сегодня {report.score} из 100 · PQ-готовность {report.pq_score} из 100",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
-    if getattr(report, "profile", "enterprise") in ("web3", "bounty") and report.zk_curve_count:
+    if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
         doc.text(f"PQ для ZK {report.zk_pq_grade} ({report.zk_pq_score} из 100) · "
                  f"кривых BN254/BLS12-381 {report.zk_curve_count}, вне PQ-оценки",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
@@ -515,7 +563,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         doc.text(f"Миграция: {report.migration_score}% заменяемы (swap {report.migration_swap}), "
                  f"переработка схемы {report.migration_redesign}",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
-    if report.grade_cap:
+    if report.grade_cap and not report.bug_grade:
         doc.text(
             f"Буква {report.grade_cap} ниже балла: {report.grade_cap_reason} "
             f"(балл {report.score:g} — это буква {grade_for(report.score)})",
@@ -525,8 +573,9 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         f"высоких {report.counts.get('high', 0)}, средних {report.counts.get('medium', 0)}",
         9.0, x=summary_x, color=GRAY, width=usable - 60,
     )
-    doc.text(f"квантово-уязвимых {report.quantum_vulnerable}, устаревших {report.deprecated}",
-             9.0, x=summary_x, color=GRAY, width=usable - 106)
+    if not report.bug_grade:
+        doc.text(f"квантово-уязвимых {report.quantum_vulnerable}, устаревших {report.deprecated}",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
     if result.skipped_tests:
         doc.text(f"пропущено тестовых файлов: {result.skipped_tests} (в оценку не входят)",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
@@ -629,15 +678,17 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     doc._room(170)
     doc.text("Проблемные места", 11.0)
     doc.gap(2)
-    doc.text("Файл, строка, фрагмент кода и замена для находок с риском выше информационного.",
+    doc.text("Баги реализации: файл, строка, фрагмент кода и замена." if bounty else
+             "Файл, строка, фрагмент кода и замена для находок с риском выше информационного.",
              8.5, color=GRAY)
     doc.gap(6)
-    groups, total_problems = merged_groups(result)
+    groups, total_problems = merged_groups(result, keys=BUG_KEYS if bounty else None)
     rows = [row for _, file_rows in groups for row in file_rows]
     if rows:
-        _place_blocks(doc, rows, font, usable)
+        _place_blocks(doc, rows, font, usable, bounty=bounty)
     else:
-        doc.text("Проблемных мест выше информационного уровня не найдено.", 9.0, color=GRAY)
+        doc.text("Багов реализации криптографии не найдено." if bounty else
+                 "Проблемных мест выше информационного уровня не найдено.", 9.0, color=GRAY)
     if total_problems > PROBLEM_LIMIT:
         doc.gap(2)
         doc.text(f"Показаны первые {PROBLEM_LIMIT} из {total_problems} находок; "

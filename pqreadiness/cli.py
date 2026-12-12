@@ -965,18 +965,23 @@ def main(argv: list[str] | None = None) -> int:
             payload["bug_high"] = report.bug_high
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
-        print(f"risk today {report.grade} ({report.score}/100), "
-              f"PQ readiness {report.pq_grade} ({report.pq_score}/100), {len(result.assets)} assets")
+        if report.bug_score is not None:
+            print(f"crypto bugs (bounty) {report.bug_grade} ({report.bug_score}/100), "
+                  f"findings {report.bug_findings} "
+                  f"(critical {report.bug_critical}, high {report.bug_high}), "
+                  f"{len(result.assets)} assets")
+        else:
+            print(f"risk today {report.grade} ({report.score}/100), "
+                  f"PQ readiness {report.pq_grade} ({report.pq_score}/100), "
+                  f"{len(result.assets)} assets")
         print(f"  critical {report.counts.get('critical', 0)}, high {report.counts.get('high', 0)}, "
               f"medium {report.counts.get('medium', 0)}, low {report.counts.get('low', 0)}")
-        print(f"  quantum-vulnerable {report.quantum_vulnerable}, deprecated {report.deprecated}")
-        if report.profile in ("web3", "bounty") and report.zk_curve_count:
+        if report.bug_score is None:
+            print(f"  quantum-vulnerable {report.quantum_vulnerable}, "
+                  f"deprecated {report.deprecated}")
+        if report.profile == "web3" and report.zk_curve_count:
             print(f"  ZK primitives (out of PQ axis): PQ for ZK {report.zk_pq_grade} "
                   f"({report.zk_pq_score}/100), pairing curves {report.zk_curve_count}")
-        if report.bug_score is not None:
-            print(f"  crypto bugs (bounty): {report.bug_grade} ({report.bug_score}/100), "
-                  f"findings {report.bug_findings} "
-                  f"(critical {report.bug_critical}, high {report.bug_high})")
         if report.profile == "enterprise-pqc":
             print(f"  migration: swap {report.migration_swap}, redesign "
                   f"{report.migration_redesign} ({report.migration_score}% replaceable)")

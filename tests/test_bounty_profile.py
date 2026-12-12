@@ -11,6 +11,30 @@ def asset(key: str, surface: str = "source", location: str = "a.rs", line: int =
     return CryptoAsset(registry.lookup(key), surface, location, line=line, evidence="x")
 
 
+def _glyphs(text: str) -> bytes:
+    from pqreadiness.pdf import find_default_font, load_font
+    from pqreadiness.pdf.fonts import encode_text
+
+    return encode_text(text, load_font(find_default_font())).encode()
+
+
+def _pdf_streams(result: ScanResult, profile: str | None) -> bytes:
+    import re
+    import zlib
+
+    from pqreadiness.pdf import render
+
+    report = score(result, profile=profile) if profile else score(result)
+    pdf = render(result, report, target="chain", font_path=None)
+    content = b""
+    for chunk in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+        try:
+            content += zlib.decompress(chunk)
+        except zlib.error:
+            continue
+    return content
+
+
 def test_bounty_profile_resolves_with_aliases():
     prof = profiles.resolve("bounty")
     assert prof.key == "bounty"
@@ -105,6 +129,35 @@ def test_bounty_reports_drop_the_pq_migration_plan():
 
     assert needle not in pdf_text("bounty")
     assert needle in pdf_text("enterprise")
+
+
+def test_bounty_reports_hide_the_pq_framing():
+    result = ScanResult()
+    result.add(asset("sha1", location="src/hash.rs"))
+
+    md = to_markdown(result, score(result, profile="bounty"), target="chain")
+    page = to_html(result, score(result, profile="bounty"), target="chain")
+    assert md.startswith("# Баги криптографии: bug-bounty")
+    for needle in ("Риск сегодня", "PQ-готовность", "Квантово-уязвимых", "Первоисточник"):
+        assert needle not in md, needle
+        assert needle not in page, needle
+
+    enterprise_md = to_markdown(result, score(result), target="chain")
+    enterprise_page = to_html(result, score(result), target="chain")
+    for needle in ("Риск сегодня", "PQ-готовность", "Квантово-уязвимых"):
+        assert needle in enterprise_md, needle
+        assert needle in enterprise_page, needle
+
+    bounty_pdf = _pdf_streams(result, "bounty")
+    enterprise_pdf = _pdf_streams(result, None)
+    for needle in ("Риск сегодня", "PQ-готовность", "квантово-уязвимых", "План миграции"):
+        glyphs = _glyphs(needle)
+        assert glyphs not in bounty_pdf, needle
+        if needle != "План миграции":
+            assert glyphs in enterprise_pdf, needle
+    bug_result = ScanResult()
+    bug_result.add(asset("bls-unchecked-point", location="src/verify.c", line=3))
+    assert _glyphs("Почему это баг") in _pdf_streams(bug_result, "bounty")
 
 
 def test_bounty_reports_carry_the_why_column_in_html_and_pdf():

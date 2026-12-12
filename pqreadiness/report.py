@@ -43,27 +43,35 @@ def _surface(asset) -> str:
 
 def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
     counts = score.counts
-    lines = [
-        f"Риск сегодня: {score.grade} ({score.score} из 100) — сломанная и устаревшая криптография",
-        f"Готовность к постквантовой миграции: {score.pq_grade} ({score.pq_score} из 100) — "
-        f"квантово-уязвимые, но рабочие сегодня алгоритмы",
+    inventory = (
         f"Найдено активов: {len(result.assets)} "
         f"(критично {counts.get('critical', 0)}, высоких {counts.get('high', 0)}, "
-        f"средних {counts.get('medium', 0)}, низких {counts.get('low', 0)})",
-        f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
-        f"Просканировано файлов: {result.scanned_files}; эндпоинтов: {result.scanned_endpoints}",
-    ]
+        f"средних {counts.get('medium', 0)}, низких {counts.get('low', 0)})")
+    scanned = f"Просканировано файлов: {result.scanned_files}; эндпоинтов: {result.scanned_endpoints}"
     if score.bug_score is not None:
-        # A bounty report leads with the exploitable-bug axis; PQ readiness is a different
-        # product and only stated in the methodology for this profile.
-        lines[1] = (f"Баги криптографии (bounty): {score.bug_grade} ({score.bug_score} из 100) — "
-                    f"критично {score.bug_critical}, высоких {score.bug_high}, "
-                    f"всего {score.bug_findings}")
-    if score.grade_cap:
+        # A bounty report carries the exploitable-bug axis only: PQ grades and the
+        # quantum-vulnerable tally are a different product and would only add noise.
+        lines = [
+            f"Баги криптографии (bounty): {score.bug_grade} ({score.bug_score} из 100) — "
+            f"критично {score.bug_critical}, высоких {score.bug_high}, "
+            f"всего {score.bug_findings}",
+            inventory,
+            scanned,
+        ]
+    else:
+        lines = [
+            f"Риск сегодня: {score.grade} ({score.score} из 100) — сломанная и устаревшая криптография",
+            f"Готовность к постквантовой миграции: {score.pq_grade} ({score.pq_score} из 100) — "
+            f"квантово-уязвимые, но рабочие сегодня алгоритмы",
+            inventory,
+            f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
+            scanned,
+        ]
+    if score.bug_score is None and score.grade_cap:
         lines.append(
             f"Буква {score.grade_cap} ниже балла: {score.grade_cap_reason}. "
             f"Балл {score.score:g} сам по себе соответствует букве {grade_for(score.score)}.")
-    if getattr(score, "profile", "enterprise") in ("web3", "bounty") and score.zk_curve_count:
+    if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
         lines.append(
             f"PQ-готовность ZK-примитивов (отдельная метрика): {score.zk_pq_grade} "
             f"({score.zk_pq_score} из 100) — кривых BN254/BLS12-381: {score.zk_curve_count}, "
@@ -570,8 +578,10 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     origin = repo_origin(target)
     bounty = getattr(score, "profile", "") == "bounty"
+    title = ("Баги криптографии: bug-bounty" if bounty
+             else "Отчёт о готовности к постквантовой миграции")
     lines = [
-        f"# Отчёт о готовности к постквантовой миграции: {target_label(target)}",
+        f"# {title} — {target_label(target)}",
         "",
         f"Дата: {stamp}. Инструмент: pqreadiness.",
         "",
@@ -609,6 +619,8 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         lines.append("Багов реализации криптографии не найдено.")
     else:
         lines.append("Значимых находок нет.")
+    if bounty:
+        lines.append("")
 
     strengths = strengths_rows(result)
     if strengths:
@@ -631,9 +643,11 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
             lines.append("Миграция не требуется по текущим найденным активам.")
 
     lines += ["## Проблемные места", ""]
-    groups, total_problems = merged_groups(result)
+    groups, total_problems = merged_groups(result, keys=BUG_KEYS if bounty else None)
     if groups:
-        lines.append("Показаны находки с риском выше информационного: файл, строка, "
+        lines.append("Показаны баги реализации: файл, строка, фрагмент кода и замена. "
+                     "Дальше по убыванию риска." if bounty else
+                     "Показаны находки с риском выше информационного: файл, строка, "
                      "фрагмент кода и замена. Дальше по убыванию риска.")
         lines.append("")
         for location, rows in groups:
@@ -656,6 +670,8 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 if reach:
                     lines += [f"Достижимость: {reach}", ""]
                 citation = citation_for(asset.algorithm.label)
+                if citation and bounty and asset.algorithm.key in BUG_KEYS:
+                    citation = None  # the corpus quote is about PQ readiness; the note names the audit
                 if citation:
                     lines += [f"Первоисточник: «{citation.quote}» — {format_citation(citation)}", ""]
                 evidence = snippet(asset)
@@ -695,13 +711,19 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         "## Методика и ограничения",
         "",
         "- Оценка считается детерминированно по правилам реестра алгоритмов, без участия языковой модели.",
-        "- Оценок две. «Риск сегодня» считает сломанное и устаревшее: MD5, SHA-1, DES, RC4, TLS 1.0. "
-        "«PQ-готовность» считает квантово-уязвимое, что пока работает штатно: RSA, ECDH, ECDSA, DH.",
+        ("- Ось отчёта — баги реализации криптографии: непроверенная подгруппа точки, "
+         "неканонический скаляр, сравнение секрета непостоянное по времени, доверенный вход "
+         "батч-проверки. Устаревшие алгоритмы и постквантовая устойчивость в эту оценку "
+         "не входят: это отдельная шкала другого продукта."
+         if bounty else
+         "- Оценок две. «Риск сегодня» считает сломанное и устаревшее: MD5, SHA-1, DES, RC4, TLS 1.0. "
+         "«PQ-готовность» считает квантово-уязвимое, что пока работает штатно: RSA, ECDH, ECDSA, DH."),
         "- Штраф за повторные находки одного алгоритма затухает (100%, 50%, 25%, дальше 10%), "
         "поэтому десять адресов с ECDH не стоят столько же, сколько десять разных дефектов.",
-        "- Буква может быть ниже балла: критичная находка ограничивает оценку буквой D, "
-        "высокая — буквой B, критичный CVE в зависимости — тоже буквой D. Причина ограничения "
-        "печатается под оценкой, чтобы D при 76 баллах не читалась как ошибка.",
+        *([] if bounty else [
+            "- Буква может быть ниже балла: критичная находка ограничивает оценку буквой D, "
+            "высокая — буквой B, критичный CVE в зависимости — тоже буквой D. Причина ограничения "
+            "печатается под оценкой, чтобы D при 76 баллах не читалась как ошибка."]),
         "- Источники: статический анализ кода, конфигураций и живая TLS-проба эндпоинтов.",
         "- Не проверяются: ключевой материал, HSM, прошивки устройств, трафик внутри шифрованных каналов.",
         "- Отсутствие находки не доказывает отсутствие проблемы: правила покрывают известные API и шаблоны.",
@@ -729,7 +751,8 @@ def _asset_row(asset: CryptoAsset) -> str:
     )
 
 
-def _place_card(asset: CryptoAsset, occurrences: list[int] | None = None) -> str:
+def _place_card(asset: CryptoAsset, occurrences: list[int] | None = None,
+                *, bounty: bool = False) -> str:
     head = " · ".join(part for part in (
         _surface(asset),
         repeat_label(occurrences or []) or position_label(asset),
@@ -753,6 +776,8 @@ def _place_card(asset: CryptoAsset, occurrences: list[int] | None = None) -> str
     if reach:
         parts.append(f"<p class='note'>Достижимость: {html.escape(reach)}</p>")
     citation = citation_for(asset.algorithm.label)
+    if citation and bounty and asset.algorithm.key in BUG_KEYS:
+        citation = None
     if citation:
         label = html.escape(citation.label())
         if citation.url:
@@ -761,13 +786,15 @@ def _place_card(asset: CryptoAsset, occurrences: list[int] | None = None) -> str
     return "<div class='place'>" + "".join(parts) + "</div>"
 
 
-def _places_html(result: ScanResult) -> str:
-    groups, total_problems = merged_groups(result)
+def _places_html(result: ScanResult, keys: frozenset[str] | None = None) -> str:
+    groups, total_problems = merged_groups(result, keys=keys)
     if not groups:
-        return "<p>Проблемных мест выше информационного уровня не найдено.</p>"
+        return ("<p>Багов реализации криптографии не найдено.</p>" if keys is not None
+                else "<p>Проблемных мест выше информационного уровня не найдено.</p>")
     cards = "".join(
         f"<article><h3><code>{html.escape(location)}</code></h3>"
-        + "".join(_place_card(asset, occurrences) for asset, occurrences in rows)
+        + "".join(_place_card(asset, occurrences, bounty=keys is not None)
+                  for asset, occurrences in rows)
         + "</article>"
         for location, rows in groups
     )
@@ -790,7 +817,7 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
     page_title = ("Баги криптографии: bug-bounty" if score.bug_grade
                   else "Готовность к постквантовой миграции")
     zk_html = ""
-    if getattr(score, "profile", "enterprise") in ("web3", "bounty") and score.zk_curve_count:
+    if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
         zk_html = ('<div class="grade pq"><span class="grade-label">PQ для ZK</span>'
                    f'{html.escape(score.zk_pq_grade)}</div>')
     elif score.migration_score is not None and \
@@ -798,6 +825,15 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
         zk_html = ('<div class="grade pq"><span class="grade-label">Миграция</span>'
                    f'{int(round(score.migration_score))}%</div>')
     changes_html = _changes_html(changes) if changes is not None else ""
+    if bounty:
+        tiles_html = ('<div class="grade"><span class="grade-label">Баги криптографии</span>'
+                      f'{html.escape(score.bug_grade)}</div>')
+    else:
+        tiles_html = ('<div class="grade"><span class="grade-label">Риск сегодня</span>'
+                      f'{html.escape(score.grade)}</div>'
+                      '<div class="grade pq"><span class="grade-label">PQ-готовность</span>'
+                      f'{html.escape(score.pq_grade)}</div>'
+                      f'{zk_html}')
     rows = "".join(_asset_row(asset) for asset in sorted(result.assets, key=lambda a: (a.surface, a.location, a.line or 0)))
     if getattr(score, "profile", "") == "bounty":
         bug_rows = []
@@ -913,16 +949,14 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 <h1>{html.escape(page_title)}</h1>
 <div class="meta">{html.escape(target_label(target))}{origin_html} · {stamp}</div>
 <div class="panel"><div class="scores">
-<div class="grade"><span class="grade-label">Риск сегодня</span>{html.escape(score.grade)}</div>
-<div class="grade pq"><span class="grade-label">{"Баги криптографии" if score.bug_grade else "PQ-готовность"}</span>{html.escape(score.bug_grade or score.pq_grade)}</div>
-{zk_html}</div><ul>{summary}</ul></div>
+{tiles_html}</div><ul>{summary}</ul></div>
 {changes_html}
 <h2>Что делать в первую очередь</h2>
 {first_note}
 {first_html}
 <h2>Проблемные места</h2>
-<p class="meta">Файл, строка, фрагмент кода и замена — по убыванию риска.</p>
-{_places_html(result)}
+<p class="meta">{"Баги реализации: файл, строка, фрагмент кода и замена." if bounty else "Файл, строка, фрагмент кода и замена — по убыванию риска."}</p>
+{_places_html(result, BUG_KEYS if bounty else None)}
 {_external_html(context)}
 {_compliance_html(result, scope) if compliance else ''}
 {strengths_html}
