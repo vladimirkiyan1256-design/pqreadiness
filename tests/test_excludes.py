@@ -150,4 +150,24 @@ def test_report_names_default_excludes_without_a_flag(tmp_path):
 
     assert code == 0
     markdown = (out / "report.md").read_text(encoding="utf-8")
-    assert "Исключено по умолчанию: 1 файлов (тестовые корпуса по умолчанию)" in markdown
+    assert "Исключено по умолчанию: 1 файлов (тестовые корпуса, примеры и бенчмарки " \
+           "по умолчанию)" in markdown
+
+
+def test_examples_and_benches_are_skipped_unless_asked(tmp_path, capsys):
+    root = tmp_path / "repo"
+    (root / "examples").mkdir(parents=True)
+    (root / "examples" / "demo.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
+    (root / "benches").mkdir()
+    (root / "benches" / "bench.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
+    (root / "service.py").write_text("import hashlib\nhashlib.sha1(b'x')\n")
+
+    assert main(["scan", str(root), "--out", str(tmp_path / "out"), "--json"]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["assets"] == 1
+    assert "examples" in summary["exclude_default"]
+
+    assert main(["scan", str(root), "--out", str(tmp_path / "out2"),
+                 "--include-test-data", "--json"]) == 0
+    with_corpora = json.loads(capsys.readouterr().out)
+    assert with_corpora["assets"] == 3

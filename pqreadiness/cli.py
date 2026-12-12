@@ -296,8 +296,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--exclude-tests", dest="exclude_tests", action="store_true",
                       help="skip test files and test directories (the default)")
     scan.add_argument("--include-test-data", action="store_true",
-                      help="scan test corpora and unit tests too (testdata, tests/fixtures, "
-                           "*_test.go): they hold deliberately expired certificates and weak keys")
+                      help="scan test corpora, examples and benchmarks too (testdata, "
+                           "tests/fixtures, examples/, benches/): they hold deliberately "
+                           "expired certificates, weak keys and demo code")
     scan.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                       help="skip paths matching this glob, relative to each scan root and "
                            "repeatable: 'examples/**', 'vendor', 'third_party/*.py'. Directories "
@@ -976,7 +977,8 @@ def main(argv: list[str] | None = None) -> int:
         if result.skipped_tests:
             print(f"  skipped test files: {result.skipped_tests}")
         if result.excluded:
-            skipped = ", ".join(result.exclude_patterns) or "тестовые корпуса по умолчанию"
+            skipped = ", ".join(result.exclude_patterns) or \
+                "тестовые корпуса, примеры и бенчмарки по умолчанию"
             print(f"  excluded: {result.excluded} files ({skipped})")
         for warning in result.warnings:
             print(f"  warning: {warning}")

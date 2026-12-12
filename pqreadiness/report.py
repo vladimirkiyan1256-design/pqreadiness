@@ -121,7 +121,7 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         else:
             lines.append(
                 f"Исключено по умолчанию: {result.excluded} файлов "
-                f"(тестовые корпуса по умолчанию)"
+                f"(тестовые корпуса, примеры и бенчмарки по умолчанию)"
             )
     for warning in result.warnings:
         lines.append(f"Внимание: {warning}")
