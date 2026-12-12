@@ -89,6 +89,16 @@ def test_hash_threat_counts_grover_halving():
     assert "трафик расшифруют" not in reason
 
 
+def test_pairing_threat_is_not_a_signature():
+    info = registry.lookup("bn254")
+    assert info.family == "pairing"
+    found = CryptoAsset(info, "source", "circuit.rs", 10, "G1Affine::generator()")
+    reason = why_ru(found)
+    assert "доказательства" in reason
+    assert "доверенную установку" in reason
+    assert "подделать подпись" not in reason
+
+
 def test_binary_findings_point_at_byte_offset():
     info = registry.lookup("md5")
     assert position_label(CryptoAsset(info, "binary", "lib.so", 4096, "MD5_Init")) == "байт 4096"

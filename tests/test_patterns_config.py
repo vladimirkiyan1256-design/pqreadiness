@@ -239,3 +239,15 @@ def test_pairing_curve_registry_aliases():
     assert registry.lookup("bls").key == "bls12-381"
     assert registry.lookup("alt_bn128").key == "bn254"
     assert registry.lookup("bls12-381").quantum_vulnerable
+
+
+def test_rust_identifier_rules():
+    # The secp256k1 crate is the usual ECDSA library in Rust and used to be missed.
+    assert "ECDSA" in labels("use secp256k1::SecretKey;", "rs")
+    # zksync-era names its consensus keys BLS12_381PublicKey; the rule was lowercase-only.
+    assert "BLS12-381" in labels("fn f(k: &BLS12_381PublicKey) {}", "rs")
+    # k256 re-exports sha2/digest: importing the hash is not a signature use site
+    # (zkevm-circuits/src/witness/keccak.rs was reported as ECDSA).
+    assert "ECDSA" not in labels("use ethers_core::k256::sha2::{Digest, Sha256};", "rs")
+    assert "ECDSA" not in labels("use k256::digest::Digest;", "rs")
+    assert "ECDSA" in labels("use k256::ecdsa::SigningKey;", "rs")

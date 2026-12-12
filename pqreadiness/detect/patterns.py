@@ -131,6 +131,7 @@ def _native_key(name: str) -> list[AlgorithmInfo]:
         "rsa": "rsa", "ecc": "ecdsa", "ec": "ecdsa", "ecp": "ecdsa", "ecdsa": "ecdsa", "dsa": "dsa",
         "ed25519": "ed25519", "ed25519_dalek": "ed25519",
         "p256": "ecdsa", "p384": "ecdsa", "p521": "ecdsa", "k256": "ecdsa",
+        "secp256k1": "ecdsa",
         "dh": "dh", "ecdh": "ecdh",
     }.get(name.lower())
     return [a for a in (registry.lookup(key),) if a] if key else []
@@ -375,8 +376,11 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"rs"}),
         # `k256::elliptic_curve::PrimeField` is a trait bound, not a curve operation:
         # matching it made every generic bound look like an ECDSA use site.
+        # `k256::sha2`/`k256::digest` are the crate's re-exported hash, not a signature
+        # (zkevm-circuits/src/witness/keccak.rs was reported as ECDSA), and the
+        # `secp256k1` crate is ECDSA in Rust and used to be missed entirely.
         re.compile(r'\b(rsa|ecdsa|ed25519_dalek|dsa)::'
-                   r'|\b(p256|p384|p521|k256)::(?!elliptic_curve)'),
+                   r'|\b(p256|p384|p521|k256|secp256k1)::(?!elliptic_curve|sha2|digest|sha256)'),
         lambda m: _native_key(m.group(1) or m.group(2)),
     ),
     (
@@ -461,7 +465,9 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
             r'\b(?:ark[-_]bn254|ark[-_]bls12[-_]?381)\w*'
             r'|\bhalo2(?:curves|_proofs)(?:::halo2curves)?::(?:bn256|bn254|bls12381|bls12_381)\b'
             r'|(?<!mod )\b(?:alt_bn128|altbn128|bn254|bn128|bn256)\b(?!\s*;)'
-            r'|(?<!mod )\bbls12[-_]?381\b(?!\s*;)|\bblst\b'
+            # zksync-era uses `BLS12_381PublicKey`/`BLS12_381Signature` in its consensus
+            # registry: the lowercase rule with a trailing \b never matched it.
+            r'|(?<!mod )\bbls12[-_]?381\b(?!\s*;)|\bBLS12_381\w*\b|\bblst\b'
             r'|\bblst_(?:pairing|miller_loop|final_exp|map_to_g[12]|p1|p2|fp12|fp6|fp2)\w*\b'
         ),
         _pairing_curve,

@@ -129,7 +129,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         note="64-bit block; superseded by AES everywhere.",
     ),
     "bls12-381": _a(
-        "bls12-381", "BLS12-381", "signature", "pairing", "high",
+        "bls12-381", "BLS12-381", "pairing", "pairing", "high",
         "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme "
         "is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature "
         "uses). ML-DSA is a signature scheme and does not replace a pairing curve",
@@ -140,7 +140,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "so nothing here is broken today, but the whole scheme has to be replaced.",
     ),
     "bn254": _a(
-        "bn254", "BN254", "signature", "pairing", "high",
+        "bn254", "BN254", "pairing", "pairing", "high",
         "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the "
         "proof system is what changes (hash-based or lattice commitments). ML-DSA is a "
         "signature scheme and does not replace a pairing curve",
