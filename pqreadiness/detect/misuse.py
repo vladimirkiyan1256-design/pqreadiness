@@ -93,14 +93,22 @@ _PY_ENCRYPT_NEAR = re.compile(r"\.\s*encrypt\s*\(")
 OAEP = re.compile(r"\bRSA_PKCS1_OAEP_PADDING\b|\bOAEP\b|\bOaep\b|\boaep\b")
 WEAK_RANDOM = {
     "go": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
-                     r"[^;\n]*\brand\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b", re.I),
+                     r"[^;\n]*\brand\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b"
+                     r"|\brand\.Read\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)",
+                     re.I),
     "js": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
                      r"[^;\n]*\bMath\.random\s*\(", re.I),
     "py": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
                      r"[^;\n]*\brandom\.(?:random|randint|randrange|getrandbits|choice)\s*\(",
                      re.I),
-    "c": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*[^;\n]*\brand\s*\(\s*\)",
-                    re.I),
+    # `key[i] = rand()` is the array form of the same mistake
+    "c": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*(?:\[[^\]]*\]\s*)?=\s*"
+                    r"[^;\n]*\brand\s*\(\s*\)", re.I),
+    # java.util.Random is a linear congruential generator, not a CSPRNG
+    "java": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*"
+                       r"[^;\n]*\bnew\s+(?:java\.util\.)?Random\s*\("
+                       r"|\bnew\s+(?:java\.util\.)?Random\s*\([^;\n]*?\)\s*\.\s*nextBytes"
+                       r"\s*\(\s*(?:key|iv|nonce|salt|secret|seed)\w*\s*\)", re.I),
     "rs": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*"
                      r"[^;\n]*\bSmallRng\b", re.I),
 }
@@ -411,6 +419,10 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             continue
         for match in pattern.finditer(text):
             line = _snippet(text, match.start())
+            # `rand.Read` exists in math/rand and in crypto/rand: only the file
+            # that imports math/rand has the weak one
+            if lang == "go" and "rand.Read" in line and '"math/rand"' not in text:
+                continue
             # `typeof tag === 'string'` compares a type, not a tag
             if _TYPE_CHECK_LINE.search(line) or _reviewed(source, text, match.start()):
                 continue

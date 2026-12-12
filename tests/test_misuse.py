@@ -471,3 +471,20 @@ def test_ecb_through_the_bouncycastle_factory_is_a_mode():
     assert "rsa-no-padding" not in keys(
         'var c = CipherUtilities.GetCipher("AES/GCM/NoPadding");\n', "cs")
 
+
+def test_weak_randomness_is_read_in_the_idiom_of_the_language():
+    assert "weak-random-key" in keys(
+        "unsigned char key[16]; srand(time(NULL)); key[0] = rand();\n", "c")
+    assert "weak-random-key" in keys(
+        "byte[] key = new byte[16];\nnew Random(1).nextBytes(key);\n", "java")
+    assert "weak-random-key" not in keys(
+        "byte[] key = new byte[16];\nnew SecureRandom().nextBytes(key);\n", "java")
+    assert "weak-random-key" in keys(
+        'import "math/rand"\nfunc f() { key := make([]byte, 32); rand.Read(key) }\n',
+        "go")
+    # the same call from crypto/rand is the correct one
+    assert "weak-random-key" not in keys(
+        'import "crypto/rand"\nfunc f() { key := make([]byte, 32); rand.Read(key) }\n',
+        "go")
+
+
