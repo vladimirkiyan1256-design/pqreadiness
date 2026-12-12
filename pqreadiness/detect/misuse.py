@@ -46,12 +46,19 @@ GO_POINT_GUARD = re.compile(
     r"\bblst_p[12]_(?:affine_)?in_g[12]\s*\(")
 TLS_OFF = {
     "c": re.compile(r"\bSSL_CTX_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b|"
-                    r"\bSSL_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b"),
+                    r"\bSSL_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b|"
+                    r"\bCURLOPT_SSL_VERIFYPEER\s*,\s*0\b|"
+                    r"\bCURLOPT_SSL_VERIFYHOST\s*,\s*0\b"),
     "go": re.compile(r"\bInsecureSkipVerify\s*:\s*true\b"),
     "js": re.compile(r"\brejectUnauthorized\s*:\s*false\b|"
                      r"\bNODE_TLS_REJECT_UNAUTHORIZED\s*=\s*[\"']?0"),
     "py": re.compile(r"\b(?:verify|check_hostname)\s*=\s*False\b|\bCERT_NONE\b|"
                      r"\b_create_unverified_context\b"),
+    # a hostname verifier that always says yes, and a TrustManager whose
+    # checkServerTrusted is an empty body: both accept any certificate
+    "java": re.compile(r"\bset(?:Default)?HostnameVerifier\s*\([^;\n]*->\s*true\b|"
+                       r"\bcheckServerTrusted\s*\([^)]*\)\s*(?:throws\s+[^{;]+)?\{\s*\}",
+                       re.S),
     "rs": re.compile(r"\bdanger_accept_invalid_certs\s*\(\s*true\s*\)|"
                      r"\bdangerous\s*\(\s*\)[\s.]*set_certificate_verifier"),
 }
@@ -61,6 +68,10 @@ PKCS1_ENCRYPT = {
     "go": re.compile(r"\brsa\.EncryptPKCS1v15\s*\("),
     "js": re.compile(r"\bpublicEncrypt\s*\([^;\n]*\bRSA_PKCS1_PADDING\b"),
     "py": re.compile(r"\bPKCS1_v1_5\b|\bPKCS1v15\s*\(\s*[A-Za-z_]\w*key[A-Za-z_]\w*\s*\)"),
+    # the same transformation also signs, so the call alone is not the finding:
+    # the loop below asks for `init(Cipher.ENCRYPT_MODE, …)` next to it
+    "java": re.compile(r"\bCipher\.getInstance\s*\(\s*[\"']RSA(?:/ECB)?/PKCS1Padding[\"']"),
+    "cs": re.compile(r"\bCipherUtilities\.GetCipher\s*\(\s*[\"']RSA/ECB/PKCS1Padding[\"']"),
     "rs": re.compile(r"\b[Pp]kcs1v15Encrypt\b|\bEncryptPKCS1v15\b"),
 }
 # A bare scheme name in Rust is a value: `use rsa::Pkcs1v15Encrypt;` and
@@ -119,6 +130,7 @@ ECB_MODE = re.compile(
     r"\bmodes\.ECB\s*\(\s*\)|\bMODE_ECB\b|\bCipherMode\.ECB\b"
     r"|\bcreateCipheriv\s*\(\s*[\"'][\w-]*ecb[\"']"
     r"|\bCipher\.getInstance\s*\(\s*[\"']AES[\w]*/ECB/"
+    r"|\bCipherUtilities\.GetCipher\s*\(\s*[\"']AES[\w]*/ECB/"
     r"|\bEVP_aes_\d+_ecb\s*\(", re.I)
 # Rust is left out on purpose: there `Ecb` is a type name, and AES key wrap
 # (RFC 3394) legitimately drives ECB as its primitive — both are names, not modes.
@@ -380,6 +392,13 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                 if _PY_NOT_ENCRYPT.search(line) or (
                         _PY_DECRYPT_NEAR.search(near)
                         and not _PY_ENCRYPT_NEAR.search(near)):
+                    continue
+            elif lang in ("java", "cs"):
+                # `RSA/ECB/PKCS1Padding` is also how this API signs PKCS#1 v1.5,
+                # so the cipher has to be initialised for encryption
+                gate = (r"\bCipher\.ENCRYPT_MODE\b" if lang == "java"
+                        else r"\.\s*Init\s*\(\s*true\b")
+                if not re.search(gate, _window(text, match.start(), 12)):
                     continue
             found.append((registry.ALGORITHMS["rsa-pkcs1-encrypt"],
                           _line_of(text, match.start()), _snippet(text, match.start())))

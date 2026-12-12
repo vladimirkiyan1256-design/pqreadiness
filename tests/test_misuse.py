@@ -431,3 +431,43 @@ def test_static_iv_idioms_are_read_per_language():
         "byte[] iv = new byte[16];\nnew SecureRandom().nextBytes(iv);\n", "java")
     assert "static-iv" in keys(
         "byte[] iv = new byte[16];\nnew Random(1).nextBytes(iv);\n", "java")
+
+
+def test_disabled_verification_idioms_of_each_language():
+    assert "tls-verify-disabled" in keys(
+        "curl_easy_setopt(h, CURLOPT_SSL_VERIFYPEER, 0);\n", "c")
+    assert "tls-verify-disabled" in keys(
+        "curl_easy_setopt(h, CURLOPT_SSL_VERIFYHOST, 0);\n", "c")
+    assert "tls-verify-disabled" not in keys(
+        "curl_easy_setopt(h, CURLOPT_SSL_VERIFYPEER, 1L);\n", "c")
+    assert "tls-verify-disabled" in keys(
+        "conn.setDefaultHostnameVerifier((h, s) -> true);\n", "java")
+    assert "tls-verify-disabled" in keys(
+        "public void checkServerTrusted(X509Certificate[] c, String a) {\n}\n",
+        "java")
+    assert "tls-verify-disabled" not in keys(
+        "public void checkServerTrusted(X509Certificate[] c, String a) {\n"
+        "    c[0].checkValidity();\n}\n", "java")
+
+
+def test_pkcs1_padding_is_reported_only_on_the_encrypt_path():
+    assert "rsa-pkcs1-encrypt" in keys(
+        'Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");\n'
+        "c.init(Cipher.ENCRYPT_MODE, key);\n", "java")
+    assert "rsa-pkcs1-encrypt" not in keys(
+        'Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");\n'
+        "sig.initSign(priv);\n", "java")
+    assert "rsa-pkcs1-encrypt" in keys(
+        'var c = CipherUtilities.GetCipher("RSA/ECB/PKCS1Padding");\n'
+        "c.Init(true, key);\n", "cs")
+    assert "rsa-pkcs1-encrypt" not in keys(
+        'var c = CipherUtilities.GetCipher("RSA/ECB/PKCS1Padding");\n'
+        "c.Init(false, key);\n", "cs")
+
+
+def test_ecb_through_the_bouncycastle_factory_is_a_mode():
+    assert "ecb-mode" in keys(
+        'var c = CipherUtilities.GetCipher("AES/ECB/PKCS7");\n', "cs")
+    assert "rsa-no-padding" not in keys(
+        'var c = CipherUtilities.GetCipher("AES/GCM/NoPadding");\n', "cs")
+
