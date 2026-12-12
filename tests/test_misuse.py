@@ -113,6 +113,13 @@ def test_the_same_parse_outside_a_trusted_loader_is_still_flagged():
     assert "bls-unchecked-point" in keys(text)
 
 
+def test_reviewed_certificate_exception_is_not_reported():
+    assert "tls-verify-disabled" not in keys(
+        "InsecureSkipVerify: true, //nolint:gosec // self-signed challenge certificate\n", "go")
+    assert "tls-verify-disabled" not in keys(
+        'requests.get(url, verify=False)  # nosec: internal peer\n', "py")
+
+
 def test_key_from_a_non_crypto_rng_is_flagged():
     assert "weak-random-key" in keys("key := rand.Intn(1 << 20)\n", "go")
     assert "weak-random-key" in keys("nonce = random.getrandbits(128)\n", "py")

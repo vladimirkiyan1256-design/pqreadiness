@@ -78,14 +78,15 @@ WEAK_RANDOM = {
                      r"[^;\n]*\bSmallRng\b", re.I),
 }
 MAC_EQUAL = {
-    "go": re.compile(r"\bbytes\.Equal\s*\([^)\n]*\b(?:mac|tag|digest|hmac)\w*", re.I),
-    "js": re.compile(r"\b(?:mac|hmac|tag)\w*\s*[!=]==?\s*\w|\w\s*[!=]==?\s*"
-                     r"(?:mac|hmac|tag)\w*", re.I),
-    "py": re.compile(r"\b(?:mac|hmac|tag)\w*\s*[!=]=\s*\w|\w\s*[!=]=\s*(?:mac|hmac|tag)\w*",
-                     re.I),
+    "go": re.compile(r"\bbytes\.Equal\s*\([^)\n]*\b(?:mac|tag|digest|hmac)\b", re.I),
+    "js": re.compile(r"\b(?:mac|hmac|tag)\b\s*[!=]==?\s*[\w\"']|[\w\"']\s*[!=]==?\s*"
+                     r"\b(?:mac|hmac|tag)\b", re.I),
+    "py": re.compile(r"\b(?:mac|hmac|tag)\b\s*[!=]=\s*[\w\"']|[\w\"']\s*[!=]=\s*"
+                     r"\b(?:mac|hmac|tag)\b", re.I),
 }
 _RANDOM_SOURCE = re.compile(
     r"\brand\b|RAND_bytes|urandom|getrandom|\bOsRng\b|randomBytes|SystemRandom", re.I)
+_SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(    r"\b(?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
     r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*,\s*0\s*\)|"
     r"new byte\[\s*\d+\s*\]|\{[^{}\n]*\b0\b[^{}\n]*\}|[\"'][0-9a-fA-F]{16,}[\"'])")
@@ -213,7 +214,7 @@ LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py",
                **{ext: "c" for ext in C_EXTENSIONS}}
 
 
-def _scan_bug_classes(text: str, lang: str) -> list[tuple]:
+def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[tuple]:
     """Two classes a language-agnostic matcher cannot see: verification of the peer's
     certificate switched off, and RSA encryption left in the padding mode that leaks.
 
@@ -225,8 +226,11 @@ def _scan_bug_classes(text: str, lang: str) -> list[tuple]:
     tls = TLS_OFF.get(lang)
     if tls is not None:
         for match in tls.finditer(text):
+            line = _snippet(source if source is not None else text, match.start())
+            if _SUPPRESSED.search(line):
+                continue
             found.append((registry.ALGORITHMS["tls-verify-disabled"],
-                          _line_of(text, match.start()), _snippet(text, match.start())))
+                          _line_of(text, match.start()), line))
             if _capped(found, "tls-verify-disabled") >= MAX_FINDINGS:
                 break
     encrypt = PKCS1_ENCRYPT.get(lang)
@@ -260,6 +264,7 @@ def _scan_bug_classes(text: str, lang: str) -> list[tuple]:
 
 def scan_file(location: str, text: str, extension: str) -> list[tuple]:
     """Findings for C/C++, Go, Rust and JS/Python sources; the guards are the blst idioms."""
+    source = text
     text = lexer.blank_comments(text, extension)
     lang = LANG_OF_EXT.get(extension)
     if lang == "go":
@@ -271,7 +276,7 @@ def scan_file(location: str, text: str, extension: str) -> list[tuple]:
     else:
         found = []
     if lang is not None:
-        found += _scan_bug_classes(text, lang)
+        found += _scan_bug_classes(text, lang, source)
     return found
 
 
