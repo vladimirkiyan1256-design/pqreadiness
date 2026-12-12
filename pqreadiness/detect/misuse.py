@@ -214,9 +214,10 @@ LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py",
                **{ext: "c" for ext in C_EXTENSIONS}}
 
 
-def _context_before(text: str, index: int, lines: int = 3) -> str:
-    """The line of the match plus the two above it: a reviewed exception often sits
-    on the line above the call (`//nolint:gosec` before a function with an unsafe cfg)."""
+def _context_before(text: str, index: int, lines: int = 5) -> str:
+    """The line of the match plus the three above it: a reviewed exception sits either
+    on the call itself or above the declaration the call is inside
+    (`//nolint:gosec` before a function with an unsafe cfg)."""
     start = index
     for _ in range(lines):
         prev = text.rfind("\n", 0, max(start - 1, 0))

@@ -120,6 +120,17 @@ def test_reviewed_certificate_exception_is_not_reported():
         'requests.get(url, verify=False)  # nosec: internal peer\n', "py")
 
 
+def test_exception_above_the_declaration_covers_its_body():
+    body = ("func newInsecureClient() *uaClient {\n"
+            "\treturn &uaClient{\n"
+            "\t\tTransport: getDefaultTransport(&tls.Config{InsecureSkipVerify: true}),\n"
+            "\t}\n"
+            "}\n")
+    assert "tls-verify-disabled" not in keys(
+        "//nolint:gosec // used in bootstrap protocol\n" + body, "go")
+    assert "tls-verify-disabled" in keys(body, "go")
+
+
 def test_key_from_a_non_crypto_rng_is_flagged():
     assert "weak-random-key" in keys("key := rand.Intn(1 << 20)\n", "go")
     assert "weak-random-key" in keys("nonce = random.getrandbits(128)\n", "py")
