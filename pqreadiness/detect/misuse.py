@@ -354,7 +354,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
 
 
 def scan_file(location: str, text: str, extension: str) -> list[tuple]:
-    """Findings for C/C++, Go, Rust and JS/Python sources; the guards are the blst idioms."""
+    """Findings for C/C++, Go, Rust, JS/TS, Python, Java/Kotlin and C# sources."""
     source = text
     text = lexer.blank_comments(text, extension)
     lang = LANG_OF_EXT.get(extension)
