@@ -315,3 +315,31 @@ def test_java_padding_constant_in_a_lookup_table_is_not_an_encryption():
         'map.put("RSA_NO_PADDING", "NONE");\n', "java")
     assert "rsa-no-padding" in keys(
         'Cipher c = Cipher.getInstance("RSA/ECB/NoPadding");\n', "java")
+
+
+def test_pbkdf2_iteration_count_is_read_from_the_call():
+    assert "pbkdf2-low-iterations" in keys(
+        "h = hashlib.pbkdf2_hmac('sha256', pw, salt, 1000)\n", "py")
+    assert "pbkdf2-low-iterations" in keys(
+        "d = PBKDF2(SHA256(), 32, salt, 4096)\n", "py")
+    assert "pbkdf2-low-iterations" in keys(
+        "crypto.pbkdf2Sync(password, salt, 1000, 32, 'sha256')\n", "js")
+    assert "pbkdf2-low-iterations" in keys(
+        "d, _ := pbkdf2.Key(sha256.New, pw, salt, 5000, 32)\n", "go")
+    assert "pbkdf2-low-iterations" in keys(
+        "new PBEKeySpec(password, salt, 1000, 256)\n", "java")
+    assert "pbkdf2-low-iterations" in keys(
+        "new Rfc2898DeriveBytes(password, salt, 1000)\n", "cs")
+    assert "pbkdf2-low-iterations" in keys(
+        "PKCS5_PBKDF2_HMAC(pw, 8, salt, 16, 1000, EVP_sha256(), 32, out)\n", "c")
+    assert "pbkdf2-low-iterations" in keys(
+        "pbkdf2::<Hmac<Sha256>>(b\"pw\", salt, 4096u32, &mut buf);\n", "rs")
+
+
+def test_pbkdf2_modern_counts_and_other_calls_are_left_alone():
+    assert "pbkdf2-low-iterations" not in keys(
+        "h = hashlib.pbkdf2_hmac('sha256', pw, salt, 600_000)\n", "py")
+    assert "pbkdf2-low-iterations" not in keys(
+        "crypto.pbkdf2Sync(password, salt, 210000, 32, 'sha256')\n", "js")
+    assert "pbkdf2-low-iterations" not in keys(
+        "new PBEKeySpec(password, salt, ROUNDS, KEY_BITS)\n", "java")

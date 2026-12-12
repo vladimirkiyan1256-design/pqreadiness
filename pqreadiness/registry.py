@@ -256,6 +256,14 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "RSA signatures are forgeable (CWE-780). Confirm the call is encryption, not the "
              "fixed side of a verified scheme.",
     ),
+    "pbkdf2-low-iterations": _a(
+        "pbkdf2-low-iterations", "PBKDF2 with a low iteration count", "kdf", "kdf", "high",
+        "600 000 iterations for PBKDF2-HMAC-SHA256 (OWASP 2023), or Argon2id",
+        note="An iteration count of a few thousand lets a GPU try billions of candidate "
+             "passwords per second, so a stolen hash database falls at a fraction of the "
+             "intended cost (CWE-916). The count is the argument the call itself takes; a "
+             "number below 100 000 in that position is the finding.",
+    ),
     "ml-kem": _a(
         "ml-kem", "ML-KEM", "key-agreement", "kem", "info",
         "no change (FIPS 203)",
@@ -379,4 +387,5 @@ BUG_KEYS = frozenset({
     "static-iv",
     "ecb-mode",
     "rsa-no-padding",
+    "pbkdf2-low-iterations",
 })

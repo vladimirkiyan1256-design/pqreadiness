@@ -129,6 +129,47 @@ RUST_GUARD = re.compile(
 
 MAX_FINDINGS = 3
 
+# PBKDF2's iteration count is a positional argument and its place differs by language,
+# so the table pairs the call with that place. The count is read from the call itself:
+# a bare constant elsewhere (`final int ROUNDS = 1000`) is not the finding.
+MIN_KDF_ITERATIONS = 100_000
+_KDF_ARGS = r"((?:[^()\n]|\([^()\n]*\))*)"
+KDF_LOW_ITERS = {
+    "py": ((re.compile(r"\b(?:hashlib\.)?pbkdf2_hmac\s*\(" + _KDF_ARGS + r"\)", re.I), 3),
+           (re.compile(r"\bPBKDF2\s*\(" + _KDF_ARGS + r"\)"), 3)),
+    "js": ((re.compile(r"\bpbkdf2(?:Sync)?\s*\(" + _KDF_ARGS + r"\)"), 2),),
+    "go": ((re.compile(r"\bpbkdf2\.Key\s*\(" + _KDF_ARGS + r"\)"), 3),),
+    "java": ((re.compile(r"\bnew\s+PBEKeySpec\s*\(" + _KDF_ARGS + r"\)"), 2),
+             (re.compile(r"\bnew\s+PBEParameterSpec\s*\(" + _KDF_ARGS + r"\)"), 1)),
+    "cs": ((re.compile(r"\bnew\s+Rfc2898DeriveBytes\s*\(" + _KDF_ARGS + r"\)"), 2),),
+    "c": ((re.compile(r"\bPKCS5_PBKDF2_HMAC\w*\s*\(" + _KDF_ARGS + r"\)"), 4),),
+    "rs": ((re.compile(r"\bpbkdf2\w*(?:\s*::\s*<[^\n(]*>)?\s*\(" + _KDF_ARGS + r"\)"), 2),),
+}
+_NUMBER_LITERAL = re.compile(
+    r"^(?:\w+\s*=\s*)?(\d[\d_]*)\s*(?:[iu](?:8|16|32|64|128)|ULL|UL|L)?$", re.I)
+
+
+def _split_top(args: str) -> list[str]:
+    """Split a call's argument list on top-level commas only."""
+    parts, depth, current = [], 0, []
+    for char in args:
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        if char == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
+def _iteration_literal(arg: str) -> int | None:
+    match = _NUMBER_LITERAL.match(arg.strip())
+    return int(match.group(1).replace("_", "")) if match else None
+
 
 def _line_of(text: str, index: int) -> int:
     return text.count("\n", 0, index) + 1
@@ -349,6 +390,21 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             found.append((registry.ALGORITHMS[key],
                           _line_of(text, match.start()), line))
             if _capped(found, key) >= MAX_FINDINGS:
+                break
+    for pattern, place in KDF_LOW_ITERS.get(lang, ()):
+        for match in pattern.finditer(text):
+            args = _split_top(match.group(1))
+            if len(args) <= place:
+                continue
+            count = _iteration_literal(args[place])
+            if count is None or count >= MIN_KDF_ITERATIONS:
+                continue
+            context = _context_before(source if source is not None else text, match.start())
+            if _SUPPRESSED.search(context):
+                continue
+            found.append((registry.ALGORITHMS["pbkdf2-low-iterations"],
+                          _line_of(text, match.start()), _snippet(text, match.start())))
+            if _capped(found, "pbkdf2-low-iterations") >= MAX_FINDINGS:
                 break
     return found
 
