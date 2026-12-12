@@ -340,7 +340,7 @@ def test_pbkdf2_iteration_count_is_read_from_the_call():
     assert "pbkdf2-low-iterations" in keys(
         "crypto.pbkdf2Sync(password, salt, 1000, 32, 'sha256')\n", "js")
     assert "pbkdf2-low-iterations" in keys(
-        "d, _ := pbkdf2.Key(sha256.New, pw, salt, 5000, 32)\n", "go")
+        "d, _ := pbkdf2.Key(pw, salt, 5000, 32, sha256.New)\n", "go")
     assert "pbkdf2-low-iterations" in keys(
         "new PBEKeySpec(password, salt, 1000, 256)\n", "java")
     assert "pbkdf2-low-iterations" in keys(
@@ -374,6 +374,23 @@ def test_pbkdf2_named_constant_is_resolved_from_the_same_file():
         "new PBEKeySpec(password, salt, ROUNDS, 256);\n", "java")
     assert "pbkdf2-low-iterations" not in keys(
         "h = hashlib.pbkdf2_hmac('sha256', pw, salt, UNKNOWN_CONSTANT)\n", "py")
+
+
+def test_go_pbkdf2_reads_the_iteration_count_not_the_key_length():
+    assert "pbkdf2-low-iterations" not in keys(
+        "d, _ := pbkdf2.Key(pw, salt, 600000, 32, sha256.New)\n", "go")
+    assert "pbkdf2-low-iterations" in keys(
+        "d, _ := pbkdf2.Key(pw, salt, 1000, 64, sha256.New)\n", "go")
+
+
+def test_zero_filled_buffer_and_getcipher_are_read():
+    assert "static-iv" in keys("const iv = Buffer.alloc(16);\n", "js")
+    assert "static-iv" not in keys("const iv = crypto.randomBytes(16);\n", "js")
+    assert "rsa-no-padding" in keys(
+        'var c = CipherUtilities.GetCipher("RSA/ECB/NoPadding");\n', "cs")
+    assert "rsa-no-padding" not in keys(
+        'var c = CipherUtilities.GetCipher("AES/GCM/NoPadding");\n', "cs")
+
 
 
 def test_pbkdf2_call_wrapped_over_several_lines():

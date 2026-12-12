@@ -127,12 +127,13 @@ ECB_MODE = re.compile(
 RSA_NO_PAD = re.compile(r"\bRSA_NO_PADDING\b|\bNoPadding\b", re.I)
 _FIXED_SIDE_CALL = re.compile(r"\b[\w$]*(?:decrypt|sign|verify)\w*\s*\(")
 _USE_OR_IMPORT = re.compile(r"\b(?:pub\s+)?use\s+\b|\bimport\s+\b")
-_CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\b\w*[Ee]ncrypt\w*\s*\(|\bdoFinal\s*\(")
+_CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\bCipherUtilities\.GetCipher\s*\("
+                          r"|\b\w*[Ee]ncrypt\w*\s*\(|\bdoFinal\s*\(")
 _RSA_NAME = re.compile(r"\bRSA\b")
 _SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(
     r"\b(?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
-    r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*,\s*0\s*\)|"
+    r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*(?:,\s*0\s*)?\)|"
     r"new byte\[\s*\d+\s*\]|\{[^{}\n]*\b0\b[^{}\n]*\}|[\"'][0-9a-fA-F]{16,}[\"']|"
     r"make\s*\(\s*\[\]byte\s*,|bytes\s*\(\s*\d+\s*\)|\[\s*0(?:u8)?\s*;\s*\d+\s*\])"
     r"|\b(?:Nonce|Iv|Nonce12)\s*::\s*from_slice\s*\(\s*b?[\"']0+[\"']")
@@ -154,7 +155,7 @@ KDF_LOW_ITERS = {
     "py": ((re.compile(r"\b(?:hashlib\.)?pbkdf2_hmac\s*\(" + _KDF_ARGS + r"\)", re.I), 3),
            (re.compile(r"\bPBKDF2\s*\(" + _KDF_ARGS + r"\)"), 3)),
     "js": ((re.compile(r"\bpbkdf2(?:Sync)?\s*\(" + _KDF_ARGS + r"\)"), 2),),
-    "go": ((re.compile(r"\bpbkdf2\.Key\s*\(" + _KDF_ARGS + r"\)"), 3),),
+    "go": ((re.compile(r"\bpbkdf2\.Key\s*\(" + _KDF_ARGS + r"\)"), 2),),
     "java": ((re.compile(r"\bnew\s+PBEKeySpec\s*\(" + _KDF_ARGS + r"\)"), 2),
              (re.compile(r"\bnew\s+PBEParameterSpec\s*\(" + _KDF_ARGS + r"\)"), 1)),
     "cs": ((re.compile(r"\bnew\s+Rfc2898DeriveBytes\s*\(" + _KDF_ARGS + r"\)"), 2),),
