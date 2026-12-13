@@ -397,6 +397,17 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     ),
     (
         frozenset({"rs"}),
+        # The crate is a curve implementation, not an API wrapper: nobody there calls
+        # `x25519::` or `ed25519_dalek::`, so the repo showed one asset for 77 files.
+        # Only the modules that name their curve count; `scalar`/`constants` are shared.
+        re.compile(r'\bcurve25519[-_]dalek::(ristretto|montgomery|edwards)\b'
+                   r'|\bx25519[-_]dalek\b'),
+        lambda m: [a for a in (registry.lookup(
+            {"ristretto": "ristretto255", "montgomery": "x25519",
+             "edwards": "ed25519"}.get(m.group(1) or "", "x25519")),) if a],
+    ),
+    (
+        frozenset({"rs"}),
         re.compile(r'\b(sha1|md5)::(?:Sha1|Md5|Digest)\b'),
         lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a],
     ),

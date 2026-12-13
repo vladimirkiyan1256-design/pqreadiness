@@ -640,6 +640,9 @@ LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py", "sol": "sol",
                **{ext: "c" for ext in C_EXTENSIONS}}
 
 SOL_ECRECOVER = re.compile(r"\b(\w+)\s*=\s*ecrecover\s*\(")
+# `owners[ecrecover(...)]` feeds the raw result into a mapping index: a failed
+# recovery returns address(0), so the zero entry must not be an owned account.
+SOL_ECRECOVER_INDEX = re.compile(r"\[\s*ecrecover\s*\(")
 # The hash and the modulo are often two statements apart
 # (`uint256 h = uint256(keccak256(...)); idx = h % n;`), so the assigned name is
 # followed into the next statement instead of requiring `%` on the same line.
@@ -679,6 +682,13 @@ def _scan_sol(text: str, source: str | None = None) -> list[tuple]:
     for match in SOL_ECRECOVER.finditer(text):
         var = match.group(1)
         if var == "_" or _sol_checked(text, var) or _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["sol-unchecked-ecrecover"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "sol-unchecked-ecrecover") >= MAX_FINDINGS:
+            break
+    for match in SOL_ECRECOVER_INDEX.finditer(text):
+        if _reviewed(source, text, match.start()):
             continue
         found.append((registry.ALGORITHMS["sol-unchecked-ecrecover"],
                       _line_of(text, match.start()), _snippet(text, match.start())))
@@ -914,6 +924,9 @@ _TEST_DIRS = {
 }
 
 
+_TEST_SILENT_KEYS = frozenset({"constant-time-compare", "unchecked-allocation"})
+
+
 def _in_test_path(location: str) -> bool:
     parts = location.replace("\\", "/").split("/")
     return any(part in _TEST_DIRS or part.endswith(("-test", "_test", "-tests", "_tests"))
@@ -938,9 +951,10 @@ def scan_file(location: str, text: str, extension: str) -> list[tuple]:
     if lang is not None:
         found += _scan_bug_classes(text, lang, source)
     if _in_test_path(location):
-        # Test scaffolding asserts against known-answer vectors and builds its own
-        # pools; a misuse finding there is not a vulnerability in the shipped code.
-        found = []
+        # A test asserts against known-answer vectors and builds its own pools, so a
+        # timing or allocation-hygiene finding there is noise. A scheme-level misuse
+        # (ECB, textbook RSA, weak RNG) stays: it is visible in the code either way.
+        found = [item for item in found if item[0].key not in _TEST_SILENT_KEYS]
     return found
 
 

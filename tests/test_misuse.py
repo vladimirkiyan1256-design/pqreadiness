@@ -168,6 +168,16 @@ def test_sol_ecrecover_compared_with_the_owner_is_left_alone():
     assert "sol-unchecked-ecrecover" not in keys(text, "sol")
 
 
+def test_sol_ecrecover_fed_straight_into_a_mapping_index_is_unchecked():
+    raw = "function f() public { owners[ecrecover(h, v, r, s)] = true; }\n"
+    assert "sol-unchecked-ecrecover" in keys(raw, "sol")
+    guarded = ("function f() public {\n"
+               "    address signer = ecrecover(h, v, r, s);\n"
+               "    if (signer == address(0)) return;\n"
+               "    owners[signer] = true;\n}\n")
+    assert "sol-unchecked-ecrecover" not in keys(guarded, "sol")
+
+
 def test_sol_block_timestamp_ground_into_a_range_is_weak_randomness():
     text = ("uint256 idx = uint256(keccak256(abi.encodePacked(block.timestamp, "
             "msg.sender))) % players.length;\n")
@@ -780,6 +790,8 @@ def test_a_test_vectors_memcmp_is_not_a_timing_finding():
     allocation = "buf = malloc(n);\nmemcpy(buf, src, n);\n"
     assert not [info.key for info, _l, _s in scan_file("test/alloc.c", allocation, "c")]
     assert [info.key for info, _l, _s in scan_file("src/alloc.c", allocation, "c")]
+    scheme = 'Cipher.getInstance("AES/ECB/PKCS5Padding");\n'
+    assert "ecb-mode" in [info.key for info, _l, _s in scan_file("test/A.java", scheme, "java")]
 
 
 def test_c_allocation_null_checks_are_recognised_in_every_usual_shape():

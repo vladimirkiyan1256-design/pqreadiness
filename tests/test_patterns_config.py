@@ -148,6 +148,14 @@ def test_rust_native_elliptic_curves():
     assert "Ed25519" in labels("use ed25519_dalek::SigningKey;", "rs")
 
 
+def test_rust_curve_implementation_crates_count():
+    assert "Ed25519" in labels("use curve25519_dalek::edwards::CompressedEdwardsY;", "rs")
+    assert "X25519" in labels("use curve25519_dalek::montgomery::MontgomeryPoint;", "rs")
+    assert "Ristretto255" in labels("use curve25519_dalek::ristretto::RistrettoPoint;", "rs")
+    # `scalar` is shared by all three curves, so it names none of them
+    assert labels("use curve25519_dalek::scalar::Scalar;", "rs") == set()
+
+
 def test_rust_ignores_unrelated_module_names():
     assert labels("use serde::Serialize;", "rs") == set()
     assert labels("mod pkcs1v15_tests;", "rs") == set()
