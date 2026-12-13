@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "created": "2026-12-13 10:16 UTC",
+  "target": "examples/demo-app",
+  "grade": "D",
+  "score": 40.3,
+  "pq_grade": "B",
+  "pq_score": 78.0,
+  "profile": "enterprise",
+  "zk_curve_count": 0,
+  "findings": {
+    "af33ae431018a50e284a81982c488356#0": {
+      "algorithm": "RSA-1024",
+      "surface": "source",
+      "location": "app.py",
+      "line": 20,
+      "severity": "critical"
+    },
+    "8fd5978cf19b0915ce516f1735f91c44#0": {
+      "algorithm": "TLS 1.0",
+      "surface": "source",
+      "location": "app.py",
+      "line": 16,
+      "severity": "high"
+    },
+    "425e0f2348e80dbae144b03215e0cc99#0": {
+      "algorithm": "MD5",
+      "surface": "source",
+      "location": "app.py",
+      "line": 8,
+      "severity": "critical"
+    },
+    "07bd9ab87e2e090ab8bd0e4bba33c4a6#0": {
+      "algorithm": "SHA-1",
+      "surface": "source",
+      "location": "app.py",
+      "line": 12,
+      "severity": "high"
+    }
+  },
+  "dependencies": {
+    "CVE-2026-26007|cryptography|3.3.2": {
+      "id": "CVE-2026-26007",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2023-50782|cryptography|3.3.2": {
+      "id": "CVE-2023-50782",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "GHSA-537c-gmf6-5ccf|cryptography|3.3.2": {
+      "id": "GHSA-537c-gmf6-5ccf",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2023-0286|cryptography|3.3.2": {
+      "id": "CVE-2023-0286",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "high",
+      "cvss": 7.4,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2023-23931|cryptography|3.3.2": {
+      "id": "CVE-2023-23931",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "medium",
+      "cvss": 6.5,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2023-32681|requests|2.25.1": {
+      "id": "CVE-2023-32681",
+      "package": "requests",
+      "version": "2.25.1",
+      "severity": "medium",
+      "cvss": 6.1,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2023-49083|cryptography|3.3.2": {
+      "id": "CVE-2023-49083",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "medium",
+      "cvss": 5.9,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2024-35195|requests|2.25.1": {
+      "id": "CVE-2024-35195",
+      "package": "requests",
+      "version": "2.25.1",
+      "severity": "medium",
+      "cvss": 5.6,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2024-0727|cryptography|3.3.2": {
+      "id": "CVE-2024-0727",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2024-47081|requests|2.25.1": {
+      "id": "CVE-2024-47081",
+      "package": "requests",
+      "version": "2.25.1",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2026-34073|cryptography|3.3.2": {
+      "id": "CVE-2026-34073",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "low",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2026-25645|requests|2.25.1": {
+      "id": "CVE-2026-25645",
+      "package": "requests",
+      "version": "2.25.1",
+      "severity": "medium",
+      "cvss": 4.4,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "CVE-2026-27448|pyOpenSSL|20.0.1": {
+      "id": "CVE-2026-27448",
+      "package": "pyOpenSSL",
+      "version": "20.0.1",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "GHSA-5cpq-8wj7-hf2v|cryptography|3.3.2": {
+      "id": "GHSA-5cpq-8wj7-hf2v",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "GHSA-jm77-qphf-c4w8|cryptography|3.3.2": {
+      "id": "GHSA-jm77-qphf-c4w8",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "requirements.txt"
+    },
+    "GHSA-v8gr-m533-ghj9|cryptography|3.3.2": {
+      "id": "GHSA-v8gr-m533-ghj9",
+      "package": "cryptography",
+      "version": "3.3.2",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "requirements.txt"
+    }
+  }
+}
