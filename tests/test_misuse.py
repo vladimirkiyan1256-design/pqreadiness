@@ -180,6 +180,49 @@ def test_sol_token_id_from_block_fields_is_not_randomness():
     assert "sol-weak-randomness" not in keys(text, "sol")
 
 
+def test_sol_hash_and_modulo_in_separate_statements_is_weak_randomness():
+    text = ("uint256 r = uint256(keccak256(abi.encodePacked(block.timestamp)));\n"
+            "winner = r % players.length;\n")
+    assert "sol-weak-randomness" in keys(text, "sol")
+
+
+def test_sol_prevrandao_ground_into_a_range_is_weak_randomness():
+    text = "uint256 x = uint256(block.prevrandao) % 10;\n"
+    assert "sol-weak-randomness" in keys(text, "sol")
+
+
+def test_sol_ecrecover_copied_into_a_state_variable_is_unchecked():
+    text = ("address signer = ecrecover(h, v, r, s);\n"
+            "owner = signer;\n")
+    assert "sol-unchecked-ecrecover" in keys(text, "sol")
+
+
+def test_sol_ecrecover_copied_into_a_variable_that_is_checked_is_left_alone():
+    text = ("address signer = ecrecover(h, v, r, s);\n"
+            "address recovered = signer;\n"
+            "require(recovered == owner);\n")
+    assert "sol-unchecked-ecrecover" not in keys(text, "sol")
+
+
+def test_sol_ecrecover_without_the_low_s_bound_is_malleable():
+    text = ("address signer = ecrecover(h, v, r, s);\n"
+            "require(signer == owner);\n")
+    assert "sol-ecrecover-malleable" in keys(text, "sol")
+
+
+def test_sol_ecrecover_with_the_low_s_bound_is_left_alone():
+    text = ("require(uint256(s) <= "
+            "0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0);\n"
+            "address signer = ecrecover(h, v, r, s);\n")
+    assert "sol-ecrecover-malleable" not in keys(text, "sol")
+
+
+def test_sol_openzeppelin_ecdsa_recover_is_not_malleable():
+    text = ("address signer = ECDSA.recover(h, v, r, s);\n"
+            "require(signer == owner);\n")
+    assert "sol-ecrecover-malleable" not in keys(text, "sol")
+
+
 def test_point_parsed_from_a_trusted_setup_is_not_flagged():
     text = (
         "C_KZG_RET load_trusted_setup(\n"
@@ -652,5 +695,75 @@ def test_weak_randomness_is_read_in_the_idiom_of_the_language():
     assert "weak-random-key" in keys(
         'import (\n\t. "io"\n\t. "math/rand"\n)\nfunc f(r Reader) { key := Intn(256) }\n',
         "go")
+    # a Random built once and reused: the receiver is the instance, not the call
+    assert "weak-random-key" in keys(
+        "Random rng = new Random();\nrng.nextBytes(key);\n", "java")
+    assert "weak-random-key" not in keys(
+        "SecureRandom rng = new SecureRandom();\nrng.nextBytes(key);\n", "java")
+    assert "weak-random-key" in keys(
+        "var rng = new Random();\nrng.NextBytes(key);\n", "cs")
+    assert "weak-random-key" not in keys(
+        "var rng = RandomNumberGenerator.Create();\nrng.GetBytes(key);\n", "cs")
+    assert "weak-random-key" in keys("key = random.randbytes(32)\n", "py")
+    assert "weak-random-key" in keys(
+        "use rand::RngCore;\n"
+        "let mut key = [0u8; 32];\n"
+        "rand::thread_rng().fill_bytes(&mut key);\n", "rs")
+    assert "weak-random-key" not in keys(
+        "let mut key = [0u8; 32];\nOsRng.fill_bytes(&mut key);\n", "rs")
+
+
+def test_a_nonce_inside_a_header_string_is_data_not_an_iv():
+    assert "static-iv" not in keys(
+        'b\'WWW-Authenticate: Digest nonce="6bf5d6e4da1ce66918800195d6b9130d"\'\n',
+        "py")
+    assert "static-iv" in keys("iv = b'0000000000000000'\n", "py")
+
+
+def test_strcmp_on_a_config_name_is_not_a_secret_comparison():
+    assert "constant-time-compare" not in keys(
+        'if (strcmp(p, "trunc_hmac") == 0) { }\n', "c")
+    assert "constant-time-compare" in keys(
+        "if (memcmp(tag, expected_tag, 16) == 0) { }\n", "c")
+
+
+def test_java_compares_a_mac_with_arrays_equals_not_message_digest():
+    assert "mac-compare-non-constant" in keys(
+        "if (Arrays.equals(mac, expectedMac)) { return true; }\n", "java")
+    assert "mac-compare-non-constant" not in keys(
+        "if (MessageDigest.isEqual(mac, expected)) { return true; }\n", "java")
+    # an object null check is not a MAC comparison
+    assert "mac-compare-non-constant" not in keys(
+        "if (digest != null && other != digest) { return; }\n", "java")
+
+
+def test_csharp_and_rust_mac_comparisons_are_language_aware():
+    assert "mac-compare-non-constant" in keys(
+        "if (tag.SequenceEqual(expectedTag)) { return true; }\n", "cs")
+    assert "mac-compare-non-constant" not in keys(
+        "if (FixedTimeEquals(mac, expected)) { return true; }\n", "cs")
+    assert "mac-compare-non-constant" in keys("if mac == expected { return }\n", "rs")
+    assert "mac-compare-non-constant" not in keys(
+        "if mac.ct_eq(&expected).into() { return }\n", "rs")
+
+
+def test_a_fixed_hkdf_salt_is_a_domain_separator_not_an_iv():
+    assert "static-iv" not in keys(
+        "salt := []byte{0x00, 0x01}\nhkdf.New(sha256.New, secret, salt, nil)\n", "go")
+    assert "static-iv" in keys("salt := []byte{0x00, 0x01}\n", "go")
+
+
+def test_go_cgo_rsa_pkcs1_encrypt_is_flagged():
+    assert "rsa-pkcs1-encrypt" in keys(
+        "C.RSA_public_encrypt(n, in, out, key, C.RSA_PKCS1_PADDING)\n", "go")
+    assert "rsa-pkcs1-encrypt" in keys(
+        "rsa.EncryptPKCS1v15(rand.Reader, pub, msg)\n", "go")
+
+
+def test_go_tls_with_a_peer_callback_is_certificate_pinning():
+    assert "tls-verify-disabled" not in keys(
+        "cfg := &tls.Config{InsecureSkipVerify: true, VerifyPeerCertificate: pin}\n", "go")
+    assert "tls-verify-disabled" in keys(
+        "cfg := &tls.Config{InsecureSkipVerify: true}\n", "go")
 
 

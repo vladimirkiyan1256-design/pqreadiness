@@ -277,6 +277,16 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "into a range: a token id or an idempotency key from the same fields is not "
              "randomness.",
     ),
+    "sol-ecrecover-malleable": _a(
+        "sol-ecrecover-malleable", "ecrecover without the EIP-2 low-s bound", "signature",
+        "signature", "medium",
+        "OpenZeppelin ECDSA.recover, which rejects s in the upper half of the curve order",
+        note="secp256k1 gives two valid signatures for one message, (r, s) and (r, n - s). "
+             "A contract that accepts both lets the same signed authorisation be replayed "
+             "under a different signature hash, which defeats a used-signature mapping or a "
+             "permit nonce (SWC-117). The fix checks s <= n/2, or recovers through "
+             "OpenZeppelin ECDSA, which does it.",
+    ),
     "pbkdf2-low-iterations": _a(
         "pbkdf2-low-iterations", "PBKDF2 with a low iteration count", "kdf", "kdf", "high",
         "600 000 iterations for PBKDF2-HMAC-SHA256 (OWASP 2023), or Argon2id",
@@ -411,4 +421,5 @@ BUG_KEYS = frozenset({
     "pbkdf2-low-iterations",
     "sol-unchecked-ecrecover",
     "sol-weak-randomness",
+    "sol-ecrecover-malleable",
 })

@@ -21,7 +21,7 @@ SCALAR_PARSE = re.compile(
     r"\bblst_scalar_from_(?:bendian|lendian|le_bytes|be_bytes)\w*\s*\(")
 SCALAR_GUARD = re.compile(
     r"\bblst_scalar_fr_check\s*\(|\bis_canonical\b|\bfr_check\s*\(|\bscalar_is_valid\b")
-COMPARE_CALL = re.compile(r"\b(?:memcmp|strcmp|strncmp|bcmp)\s*\(([^;\n]*)")
+COMPARE_CALL = re.compile(r"\b(?:memcmp|bcmp)\s*\(([^;\n]*)")
 SECRETISH = re.compile(
     r"(?i)\b\w*(?:tag|mac|hmac|digest|signature|secret|privkey|private_key|"
     r"expected|sig)\b")
@@ -60,6 +60,7 @@ def _go_guarded(text: str, var: str) -> bool:
     return bool(re.search(
         rf"\b{name}\s*\.\s*(?:KeyValidate|SigValidate|InG1|InG2)\s*\(|"
         rf"\bblst_p[12]_(?:affine_)?in_g[12]\s*\([^;\n]*\b{name}\b", text))
+GO_PEER_CALLBACK = re.compile(r"\bVerify(?:PeerCertificate|Connection)\s*:")
 TLS_OFF = {
     "c": re.compile(r"\bSSL_CTX_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b|"
                     r"\bSSL_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b|"
@@ -81,7 +82,8 @@ TLS_OFF = {
 PKCS1_ENCRYPT = {
     "c": re.compile(r"\bRSA_public_encrypt\s*\([^;\n]*\bRSA_PKCS1_PADDING\b|"
                     r"\bRSA_PKCS1_PADDING\b[^;\n]*\b(?:RSA_public_encrypt|EVP_PKEY_encrypt)\w*\b"),
-    "go": re.compile(r"\brsa\.EncryptPKCS1v15\s*\("),
+    "go": re.compile(r"\brsa\.EncryptPKCS1v15\s*\(|"
+                     r"\bRSA_public_encrypt\s*\([^;\n]*\bRSA_PKCS1_PADDING\b"),
     "js": re.compile(r"\bpublicEncrypt\s*\([^;\n]*\bRSA_PKCS1_PADDING\b"),
     "py": re.compile(r"\bPKCS1_v1_5\b|\bPKCS1v15\s*\(\s*[A-Za-z_]\w*key[A-Za-z_]\w*\s*\)"),
     # the same transformation also signs, so the call alone is not the finding:
@@ -119,8 +121,8 @@ WEAK_RANDOM = {
     "js": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
                      r"[^;\n]*\bMath\.random\s*\(", re.I),
     "py": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
-                     r"[^;\n]*\brandom\.(?:random|randint|randrange|getrandbits|choice)\s*\(",
-                     re.I),
+                     r"[^;\n]*\brandom\.(?:random|randint|randrange|getrandbits|choice|"
+                     r"randbytes|choices|sample)\s*\(", re.I),
     # `key[i] = rand()` is the array form of the same mistake
     "c": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*(?:\[[^\]]*\]\s*)?=\s*"
                     r"[^;\n]*\brand\s*\(\s*\)", re.I),
@@ -130,7 +132,30 @@ WEAK_RANDOM = {
                        r"|\bnew\s+(?:java\.util\.)?Random\s*\([^;\n]*?\)\s*\.\s*nextBytes"
                        r"\s*\(\s*(?:key|iv|nonce|salt|secret|seed)\w*\s*\)", re.I),
     "rs": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*"
-                     r"[^;\n]*\bSmallRng\b", re.I),
+                     r"[^;\n]*\bSmallRng\b"
+                     # `rand::thread_rng().fill_bytes(&mut key)` is the same weak source;
+                     # OsRng and getrandom carry the word Os/random and are excluded above
+                     r"|\b(?:thread_rng|rand::thread_rng)\s*\(\s*\)\s*\.\s*"
+                     r"(?:fill_bytes|fill)\s*\(\s*&?\s*mut\s+"
+                     r"(?:key|nonce|iv|salt|secret|seed)\w*\s*\)", re.I),
+    # .NET's Random is a linear congruential generator, like java.util.Random
+    "cs": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*"
+                     r"[^;\n]*\bnew\s+(?:System\.)?Random\s*\("
+                     r"|\bnew\s+(?:System\.)?Random\s*\([^;\n]*?\)\s*\.\s*NextBytes"
+                     r"\s*\(\s*(?:key|iv|nonce|salt|secret|seed)\w*\s*\)", re.I),
+}
+# A Random instance is often built once and reused, so `rng.NextBytes(key)` carries
+# no `new Random(` on its line. The receiver is the instance, so it is looked up.
+WEAK_RANDOM_REUSE = {
+    "java": re.compile(r"\b(\w+)\s*\.\s*nextBytes\s*\(\s*"
+                       r"(?:key|iv|nonce|salt|secret|seed)\w*\s*\)"),
+    "cs": re.compile(r"\b(\w+)\s*\.\s*NextBytes\s*\(\s*"
+                     r"(?:key|iv|nonce|salt|secret|seed)\w*\s*\)"),
+}
+WEAK_RANDOM_RECEIVER = {
+    "java": r"\b(?:java\.util\.)?Random\b\s+{name}\b|"
+            r"\b{name}\s*=\s*new\s+(?:java\.util\.)?Random\s*\(",
+    "cs": r"\bRandom\b\s+{name}\b|\b{name}\s*=\s*new\s+(?:System\.)?Random\s*\(",
 }
 _MACISH = r"[\w$]*(?:mac|hmac|digest|tag|expected|computed|actual|received)[\w$]*"
 # the bare side must carry the MAC word as a whole name, with digits (`mac1`) or
@@ -147,6 +172,23 @@ MAC_EQUAL = {
     "py": re.compile(_MAC_WORD + r"\s*[!=]=\s*" + _MACISH +
                      r"|" + _MACISH + r"\s*[!=]=\s*" + _MAC_WORD,
                      re.I),
+    # Java has no operator overloading, so a tag is compared by Arrays.equals,
+    # String.equals or reference ==. MessageDigest.isEqual is the constant-time one
+    # and does not match. `tag` is left out on its own: it names XML and HTML tokens.
+    "java": re.compile(r"\bArrays\s*\.\s*equals\s*\(\s*[^,;\n]*"
+                       r"(?:\b(?:mac|hmac|digest)\w*|(?:\w+)?[Tt]ag)\b|"
+                       r"\b(?:mac|hmac|digest)\w*\s*\.\s*equals\s*\("
+                       + _MACISH + r"\s*\)|"
+                       + _MAC_WORD + r"\s*(?:==|!=)\s*" + _MACISH +
+                       r"|" + _MACISH + r"\s*(?:==|!=)\s*" + _MAC_WORD, re.I),
+    "cs": re.compile(r"\b(?:mac|hmac|digest)\w*\s*\.\s*SequenceEqual\s*\(|"
+                     r"\b\w*[Tt]ag\s*\.\s*SequenceEqual\s*\(\s*\w*"
+                     r"(?:[Ee]xpected|[Cc]omputed|[Cc]alc|[Rr]eceived)\w*\s*\)|"
+                     r"\.\s*SequenceEqual\s*\(\s*(?:mac|hmac|digest)\w*\s*\)|"
+                     + _MAC_WORD + r"\s*(?:==|!=)\s*" + _MACISH +
+                     r"|" + _MACISH + r"\s*(?:==|!=)\s*" + _MAC_WORD, re.I),
+    "rs": re.compile(r"\b(?:mac|hmac|digest)\w*\s*==|"
+                     r"==\s*(?:mac|hmac|digest)\w*", re.I),
 }
 _TYPE_CHECK_LINE = re.compile(r"\btypeof\b|\binstanceof\b")
 _RANDOM_SOURCE = re.compile(
@@ -236,6 +278,22 @@ def _field_buffer_alloc(text: str, match: re.Match) -> bool:
     return text[match.start() - 1:match.start()] == "." and _GO_MAKE.search(match.group(0)) is not None
 
 
+def _in_string_literal(text: str, index: int) -> bool:
+    """`nonce="..."` inside an HTTP header string is data, not an assigned IV."""
+    line_start = text.rfind("\n", 0, index) + 1
+    prefix = text[line_start:index]
+    return prefix.count('"') % 2 == 1 or prefix.count("'") % 2 == 1
+
+
+_HKDF_CALL = re.compile(    r"\b(?:hkdf|HKDF|Hkdf)\w*(?:\.\w+)?\s*\(|\bhkdf_(?:extract|expand)\s*\(")
+
+
+def _hkdf_salt(text: str, match: re.Match) -> bool:
+    """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
+    name = match.group(1) or ""
+    return name.lower().startswith("salt") and _HKDF_CALL.search(text) is not None
+
+
 _MAKE_LEN = re.compile(r"make\s*\(\s*\[\]byte\s*,\s*([^,)\n]+)")
 
 
@@ -248,13 +306,34 @@ def _empty_buffer_alloc(text: str, match: re.Match) -> bool:
 # Rust clients (Lighthouse on blst) deserialise through wrappers that call
 # key_validate; a direct `uncompress` call is the one place the check is the
 # caller's job. The negative lookbehind keeps `serialize_uncompressed` out.
-RUST_UNCOMPRESS = re.compile(r"(?:\.|::)\s*uncompress\s*\(")
+RUST_UNCOMPRESS = re.compile(
+    r"(?:\.|::)\s*uncompress\s*\(|\bblst_p[12]_(?:affine_)?uncompress\s*\(")
 RUST_GUARD = re.compile(
     r"\b(?:validate|key_validate|verify_key|subgroup_check|in_g1|in_g2)\s*\(")
 RUST_POINT_VAR = re.compile(
     r"\blet\s+(?:mut\s+)?(\w+)\s*(?::[^=;\n]+)?=\s*[^;\n]*?"
     r"(?:PublicKey|Signature|P1Affine|P2Affine)::"
     r"(?:deserialize|from_compressed|uncompress)\s*\(")
+GO_BATCH_CALL = re.compile(
+    r"\b(?:AggregateVerify|AggregateVerifyCompressed|FastAggregateVerify|"
+    r"VerifyMultipleAggregateSignatures|verify_aggregate_kzg_proof)\w*\s*\(")
+RUST_BATCH_CALL = re.compile(
+    r"\b(?:verify_multiple_aggregate_signatures|verify_aggregate_kzg_proof|"
+    r"aggregate_verify|fast_aggregate_verify)\s*\(")
+
+
+def _scalar_and_batch(text: str, batch: re.Pattern) -> list[tuple]:
+    """A scalar from bytes needs an Fr check; a batch verify is a transcript review."""
+    found = []
+    scalar = _first_unguarded(text, SCALAR_PARSE, SCALAR_GUARD)
+    if scalar is not None:
+        found.append((registry.ALGORITHMS["bls-unchecked-scalar"],
+                      _line_of(text, scalar.start()), _snippet(text, scalar.start())))
+    call = batch.search(text)
+    if call is not None:
+        found.append((registry.ALGORITHMS["batch-verification"],
+                      _line_of(text, call.start()), _snippet(text, call.start())))
+    return found
 
 
 def _rust_guarded(text: str, var: str) -> bool:
@@ -471,6 +550,8 @@ def _scan_go(text: str) -> list[tuple]:
 
     Secret keys are left alone: blst's Deserialize rejects a non-canonical key
     and the clients check IsZero afterwards, so flagging them would be noise.
+    Scalars and batch verification are checked here too: the consensus clients
+    are where the historical transcript and scalar bugs live.
     """
     found = []
     for match in GO_POINT_VAR.finditer(text):
@@ -484,20 +565,20 @@ def _scan_go(text: str) -> list[tuple]:
                       _snippet(text, match.end() + use.start())))
         if len(found) >= MAX_FINDINGS:
             return found
-    if found:
-        return found
-    # the chained form `new(blstPublicKey).Uncompress(x)` carries no declaration
-    point = GO_POINT_PARSE.search(text)
-    if point is None:
-        return []
-    assigned = re.search(r"(\w+)\s*(?::=|=)\s*$", text[max(0, point.start() - 80):point.start()])
-    var = assigned.group(1) if assigned else ""
-    if (var and _go_guarded(text, var)) or (not var and GO_POINT_GUARD.search(text)):
-        return []
-    return [(registry.ALGORITHMS["bls-unchecked-point"],
-             _line_of(text, point.start()), text[
-                 text.rfind("\n", 0, point.start()) + 1:
-                 text.find("\n", point.start())].strip()[:160])]
+    if not found:
+        # the chained form `new(blstPublicKey).Uncompress(x)` carries no declaration
+        point = GO_POINT_PARSE.search(text)
+        if point is not None:
+            assigned = re.search(r"(\w+)\s*(?::=|=)\s*$",
+                                 text[max(0, point.start() - 80):point.start()])
+            var = assigned.group(1) if assigned else ""
+            if not ((var and _go_guarded(text, var)) or
+                    (not var and GO_POINT_GUARD.search(text))):
+                found.append((registry.ALGORITHMS["bls-unchecked-point"],
+                              _line_of(text, point.start()), text[
+                                  text.rfind("\n", 0, point.start()) + 1:
+                                  text.find("\n", point.start())].strip()[:160]))
+    return found + _scalar_and_batch(text, GO_BATCH_CALL)
 
 
 def _scan_rust(text: str) -> list[tuple]:
@@ -519,15 +600,14 @@ def _scan_rust(text: str) -> list[tuple]:
                       _line_of(text, match.start()), line))
         if len(found) >= MAX_FINDINGS:
             return found
-    if found:
-        return found
-    match = RUST_UNCOMPRESS.search(text)
-    if match is None or RUST_GUARD.search(text):
-        return []
-    line = text[text.rfind("\n", 0, match.start()) + 1:
-                text.find("\n", match.start())].strip()[:160]
-    return [(registry.ALGORITHMS["bls-unchecked-point"],
-             _line_of(text, match.start()), line)]
+    if not found:
+        match = RUST_UNCOMPRESS.search(text)
+        if match is not None and not RUST_GUARD.search(text):
+            line = text[text.rfind("\n", 0, match.start()) + 1:
+                        text.find("\n", match.start())].strip()[:160]
+            found.append((registry.ALGORITHMS["bls-unchecked-point"],
+                          _line_of(text, match.start()), line))
+    return found + _scalar_and_batch(text, RUST_BATCH_CALL)
 
 
 LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py", "sol": "sol",
@@ -536,19 +616,37 @@ LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py", "sol": "sol",
                **{ext: "c" for ext in C_EXTENSIONS}}
 
 SOL_ECRECOVER = re.compile(r"\b(\w+)\s*=\s*ecrecover\s*\(")
-SOL_BLOCK_RAND = re.compile(
-    r"(?:keccak256|sha256)\s*\([^;]{0,400}?"
-    r"\b(?:block\s*\.\s*(?:timestamp|number|difficulty|prevrandao|coinbase)|blockhash\s*\()"
-    r"[^;]{0,400}%\s*[^;\n]+", re.I)
+# The hash and the modulo are often two statements apart
+# (`uint256 h = uint256(keccak256(...)); idx = h % n;`), so the assigned name is
+# followed into the next statement instead of requiring `%` on the same line.
+SOL_HASH_BLOCK = re.compile(
+    r"\b(\w+)\s*=\s*[^;]{0,400}?\b(?:keccak256|sha256)\s*\([^;]{0,400}?"
+    r"\b(?:block\s*\.\s*(?:timestamp|number|difficulty|prevrandao|coinbase)|blockhash\s*\()",
+    re.I)
+SOL_BLOCK_DIRECT = re.compile(
+    r"\bblock\s*\.\s*(?:prevrandao|difficulty)\b[^;\n]{0,80}%", re.I)
+# EIP-2: a signature with s in the upper half of the curve order is a second valid
+# signature for the same message, so the check has to bound s as well.
+SOL_LOW_S = re.compile(
+    r"0x7fff\w*a0|secp256k1n|SECP256K1N|HALF_CURVE_ORDER|halfOrder|MAX_S\b|LOW_S\b",
+    re.I)
+SOL_ECDSA_LIB = re.compile(r"\bECDSA\s*\.\s*(?:recover|tryRecover)\b")
+
+
+def _compared(text: str, name: str) -> bool:
+    """The name is compared or reaches a require/assert/if condition."""
+    escaped = re.escape(name)
+    return bool(re.search(
+        rf"\b{escaped}\b\s*(?:==|!=)|(?:==|!=)\s*\b{escaped}\b|"
+        rf"\b(?:require|assert|if)\s*\([^;{{}}]*\b{escaped}\b", text))
 
 
 def _sol_checked(text: str, var: str) -> bool:
-    """The recovered address is compared, guarded, or handed to a checked variable."""
-    name = re.escape(var)
-    return bool(re.search(
-        rf"\b{name}\b\s*(?:==|!=)|(?:==|!=)\s*\b{name}\b|"
-        rf"\b(?:require|assert|if)\s*\([^;{{}}]*\b{name}\b|"
-        rf"\b\w+\s*=\s*{name}\s*;", text))
+    """The recovered address is compared, guarded, or copied into a variable that is."""
+    if _compared(text, var):
+        return True
+    return any(_compared(text, target)
+               for target in re.findall(rf"\b(\w+)\s*=\s*{re.escape(var)}\s*;", text))
 
 
 def _scan_sol(text: str, source: str | None = None) -> list[tuple]:
@@ -562,7 +660,29 @@ def _scan_sol(text: str, source: str | None = None) -> list[tuple]:
                       _line_of(text, match.start()), _snippet(text, match.start())))
         if _capped(found, "sol-unchecked-ecrecover") >= MAX_FINDINGS:
             break
-    for match in SOL_BLOCK_RAND.finditer(text):
+    if SOL_ECRECOVER.search(text) and not (SOL_LOW_S.search(text) or
+                                           SOL_ECDSA_LIB.search(text)):
+        first = SOL_ECRECOVER.search(text)
+        if not _reviewed(source, text, first.start()):
+            found.append((registry.ALGORITHMS["sol-ecrecover-malleable"],
+                          _line_of(text, first.start()),
+                          _snippet(text, first.start())))
+    for match in SOL_HASH_BLOCK.finditer(text):
+        if _reviewed(source, text, match.start()):
+            continue
+        end = text.find(";", match.end())
+        end = len(text) if end < 0 else end
+        tail = text[end:end + 400]
+        var = re.escape(match.group(1))
+        same = "%" in text[match.start():end]
+        later = re.search(rf"\b{var}\b[^;\n]{{0,80}}%|%[^;\n]{{0,80}}\b{var}\b", tail)
+        if not (same or later):
+            continue
+        found.append((registry.ALGORITHMS["sol-weak-randomness"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "sol-weak-randomness") >= MAX_FINDINGS:
+            break
+    for match in SOL_BLOCK_DIRECT.finditer(text):
         if _reviewed(source, text, match.start()):
             continue
         found.append((registry.ALGORITHMS["sol-weak-randomness"],
@@ -606,6 +726,11 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             line = _snippet(source if source is not None else text, match.start())
             context = _context_before(source if source is not None else text, match.start())
             if _SUPPRESSED.search(context):
+                continue
+            # `InsecureSkipVerify` plus a peer callback is the certificate-pinning
+            # idiom: the callback replaces the default check instead of skipping it
+            if lang == "go" and GO_PEER_CALLBACK.search(
+                    text[max(0, match.start() - 200):match.end() + 300]):
                 continue
             found.append((registry.ALGORITHMS["tls-verify-disabled"],
                           _line_of(text, match.start()), line))
@@ -670,6 +795,19 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                           _line_of(text, match.start()), line))
             if _capped(found, key) >= MAX_FINDINGS:
                 break
+    # `rng.NextBytes(key)` on a Random built earlier: the receiver is the judge
+    reuse = WEAK_RANDOM_REUSE.get(lang)
+    if reuse is not None:
+        for match in reuse.finditer(text):
+            if re.search(WEAK_RANDOM_RECEIVER[lang].format(
+                    name=re.escape(match.group(1))), text) is None:
+                continue
+            if _reviewed(source, text, match.start()):
+                continue
+            found.append((registry.ALGORITHMS["weak-random-key"],
+                          _line_of(text, match.start()), _snippet(text, match.start())))
+            if _capped(found, "weak-random-key") >= MAX_FINDINGS:
+                break
     # `import . "math/rand"` binds Intn/Read in file scope, with no selector
     if lang == "go" and _GO_DOT_RAND.search(text):
         patterns = [_GO_BARE_RAND]
@@ -689,6 +827,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                 or _field_buffer_alloc(text, match) \
                 or _empty_buffer_alloc(text, match) \
                 or _justified_iv(source if source is not None else text, match.start()) \
+                or _hkdf_salt(text, match) \
+                or _in_string_literal(text, match.start()) \
                 or _reviewed(source, text, match.start()):
             continue
         found.append((registry.ALGORITHMS["static-iv"],
