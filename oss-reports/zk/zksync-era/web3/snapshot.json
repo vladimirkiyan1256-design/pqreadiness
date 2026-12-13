@@ -1,0 +1,2292 @@
+{
+  "version": 1,
+  "created": "2026-12-13 16:20 UTC",
+  "target": "/tmp/repos/zksync-era",
+  "grade": "D",
+  "score": 70.0,
+  "pq_grade": "C",
+  "pq_score": 57.1,
+  "profile": "web3",
+  "zk_curve_count": 26,
+  "findings": {
+    "160899e6b1b106680b00cebf2a699c5f#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "prover/crates/lib/keystore/src/utils.rs",
+      "line": 111,
+      "severity": "info"
+    },
+    "160899e6b1b106680b00cebf2a699c5f#1": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "prover/crates/lib/keystore/src/utils.rs",
+      "line": 150,
+      "severity": "info"
+    },
+    "101773c86458948e6f70ba25b3ec904d#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/crates/lib/keystore/src/utils.rs",
+      "line": 7,
+      "severity": "high"
+    },
+    "b6114a74deb0e9d15df7544dcee36d9d#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/node/da_clients/src/celestia/sdk.rs",
+      "line": 492,
+      "severity": "info"
+    },
+    "b6114a74deb0e9d15df7544dcee36d9d#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/node/da_clients/src/celestia/sdk.rs",
+      "line": 606,
+      "severity": "info"
+    },
+    "b6114a74deb0e9d15df7544dcee36d9d#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/node/da_clients/src/celestia/sdk.rs",
+      "line": 622,
+      "severity": "info"
+    },
+    "7430341c6042a02fbbcb150be1aab436#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/node/da_clients/src/celestia/sdk.rs",
+      "line": 9,
+      "severity": "high"
+    },
+    "7430341c6042a02fbbcb150be1aab436#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/node/da_clients/src/celestia/sdk.rs",
+      "line": 493,
+      "severity": "high"
+    },
+    "7430341c6042a02fbbcb150be1aab436#2": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/node/da_clients/src/celestia/sdk.rs",
+      "line": 494,
+      "severity": "high"
+    },
+    "95220521b3a53cfac65ae49c3f3e4d4b#0": {
+      "algorithm": "BLAKE2",
+      "surface": "source",
+      "location": "core/node/da_clients/src/avail/sdk.rs",
+      "line": 442,
+      "severity": "info"
+    },
+    "95220521b3a53cfac65ae49c3f3e4d4b#1": {
+      "algorithm": "BLAKE2",
+      "surface": "source",
+      "location": "core/node/da_clients/src/avail/sdk.rs",
+      "line": 444,
+      "severity": "info"
+    },
+    "e62001564d3435ba34110a6fe4d85583#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/testonly.rs",
+      "line": 33,
+      "severity": "high"
+    },
+    "e62001564d3435ba34110a6fe4d85583#1": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/testonly.rs",
+      "line": 35,
+      "severity": "high"
+    },
+    "e62001564d3435ba34110a6fe4d85583#2": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/testonly.rs",
+      "line": 42,
+      "severity": "high"
+    },
+    "e62001564d3435ba34110a6fe4d85583#3": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/testonly.rs",
+      "line": 44,
+      "severity": "high"
+    },
+    "c3360ce5f1b649508b8d9e5518b86d7c#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/mod.rs",
+      "line": 167,
+      "severity": "high"
+    },
+    "c3360ce5f1b649508b8d9e5518b86d7c#1": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/mod.rs",
+      "line": 176,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 70,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#1": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 71,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#2": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 216,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#3": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 217,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#4": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 226,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#5": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 227,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#6": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 252,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#7": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 258,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#8": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 278,
+      "severity": "high"
+    },
+    "2b0ffb655786f344433280fc6f56a0f9#9": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "core/node/consensus/src/registry/abi.rs",
+      "line": 283,
+      "severity": "high"
+    },
+    "d3ef0c7b62aa358e3fcf3aeb0d84618a#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/node/eth_proof_manager/src/types.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "44db72bd4f9ebce957f865173279543d#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/node/eth_proof_manager/src/watcher/events/proof_request_proven.rs",
+      "line": 6,
+      "severity": "high"
+    },
+    "56af4714713de57b993b7387c8608cb4#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/crypto_primitives/src/ecdsa_signature.rs",
+      "line": 30,
+      "severity": "high"
+    },
+    "56af4714713de57b993b7387c8608cb4#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/crypto_primitives/src/ecdsa_signature.rs",
+      "line": 31,
+      "severity": "high"
+    },
+    "56af4714713de57b993b7387c8608cb4#2": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/crypto_primitives/src/ecdsa_signature.rs",
+      "line": 115,
+      "severity": "high"
+    },
+    "56af4714713de57b993b7387c8608cb4#3": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/crypto_primitives/src/ecdsa_signature.rs",
+      "line": 135,
+      "severity": "high"
+    },
+    "56af4714713de57b993b7387c8608cb4#4": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/crypto_primitives/src/ecdsa_signature.rs",
+      "line": 161,
+      "severity": "high"
+    },
+    "df2defdd0297d6c003df4a315214bd57#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/crypto_primitives/src/hasher/sha256.rs",
+      "line": 1,
+      "severity": "info"
+    },
+    "df2defdd0297d6c003df4a315214bd57#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/crypto_primitives/src/hasher/sha256.rs",
+      "line": 13,
+      "severity": "info"
+    },
+    "df2defdd0297d6c003df4a315214bd57#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/crypto_primitives/src/hasher/sha256.rs",
+      "line": 19,
+      "severity": "info"
+    },
+    "2ad32078e21251aff3c125a73f50f63b#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "2ad32078e21251aff3c125a73f50f63b#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs",
+      "line": 6,
+      "severity": "high"
+    },
+    "2ad32078e21251aff3c125a73f50f63b#2": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs",
+      "line": 190,
+      "severity": "high"
+    },
+    "2ad32078e21251aff3c125a73f50f63b#3": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs",
+      "line": 191,
+      "severity": "high"
+    },
+    "2ad32078e21251aff3c125a73f50f63b#4": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs",
+      "line": 194,
+      "severity": "high"
+    },
+    "2ad32078e21251aff3c125a73f50f63b#5": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs",
+      "line": 195,
+      "severity": "high"
+    },
+    "bcd2c7bbae1f37ee9a53c7ce0166335d#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/basic_types/src/bytecode.rs",
+      "line": 16,
+      "severity": "info"
+    },
+    "bcd2c7bbae1f37ee9a53c7ce0166335d#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/basic_types/src/bytecode.rs",
+      "line": 97,
+      "severity": "info"
+    },
+    "4a3873894b1b06e462ac9e40b89d4113#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "core/lib/prover_interface/src/outputs.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "820c04cc979ac4a619f28a93271cde61#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 53,
+      "severity": "info"
+    },
+    "820c04cc979ac4a619f28a93271cde61#1": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 66,
+      "severity": "info"
+    },
+    "820c04cc979ac4a619f28a93271cde61#2": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 231,
+      "severity": "info"
+    },
+    "820c04cc979ac4a619f28a93271cde61#3": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 397,
+      "severity": "info"
+    },
+    "820c04cc979ac4a619f28a93271cde61#4": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 401,
+      "severity": "info"
+    },
+    "820c04cc979ac4a619f28a93271cde61#5": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 436,
+      "severity": "info"
+    },
+    "820c04cc979ac4a619f28a93271cde61#6": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 610,
+      "severity": "info"
+    },
+    "820c04cc979ac4a619f28a93271cde61#7": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 635,
+      "severity": "info"
+    },
+    "820c04cc979ac4a619f28a93271cde61#8": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/types/src/contract_verification/contract_identifier.rs",
+      "line": 869,
+      "severity": "info"
+    },
+    "4b8f04ddfef288c4dc2ff832ab94eb5d#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/test_contracts/contracts/custom-account/many-owners-custom-account.sol",
+      "line": 78,
+      "severity": "high"
+    },
+    "947b209ce77f5226f16b6bb09f38fb3d#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/test_contracts/evm-contracts/evm.sol",
+      "line": 403,
+      "severity": "high"
+    },
+    "2526e8e33a741180fd72b372c160cfef#0": {
+      "algorithm": "ecrecover without the EIP-2 low-s bound",
+      "surface": "source",
+      "location": "core/lib/test_contracts/evm-contracts/evm.sol",
+      "line": 403,
+      "severity": "medium"
+    },
+    "9a8b32b045dcb4114f33f80a9fc9fde7#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/tracers/cycle_estimator/vm_latest/mod.rs",
+      "line": 218,
+      "severity": "info"
+    },
+    "2908eaaa15ed4a18b6d4893899bdcf23#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_latest/tracers/circuits_tracer.rs",
+      "line": 255,
+      "severity": "info"
+    },
+    "4655fa4b9b7075c3cced0e5a73a60f83#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_latest/old_vm/oracles/precompile.rs",
+      "line": 101,
+      "severity": "info"
+    },
+    "a51bd52685ee0de1ca6913aaf9e95067#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_boojum_integration/tracers/circuits_tracer.rs",
+      "line": 229,
+      "severity": "info"
+    },
+    "c66fabf20598f102f7e6bb9a6379bf34#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_boojum_integration/old_vm/oracles/precompile.rs",
+      "line": 75,
+      "severity": "info"
+    },
+    "9368d1c48de388564457ffa46ba30cd5#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/testonly/evm.rs",
+      "line": 846,
+      "severity": "info"
+    },
+    "9368d1c48de388564457ffa46ba30cd5#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/testonly/evm.rs",
+      "line": 853,
+      "severity": "info"
+    },
+    "132bc87a2a4fe15a8b763cb80c84ec8d#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/testonly/secp256r1.rs",
+      "line": 20,
+      "severity": "high"
+    },
+    "132bc87a2a4fe15a8b763cb80c84ec8d#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/testonly/secp256r1.rs",
+      "line": 24,
+      "severity": "high"
+    },
+    "9afbcd1418709b9873879ea9e6448358#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_1_4_2/tracers/circuits_tracer.rs",
+      "line": 230,
+      "severity": "info"
+    },
+    "1e65cc8130b65a709791d2550604a8b4#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_1_4_2/old_vm/oracles/precompile.rs",
+      "line": 73,
+      "severity": "info"
+    },
+    "56793e3fb6148f3553de8371be2e13f8#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_fast/tracers/cycle_features.rs",
+      "line": 179,
+      "severity": "info"
+    },
+    "ee196fe62bc2c02285d8686aeacbc983#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_fast/tracers/cycle_features.rs",
+      "line": 180,
+      "severity": "info"
+    },
+    "312f1b4e1da846bfcd1b361d059efd91#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_fast/tracers/circuits.rs",
+      "line": 131,
+      "severity": "info"
+    },
+    "36bb5978924bee57e3f511e17b09172d#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_fast/tracers/circuits.rs",
+      "line": 132,
+      "severity": "info"
+    },
+    "a84e23d8f73d1bf86368d8942f1973c1#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_1_4_1/tracers/circuits_tracer.rs",
+      "line": 229,
+      "severity": "info"
+    },
+    "6fb3fa7ce2e7e96cef65369ffa68f5ab#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "core/lib/multivm/src/versions/vm_1_4_1/old_vm/oracles/precompile.rs",
+      "line": 73,
+      "severity": "info"
+    },
+    "587548ef16218793c50ff4eff4df0a73#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkstack_cli/crates/zkstack/src/commands/dev/commands/sql_fmt.rs",
+      "line": 9,
+      "severity": "info"
+    },
+    "587548ef16218793c50ff4eff4df0a73#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkstack_cli/crates/zkstack/src/commands/dev/commands/sql_fmt.rs",
+      "line": 155,
+      "severity": "info"
+    },
+    "289933872eb9a42589d7204d2656fc23#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkstack_cli/crates/common/src/ethereum.rs",
+      "line": 6,
+      "severity": "high"
+    }
+  },
+  "dependencies": {
+    "CVE-2026-145176|quinn-proto|0.11.14": {
+      "id": "CVE-2026-145176",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "CVE-2026-25800|quinn-proto|0.11.14": {
+      "id": "CVE-2026-25800",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0194|quick-xml|0.39.4": {
+      "id": "RUSTSEC-2026-0194",
+      "package": "quick-xml",
+      "version": "0.39.4",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0195|quick-xml|0.39.4": {
+      "id": "RUSTSEC-2026-0195",
+      "package": "quick-xml",
+      "version": "0.39.4",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0344|ruzstd|0.8.3": {
+      "id": "RUSTSEC-2026-0344",
+      "package": "ruzstd",
+      "version": "0.8.3",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "CVE-2026-123613|rustls|0.23.40": {
+      "id": "CVE-2026-123613",
+      "package": "rustls",
+      "version": "0.23.40",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "CVE-2026-123609|rustls|0.23.40": {
+      "id": "CVE-2026-123609",
+      "package": "rustls",
+      "version": "0.23.40",
+      "severity": "medium",
+      "cvss": 4.0,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "CVE-2026-123610|rustls|0.23.40": {
+      "id": "CVE-2026-123610",
+      "package": "rustls",
+      "version": "0.23.40",
+      "severity": "low",
+      "cvss": 3.7,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "CVE-2026-123611|rustls|0.23.40": {
+      "id": "CVE-2026-123611",
+      "package": "rustls",
+      "version": "0.23.40",
+      "severity": "low",
+      "cvss": 3.7,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "CVE-2026-111943|rustls-webpki|0.103.13": {
+      "id": "CVE-2026-111943",
+      "package": "rustls-webpki",
+      "version": "0.103.13",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "CVE-2026-145181|quinn-udp|0.5.14": {
+      "id": "CVE-2026-145181",
+      "package": "quinn-udp",
+      "version": "0.5.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0204|crossbeam-epoch|0.9.18": {
+      "id": "RUSTSEC-2026-0204",
+      "package": "crossbeam-epoch",
+      "version": "0.9.18",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0220|ruint|1.18.0": {
+      "id": "RUSTSEC-2026-0220",
+      "package": "ruint",
+      "version": "1.18.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0338|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0338",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0339|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0339",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0342|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0342",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0387|crypto-bigint|0.5.5": {
+      "id": "RUSTSEC-2026-0387",
+      "package": "crypto-bigint",
+      "version": "0.5.5",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0523|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0523",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0524|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0524",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0592|url|2.5.8": {
+      "id": "RUSTSEC-2026-0592",
+      "package": "url",
+      "version": "2.5.8",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0649|serde_json|1.0.150": {
+      "id": "RUSTSEC-2026-0649",
+      "package": "serde_json",
+      "version": "1.0.150",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0650|serde_json|1.0.150": {
+      "id": "RUSTSEC-2026-0650",
+      "package": "serde_json",
+      "version": "1.0.150",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "RUSTSEC-2026-0659|serde_json|1.0.150": {
+      "id": "RUSTSEC-2026-0659",
+      "package": "serde_json",
+      "version": "1.0.150",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|add_sub_lui_auipc_mop|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "add_sub_lui_auipc_mop",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|add_sub_lui_auipc_mop_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "add_sub_lui_auipc_mop_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|bigint_with_control|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "bigint_with_control",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|bigint_with_control_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "bigint_with_control_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|blake2_with_compression|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "blake2_with_compression",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|blake2_with_compression_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "blake2_with_compression_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|blake2s_u32|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "blake2s_u32",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|cli|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "cli",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|common_constants|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "common_constants",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|cs|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "cs",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|execution_utils|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "execution_utils",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|fft|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "fft",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|field|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "field",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|full_statement_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "full_statement_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|gpu_prover|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "gpu_prover",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|inits_and_teardowns|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "inits_and_teardowns",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|inits_and_teardowns_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "inits_and_teardowns_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|jump_branch_slt|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "jump_branch_slt",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|jump_branch_slt_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "jump_branch_slt_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|keccak_special5|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "keccak_special5",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|keccak_special5_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "keccak_special5_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|load_store_subword_only|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "load_store_subword_only",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|load_store_subword_only_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "load_store_subword_only_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|load_store_word_only|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "load_store_word_only",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|load_store_word_only_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "load_store_word_only_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|mul_div|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "mul_div",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|mul_div_unsigned|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "mul_div_unsigned",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|mul_div_unsigned_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "mul_div_unsigned_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|mul_div_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "mul_div_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|non_determinism_source|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "non_determinism_source",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|prover|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "prover",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|prover_examples|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "prover_examples",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|reduced_keccak|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "reduced_keccak",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|riscv_common|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "riscv_common",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|riscv_transpiler|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "riscv_transpiler",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|setups|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "setups",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|shift_binary_csr|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "shift_binary_csr",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|shift_binary_csr_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "shift_binary_csr_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|trace_and_split|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "trace_and_split",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|trace_holder|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "trace_holder",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|transcript|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "transcript",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|unified_reduced_machine|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "unified_reduced_machine",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|unified_reduced_machine_verifier|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "unified_reduced_machine_verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|verifier_common|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "verifier_common",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|verifier_generator|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "verifier_generator",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@0decdcdb515e|worker|0.1.0": {
+      "id": "git@0decdcdb515e",
+      "package": "worker",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|boojum|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "boojum",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|boojum-cuda|0.156.7": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "boojum-cuda",
+      "version": "0.156.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|circuit_definitions|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "circuit_definitions",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|circuit_encodings|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "circuit_encodings",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|circuit_mersenne_field|0.1.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "circuit_mersenne_field",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|circuit_sequencer_api|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "circuit_sequencer_api",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|eravm-prover-host|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "eravm-prover-host",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|fflonk|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "fflonk",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|fflonk-cuda|0.156.7": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "fflonk-cuda",
+      "version": "0.156.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|franklin-crypto|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "franklin-crypto",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|proof-compression|0.156.7": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "proof-compression",
+      "version": "0.156.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|rescue_poseidon|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "rescue_poseidon",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|shivini|0.156.7": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "shivini",
+      "version": "0.156.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|snark_wrapper|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "snark_wrapper",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zk_evm|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zk_evm",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zk_evm_abstractions|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zk_evm_abstractions",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zkevm_circuits|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zkevm_circuits",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zkevm_opcode_defs|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zkevm_opcode_defs",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zkos-wrapper|0.1.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zkos-wrapper",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync-gpu-ffi|0.156.7": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync-gpu-ffi",
+      "version": "0.156.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync-gpu-prover|0.156.7": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync-gpu-prover",
+      "version": "0.156.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_airbender_verifier|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_airbender_verifier",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_basic_types|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_basic_types",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_bellman|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_bellman",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_contracts|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_contracts",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_crypto_primitives|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_crypto_primitives",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_cs_derive|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_cs_derive",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_ff|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_ff",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_ff_derive|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_ff_derive",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_merkle_tree|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_merkle_tree",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_mini_merkle_tree|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_mini_merkle_tree",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_multivm|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_multivm",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_pairing|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_pairing",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_system_constants|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_system_constants",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_types|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_types",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_vm2|0.7.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_vm2",
+      "version": "0.7.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_vm2_interface|0.7.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_vm2_interface",
+      "version": "0.7.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_vm_interface|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_vm_interface",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@b6ce3dd1252b|airbender-codec|0.3.0": {
+      "id": "git@b6ce3dd1252b",
+      "package": "airbender-codec",
+      "version": "0.3.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@b6ce3dd1252b|airbender-core|0.3.0": {
+      "id": "git@b6ce3dd1252b",
+      "package": "airbender-core",
+      "version": "0.3.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@b6ce3dd1252b|airbender-crypto|0.3.0": {
+      "id": "git@b6ce3dd1252b",
+      "package": "airbender-crypto",
+      "version": "0.3.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "git@b6ce3dd1252b|airbender-host|0.3.0": {
+      "id": "git@b6ce3dd1252b",
+      "package": "airbender-host",
+      "version": "0.3.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "airbender_prover_server/Cargo.lock"
+    },
+    "CVE-2026-115905|zip|2.4.2": {
+      "id": "CVE-2026-115905",
+      "package": "zip",
+      "version": "2.4.2",
+      "severity": "critical",
+      "cvss": 9.5,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "RUSTSEC-2026-0369|zip|2.4.2": {
+      "id": "RUSTSEC-2026-0369",
+      "package": "zip",
+      "version": "2.4.2",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2026-115909|zip|2.4.2": {
+      "id": "CVE-2026-115909",
+      "package": "zip",
+      "version": "2.4.2",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2026-18140|aws-smithy-json|0.61.4": {
+      "id": "CVE-2026-18140",
+      "package": "aws-smithy-json",
+      "version": "0.61.4",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "RUSTSEC-2026-0367|zip|2.4.2": {
+      "id": "RUSTSEC-2026-0367",
+      "package": "zip",
+      "version": "2.4.2",
+      "severity": "high",
+      "cvss": 7.3,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2026-115906|zip|2.4.2": {
+      "id": "CVE-2026-115906",
+      "package": "zip",
+      "version": "2.4.2",
+      "severity": "medium",
+      "cvss": 6.5,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2023-49092|rsa|0.9.8": {
+      "id": "CVE-2023-49092",
+      "package": "rsa",
+      "version": "0.9.8",
+      "severity": "medium",
+      "cvss": 5.9,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2026-25537|jsonwebtoken|9.3.1": {
+      "id": "CVE-2026-25537",
+      "package": "jsonwebtoken",
+      "version": "9.3.1",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2026-48504|opentelemetry_sdk|0.30.0": {
+      "id": "CVE-2026-48504",
+      "package": "opentelemetry_sdk",
+      "version": "0.30.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "RUSTSEC-2026-0626|snow|0.9.6": {
+      "id": "RUSTSEC-2026-0626",
+      "package": "snow",
+      "version": "0.9.6",
+      "severity": "medium",
+      "cvss": 4.8,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "GHSA-g59m-gf8j-gjf5|aws-sdk-kms|1.77.0": {
+      "id": "GHSA-g59m-gf8j-gjf5",
+      "package": "aws-sdk-kms",
+      "version": "1.77.0",
+      "severity": "low",
+      "cvss": 3.7,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "GHSA-g59m-gf8j-gjf5|aws-sdk-s3|1.96.0": {
+      "id": "GHSA-g59m-gf8j-gjf5",
+      "package": "aws-sdk-s3",
+      "version": "1.96.0",
+      "severity": "low",
+      "cvss": 3.7,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "GHSA-g59m-gf8j-gjf5|aws-sdk-sts|1.76.0": {
+      "id": "GHSA-g59m-gf8j-gjf5",
+      "package": "aws-sdk-sts",
+      "version": "1.76.0",
+      "severity": "low",
+      "cvss": 3.7,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2026-21895|rsa|0.9.8": {
+      "id": "CVE-2026-21895",
+      "package": "rsa",
+      "version": "0.9.8",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "GHSA-g98v-hv3f-hcfr|atty|0.2.14": {
+      "id": "GHSA-g98v-hv3f-hcfr",
+      "package": "atty",
+      "version": "0.2.14",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "GHSA-rhfx-m35p-ff5j|lru|0.12.5": {
+      "id": "GHSA-rhfx-m35p-ff5j",
+      "package": "lru",
+      "version": "0.12.5",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2026-119375|libsqlite3-sys|0.30.1": {
+      "id": "CVE-2026-119375",
+      "package": "libsqlite3-sys",
+      "version": "0.30.1",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2026-85091|libz-sys|1.1.31": {
+      "id": "CVE-2026-85091",
+      "package": "libz-sys",
+      "version": "1.1.31",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "RUSTSEC-2026-0001|rkyv|0.7.45": {
+      "id": "RUSTSEC-2026-0001",
+      "package": "rkyv",
+      "version": "0.7.45",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "RUSTSEC-2026-0235|rkyv|0.7.45": {
+      "id": "RUSTSEC-2026-0235",
+      "package": "rkyv",
+      "version": "0.7.45",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "RUSTSEC-2026-0368|zip|2.4.2": {
+      "id": "RUSTSEC-2026-0368",
+      "package": "zip",
+      "version": "2.4.2",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "RUSTSEC-2026-0620|curve25519-dalek|4.1.3": {
+      "id": "RUSTSEC-2026-0620",
+      "package": "curve25519-dalek",
+      "version": "4.1.3",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync-era-airbender-cycles-estimator|31.5.0": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync-era-airbender-cycles-estimator",
+      "version": "31.5.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_kzg|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_kzg",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zksync_solidity_vk_codegen|0.32.13": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zksync_solidity_vk_codegen",
+      "version": "0.32.13",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@7c69695e5c75|foundry-compilers|0.11.6": {
+      "id": "git@7c69695e5c75",
+      "package": "foundry-compilers",
+      "version": "0.11.6",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@7c69695e5c75|foundry-compilers-artifacts|0.11.6": {
+      "id": "git@7c69695e5c75",
+      "package": "foundry-compilers-artifacts",
+      "version": "0.11.6",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@7c69695e5c75|foundry-compilers-artifacts-solc|0.11.6": {
+      "id": "git@7c69695e5c75",
+      "package": "foundry-compilers-artifacts-solc",
+      "version": "0.11.6",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@7c69695e5c75|foundry-compilers-artifacts-vyper|0.11.6": {
+      "id": "git@7c69695e5c75",
+      "package": "foundry-compilers-artifacts-vyper",
+      "version": "0.11.6",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@7c69695e5c75|foundry-compilers-artifacts-zksolc|0.11.6": {
+      "id": "git@7c69695e5c75",
+      "package": "foundry-compilers-artifacts-zksolc",
+      "version": "0.11.6",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@7c69695e5c75|foundry-compilers-core|0.11.6": {
+      "id": "git@7c69695e5c75",
+      "package": "foundry-compilers-core",
+      "version": "0.11.6",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "git@f4bf3674ecc2|sqlx-postgres|0.8.6": {
+      "id": "git@f4bf3674ecc2",
+      "package": "sqlx-postgres",
+      "version": "0.8.6",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "core/Cargo.lock"
+    },
+    "CVE-2025-24964|vitest|1.0.0": {
+      "id": "CVE-2025-24964",
+      "package": "vitest",
+      "version": "1.0.0",
+      "severity": "critical",
+      "cvss": 9.6,
+      "kev": false,
+      "location": "core/tests/highlevel-test-tools/package.json"
+    },
+    "CVE-2026-41907|uuid|9.0.0": {
+      "id": "CVE-2026-41907",
+      "package": "uuid",
+      "version": "9.0.0",
+      "severity": "medium",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "core/tests/highlevel-test-tools/package.json"
+    },
+    "CVE-2026-33532|yaml|2.4.2": {
+      "id": "CVE-2026-33532",
+      "package": "yaml",
+      "version": "2.4.2",
+      "severity": "medium",
+      "cvss": 4.3,
+      "kev": false,
+      "location": "core/tests/highlevel-test-tools/package.json"
+    },
+    "CVE-2026-44291|protobufjs|7.2.5": {
+      "id": "CVE-2026-44291",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "high",
+      "cvss": 8.1,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-44293|protobufjs|7.2.5": {
+      "id": "CVE-2026-44293",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-44289|protobufjs|7.2.5": {
+      "id": "CVE-2026-44289",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-44290|protobufjs|7.2.5": {
+      "id": "CVE-2026-44290",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-48712|protobufjs|7.2.5": {
+      "id": "CVE-2026-48712",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-44288|protobufjs|7.2.5": {
+      "id": "CVE-2026-44288",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-44292|protobufjs|7.2.5": {
+      "id": "CVE-2026-44292",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-44294|protobufjs|7.2.5": {
+      "id": "CVE-2026-44294",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-45740|protobufjs|7.2.5": {
+      "id": "CVE-2026-45740",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "CVE-2026-54269|protobufjs|7.2.5": {
+      "id": "CVE-2026-54269",
+      "package": "protobufjs",
+      "version": "7.2.5",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/recovery-test/package.json"
+    },
+    "GHSA-vjh7-7g9h-fjfh|elliptic|6.5.5": {
+      "id": "GHSA-vjh7-7g9h-fjfh",
+      "package": "elliptic",
+      "version": "6.5.5",
+      "severity": "critical",
+      "cvss": 9.5,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2023-30542|@openzeppelin/contracts|4.8.0": {
+      "id": "CVE-2023-30542",
+      "package": "@openzeppelin/contracts",
+      "version": "4.8.0",
+      "severity": "high",
+      "cvss": 8.8,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2026-84375|js-yaml|4.0.9": {
+      "id": "CVE-2026-84375",
+      "package": "js-yaml",
+      "version": "4.0.9",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "GHSA-5p4m-2wfm-xmqj|js-yaml|4.0.9": {
+      "id": "GHSA-5p4m-2wfm-xmqj",
+      "package": "js-yaml",
+      "version": "4.0.9",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2023-26488|@openzeppelin/contracts|4.8.0": {
+      "id": "CVE-2023-26488",
+      "package": "@openzeppelin/contracts",
+      "version": "4.8.0",
+      "severity": "medium",
+      "cvss": 6.5,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2024-27094|@openzeppelin/contracts|4.8.0": {
+      "id": "CVE-2024-27094",
+      "package": "@openzeppelin/contracts",
+      "version": "4.8.0",
+      "severity": "medium",
+      "cvss": 6.5,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2025-14505|elliptic|6.5.5": {
+      "id": "CVE-2025-14505",
+      "package": "elliptic",
+      "version": "6.5.5",
+      "severity": "low",
+      "cvss": 5.6,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2023-30541|@openzeppelin/contracts|4.8.0": {
+      "id": "CVE-2023-30541",
+      "package": "@openzeppelin/contracts",
+      "version": "4.8.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2023-34234|@openzeppelin/contracts|4.8.0": {
+      "id": "CVE-2023-34234",
+      "package": "@openzeppelin/contracts",
+      "version": "4.8.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2023-34459|@openzeppelin/contracts|4.8.0": {
+      "id": "CVE-2023-34459",
+      "package": "@openzeppelin/contracts",
+      "version": "4.8.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2023-40014|@openzeppelin/contracts|4.8.0": {
+      "id": "CVE-2023-40014",
+      "package": "@openzeppelin/contracts",
+      "version": "4.8.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2024-42459|elliptic|6.5.5": {
+      "id": "CVE-2024-42459",
+      "package": "elliptic",
+      "version": "6.5.5",
+      "severity": "low",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2024-42460|elliptic|6.5.5": {
+      "id": "CVE-2024-42460",
+      "package": "elliptic",
+      "version": "6.5.5",
+      "severity": "low",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2024-42461|elliptic|6.5.5": {
+      "id": "CVE-2024-42461",
+      "package": "elliptic",
+      "version": "6.5.5",
+      "severity": "low",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2024-48949|elliptic|6.5.5": {
+      "id": "CVE-2024-48949",
+      "package": "elliptic",
+      "version": "6.5.5",
+      "severity": "low",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2025-64718|js-yaml|4.0.9": {
+      "id": "CVE-2025-64718",
+      "package": "js-yaml",
+      "version": "4.0.9",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2026-53550|js-yaml|4.0.9": {
+      "id": "CVE-2026-53550",
+      "package": "js-yaml",
+      "version": "4.0.9",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2024-48948|elliptic|6.5.5": {
+      "id": "CVE-2024-48948",
+      "package": "elliptic",
+      "version": "6.5.5",
+      "severity": "low",
+      "cvss": 4.8,
+      "kev": false,
+      "location": "core/tests/ts-integration/package.json"
+    },
+    "CVE-2026-84504|fastify|5.0.0": {
+      "id": "CVE-2026-84504",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "high",
+      "cvss": 8.1,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2023-54404|zod|3.23.8": {
+      "id": "CVE-2023-54404",
+      "package": "zod",
+      "version": "3.23.8",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-25223|fastify|5.0.0": {
+      "id": "CVE-2026-25223",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-39356|drizzle-orm|0.36.0": {
+      "id": "CVE-2026-39356",
+      "package": "drizzle-orm",
+      "version": "0.36.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-76169|fastify|5.0.0": {
+      "id": "CVE-2026-76169",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-84428|fastify|5.0.0": {
+      "id": "CVE-2026-84428",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-84469|fastify|5.0.0": {
+      "id": "CVE-2026-84469",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-3635|fastify|5.0.0": {
+      "id": "CVE-2026-3635",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "medium",
+      "cvss": 6.1,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-84373|vitest|2.1.4": {
+      "id": "CVE-2026-84373",
+      "package": "vitest",
+      "version": "2.1.4",
+      "severity": "medium",
+      "cvss": 5.9,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-92081|fastify|5.0.0": {
+      "id": "CVE-2026-92081",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "medium",
+      "cvss": 5.9,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-18504|fastify|5.0.0": {
+      "id": "CVE-2026-18504",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "medium",
+      "cvss": 5.4,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "GHSA-67mh-4wv8-2f99|esbuild|0.24.0": {
+      "id": "GHSA-67mh-4wv8-2f99",
+      "package": "esbuild",
+      "version": "0.24.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2024-55565|nanoid|5.0.8": {
+      "id": "CVE-2024-55565",
+      "package": "nanoid",
+      "version": "5.0.8",
+      "severity": "medium",
+      "cvss": 4.3,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-33532|yaml|2.6.0": {
+      "id": "CVE-2026-33532",
+      "package": "yaml",
+      "version": "2.6.0",
+      "severity": "medium",
+      "cvss": 4.3,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "CVE-2026-25224|fastify|5.0.0": {
+      "id": "CVE-2026-25224",
+      "package": "fastify",
+      "version": "5.0.0",
+      "severity": "low",
+      "cvss": 3.7,
+      "kev": false,
+      "location": "private-rpc/package.json"
+    },
+    "RUSTSEC-2026-0600|kube-client|0.99.0": {
+      "id": "RUSTSEC-2026-0600",
+      "package": "kube-client",
+      "version": "0.99.0",
+      "severity": "medium",
+      "cvss": 6.8,
+      "kev": false,
+      "location": "prover/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zkevm-assembly|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zkevm-assembly",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "prover/Cargo.lock"
+    },
+    "git@2a2ecb3bfccc|zkevm_test_harness|0.153.17": {
+      "id": "git@2a2ecb3bfccc",
+      "package": "zkevm_test_harness",
+      "version": "0.153.17",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "prover/Cargo.lock"
+    }
+  },
+  "zk_pq_grade": "F",
+  "zk_pq_score": 36.8,
+  "migration_score": 33.3
+}

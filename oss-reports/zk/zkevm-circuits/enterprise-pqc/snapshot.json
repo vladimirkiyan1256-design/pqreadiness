@@ -1,0 +1,2454 @@
+{
+  "version": 1,
+  "created": "2026-12-13 16:18 UTC",
+  "target": "/tmp/repos/zkevm-circuits",
+  "grade": "D",
+  "score": 76.0,
+  "pq_grade": "F",
+  "pq_score": 25.0,
+  "profile": "enterprise-pqc",
+  "zk_curve_count": 0,
+  "findings": {
+    "a98480bbe5f00bdd98ed665913e2ef5b#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/util.rs",
+      "line": 2,
+      "severity": "high"
+    },
+    "a82e61d257142cae997181636441f430#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation.rs",
+      "line": 22,
+      "severity": "high"
+    },
+    "9fd7ae98a686c5c70f4236a5fb0564d5#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/recursion.rs",
+      "line": 24,
+      "severity": "high"
+    },
+    "d1638e7b5d179abc7a7d80b8bd5f249d#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/core.rs",
+      "line": 8,
+      "severity": "high"
+    },
+    "328fb8162cb94f4a844873e55d08a499#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/avail.rs",
+      "line": 6,
+      "severity": "high"
+    },
+    "dc54da840bb290c453da37b0f4483db7#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/avail.rs",
+      "line": 9,
+      "severity": "high"
+    },
+    "8a4e6e45244ee52240d5229d54a2c6ed#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/eip4844.rs",
+      "line": 20,
+      "severity": "info"
+    },
+    "8a4e6e45244ee52240d5229d54a2c6ed#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/eip4844.rs",
+      "line": 82,
+      "severity": "info"
+    },
+    "87f455ad4970a1b63ebee3b8c64d0f66#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/eip4844.rs",
+      "line": 23,
+      "severity": "high"
+    },
+    "600003df313b120c22177cd276fa8e1f#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/eip4844.rs",
+      "line": 26,
+      "severity": "high"
+    },
+    "e762d02d9561a0732ff534c4b28b4c65#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/blob_data.rs",
+      "line": 12,
+      "severity": "high"
+    },
+    "194dddcaeeaeefce5329711a313e31d3#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/eip4844/blob.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "f649338899320711a06d7e332c26eae6#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/eip4844/barycentric.rs",
+      "line": 16,
+      "severity": "high"
+    },
+    "2b4713164e17d2875fb33be27b37db34#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/blob_consistency/eip4844/barycentric.rs",
+      "line": 16,
+      "severity": "high"
+    },
+    "289456545adc6259c6eeb5e6711b909a#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/config.rs",
+      "line": 2,
+      "severity": "high"
+    },
+    "c2994e0b9b739ad092af2c03eb747f98#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/circuit.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "c2994e0b9b739ad092af2c03eb747f98#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/circuit.rs",
+      "line": 199,
+      "severity": "high"
+    },
+    "1ee9eef63b48b7bb920deb8a4372c7d5#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/batch_data.rs",
+      "line": 10,
+      "severity": "high"
+    },
+    "e31d8646d9e812a53d81b9487c618f66#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder.rs",
+      "line": 15,
+      "severity": "high"
+    },
+    "e31d8646d9e812a53d81b9487c618f66#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder.rs",
+      "line": 5497,
+      "severity": "high"
+    },
+    "7cf355abfdba420b1d79e641b330c6c8#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/rlc/config.rs",
+      "line": 2,
+      "severity": "high"
+    },
+    "ea67bfc904f3295c77ba7c1afe504d98#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/rlc/gates.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "cb88f00e57fb232828073f9d597204d1#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/witgen.rs",
+      "line": 1854,
+      "severity": "high"
+    },
+    "7f57be8aa48bcb88df9bfa40219c3056#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/seq_exec.rs",
+      "line": 1046,
+      "severity": "high"
+    },
+    "a8c7f4cb6ffe06bdab93361e3b634d73#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fixed.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "494ef4d66148f21874c8f8f94ac1d7e0#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/seqinst_table.rs",
+      "line": 997,
+      "severity": "high"
+    },
+    "db8c65f37a0171356ecb81dc359d82f4#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fse.rs",
+      "line": 7,
+      "severity": "high"
+    },
+    "c9a0876bd69fc8712e068b562dd17f29#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/literals_header.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "a92df2c4e4869cb26973c8069612532d#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/bitstring.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "1e89ef50956e42c0d247c933602339f9#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fixed/predefined_fse.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "a47315424fc2a084e7f510c13a21ed08#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fixed/seq_code_to_value.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "26fd1bc6dc05b662ed1496d9d75c3584#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fixed/fse_table_transition.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "6837bb836e6e3ea4890d0504b14920a6#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fixed/seq_tag_order.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "68be1fe6806273897fd511fbd4bdc2c0#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fixed/seq_data_interleaved_order.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "87efb3316bb36c61b33975fc98387bde#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fixed/variable_bit_packing.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "4acaad598f48f110fffb2731ed544da5#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/aggregation/decoder/tables/fixed/tag_transition.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "4dc9569a5bb2d4290cdf685952b62635#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/compression/config.rs",
+      "line": 2,
+      "severity": "high"
+    },
+    "c456366a26a4e29c498708c670c50fd1#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/compression/circuit.rs",
+      "line": 8,
+      "severity": "high"
+    },
+    "c456366a26a4e29c498708c670c50fd1#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/compression/circuit.rs",
+      "line": 18,
+      "severity": "high"
+    },
+    "84667547f0d310e4b0f186e71205ac15#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "aggregator/src/compression/circuit_ext.rs",
+      "line": 3,
+      "severity": "high"
+    },
+    "5b1c2ac017736fb889e993304f311470#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zktrie/src/state/builder.rs",
+      "line": 13,
+      "severity": "high"
+    },
+    "fcae1f592779974692ba39cfd2d20798#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/monotone.rs",
+      "line": 118,
+      "severity": "high"
+    },
+    "0fb7124de7392ae5cf15a3b384db9097#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/is_zero.rs",
+      "line": 163,
+      "severity": "high"
+    },
+    "48d94ba296126b9024665bd8195b2ae7#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/mul_add.rs",
+      "line": 447,
+      "severity": "high"
+    },
+    "10614cad416149c282a16a514fddbbcc#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/batched_is_zero.rs",
+      "line": 138,
+      "severity": "high"
+    },
+    "b77486ee433e0c2d32a7ab5ea0efb410#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/less_than.rs",
+      "line": 195,
+      "severity": "high"
+    },
+    "b612e0c168cf8244a26cc8b95344f3fb#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/util.rs",
+      "line": 268,
+      "severity": "high"
+    },
+    "c5310e0c610a5e5dde16a1c1c4eb1034#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/lib.rs",
+      "line": 32,
+      "severity": "high"
+    },
+    "3672c6ce3ae577c71a92cba32028f0c9#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/is_equal.rs",
+      "line": 134,
+      "severity": "high"
+    },
+    "17c311d27a6665767930b44b1128fb8d#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "gadgets/src/evm_word.rs",
+      "line": 16,
+      "severity": "info"
+    },
+    "17c311d27a6665767930b44b1128fb8d#1": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "gadgets/src/evm_word.rs",
+      "line": 24,
+      "severity": "info"
+    },
+    "aa363eba3288faf72a8cf16274b704f3#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "gadgets/src/evm_word.rs",
+      "line": 159,
+      "severity": "high"
+    },
+    "e3b4da02817d551e20d2b5492f9d219e#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/lib.rs",
+      "line": 86,
+      "severity": "high"
+    },
+    "21e54fe521f16566b5c53d118910faea#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "prover/src/aggregator/prover.rs",
+      "line": 5,
+      "severity": "info"
+    },
+    "21e54fe521f16566b5c53d118910faea#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "prover/src/aggregator/prover.rs",
+      "line": 389,
+      "severity": "info"
+    },
+    "21e54fe521f16566b5c53d118910faea#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "prover/src/aggregator/prover.rs",
+      "line": 390,
+      "severity": "info"
+    },
+    "63175e983f84f79c170783fe7d5ce96d#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/aggregator/recursion.rs",
+      "line": 2,
+      "severity": "high"
+    },
+    "0f5bdf7a9de7eb79a2500481eb7b77d4#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/aggregator/verifier.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "599582068dda0d49e82c55705c35d9f7#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/zkevm/capacity_checker.rs",
+      "line": 7,
+      "severity": "high"
+    },
+    "f56bf1027124b2e8185a1b7bc1efc7b2#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/zkevm/prover.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "e428d062c9e4d535bfa8c34c3790c3ab#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/zkevm/verifier.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "dad7e729b53ae0150778f80fc7ea5eb6#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/zkevm/circuit/mod.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "98a3d86c8bb10709d8afd1902aadb3bf#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/proof/proof_v2.rs",
+      "line": 6,
+      "severity": "high"
+    },
+    "37ac98434e5e8a81a0f7fa513b23b35c#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/proof/evm.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "16ebf0fe97720e2b500cd83a1c6e3419#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/proof/batch.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "2af42436576012f3fe57ca433fab539b#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/proof/mod.rs",
+      "line": 6,
+      "severity": "high"
+    },
+    "a2992677440c6a35e8b52a7f7d343715#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/proof/chunk.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "3316e656a6874ca239c007ee996a8f1e#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/utils/evm.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "b845e6c0c0c954e05cfa57b14c2ddf08#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/utils/mod.rs",
+      "line": 13,
+      "severity": "high"
+    },
+    "0c84434e6ac428968fe61e5309d49bd9#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/utils/io.rs",
+      "line": 8,
+      "severity": "high"
+    },
+    "059e76c0030514a7585366b32100676c#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/common/prover/evm.rs",
+      "line": 3,
+      "severity": "high"
+    },
+    "a9007e7246cb7e32a425968490d0c761#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/common/prover/aggregation.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "8453334cca5a55fd9ad546cf028ccb2e#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/common/prover/utils.rs",
+      "line": 3,
+      "severity": "high"
+    },
+    "5d0cb74f089d6ceb3757de46a7c48a02#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/common/prover/mod.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "8ef5cd15fe05eeebca16ad512d13f28e#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/common/prover/mock.rs",
+      "line": 3,
+      "severity": "high"
+    },
+    "ebd41048f00b8ecd2a210bb1edbe87ec#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/common/verifier/evm.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "9f48df9bac56ab2e776f5369f048462d#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/common/verifier/utils.rs",
+      "line": 2,
+      "severity": "high"
+    },
+    "f800bf08e6d8cd0c20c88ddbd547efff#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "prover/src/common/verifier/mod.rs",
+      "line": 2,
+      "severity": "high"
+    },
+    "b202c97575198dc99467d56c20bc3de4#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/super_circuit.rs",
+      "line": 10,
+      "severity": "high"
+    },
+    "bba0e7abd0eea681ad699192deebc9bd#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/state_circuit.rs",
+      "line": 7,
+      "severity": "high"
+    },
+    "49e526b08c24cf7d52ed876608e161db#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/tx_circuit.rs",
+      "line": 9,
+      "severity": "high"
+    },
+    "4c78ce4beb33481c6d0b4bed4a838dcd#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/copy_circuit.rs",
+      "line": 9,
+      "severity": "high"
+    },
+    "8764ca2ee26ac4453269a16558c05f84#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/bytecode_circuit.rs",
+      "line": 9,
+      "severity": "high"
+    },
+    "90cc363689d459cb47717d5945f71ccf#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/exp_circuit.rs",
+      "line": 10,
+      "severity": "high"
+    },
+    "a8622e62ae519eee05f91f7b51517fdf#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/packed_multi_keccak.rs",
+      "line": 7,
+      "severity": "high"
+    },
+    "f022f5a869c0a4310d97ac0eb5e1f7ac#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/pi_circuit.rs",
+      "line": 10,
+      "severity": "high"
+    },
+    "0a0f684b24e95e0a8122ce0ff40026f4#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "circuit-benchmarks/src/evm_circuit.rs",
+      "line": 9,
+      "severity": "high"
+    },
+    "7869be1eb1dfdb7ed94cb46db96cb039#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "eth-types/src/geth_types.rs",
+      "line": 22,
+      "severity": "info"
+    },
+    "7869be1eb1dfdb7ed94cb46db96cb039#1": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "eth-types/src/geth_types.rs",
+      "line": 371,
+      "severity": "info"
+    },
+    "9df50ede2334ba31ce07b6b9f3a1899c#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "eth-types/src/geth_types.rs",
+      "line": 16,
+      "severity": "high"
+    },
+    "0af7ce5978b89d6d7a46db80b0cffc44#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "eth-types/src/sign_types.rs",
+      "line": 9,
+      "severity": "high"
+    },
+    "0af7ce5978b89d6d7a46db80b0cffc44#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "eth-types/src/sign_types.rs",
+      "line": 10,
+      "severity": "high"
+    },
+    "0af7ce5978b89d6d7a46db80b0cffc44#2": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "eth-types/src/sign_types.rs",
+      "line": 23,
+      "severity": "high"
+    },
+    "92b44e2e0acb1ec74241376e2dc939dc#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "eth-types/src/utils/codehash.rs",
+      "line": 34,
+      "severity": "high"
+    },
+    "65b44e577a49632d61bc1f9a2fd9d12a#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/mpt_circuit.rs",
+      "line": 12,
+      "severity": "high"
+    },
+    "fb122f4ce51f6c99aa63f7e99548d562#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/ecc_circuit.rs",
+      "line": 20,
+      "severity": "high"
+    },
+    "fb122f4ce51f6c99aa63f7e99548d562#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/ecc_circuit.rs",
+      "line": 32,
+      "severity": "high"
+    },
+    "c69caf24f0fba341d42ed0e0b3ee58d6#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/super_circuit.rs",
+      "line": 105,
+      "severity": "high"
+    },
+    "8711ed8a75be3aed78e8de0676c73231#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "zkevm-circuits/src/table.rs",
+      "line": 1496,
+      "severity": "info"
+    },
+    "3ace5e2a81c7a1dfb22f578c3829258c#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/table.rs",
+      "line": 36,
+      "severity": "high"
+    },
+    "3ace5e2a81c7a1dfb22f578c3829258c#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/table.rs",
+      "line": 2643,
+      "severity": "high"
+    },
+    "59ce59cac344352605349e6cbc281654#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/table.rs",
+      "line": 34,
+      "severity": "high"
+    },
+    "64fded60a6af849810196cd164023e4a#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/sha256_circuit.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "936bc8a8b9fb8325e206d4ef20b75d77#0": {
+      "algorithm": "SHA-3",
+      "surface": "source",
+      "location": "zkevm-circuits/src/util.rs",
+      "line": 300,
+      "severity": "info"
+    },
+    "b1d62c3fdc6c1e80cf2a126ec0c3c69d#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/tx_circuit.rs",
+      "line": 66,
+      "severity": "high"
+    },
+    "b1d62c3fdc6c1e80cf2a126ec0c3c69d#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/tx_circuit.rs",
+      "line": 3016,
+      "severity": "high"
+    },
+    "b1d62c3fdc6c1e80cf2a126ec0c3c69d#2": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/tx_circuit.rs",
+      "line": 4050,
+      "severity": "high"
+    },
+    "b1d62c3fdc6c1e80cf2a126ec0c3c69d#3": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/tx_circuit.rs",
+      "line": 4169,
+      "severity": "high"
+    },
+    "b1d62c3fdc6c1e80cf2a126ec0c3c69d#4": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/tx_circuit.rs",
+      "line": 4477,
+      "severity": "high"
+    },
+    "b1d62c3fdc6c1e80cf2a126ec0c3c69d#5": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/tx_circuit.rs",
+      "line": 4525,
+      "severity": "high"
+    },
+    "b1d62c3fdc6c1e80cf2a126ec0c3c69d#6": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/tx_circuit.rs",
+      "line": 4548,
+      "severity": "high"
+    },
+    "ed459612c6a16c1bb180a365a8fb8d44#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit.rs",
+      "line": 393,
+      "severity": "high"
+    },
+    "ed459612c6a16c1bb180a365a8fb8d44#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit.rs",
+      "line": 611,
+      "severity": "high"
+    },
+    "e9bbbebc08bdbfca40e0b961c0100e8d#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/sig_circuit.rs",
+      "line": 23,
+      "severity": "high"
+    },
+    "e9bbbebc08bdbfca40e0b961c0100e8d#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/sig_circuit.rs",
+      "line": 53,
+      "severity": "high"
+    },
+    "07f866c90373677cb46a9b8a7b2de7a9#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/tx.rs",
+      "line": 139,
+      "severity": "high"
+    },
+    "07f866c90373677cb46a9b8a7b2de7a9#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/tx.rs",
+      "line": 145,
+      "severity": "high"
+    },
+    "07f866c90373677cb46a9b8a7b2de7a9#2": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/tx.rs",
+      "line": 146,
+      "severity": "high"
+    },
+    "07f866c90373677cb46a9b8a7b2de7a9#3": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/tx.rs",
+      "line": 155,
+      "severity": "high"
+    },
+    "b006b15cccf781fd90764126fc928b0b#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/tx.rs",
+      "line": 1329,
+      "severity": "high"
+    },
+    "3ebff20aa9125f4d3c7dfd9e4fcb4d6d#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/keccak.rs",
+      "line": 11,
+      "severity": "high"
+    },
+    "3ebff20aa9125f4d3c7dfd9e4fcb4d6d#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/keccak.rs",
+      "line": 210,
+      "severity": "high"
+    },
+    "242b20efd5d1fd06fc8f2aebc4d8284c#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/block.rs",
+      "line": 28,
+      "severity": "high"
+    },
+    "242b20efd5d1fd06fc8f2aebc4d8284c#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/block.rs",
+      "line": 160,
+      "severity": "high"
+    },
+    "242b20efd5d1fd06fc8f2aebc4d8284c#2": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/block.rs",
+      "line": 168,
+      "severity": "high"
+    },
+    "dc9ad9a7aa52219b9ef9f64f30dffa96#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/block.rs",
+      "line": 31,
+      "severity": "high"
+    },
+    "8cb569514e463aaa4b39fc71beebdf57#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/rw.rs",
+      "line": 12,
+      "severity": "high"
+    },
+    "c8ebc65b7f7005bba59bfadb26fb0dd9#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/step.rs",
+      "line": 230,
+      "severity": "info"
+    },
+    "2f3e8f26c1951588019b8d9f9c1fcf27#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/witness/mpt/witness.rs",
+      "line": 403,
+      "severity": "high"
+    },
+    "bf94fa3335320f548417985767aa023c#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/bytecode_circuit/circuit/to_poseidon_hash.rs",
+      "line": 685,
+      "severity": "high"
+    },
+    "180ba6ac60695740e02bc3b5c47a1b21#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/modexp_circuit/dev.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "496ed9ef765970ad2e5f8f7fc81ce0d2#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/param.rs",
+      "line": 62,
+      "severity": "info"
+    },
+    "f09cc130da14b998db392fcb24e19b5e#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/param.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "889c7dddd3229f25474e0c69eab85412#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/table.rs",
+      "line": 177,
+      "severity": "info"
+    },
+    "889c7dddd3229f25474e0c69eab85412#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/table.rs",
+      "line": 413,
+      "severity": "info"
+    },
+    "ca209780f02100b8d8b6a818a9283e6e#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution.rs",
+      "line": 992,
+      "severity": "info"
+    },
+    "8711c740b8219271f0d60ca184b92fd7#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/step.rs",
+      "line": 25,
+      "severity": "info"
+    },
+    "8711c740b8219271f0d60ca184b92fd7#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/step.rs",
+      "line": 186,
+      "severity": "info"
+    },
+    "3941d0134d3d46d1b18e077c58ec9b23#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/instrumentation.rs",
+      "line": 109,
+      "severity": "info"
+    },
+    "57e3d8baa23d6416506683272743e7b9#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/precompile_gadget.rs",
+      "line": 44,
+      "severity": "info"
+    },
+    "c973d53731b63d948f7698a338683b7b#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/common_gadget/tx_l1_fee.rs",
+      "line": 306,
+      "severity": "high"
+    },
+    "41865036f12c00fe49ae30526768df15#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/mul_add_words512.rs",
+      "line": 200,
+      "severity": "high"
+    },
+    "8b2af8e9f71cc79fe55793bd0b926518#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/mul_add_words.rs",
+      "line": 156,
+      "severity": "high"
+    },
+    "ea45b59c0556e1032d086c2a9dc6e2b1#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/comparison.rs",
+      "line": 62,
+      "severity": "high"
+    },
+    "8ae031f2b634ce2fc951d7df3669ec0a#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/is_zero.rs",
+      "line": 80,
+      "severity": "high"
+    },
+    "9ecbec6820e409e92faeae0e5ee30b30#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/range_check.rs",
+      "line": 60,
+      "severity": "high"
+    },
+    "85af58294f237d78e6b2c232056d21a3#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/batched_is_zero.rs",
+      "line": 92,
+      "severity": "high"
+    },
+    "1eb4bc3148b28716ec74b94024c0cace#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/add_words.rs",
+      "line": 154,
+      "severity": "high"
+    },
+    "b221d1df1689f6b029b34c50fbd0a84f#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/rlp.rs",
+      "line": 431,
+      "severity": "high"
+    },
+    "4ddba3b3b8241bad23383c0c7ea1a4ff#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/pair_select.rs",
+      "line": 70,
+      "severity": "high"
+    },
+    "5f6e79c93d8b0e1a1d25451a8312c470#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/lt_word.rs",
+      "line": 78,
+      "severity": "high"
+    },
+    "437837f0a0b1783cb094703cb4fbcf37#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/lt.rs",
+      "line": 110,
+      "severity": "high"
+    },
+    "4e6c9bfc83e266cd7a477d064efe5276#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/mul_word_u64.rs",
+      "line": 98,
+      "severity": "high"
+    },
+    "3dc39a23989157efc8ba86ab56d8705e#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/min_max.rs",
+      "line": 78,
+      "severity": "high"
+    },
+    "ebbba1c910154a64b98c9cf12dd938d4#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/constant_division.rs",
+      "line": 108,
+      "severity": "high"
+    },
+    "67f2395b6a4679ca876aefa52f42b15b#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/cmp_words.rs",
+      "line": 91,
+      "severity": "high"
+    },
+    "eb02e2fffca0b239026e60b1b3cf2d10#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/is_equal.rs",
+      "line": 66,
+      "severity": "high"
+    },
+    "028a38c0153f1df42130f7fb480d5520#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/byte_size.rs",
+      "line": 190,
+      "severity": "high"
+    },
+    "1af2378f517ec4098eada05e04811355#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/abs_word.rs",
+      "line": 109,
+      "severity": "high"
+    },
+    "db1be3e1c9d141700a7fca6d6af0c5af#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/util/math_gadget/modulo.rs",
+      "line": 105,
+      "severity": "high"
+    },
+    "6278f4de8af4e92a12c2215030fd2157#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/error_oog_precompile.rs",
+      "line": 79,
+      "severity": "info"
+    },
+    "6278f4de8af4e92a12c2215030fd2157#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/error_oog_precompile.rs",
+      "line": 207,
+      "severity": "info"
+    },
+    "65c0d652a9aa73e558c35bc50f5f6c5a#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/error_oog_memory_copy.rs",
+      "line": 350,
+      "severity": "high"
+    },
+    "f98e8c6cbe0ee3031724e5626840dd6b#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/callop.rs",
+      "line": 1178,
+      "severity": "high"
+    },
+    "8f967ce2188f4ad0134129403f895ef6#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/precompiles/sha256.rs",
+      "line": 237,
+      "severity": "info"
+    },
+    "8f967ce2188f4ad0134129403f895ef6#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/precompiles/sha256.rs",
+      "line": 247,
+      "severity": "info"
+    },
+    "8f967ce2188f4ad0134129403f895ef6#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/precompiles/sha256.rs",
+      "line": 265,
+      "severity": "info"
+    },
+    "8f967ce2188f4ad0134129403f895ef6#3": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/precompiles/sha256.rs",
+      "line": 280,
+      "severity": "info"
+    },
+    "8f967ce2188f4ad0134129403f895ef6#4": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/precompiles/sha256.rs",
+      "line": 295,
+      "severity": "info"
+    },
+    "8f967ce2188f4ad0134129403f895ef6#5": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/precompiles/sha256.rs",
+      "line": 316,
+      "severity": "info"
+    },
+    "86ac3a8d032eaa6f16a9a35f596e5c0f#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/precompiles/modexp.rs",
+      "line": 1051,
+      "severity": "high"
+    },
+    "7a80217332463b6bee3ccd37b646f650#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/evm_circuit/execution/precompiles/ec_pairing.rs",
+      "line": 476,
+      "severity": "high"
+    },
+    "47b3c0b229d416b7d0bd97530aa3be9a#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm-circuits/src/sig_circuit/utils.rs",
+      "line": 10,
+      "severity": "high"
+    },
+    "7dfec0e20176af80cd3b017df05e673f#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm-circuits/src/super_circuit/precompile_block_trace.rs",
+      "line": 963,
+      "severity": "info"
+    },
+    "adab2af0c46f01af1ef1b8b80ee9bff7#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/super_circuit/params.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "7596f353c9837898fb4614e0df3a7738#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/sha256_circuit/circuit.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "3d573d9fd98f189cb6264dbc16421a26#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/keccak_circuit/table.rs",
+      "line": 147,
+      "severity": "high"
+    },
+    "a64c715a9566194f2e44d19d1b547903#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "zkevm-circuits/src/keccak_circuit/util.rs",
+      "line": 312,
+      "severity": "high"
+    },
+    "3d90a3c5c87e0ba45e9dea7d073f8228#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "bus-mapping/src/precompile.rs",
+      "line": 50,
+      "severity": "info"
+    },
+    "3d90a3c5c87e0ba45e9dea7d073f8228#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "bus-mapping/src/precompile.rs",
+      "line": 97,
+      "severity": "info"
+    },
+    "3d90a3c5c87e0ba45e9dea7d073f8228#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "bus-mapping/src/precompile.rs",
+      "line": 115,
+      "severity": "info"
+    },
+    "98e2ba30b0e5ae7592ae49f0521de634#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "bus-mapping/src/circuit_input_builder/execution.rs",
+      "line": 31,
+      "severity": "high"
+    },
+    "dc6f0103e4312d30f1c06622f000ae58#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "bus-mapping/src/circuit_input_builder/execution.rs",
+      "line": 22,
+      "severity": "high"
+    },
+    "4d08f62088d7d2bb76ce71b05bffe085#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "bus-mapping/src/evm/opcodes/precompiles/ecrecover.rs",
+      "line": 7,
+      "severity": "high"
+    },
+    "1ac9054596769127aee98c936684f2ae#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "bus-mapping/src/evm/opcodes/precompiles/mod.rs",
+      "line": 77,
+      "severity": "info"
+    }
+  },
+  "dependencies": {
+    "CVE-2026-115905|zip|0.6.6": {
+      "id": "CVE-2026-115905",
+      "package": "zip",
+      "version": "0.6.6",
+      "severity": "critical",
+      "cvss": 9.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0369|zip|0.6.6": {
+      "id": "RUSTSEC-2026-0369",
+      "package": "zip",
+      "version": "0.6.6",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2023-43669|tungstenite|0.19.0": {
+      "id": "CVE-2023-43669",
+      "package": "tungstenite",
+      "version": "0.19.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-93599|rustls-webpki|0.100.3": {
+      "id": "CVE-2026-93599",
+      "package": "rustls-webpki",
+      "version": "0.100.3",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0367|zip|0.6.6": {
+      "id": "RUSTSEC-2026-0367",
+      "package": "zip",
+      "version": "0.6.6",
+      "severity": "high",
+      "cvss": 7.3,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-115906|zip|0.6.6": {
+      "id": "CVE-2026-115906",
+      "package": "zip",
+      "version": "0.6.6",
+      "severity": "medium",
+      "cvss": 6.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2024-12224|idna|0.5.0": {
+      "id": "CVE-2024-12224",
+      "package": "idna",
+      "version": "0.5.0",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2025-4432|ring|0.16.20": {
+      "id": "CVE-2025-4432",
+      "package": "ring",
+      "version": "0.16.20",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2025-4574|crossbeam-channel|0.5.13": {
+      "id": "CVE-2025-4574",
+      "package": "crossbeam-channel",
+      "version": "0.5.13",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-25541|bytes|1.7.1": {
+      "id": "CVE-2026-25541",
+      "package": "bytes",
+      "version": "1.7.1",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-25727|time|0.3.36": {
+      "id": "CVE-2026-25727",
+      "package": "time",
+      "version": "0.3.36",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "GHSA-9fjq-45qv-pcm7|ruint|1.12.3": {
+      "id": "GHSA-9fjq-45qv-pcm7",
+      "package": "ruint",
+      "version": "1.12.3",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-123609|rustls|0.21.12": {
+      "id": "CVE-2026-123609",
+      "package": "rustls",
+      "version": "0.21.12",
+      "severity": "medium",
+      "cvss": 4.0,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-123610|rustls|0.21.12": {
+      "id": "CVE-2026-123610",
+      "package": "rustls",
+      "version": "0.21.12",
+      "severity": "low",
+      "cvss": 3.7,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-123611|rustls|0.21.12": {
+      "id": "CVE-2026-123611",
+      "package": "rustls",
+      "version": "0.21.12",
+      "severity": "low",
+      "cvss": 3.7,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "GHSA-3288-p39f-rqpv|keccak|0.1.5": {
+      "id": "GHSA-3288-p39f-rqpv",
+      "package": "keccak",
+      "version": "0.1.5",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "GHSA-mc8h-8q98-g5hr|remove_dir_all|0.5.3": {
+      "id": "GHSA-mc8h-8q98-g5hr",
+      "package": "remove_dir_all",
+      "version": "0.5.3",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-111943|rustls-webpki|0.100.3": {
+      "id": "CVE-2026-111943",
+      "package": "rustls-webpki",
+      "version": "0.100.3",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-111943|webpki-roots|0.23.1": {
+      "id": "CVE-2026-111943",
+      "package": "webpki-roots",
+      "version": "0.23.1",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0204|crossbeam-epoch|0.9.18": {
+      "id": "RUSTSEC-2026-0204",
+      "package": "crossbeam-epoch",
+      "version": "0.9.18",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0220|ruint|1.12.3": {
+      "id": "RUSTSEC-2026-0220",
+      "package": "ruint",
+      "version": "1.12.3",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0258|h2|0.3.26": {
+      "id": "RUSTSEC-2026-0258",
+      "package": "h2",
+      "version": "0.3.26",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0368|zip|0.6.6": {
+      "id": "RUSTSEC-2026-0368",
+      "package": "zip",
+      "version": "0.6.6",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0387|crypto-bigint|0.5.5": {
+      "id": "RUSTSEC-2026-0387",
+      "package": "crypto-bigint",
+      "version": "0.5.5",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0403|zstd-safe|5.0.2+zstd.1.5.2": {
+      "id": "RUSTSEC-2026-0403",
+      "package": "zstd-safe",
+      "version": "5.0.2+zstd.1.5.2",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0592|url|2.5.2": {
+      "id": "RUSTSEC-2026-0592",
+      "package": "url",
+      "version": "2.5.2",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0650|serde_json|1.0.128": {
+      "id": "RUSTSEC-2026-0650",
+      "package": "serde_json",
+      "version": "1.0.128",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0659|serde_json|1.0.128": {
+      "id": "RUSTSEC-2026-0659",
+      "package": "serde_json",
+      "version": "1.0.128",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@24935c2b8f67|gobuild|0.1.0-alpha.2": {
+      "id": "git@24935c2b8f67",
+      "package": "gobuild",
+      "version": "0.1.0-alpha.2",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@2c515f73a246|bls12_381|0.8.0": {
+      "id": "git@2c515f73a246",
+      "package": "bls12_381",
+      "version": "0.8.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@2fa5c39aa67d|halo2-gate-generator|0.1.0": {
+      "id": "git@2fa5c39aa67d",
+      "package": "halo2-gate-generator",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@460b8c22af65|zktrie|0.3.0": {
+      "id": "git@460b8c22af65",
+      "package": "zktrie",
+      "version": "0.3.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@460b8c22af65|zktrie_rust|0.3.0": {
+      "id": "git@460b8c22af65",
+      "package": "zktrie_rust",
+      "version": "0.3.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@5787dd3d2ce7|poseidon|0.2.0": {
+      "id": "git@5787dd3d2ce7",
+      "package": "poseidon",
+      "version": "0.2.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@5c0892b6567d|zstd-sys|2.0.9+zstd.1.5.5": {
+      "id": "git@5c0892b6567d",
+      "package": "zstd-sys",
+      "version": "2.0.9+zstd.1.5.5",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@5e215742c4d9|revm-precompile|9.2.0": {
+      "id": "git@5e215742c4d9",
+      "package": "revm-precompile",
+      "version": "9.2.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@5e215742c4d9|revm-primitives|7.1.0": {
+      "id": "git@5e215742c4d9",
+      "package": "revm-primitives",
+      "version": "7.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@8c5d2f0cd707|encoder|0.1.0": {
+      "id": "git@8c5d2f0cd707",
+      "package": "encoder",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@948671cac73f|snark-verifier|0.1.0": {
+      "id": "git@948671cac73f",
+      "package": "snark-verifier",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@948671cac73f|snark-verifier-sdk|0.0.1": {
+      "id": "git@948671cac73f",
+      "package": "snark-verifier-sdk",
+      "version": "0.0.1",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@a495a7b11ad1|halo2curves|0.1.0": {
+      "id": "git@a495a7b11ad1",
+      "package": "halo2curves",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@b236b88f2baa|halo2-base|0.2.2": {
+      "id": "git@b236b88f2baa",
+      "package": "halo2-base",
+      "version": "0.2.2",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@b236b88f2baa|halo2-ecc|0.2.2": {
+      "id": "git@b236b88f2baa",
+      "package": "halo2-ecc",
+      "version": "0.2.2",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@b978cee00aae|poseidon-base|0.1.0": {
+      "id": "git@b978cee00aae",
+      "package": "poseidon-base",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@b978cee00aae|poseidon-circuit|0.1.0": {
+      "id": "git@b978cee00aae",
+      "package": "poseidon-circuit",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@daa3a06e2e96|halo2-mpt-circuits|0.1.0": {
+      "id": "git@daa3a06e2e96",
+      "package": "halo2-mpt-circuits",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@dcb5018d84e8|misc-precompiled-circuit|0.1.0": {
+      "id": "git@dcb5018d84e8",
+      "package": "misc-precompiled-circuit",
+      "version": "0.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-addressbook|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-addressbook",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-contract|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-contract",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-contract-abigen|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-contract-abigen",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-contract-derive|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-contract-derive",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-core|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-core",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-etherscan|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-etherscan",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-middleware|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-middleware",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-providers|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-providers",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-signers|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-signers",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e32dfd62e7cd|ethers-solc|2.0.7": {
+      "id": "git@e32dfd62e7cd",
+      "package": "ethers-solc",
+      "version": "2.0.7",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e5ddf67e5ae1|halo2_gadgets|1.1.0": {
+      "id": "git@e5ddf67e5ae1",
+      "package": "halo2_gadgets",
+      "version": "1.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@e5ddf67e5ae1|halo2_proofs|1.1.0": {
+      "id": "git@e5ddf67e5ae1",
+      "package": "halo2_proofs",
+      "version": "1.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-46595|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-46595",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "critical",
+      "cvss": 10.0,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2024-45337|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2024-45337",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39830|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39830",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39831|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39831",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39832|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39832",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39833|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39833",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39834|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39834",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-42508|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-42508",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-116591|github.com/klauspost/compress|1.15.15": {
+      "id": "CVE-2026-116591",
+      "package": "github.com/klauspost/compress",
+      "version": "1.15.15",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-22862|github.com/ethereum/go-ethereum|1.13.5-0.20240402092557-0bd03dbc5597": {
+      "id": "CVE-2026-22862",
+      "package": "github.com/ethereum/go-ethereum",
+      "version": "1.13.5-0.20240402092557-0bd03dbc5597",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-22868|github.com/ethereum/go-ethereum|1.13.5-0.20240402092557-0bd03dbc5597": {
+      "id": "CVE-2026-22868",
+      "package": "github.com/ethereum/go-ethereum",
+      "version": "1.13.5-0.20240402092557-0bd03dbc5597",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-26314|github.com/ethereum/go-ethereum|1.13.5-0.20240402092557-0bd03dbc5597": {
+      "id": "CVE-2026-26314",
+      "package": "github.com/ethereum/go-ethereum",
+      "version": "1.13.5-0.20240402092557-0bd03dbc5597",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2024-32972|github.com/ethereum/go-ethereum|1.13.5-0.20240402092557-0bd03dbc5597": {
+      "id": "CVE-2024-32972",
+      "package": "github.com/ethereum/go-ethereum",
+      "version": "1.13.5-0.20240402092557-0bd03dbc5597",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2025-22869|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2025-22869",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39829|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39829",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-46597|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-46597",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-63209|github.com/klauspost/compress|1.15.15": {
+      "id": "CVE-2026-63209",
+      "package": "github.com/klauspost/compress",
+      "version": "1.15.15",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "GHSA-fj2x-735w-74vq|github.com/consensys/gnark-crypto|0.12.1": {
+      "id": "GHSA-fj2x-735w-74vq",
+      "package": "github.com/consensys/gnark-crypto",
+      "version": "0.12.1",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39827|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39827",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": 6.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39828|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39828",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": 6.3,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-26313|github.com/ethereum/go-ethereum|1.13.5-0.20240402092557-0bd03dbc5597": {
+      "id": "CVE-2026-26313",
+      "package": "github.com/ethereum/go-ethereum",
+      "version": "1.13.5-0.20240402092557-0bd03dbc5597",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-26315|github.com/ethereum/go-ethereum|1.13.5-0.20240402092557-0bd03dbc5597": {
+      "id": "CVE-2026-26315",
+      "package": "github.com/ethereum/go-ethereum",
+      "version": "1.13.5-0.20240402092557-0bd03dbc5597",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "GHSA-w67g-5rqw-f597|github.com/gorilla/websocket|1.4.2": {
+      "id": "GHSA-w67g-5rqw-f597",
+      "package": "github.com/gorilla/websocket",
+      "version": "1.4.2",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2025-47914|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2025-47914",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2025-58181|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2025-58181",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39835|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-39835",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-46598|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-46598",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2025-47913|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2025-47913",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-39824|golang.org/x/sys|0.18.0": {
+      "id": "CVE-2026-39824",
+      "package": "golang.org/x/sys",
+      "version": "0.18.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-56851|golang.org/x/text|0.14.0": {
+      "id": "CVE-2026-56851",
+      "package": "golang.org/x/text",
+      "version": "0.14.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-56852|golang.org/x/text|0.14.0": {
+      "id": "CVE-2026-56852",
+      "package": "golang.org/x/text",
+      "version": "0.14.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-56854|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-56854",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-56855|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-56855",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-56864|golang.org/x/mod|0.14.0": {
+      "id": "CVE-2026-56864",
+      "package": "golang.org/x/mod",
+      "version": "0.14.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-56865|golang.org/x/mod|0.14.0": {
+      "id": "CVE-2026-56865",
+      "package": "golang.org/x/mod",
+      "version": "0.14.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-78662|golang.org/x/crypto|0.21.0": {
+      "id": "CVE-2026-78662",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "GO-2026-5932|golang.org/x/crypto|0.21.0": {
+      "id": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "version": "0.21.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l1geth/go.mod"
+    },
+    "CVE-2026-46595|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-46595",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "critical",
+      "cvss": 10.0,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2022-44797|github.com/btcsuite/btcd|0.20.1-beta": {
+      "id": "CVE-2022-44797",
+      "package": "github.com/btcsuite/btcd",
+      "version": "0.20.1-beta",
+      "severity": "critical",
+      "cvss": 9.8,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2024-45337|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2024-45337",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39830|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39830",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39831|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39831",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39832|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39832",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39833|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39833",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39834|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39834",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-42508|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-42508",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2025-22869|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2025-22869",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39829|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39829",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-46597|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-46597",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "GHSA-fj2x-735w-74vq|github.com/consensys/gnark-crypto|0.14.0": {
+      "id": "GHSA-fj2x-735w-74vq",
+      "package": "github.com/consensys/gnark-crypto",
+      "version": "0.14.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2024-38365|github.com/btcsuite/btcd|0.20.1-beta": {
+      "id": "CVE-2024-38365",
+      "package": "github.com/btcsuite/btcd",
+      "version": "0.20.1-beta",
+      "severity": "high",
+      "cvss": 7.4,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39827|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39827",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": 6.5,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39828|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39828",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": 6.3,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2024-34478|github.com/btcsuite/btcd|0.20.1-beta": {
+      "id": "CVE-2024-34478",
+      "package": "github.com/btcsuite/btcd",
+      "version": "0.20.1-beta",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "GHSA-w67g-5rqw-f597|github.com/gorilla/websocket|1.5.0": {
+      "id": "GHSA-w67g-5rqw-f597",
+      "package": "github.com/gorilla/websocket",
+      "version": "1.5.0",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2025-47914|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2025-47914",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2025-58181|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2025-58181",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39835|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-39835",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-46598|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-46598",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2025-47913|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2025-47913",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-39824|golang.org/x/sys|0.26.0": {
+      "id": "CVE-2026-39824",
+      "package": "golang.org/x/sys",
+      "version": "0.26.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-56851|golang.org/x/text|0.19.0": {
+      "id": "CVE-2026-56851",
+      "package": "golang.org/x/text",
+      "version": "0.19.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-56852|golang.org/x/text|0.19.0": {
+      "id": "CVE-2026-56852",
+      "package": "golang.org/x/text",
+      "version": "0.19.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-56854|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-56854",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-56855|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-56855",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "CVE-2026-78662|golang.org/x/crypto|0.28.0": {
+      "id": "CVE-2026-78662",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    },
+    "GO-2026-5932|golang.org/x/crypto|0.28.0": {
+      "id": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "version": "0.28.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "geth-utils/l2geth/go.mod"
+    }
+  },
+  "migration_score": 17.8
+}

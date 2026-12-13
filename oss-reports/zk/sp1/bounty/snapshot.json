@@ -1,0 +1,1221 @@
+{
+  "version": 1,
+  "created": "2026-12-13 16:17 UTC",
+  "target": "/tmp/repos/sp1",
+  "grade": "D",
+  "score": 90.4,
+  "pq_grade": "F",
+  "pq_score": 25.0,
+  "profile": "bounty",
+  "zk_curve_count": 42,
+  "findings": {
+    "f336724e758fcd3f38641f4a1ee5c603#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/bls12_381.rs",
+      "line": 12,
+      "severity": "high"
+    },
+    "f336724e758fcd3f38641f4a1ee5c603#1": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/bls12_381.rs",
+      "line": 13,
+      "severity": "high"
+    },
+    "f336724e758fcd3f38641f4a1ee5c603#2": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/bls12_381.rs",
+      "line": 255,
+      "severity": "high"
+    },
+    "f336724e758fcd3f38641f4a1ee5c603#3": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/bls12_381.rs",
+      "line": 256,
+      "severity": "high"
+    },
+    "f336724e758fcd3f38641f4a1ee5c603#4": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/bls12_381.rs",
+      "line": 305,
+      "severity": "high"
+    },
+    "f336724e758fcd3f38641f4a1ee5c603#5": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/bls12_381.rs",
+      "line": 335,
+      "severity": "high"
+    },
+    "f336724e758fcd3f38641f4a1ee5c603#6": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/bls12_381.rs",
+      "line": 336,
+      "severity": "high"
+    },
+    "0706e7fde959237ababdc7492ee82a77#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/hash.rs",
+      "line": 58,
+      "severity": "info"
+    },
+    "771462cb40770d23729c7395cce14a38#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/secp256k1.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "771462cb40770d23729c7395cce14a38#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/secp256k1.rs",
+      "line": 6,
+      "severity": "high"
+    },
+    "9e065f7c823210160a4accc3e30af53d#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/secp256r1.rs",
+      "line": 5,
+      "severity": "high"
+    },
+    "9e065f7c823210160a4accc3e30af53d#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "zkevm/libzkevm/src/precompile/secp256r1.rs",
+      "line": 6,
+      "severity": "high"
+    },
+    "db7b323817b56183970d2bbf6e73e9c0#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "sp1-gpu/crates/server/src/server.rs",
+      "line": 190,
+      "severity": "info"
+    },
+    "db7b323817b56183970d2bbf6e73e9c0#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "sp1-gpu/crates/server/src/server.rs",
+      "line": 191,
+      "severity": "info"
+    },
+    "ea6d0773125de33a6044b314ae51333e#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/sdk/src/network/tee/api.rs",
+      "line": 8,
+      "severity": "high"
+    },
+    "cc6ce4db3477758865a30e7784803ff0#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/sdk/src/network/tee/mod.rs",
+      "line": 81,
+      "severity": "high"
+    },
+    "cc6ce4db3477758865a30e7784803ff0#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/sdk/src/network/tee/mod.rs",
+      "line": 84,
+      "severity": "high"
+    },
+    "cc6ce4db3477758865a30e7784803ff0#2": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/sdk/src/network/tee/mod.rs",
+      "line": 87,
+      "severity": "high"
+    },
+    "53b7aeea7815a546ebf500f50993e719#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/primitives/src/io.rs",
+      "line": 5,
+      "severity": "info"
+    },
+    "53b7aeea7815a546ebf500f50993e719#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/primitives/src/io.rs",
+      "line": 101,
+      "severity": "info"
+    },
+    "a42ff7e9a95ae0a2ff4f327839ceeb2a#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/prover/src/build.rs",
+      "line": 5,
+      "severity": "info"
+    },
+    "a42ff7e9a95ae0a2ff4f327839ceeb2a#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/prover/src/build.rs",
+      "line": 307,
+      "severity": "info"
+    },
+    "a42ff7e9a95ae0a2ff4f327839ceeb2a#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/prover/src/build.rs",
+      "line": 314,
+      "severity": "info"
+    },
+    "955cedffabf69c01e475a50a332b6d2c#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/prover/src/verify.rs",
+      "line": 41,
+      "severity": "high"
+    },
+    "955cedffabf69c01e475a50a332b6d2c#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/prover/src/verify.rs",
+      "line": 49,
+      "severity": "high"
+    },
+    "955cedffabf69c01e475a50a332b6d2c#2": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/prover/src/verify.rs",
+      "line": 55,
+      "severity": "high"
+    },
+    "85fce1516c7933ec872205ae191f2576#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/prover/src/worker/prover/core.rs",
+      "line": 12,
+      "severity": "info"
+    },
+    "85fce1516c7933ec872205ae191f2576#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/prover/src/worker/prover/core.rs",
+      "line": 816,
+      "severity": "info"
+    },
+    "1432e004ef23853a38d93777229cdb36#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/core/runner/build.rs",
+      "line": 7,
+      "severity": "info"
+    },
+    "1432e004ef23853a38d93777229cdb36#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/core/runner/build.rs",
+      "line": 128,
+      "severity": "info"
+    },
+    "eb7f4a33f08b14e389bc68147058f238#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/core/machine/src/syscall/precompiles/weierstrass/weierstrass_decompress.rs",
+      "line": 31,
+      "severity": "high"
+    },
+    "35354c53c3170b82b3fa11fc00519cda#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/machine/src/syscall/precompiles/weierstrass/weierstrass_decompress.rs",
+      "line": 31,
+      "severity": "high"
+    },
+    "a0b8fb95f63932e7199eeda79d5536ba#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/core/machine/src/riscv/mod.rs",
+      "line": 79,
+      "severity": "high"
+    },
+    "e41e6c7e3da951ef869ed25d66828ee6#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/machine/src/riscv/mod.rs",
+      "line": 41,
+      "severity": "high"
+    },
+    "e41e6c7e3da951ef869ed25d66828ee6#1": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/machine/src/riscv/mod.rs",
+      "line": 79,
+      "severity": "high"
+    },
+    "bf6384b5086e0a43fb58615bd0443638#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/core/machine/src/riscv/mod.rs",
+      "line": 41,
+      "severity": "high"
+    },
+    "bf6384b5086e0a43fb58615bd0443638#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/core/machine/src/riscv/mod.rs",
+      "line": 79,
+      "severity": "high"
+    },
+    "102fd51ed9599c045e5db0b7f10e4de5#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/core/executor/src/hook.rs",
+      "line": 148,
+      "severity": "high"
+    },
+    "102fd51ed9599c045e5db0b7f10e4de5#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/core/executor/src/hook.rs",
+      "line": 179,
+      "severity": "high"
+    },
+    "eae4ec9e1cad2c836985025e3f360e6a#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/executor/src/hook.rs",
+      "line": 516,
+      "severity": "high"
+    },
+    "eae4ec9e1cad2c836985025e3f360e6a#1": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/executor/src/hook.rs",
+      "line": 526,
+      "severity": "high"
+    },
+    "eae4ec9e1cad2c836985025e3f360e6a#2": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/executor/src/hook.rs",
+      "line": 546,
+      "severity": "high"
+    },
+    "eae4ec9e1cad2c836985025e3f360e6a#3": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/executor/src/hook.rs",
+      "line": 584,
+      "severity": "high"
+    },
+    "81771d5b1891c839ac471dfe70727fe3#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/core/executor/src/retain.rs",
+      "line": 14,
+      "severity": "info"
+    },
+    "81771d5b1891c839ac471dfe70727fe3#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/core/executor/src/retain.rs",
+      "line": 34,
+      "severity": "info"
+    },
+    "3e9459eddab43e3b0df7ee5a5978b4c7#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/core/executor/src/opts.rs",
+      "line": 145,
+      "severity": "info"
+    },
+    "d09d85c8f89d74bf6b6460dad5c10271#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/core/executor/src/vm/syscall.rs",
+      "line": 13,
+      "severity": "high"
+    },
+    "ccb17f1a40de81957dbf70acd93d7d11#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/executor/src/vm/syscall.rs",
+      "line": 11,
+      "severity": "high"
+    },
+    "73d4474ae48500a28d328884bbe93b35#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/core/executor/src/vm/syscall.rs",
+      "line": 12,
+      "severity": "high"
+    },
+    "0d69c893e2e1acd9800f6d8245d72cb2#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/core/executor/src/minimal/ecall.rs",
+      "line": 30,
+      "severity": "high"
+    },
+    "d8263ffae895c4d19f5d4b2391503b65#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/core/executor/src/minimal/ecall.rs",
+      "line": 28,
+      "severity": "high"
+    },
+    "e94803d5b03b92acef5f2a93a829f119#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/core/executor/src/minimal/ecall.rs",
+      "line": 29,
+      "severity": "high"
+    },
+    "7554f4a13245ec730a66fd99cf91030e#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/core/executor/src/minimal/secp256k1_bench.rs",
+      "line": 7,
+      "severity": "high"
+    },
+    "7554f4a13245ec730a66fd99cf91030e#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/core/executor/src/minimal/secp256k1_bench.rs",
+      "line": 8,
+      "severity": "high"
+    },
+    "c65f2c5328d4873eb3d7ced74c7162d5#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/verifier/src/constants.rs",
+      "line": 3,
+      "severity": "high"
+    },
+    "ff3c72537c16fc5c3e1214080e96e5e9#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/utils.rs",
+      "line": 1,
+      "severity": "info"
+    },
+    "ff3c72537c16fc5c3e1214080e96e5e9#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/utils.rs",
+      "line": 28,
+      "severity": "info"
+    },
+    "e20d5fcf7a22f4df94b4b814dcfa32a8#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/verifier/src/plonk/converter.rs",
+      "line": 131,
+      "severity": "high"
+    },
+    "2c728cb2f356c5424800b17f09602eae#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/plonk/hash_to_field.rs",
+      "line": 48,
+      "severity": "info"
+    },
+    "1525c86b075654c85462c9e3661ae628#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/plonk/transcript.rs",
+      "line": 2,
+      "severity": "info"
+    },
+    "1525c86b075654c85462c9e3661ae628#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/plonk/transcript.rs",
+      "line": 19,
+      "severity": "info"
+    },
+    "1525c86b075654c85462c9e3661ae628#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/plonk/transcript.rs",
+      "line": 28,
+      "severity": "info"
+    },
+    "44fa45b12f60d1605963b06d877d198b#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/plonk/mod.rs",
+      "line": 23,
+      "severity": "info"
+    },
+    "44fa45b12f60d1605963b06d877d198b#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/plonk/mod.rs",
+      "line": 100,
+      "severity": "info"
+    },
+    "9d6dbf2a59a6af97131c3488f0f79a0f#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/groth16/mod.rs",
+      "line": 17,
+      "severity": "info"
+    },
+    "9d6dbf2a59a6af97131c3488f0f79a0f#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/verifier/src/groth16/mod.rs",
+      "line": 94,
+      "severity": "info"
+    },
+    "2ba6dcf503c319bc762efdfb594ecc1f#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/verifier/src/groth16/ark_converter.rs",
+      "line": 1,
+      "severity": "high"
+    },
+    "2ba6dcf503c319bc762efdfb594ecc1f#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/verifier/src/groth16/ark_converter.rs",
+      "line": 33,
+      "severity": "high"
+    },
+    "2ba6dcf503c319bc762efdfb594ecc1f#2": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/verifier/src/groth16/ark_converter.rs",
+      "line": 52,
+      "severity": "high"
+    },
+    "2ba6dcf503c319bc762efdfb594ecc1f#3": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/verifier/src/groth16/ark_converter.rs",
+      "line": 67,
+      "severity": "high"
+    },
+    "5d11ab8cb9b4111cae0c6f5806259489#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/recursion/gnark-ffi/src/groth16_bn254.rs",
+      "line": 11,
+      "severity": "info"
+    },
+    "5d11ab8cb9b4111cae0c6f5806259489#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/recursion/gnark-ffi/src/groth16_bn254.rs",
+      "line": 30,
+      "severity": "info"
+    },
+    "e1b74921b8f88aa16a2c4052cd86224f#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/recursion/gnark-ffi/src/plonk_bn254.rs",
+      "line": 11,
+      "severity": "info"
+    },
+    "e1b74921b8f88aa16a2c4052cd86224f#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/recursion/gnark-ffi/src/plonk_bn254.rs",
+      "line": 30,
+      "severity": "info"
+    },
+    "2821291e9188c2fafc31027205784937#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/recursion/gnark-ffi/go/sp1/trusted_setup/trusted_setup.go",
+      "line": 118,
+      "severity": "high"
+    },
+    "2821291e9188c2fafc31027205784937#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/recursion/gnark-ffi/go/sp1/trusted_setup/trusted_setup.go",
+      "line": 126,
+      "severity": "high"
+    },
+    "c1ac69651fcdff2508e879c7aac4ecac#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/zkvm/lib/src/bn254.rs",
+      "line": 30,
+      "severity": "high"
+    },
+    "7625c2c3c1ab236430aee4d2bf84473c#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/zkvm/lib/src/bls12381.rs",
+      "line": 44,
+      "severity": "high"
+    },
+    "ec8b23eb535b6eeaeb079caa5515d5cf#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/zkvm/entrypoint/src/lib.rs",
+      "line": 151,
+      "severity": "info"
+    },
+    "ec8b23eb535b6eeaeb079caa5515d5cf#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/zkvm/entrypoint/src/lib.rs",
+      "line": 171,
+      "severity": "info"
+    },
+    "ec8b23eb535b6eeaeb079caa5515d5cf#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "crates/zkvm/entrypoint/src/lib.rs",
+      "line": 233,
+      "severity": "info"
+    },
+    "8134405d3b4d5f26c5447f16a442db64#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/zkvm/entrypoint/src/syscalls/mod.rs",
+      "line": 42,
+      "severity": "high"
+    },
+    "8102f0fe9698f50ed29851afdda10537#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/zkvm/entrypoint/src/syscalls/mod.rs",
+      "line": 27,
+      "severity": "high"
+    },
+    "d439c1e48ec58c745830b8679233724d#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/zkvm/entrypoint/src/syscalls/mod.rs",
+      "line": 28,
+      "severity": "high"
+    },
+    "5f5754053c26ac4034909b90fd550db2#0": {
+      "algorithm": "Ed25519",
+      "surface": "source",
+      "location": "crates/curves/src/edwards/mod.rs",
+      "line": 8,
+      "severity": "high"
+    },
+    "5a2e20a11d0aa6ce957ad0656f6229c3#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/bls12_381.rs",
+      "line": 70,
+      "severity": "high"
+    },
+    "5a2e20a11d0aa6ce957ad0656f6229c3#1": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/bls12_381.rs",
+      "line": 96,
+      "severity": "high"
+    },
+    "431c39ffa94eedf44d3f76dbc651f170#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/bn254.rs",
+      "line": 32,
+      "severity": "high"
+    },
+    "431c39ffa94eedf44d3f76dbc651f170#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/bn254.rs",
+      "line": 59,
+      "severity": "high"
+    },
+    "d905d78e14a31a13f9667758b3aa274d#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/secp256k1_tests.rs",
+      "line": 3,
+      "severity": "high"
+    },
+    "958317a17cf8785aecec59891a587584#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/secp256k1.rs",
+      "line": 8,
+      "severity": "high"
+    },
+    "958317a17cf8785aecec59891a587584#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/secp256k1.rs",
+      "line": 97,
+      "severity": "high"
+    },
+    "1f4f0f8d37d8aa8ababb9a819d715814#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/secp256r1.rs",
+      "line": 12,
+      "severity": "high"
+    },
+    "1f4f0f8d37d8aa8ababb9a819d715814#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/secp256r1.rs",
+      "line": 103,
+      "severity": "high"
+    },
+    "5f5ec09bf8f137e424bd54a5f6b8c249#0": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/mod.rs",
+      "line": 4,
+      "severity": "high"
+    },
+    "5f5ec09bf8f137e424bd54a5f6b8c249#1": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/mod.rs",
+      "line": 22,
+      "severity": "high"
+    },
+    "5f5ec09bf8f137e424bd54a5f6b8c249#2": {
+      "algorithm": "ECDSA",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/mod.rs",
+      "line": 275,
+      "severity": "high"
+    },
+    "60d3b66c7d23756bde569ffad9657227#0": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/mod.rs",
+      "line": 122,
+      "severity": "high"
+    },
+    "60d3b66c7d23756bde569ffad9657227#1": {
+      "algorithm": "BN254",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/mod.rs",
+      "line": 408,
+      "severity": "high"
+    },
+    "98fe3a69ab57ae72c16b2b6680163746#0": {
+      "algorithm": "BLS12-381",
+      "surface": "source",
+      "location": "crates/curves/src/weierstrass/mod.rs",
+      "line": 124,
+      "severity": "high"
+    }
+  },
+  "dependencies": {
+    "CVE-2026-46654|p3-challenger|0.4.3-succinct": {
+      "id": "CVE-2026-46654",
+      "package": "p3-challenger",
+      "version": "0.4.3-succinct",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-145176|quinn-proto|0.11.14": {
+      "id": "CVE-2026-145176",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-18140|aws-smithy-json|0.62.5": {
+      "id": "CVE-2026-18140",
+      "package": "aws-smithy-json",
+      "version": "0.62.5",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-25800|quinn-proto|0.11.14": {
+      "id": "CVE-2026-25800",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0664|ark-crypto-primitives|0.5.0": {
+      "id": "RUSTSEC-2026-0664",
+      "package": "ark-crypto-primitives",
+      "version": "0.5.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-50185|cmov|0.5.3": {
+      "id": "CVE-2026-50185",
+      "package": "cmov",
+      "version": "0.5.3",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "GHSA-7gcf-g7xr-8hxj|serde_with|3.18.0": {
+      "id": "GHSA-7gcf-g7xr-8hxj",
+      "package": "serde_with",
+      "version": "3.18.0",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-48504|opentelemetry_sdk|0.23.0": {
+      "id": "CVE-2026-48504",
+      "package": "opentelemetry_sdk",
+      "version": "0.23.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2025-58160|tracing-subscriber|0.2.25": {
+      "id": "CVE-2025-58160",
+      "package": "tracing-subscriber",
+      "version": "0.2.25",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "GHSA-3g92-f9ch-qjcm|p3-symmetric|0.4.3-succinct": {
+      "id": "GHSA-3g92-f9ch-qjcm",
+      "package": "p3-symmetric",
+      "version": "0.4.3-succinct",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "GHSA-j39j-6gw9-jw6h|git2|0.19.0": {
+      "id": "GHSA-j39j-6gw9-jw6h",
+      "package": "git2",
+      "version": "0.19.0",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-145181|quinn-udp|0.5.14": {
+      "id": "CVE-2026-145181",
+      "package": "quinn-udp",
+      "version": "0.5.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0258|h2|0.3.27": {
+      "id": "RUSTSEC-2026-0258",
+      "package": "h2",
+      "version": "0.3.27",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0338|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0338",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0339|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0339",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0342|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0342",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0387|crypto-bigint|0.5.5": {
+      "id": "RUSTSEC-2026-0387",
+      "package": "crypto-bigint",
+      "version": "0.5.5",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0523|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0523",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0524|quinn-proto|0.11.14": {
+      "id": "RUSTSEC-2026-0524",
+      "package": "quinn-proto",
+      "version": "0.11.14",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0649|serde_json|1.0.149": {
+      "id": "RUSTSEC-2026-0649",
+      "package": "serde_json",
+      "version": "1.0.149",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0650|serde_json|1.0.149": {
+      "id": "RUSTSEC-2026-0650",
+      "package": "serde_json",
+      "version": "1.0.149",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "RUSTSEC-2026-0659|serde_json|1.0.149": {
+      "id": "RUSTSEC-2026-0659",
+      "package": "serde_json",
+      "version": "1.0.149",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@2bc7d524f4e7|substrate-bn|0.6.0": {
+      "id": "git@2bc7d524f4e7",
+      "package": "substrate-bn",
+      "version": "0.6.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@5e6c06846425|bls12_381|0.8.0": {
+      "id": "git@5e6c06846425",
+      "package": "bls12_381",
+      "version": "0.8.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "git@f074fbff1b10|primeorder|0.13.1": {
+      "id": "git@f074fbff1b10",
+      "package": "primeorder",
+      "version": "0.13.1",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "Cargo.lock"
+    },
+    "CVE-2026-46595|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-46595",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "critical",
+      "cvss": 10.0,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39830|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39830",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39831|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39831",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39832|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39832",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39833|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39833",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39834|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39834",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-42508|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-42508",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "critical",
+      "cvss": 9.1,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39829|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39829",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-46597|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-46597",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "high",
+      "cvss": 7.5,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39827|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39827",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "medium",
+      "cvss": 6.5,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39828|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39828",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "medium",
+      "cvss": 6.3,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39835|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-39835",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-46598|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-46598",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "medium",
+      "cvss": 5.3,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-39824|golang.org/x/sys|0.38.0": {
+      "id": "CVE-2026-39824",
+      "package": "golang.org/x/sys",
+      "version": "0.38.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-56854|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-56854",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-56855|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-56855",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "CVE-2026-78662|golang.org/x/crypto|0.45.0": {
+      "id": "CVE-2026-78662",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "GO-2026-5932|golang.org/x/crypto|0.45.0": {
+      "id": "GO-2026-5932",
+      "package": "golang.org/x/crypto",
+      "version": "0.45.0",
+      "severity": "medium",
+      "cvss": null,
+      "kev": false,
+      "location": "crates/recursion/gnark-ffi/go/go.mod"
+    },
+    "GHSA-6jrf-4jv4-r9mw|tendermint-light-client-verifier|0.34.1": {
+      "id": "GHSA-6jrf-4jv4-r9mw",
+      "package": "tendermint-light-client-verifier",
+      "version": "0.34.1",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "crates/test-artifacts/programs/Cargo.lock"
+    },
+    "git@9fad72890942|ed25519-dalek|2.1.1": {
+      "id": "git@9fad72890942",
+      "package": "ed25519-dalek",
+      "version": "2.1.1",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "crates/test-artifacts/programs/Cargo.lock"
+    },
+    "git@a0d1b818e40a|ed25519-consensus|2.1.0": {
+      "id": "git@a0d1b818e40a",
+      "package": "ed25519-consensus",
+      "version": "2.1.0",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "crates/test-artifacts/programs/Cargo.lock"
+    },
+    "git@bfe4a61a64de|curve25519-dalek-ng|4.1.1": {
+      "id": "git@bfe4a61a64de",
+      "package": "curve25519-dalek-ng",
+      "version": "4.1.1",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "crates/test-artifacts/programs/Cargo.lock"
+    },
+    "CVE-2026-41676|openssl|0.10.75": {
+      "id": "CVE-2026-41676",
+      "package": "openssl",
+      "version": "0.10.75",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    },
+    "CVE-2026-41678|openssl|0.10.75": {
+      "id": "CVE-2026-41678",
+      "package": "openssl",
+      "version": "0.10.75",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    },
+    "CVE-2026-41681|openssl|0.10.75": {
+      "id": "CVE-2026-41681",
+      "package": "openssl",
+      "version": "0.10.75",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    },
+    "CVE-2026-41898|openssl|0.10.75": {
+      "id": "CVE-2026-41898",
+      "package": "openssl",
+      "version": "0.10.75",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    },
+    "CVE-2026-42327|openssl|0.10.75": {
+      "id": "CVE-2026-42327",
+      "package": "openssl",
+      "version": "0.10.75",
+      "severity": "high",
+      "cvss": 8.0,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    },
+    "CVE-2026-44662|openssl|0.10.75": {
+      "id": "CVE-2026-44662",
+      "package": "openssl",
+      "version": "0.10.75",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    },
+    "CVE-2026-45784|openssl|0.10.75": {
+      "id": "CVE-2026-45784",
+      "package": "openssl",
+      "version": "0.10.75",
+      "severity": "medium",
+      "cvss": 5.5,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    },
+    "CVE-2026-41677|openssl|0.10.75": {
+      "id": "CVE-2026-41677",
+      "package": "openssl",
+      "version": "0.10.75",
+      "severity": "low",
+      "cvss": 3.0,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    },
+    "git@42f7ff51ff69|rsa|0.9.6": {
+      "id": "git@42f7ff51ff69",
+      "package": "rsa",
+      "version": "0.9.6",
+      "severity": "info",
+      "cvss": null,
+      "kev": false,
+      "location": "patch-testing/Cargo.lock"
+    }
+  },
+  "zk_pq_grade": "F",
+  "zk_pq_score": 25.0
+}
