@@ -165,6 +165,10 @@ _MACISH = r"[\w$]*(?:mac|hmac|digest|tag|expected|computed|actual|received)[\w$]
 # `signature` is left out on purpose: in JS and web3 it names an RPC method
 # signature (`m.signature === methodSignature`), not a MAC.
 _MAC_WORD = r"\b(?:mac|hmac|digest|tag)(?:[0-9]+|_[A-Za-z0-9_$]+)?\b"
+# In Java `tag` also names a DER/ASN.1 tag (`if (tag != expectedTag)`), so an
+# operator comparison there needs a real MAC name on its side. Arrays.equals
+# keeps `tag`: that is how an AEAD tag is compared.
+_MAC_WORD_JAVA = r"\b(?:mac|hmac|digest)(?:[0-9]+|_[A-Za-z0-9_$]+)?\b"
 MAC_EQUAL = {
     "go": re.compile(r"\bbytes\.Equal\s*\([^)\n]*" + _MAC_WORD, re.I),
     # a bare `tag != null` is DOM code, so the MAC word has to stand on both sides
@@ -181,8 +185,8 @@ MAC_EQUAL = {
                        r"(?:\b(?:mac|hmac|digest)\w*|(?:\w+)?[Tt]ag)\b|"
                        r"\b(?:mac|hmac|digest)\w*\s*\.\s*equals\s*\("
                        + _MACISH + r"\s*\)|"
-                       + _MAC_WORD + r"\s*(?:==|!=)\s*" + _MACISH +
-                       r"|" + _MACISH + r"\s*(?:==|!=)\s*" + _MAC_WORD, re.I),
+                       + _MAC_WORD_JAVA + r"\s*(?:==|!=)\s*" + _MACISH +
+                       r"|" + _MACISH + r"\s*(?:==|!=)\s*" + _MAC_WORD_JAVA, re.I),
     "cs": re.compile(r"\b(?:mac|hmac|digest)\w*\s*\.\s*SequenceEqual\s*\(|"
                      r"\b\w*[Tt]ag\s*\.\s*SequenceEqual\s*\(\s*\w*"
                      r"(?:[Ee]xpected|[Cc]omputed|[Cc]alc|[Rr]eceived)\w*\s*\)|"
@@ -219,6 +223,8 @@ _USE_OR_IMPORT = re.compile(r"\b(?:pub\s+)?use\s+\b|\bimport\s+\b")
 _CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\bCipherUtilities\.GetCipher\s*\("
                           r"|\b\w*[Ee]ncrypt\w*\s*\(|\bdoFinal\s*\(")
 _RSA_NAME = re.compile(r"\bRSA\b")
+_WRAP_PRIMITIVE = r"(?:Kw|KeyWrap|Cmac|CMAC)"
+_KEM_PRIMITIVE = r"RsaKem"
 _SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(
     r"\b((?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*)(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
@@ -305,6 +311,21 @@ def _hkdf_salt(text: str, match: re.Match) -> bool:
 
 
 _MAKE_LEN = re.compile(r"make\s*\(\s*\[\]byte\s*,\s*([^,)\n]+)")
+
+
+def _primitive_class(text: str, location: str | None, word: str) -> bool:
+    """True when the enclosing class or file is named for a primitive that drives a
+    raw cipher by standard.
+
+    AES key wrap (RFC 3394) and CMAC (SP 800-38B) run ECB one block at a time, so
+    a fixed 8-byte IV and an `AES/ECB` transformation in `Kwp` are the algorithm,
+    not a choice. RSA-KEM (ISO 18033-2) applies the raw RSA transform to a random
+    secret, so `RSA/ECB/NoPadding` in `RsaKem` is the specification.
+    """
+    if re.search(r"\b(?:class|interface|enum)\s+\w*" + word + r"\w*", text[:4000]):
+        return True
+    base = (location or "").rsplit("/", 1)[-1]
+    return re.search(word + r"\w*\.\w+$", base) is not None
 
 
 def _empty_buffer_alloc(text: str, match: re.Match) -> bool:
@@ -787,7 +808,8 @@ def _reviewed(source: str | None, text: str, index: int) -> bool:
                                                   index)))
 
 
-def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[tuple]:
+def _scan_bug_classes(text: str, lang: str, source: str | None = None,
+                      location: str | None = None) -> list[tuple]:
     """The classes a rule-per-primitive matcher cannot see: the peer check switched off,
     RSA left in the padding mode that leaks, fixed IVs, ECB, PBKDF2 with a weak count,
     a MAC compared with `==`. Each fires on the call (or the value the call takes), not
@@ -902,6 +924,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                 or _empty_buffer_alloc(text, match) \
                 or _justified_iv(source if source is not None else text, match.start()) \
                 or _hkdf_salt(text, match) \
+                or (lang in ("java", "cs")
+                    and _primitive_class(text, location, _WRAP_PRIMITIVE)) \
                 or _in_string_literal(text, match.start()) \
                 or _reviewed(source, text, match.start()):
             continue
@@ -929,6 +953,13 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             # carries a padding choice: `AES/GCM/NoPadding` is not textbook RSA
             if key == "rsa-no-padding" and lang in ("java", "cs") and not (
                     _CIPHER_CALL.search(line) and _RSA_NAME.search(line)):
+                continue
+            # AES key wrap and CMAC drive ECB a block at a time, and RSA-KEM applies
+            # raw RSA: in a class named for one of them the mode is the algorithm
+            if lang in ("java", "cs") and (
+                    (key == "ecb-mode" and _primitive_class(text, location, _WRAP_PRIMITIVE))
+                    or (key == "rsa-no-padding"
+                        and _primitive_class(text, location, _KEM_PRIMITIVE))):
                 continue
             found.append((registry.ALGORITHMS[key],
                           _line_of(text, match.start()), line))
@@ -989,7 +1020,7 @@ def scan_file(location: str, text: str, extension: str) -> list[tuple]:
     else:
         found = []
     if lang is not None:
-        found += _scan_bug_classes(text, lang, source)
+        found += _scan_bug_classes(text, lang, source, location)
     if _in_test_path(location):
         # A test asserts against known-answer vectors and builds its own pools, so a
         # timing or allocation-hygiene finding there is noise. A scheme-level misuse

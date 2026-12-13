@@ -477,6 +477,13 @@ def test_java_and_dotnet_name_ecb_in_the_transformation_or_mode():
         "aes.Mode = CipherMode.ECB;\n", "cs")
     assert "ecb-mode" not in keys(
         'Cipher c = Cipher.getInstance("AES/GCM/NoPadding");\n', "java")
+    # AES key wrap and CMAC drive ECB a block at a time by standard
+    assert "ecb-mode" not in keys(
+        'class Kwp {\n  Cipher c = Cipher.getInstance("AES/ECB/NoPadding");\n}\n',
+        "java")
+    assert "ecb-mode" not in [info.key for info, _l, _s in scan_file(
+        "src/PrfAesCmac.java",
+        'Cipher c = Cipher.getInstance("AES/ECB/NoPadding");\n', "java")]
 
 
 def test_java_padding_constant_in_a_lookup_table_is_not_an_encryption():
@@ -484,6 +491,10 @@ def test_java_padding_constant_in_a_lookup_table_is_not_an_encryption():
         'map.put("RSA_NO_PADDING", "NONE");\n', "java")
     assert "rsa-no-padding" in keys(
         'Cipher c = Cipher.getInstance("RSA/ECB/NoPadding");\n', "java")
+    # RSA-KEM applies the raw RSA transform to a random secret by standard
+    assert "rsa-no-padding" not in keys(
+        'class RsaKem {\n'
+        '  Cipher c = Cipher.getInstance("RSA/ECB/NoPadding");\n}\n', "java")
 
 
 def test_pbkdf2_iteration_count_is_read_from_the_call():
@@ -585,6 +596,9 @@ def test_static_iv_idioms_are_read_per_language():
         "byte[] iv = new byte[16];\nnew SecureRandom().nextBytes(iv);\n", "java")
     assert "static-iv" in keys(
         "byte[] iv = new byte[16];\nnew Random(1).nextBytes(iv);\n", "java")
+    # AES-KW's 8-byte IV is fixed by RFC 3394
+    assert "static-iv" not in keys(
+        "class Kwp {\n  byte[] iv = new byte[8];\n}\n", "java")
     # a zeroed Go buffer that the next lines fill is not a constant nonce
     assert "static-iv" not in keys(
         "nonce := make([]byte, 12)\nbinary.BigEndian.PutUint32(nonce[8:], seqNum)\n", "go")
@@ -752,6 +766,13 @@ def test_java_compares_a_mac_with_arrays_equals_not_message_digest():
     # an object null check is not a MAC comparison
     assert "mac-compare-non-constant" not in keys(
         "if (digest != null && other != digest) { return; }\n", "java")
+    # a DER/ASN.1 tag is not a MAC
+    assert "mac-compare-non-constant" not in keys(
+        "if (tag != expectedTag) { throw new Asn1ParserException(); }\n", "java")
+    assert "mac-compare-non-constant" not in keys(
+        "if (tag == TAG_CONTEXT_SPECIFIC_0) { return 1; }\n", "java")
+    assert "mac-compare-non-constant" in keys(
+        "if (mac != expectedMac) { return false; }\n", "java")
 
 
 def test_csharp_and_rust_mac_comparisons_are_language_aware():
