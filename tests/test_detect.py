@@ -93,3 +93,15 @@ def test_mlkem_mention_far_from_the_key_exchange_does_not_cover_it(tmp_path):
                    "}\n")
     assert [asset.algorithm.key for asset in result.assets] == ["x25519"]
     assert result.hybrid_covered == 0
+
+
+def test_jwt_alg_keeps_the_curve_and_mac_kind(tmp_path):
+    result = _scan(
+        tmp_path, "jwt.js",
+        "jwt.sign(payload, key, { algorithm: 'ES256' });\n"
+        "jwt.sign(payload, key, { algorithm: 'HS256' });\n"
+        "jwt.sign(payload, key, { algorithm: 'EdDSA' });\n")
+    found = {(asset.algorithm.key, asset.algorithm.parameter) for asset in result.assets}
+    assert ("ecdsa", "P-256") in found
+    assert ("hmac-sha256", None) in found
+    assert ("ed25519", None) in found

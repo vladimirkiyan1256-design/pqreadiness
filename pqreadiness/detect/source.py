@@ -6,9 +6,9 @@ import os
 import re
 from pathlib import Path
 
-from .. import excludes
+from .. import excludes, registry
 from ..models import CryptoAsset, ScanResult
-from . import binary, config, misuse, patterns, python_ast, reach
+from . import binary, config, misuse, patterns, python_ast, reach, reach_lite
 from .der import DerError, parse_certificate
 from .tls import certificate_assets
 
@@ -311,6 +311,7 @@ def scan_path(root: str | Path, result: ScanResult | None = None, *,
     result = result or ScanResult()
     base = root_path if root_path.is_dir() else root_path.parent
     c_files: list[str] = []
+    lite_files: list[str] = []
     for path in _iter_files(root_path):
         extension = path.suffix.lower().lstrip(".")
         if extension in SKIP_EXTENSIONS:
@@ -332,6 +333,8 @@ def scan_path(root: str | Path, result: ScanResult | None = None, *,
         scan_file(path, base_for_scan, result)
         if extension in C_EXTENSIONS:
             c_files.append(_relative(path, base_for_scan))
+        elif extension in CODE_EXTENSIONS:
+            lite_files.append(_relative(path, base_for_scan))
         if looks_vendored(_relative(path, base_for_scan)):
             for asset in result.assets[before:]:
                 asset.vendored = True
@@ -347,5 +350,18 @@ def scan_path(root: str | Path, result: ScanResult | None = None, *,
                             (asset.location, asset.line), ()))
                     asset.reach_unknown_reason = analysis.unknown_reason(
                         asset.location, asset.line)
+    candidate_keys = reach.AUDIT_KEYS | registry.BUG_KEYS
+    needed = sorted({asset.location for asset in result.assets
+                     if not asset.reachability and asset.algorithm.key in candidate_keys})
+    if needed:
+        lite = reach_lite.analyze(base, [f for f in needed if f in set(lite_files)])
+        for asset in result.assets:
+            if asset.reachability or asset.location not in lite.files:
+                continue
+            if asset.algorithm.key not in candidate_keys:
+                continue
+            asset.reachability, asset.reach_entry, asset.tainted = lite.classify(
+                asset.location, asset.line)
+            asset.reach_unknown_reason = lite.unknown_reason(asset.location, asset.line)
     result.dedupe()
     return result

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Callable, Iterable
 
 from .. import registry
@@ -81,6 +82,27 @@ def _named_constant(match: re.Match[str]) -> list[AlgorithmInfo]:
     return [info] if info else []
 
 
+_JWT_EC_CURVES = {"ES256": "P-256", "ES384": "P-384", "ES512": "P-521"}
+
+
+def _jwt_algorithm(match: re.Match[str]) -> list[AlgorithmInfo]:
+    """JWT `alg` is the scheme, not the digest: HS256 is HMAC-SHA256, ES256 ECDSA P-256.
+
+    Mapping them to `rsa`/`ecdsa`/`sha256` lost both the curve and the MAC
+    nature — HS256 came out as a plain SHA-256 hash asset.
+    """
+    name = match.group(1)
+    if name.startswith(("RS", "PS")):
+        info = algorithm_by_name("rsa")
+    elif name in _JWT_EC_CURVES:
+        info = registry.ec_info(_JWT_EC_CURVES[name], signing=True)
+    elif name == "EdDSA":
+        info = registry.lookup("ed25519")
+    else:
+        info = registry.lookup("hmac-sha256")
+    return [info] if info else []
+
+
 _HMAC_KEYS = {"md5": "hmac-md5", "sha1": "hmac-sha1", "sha256": "hmac-sha256"}
 
 
@@ -96,6 +118,7 @@ def _hmac_name(match: re.Match[str]) -> list[AlgorithmInfo]:
     return [info] if info else []
 
 
+@lru_cache(maxsize=512)
 def algorithm_by_name(name: str) -> AlgorithmInfo | None:
     cleaned = name.strip().lower().replace("_", "-")
     if cleaned in _NAME_MAP:
@@ -386,8 +409,8 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     ),
     (
         frozenset({"js", "ts", "jsx", "tsx"}),
-        re.compile(r'algorithm:\s*[\'"](RS256|RS384|RS512|ES256|ES384|HS256|EdDSA)'),
-        lambda m: [a for a in (algorithm_by_name("rsa" if m.group(1).startswith("RS") else "ecdsa" if m.group(1).startswith("ES") else "sha256"),) if a],
+        re.compile(r'algorithm:\s*[\'"](RS256|RS384|RS512|PS256|PS384|PS512|ES256|ES384|ES512|HS256|HS384|HS512|EdDSA)'),
+        _jwt_algorithm,
     ),
     (
         frozenset({"c", "h", "cc", "cpp", "hpp"}),
