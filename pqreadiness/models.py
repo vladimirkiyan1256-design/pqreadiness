@@ -60,6 +60,7 @@ class ScanResult:
     warnings: list[str] = field(default_factory=list)
     dependencies: list = field(default_factory=list)
     manifest_files: list[str] = field(default_factory=list)
+    chunked_files: list[str] = field(default_factory=list)
 
     def add(self, asset: CryptoAsset) -> None:
         if asset.evidence:

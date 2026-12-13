@@ -10,6 +10,7 @@ from .bankdata import KIND_RU
 from . import git
 from . import __version__
 from .corpus import citation_for, citations_for_algorithm, format_citation
+
 from .findings import (
     PROBLEM_LIMIT,
     SURFACE_RU,
@@ -325,7 +326,7 @@ def _passport_md(result: ScanResult, score: ScoreReport, target: str) -> list[st
     profile = getattr(score, "profile", "") or "default"
     commit = _project_commit(target)
     vendored = sum(1 for asset in result.assets if asset.vendored)
-    return [
+    lines = [
         "## Паспорт прогона",
         "",
         f"- Сканер: pqreadiness {__version__}; профиль: {profile}.",
@@ -344,8 +345,22 @@ def _passport_md(result: ScanResult, score: ScoreReport, target: str) -> list[st
         "- Количество активов между прогонами меняется вместе с набором файлов и этими "
         "правилами: сравнение по числу активов без учета коммита и профиля не показывает "
         "динамику риска.",
-        "",
+        "- Достижимость: для C строится граф вызовов от внешнего ввода; для Go, Rust, "
+        "Java/Kotlin/C#, JS/TS и Python — эвристика «вызов лежит в экспортируемой функции, "
+        "и её параметры используются на строке вызова». Статус «неизвестна» значит, что "
+        "доказать не удалось: это не доказательство недостижимости, и риск она не снижает.",
     ]
+    if result.chunked_files:
+        names = ", ".join(f"`{name}`" for name in result.chunked_files[:3])
+        more = len(result.chunked_files) - 3
+        if more > 0:
+            names += f" и ещё {more}"
+        lines.append(
+            "- Крупные файлы (> 2 МБ) разобраны по фрагментам: "
+            f"{len(result.chunked_files)} — {names}. Файл прочитан целиком, номер строки "
+            "настоящий; импорты шапки передаются фрагментам как контекст.")
+    lines.append("")
+    return lines
 
 
 def _bounty_scope_md(score: ScoreReport) -> list[str]:

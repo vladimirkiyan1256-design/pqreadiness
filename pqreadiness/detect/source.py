@@ -110,12 +110,20 @@ def split_chunks(text: str, chunk_bytes: int = CHUNK_BYTES) -> list[tuple[int, s
 
 def _scan_code(location: str, text: str, extension: str) -> list[tuple]:
     found: list[tuple] = []
+    header = _chunk_header(text)
     for first_line, chunk in split_chunks(text):
         for info, line, snippet in patterns.scan_text(location, chunk, extension):
             found.append((info, line + first_line - 1, snippet))
-        for info, line, snippet in misuse.scan_file(location, chunk, extension):
+        for info, line, snippet in misuse.scan_file(location, chunk, extension,
+                                                    context=header):
             found.append((info, line + first_line - 1, snippet))
     return found
+
+
+def _chunk_header(text: str, lines: int = 200) -> str:
+    """Imports and declarations sit at the top of a file; a later chunk starts
+    mid-file, so alias resolution gets this prefix as context."""
+    return "\n".join(text.splitlines()[:lines])
 
 
 def scan_file(path: Path, root: Path, result: ScanResult) -> None:
@@ -166,6 +174,8 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
             found = patterns.scan_text(location, text, extension)
     elif extension in CODE_EXTENSIONS:
         if size > MAX_FILE_BYTES:
+            if len(split_chunks(text)) > 1:
+                result.chunked_files.append(location)
             found = _scan_code(location, text, extension)
         else:
             found = patterns.scan_text(location, text, extension)

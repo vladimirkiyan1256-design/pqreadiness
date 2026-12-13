@@ -301,3 +301,27 @@ def test_reachability_unknown_private_function_is_reported_as_such():
         reach_unknown_reason="enclosing function internal_check is not exported")
     text = reachability_ru(asset)
     assert "приватной функции `internal_check`" in text
+
+
+def test_pdf_passport_carries_the_counting_rules():
+    from pqreadiness.pdf.document import _passport_pdf
+
+    seen: list[str] = []
+
+    class Recorder:
+        def gap(self, _):
+            pass
+
+        def _room(self, _):
+            pass
+
+        def text(self, text, *args, **kwargs):
+            seen.append(text)
+
+    _passport_pdf(Recorder(), vulnerable(), score(vulnerable()), "demo", 400.0)
+
+    joined = " ".join(seen)
+    assert seen[0] == "Паспорт прогона"
+    assert "Достижимость" in joined
+    assert "неизвестна" in joined
+    assert "Тестовые файлы по умолчанию пропускаются" in joined

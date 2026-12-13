@@ -42,6 +42,41 @@ def test_large_source_file_is_chunked_not_skipped(tmp_path):
     assert not any("exceeds" in error for error in result.errors)
 
 
+def test_late_chunk_keeps_the_file_header_imports(tmp_path):
+    # `r.Read` at the end of a big file is crypto/rand because of the import at the top.
+    # A chunk that starts mid-file carries no imports and used to guess math/rand.
+    project = tmp_path / "header"
+    project.mkdir()
+    parts = ['package keys\n\nimport (\n\tr "crypto/rand"\n)\n\n']
+    filler = "func step_{i}(x int) int {{ return x + {i} }}\n"
+    for index in range(2_200_000 // len(filler.format(i=0)) + 1):
+        parts.append(filler.format(i=index))
+    parts.append("func fill(buf []byte) {\n\tr.Read(buf)\n}\n")
+    path = project / "keys.go"
+    path.write_text("".join(parts), encoding="utf-8")
+    assert path.stat().st_size > source.MAX_FILE_BYTES
+
+    result = source.scan_path(project)
+
+    assert not [a for a in result.assets if a.algorithm.key == "weak-random-key"]
+    assert result.chunked_files == ["keys.go"]
+
+
+def test_report_states_chunked_files(tmp_path):
+    project = tmp_path / "chunked"
+    project.mkdir()
+    body = "function step_{i}() {{ return {i}; }}\n"
+    text = "".join(body.format(i=i) for i in range(2_200_000 // len(body.format(i=0)) + 1))
+    text += "const h = crypto.createHash('md5');\n"
+    (project / "bundle.js").write_text(text, encoding="utf-8")
+    out = tmp_path / "out"
+    assert main(["scan", str(project), "--out", str(out)]) == 0
+
+    markdown = (out / "report.md").read_text(encoding="utf-8")
+    assert "разобраны по фрагментам" in markdown
+    assert "bundle.js" in markdown
+
+
 def test_chunks_start_at_function_boundaries():
     text = "".join(f"pub fn step_{i}() {{}}\n" for i in range(40))
     chunks = source.split_chunks(text, chunk_bytes=200)

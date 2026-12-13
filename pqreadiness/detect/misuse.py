@@ -878,7 +878,7 @@ def _reviewed(source: str | None, text: str, index: int) -> bool:
 
 
 def _scan_bug_classes(text: str, lang: str, source: str | None = None,
-                      location: str | None = None) -> list[tuple]:
+                      location: str | None = None, context: str | None = None) -> list[tuple]:
     """The classes a rule-per-primitive matcher cannot see: the peer check switched off,
     RSA left in the padding mode that leaks, fixed IVs, ECB, PBKDF2 with a weak count,
     a MAC compared with `==`. Each fires on the call (or the value the call takes), not
@@ -948,7 +948,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
             # `rand.Read` exists in math/rand and in crypto/rand: a selector bound
             # to another package is trusted, an unknown one is taken for math/rand
             if lang == "go" and key == "weak-random-key":
-                imports = _go_imports(text)
+                # a chunk starts mid-file and carries no imports; the file header does
+                imports = {**_go_imports(context or ""), **_go_imports(text)}
                 if not any(
                         _go_math_rand(m.group(1), imports)
                         for m in _GO_RAND_CALL.finditer(line)):
@@ -988,7 +989,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
             if _capped(found, "weak-random-key") >= MAX_FINDINGS:
                 break
     # `import . "math/rand"` binds Intn/Read in file scope, with no selector
-    if lang == "go" and _GO_DOT_RAND.search(text):
+    if lang == "go" and (_GO_DOT_RAND.search(text) or
+                         (context and _GO_DOT_RAND.search(context))):
         patterns = [_GO_BARE_RAND]
         if not (_GO_DOT_READER.search(text) or _GO_DOT_RAND_V2.search(text)):
             patterns.append(_GO_BARE_READ)
@@ -1087,10 +1089,17 @@ def _in_test_path(location: str) -> bool:
                for part in parts[:-1])
 
 
-def scan_file(location: str, text: str, extension: str) -> list[tuple]:
-    """Findings for C/C++, Go, Rust, JS/TS, Python, Java/Kotlin and C# sources."""
+def scan_file(location: str, text: str, extension: str,
+              context: str = "") -> list[tuple]:
+    """Findings for C/C++, Go, Rust, JS/TS, Python, Java/Kotlin and C# sources.
+
+    `context` is the file header (imports, declarations) when `text` is one chunk of a
+    large file, so alias resolution sees what the chunk itself cannot carry.
+    """
     source = text
     text = lexer.blank_comments(text, extension)
+    if context:
+        context = lexer.blank_comments(context, extension)
     lang = LANG_OF_EXT.get(extension)
     if lang == "go":
         found = _scan_go(text)
@@ -1103,7 +1112,7 @@ def scan_file(location: str, text: str, extension: str) -> list[tuple]:
     else:
         found = []
     if lang is not None:
-        found += _scan_bug_classes(text, lang, source, location)
+        found += _scan_bug_classes(text, lang, source, location, context=context)
     if _in_test_path(location):
         # A test asserts against known-answer vectors and builds its own pools, so a
         # timing or allocation-hygiene finding there is noise. A scheme-level misuse

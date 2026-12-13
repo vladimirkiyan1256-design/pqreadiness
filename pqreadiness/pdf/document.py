@@ -323,6 +323,26 @@ def _topics_pdf(doc: "Document", contexts, font: TtfFont, usable: float) -> None
                 doc.y -= 13.0
 
 
+def _passport_pdf(doc: "Document", result: ScanResult, report, target: str,
+                  usable: float) -> None:
+    """The same passport the markdown and HTML reports carry, as plain paragraphs."""
+    from ..report import _passport_md
+
+    lines = [line for line in _passport_md(result, report, target)[2:] if line.strip()]
+    if not lines:
+        return
+    doc.gap(16)
+    doc._room(120)
+    doc.text("Паспорт прогона", 11.0)
+    doc.gap(2)
+    for line in lines:
+        text = line.replace("**", "").replace("`", "").lstrip("- ").strip()
+        if not text:
+            continue
+        doc._room(LINE * 2)
+        doc.text(text, 8.0, x=MARGIN, width=usable, color=GRAY)
+
+
 def _compliance_pdf(doc: "Document", result: ScanResult, font: TtfFont, usable: float,
                     scope=None) -> None:
     from ..findings import problem_assets
@@ -699,6 +719,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     _external_pdf(doc, context, font, usable, getattr(report, "dependency_base", ""))
     if compliance:
         _compliance_pdf(doc, result, font, usable, scope)
+    _passport_pdf(doc, result, report, target, usable)
 
     doc.gap(16)
     doc.text("Полный инвентарь", 11.0)
