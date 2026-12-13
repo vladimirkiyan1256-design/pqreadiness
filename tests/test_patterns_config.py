@@ -82,6 +82,16 @@ def test_rustcrypto_type_names_carry_the_size_and_the_mode():
     assert labels("let c = AesKey::new(&key);", "rs") == set()
 
 
+def test_rustcrypto_hash_type_names_are_assets():
+    assert "SHA-256" in labels("let mut h = Sha256::new();", "rs")
+    assert "SHA-3" in labels("Sha3_256::digest(&d)", "rs")
+    assert "SHA-3" in labels("Shake128::default()", "rs")
+    assert "BLAKE2" in labels("Blake2b512::new()", "rs")
+    assert "MD5" in labels("Md5::digest(x)", "rs")
+    # a word that merely starts with Sha is not a hash
+    assert labels("Sharding::new()", "rs") == set()
+
+
 def test_go_x509_signature_algorithms():
     assert "SHA-1" in labels("x509.SHA1WithRSA", "go")
     assert "MD5" in labels("x509.MD5WithRSA", "go")

@@ -148,6 +148,28 @@ def _native_key(name: str) -> list[AlgorithmInfo]:
     return [a for a in (registry.lookup(key),) if a] if key else []
 
 
+def _rustcrypto_hash(match: re.Match[str]) -> list[AlgorithmInfo]:
+    """`Sha256`, `Sha3_256`, `Blake2b512`: the RustCrypto hash type spells the
+    algorithm, and no string literal ever names it (a `use sha2::Sha256` alone
+    used to produce nothing)."""
+    name = match.group(1).lower()
+    if name.startswith(("sha3", "keccak", "shake")):
+        key = "sha3"
+    elif name.startswith("blake2"):
+        key = "blake2"
+    elif name.startswith("sha384"):
+        key = "sha384"
+    elif name.startswith("sha512"):
+        key = "sha512"
+    elif name.startswith("sha1"):
+        key = "sha1"
+    elif name == "md5":
+        key = "md5"
+    else:
+        key = "sha256"
+    return [a for a in (registry.lookup(key),) if a]
+
+
 def _pycryptodome_cipher(match: re.Match[str]) -> list[AlgorithmInfo]:
     """`Crypto.Cipher.AES` / `from Crypto.Cipher import AES, DES3`: PyCryptodome
     names the cipher as a module attribute, so no call ever carries it."""
@@ -293,6 +315,13 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"rs"}),
         re.compile(r'\bx25519::|\buse\b[^;\n]*\bx25519\b'),
         lambda m: [a for a in (registry.lookup("x25519"),) if a],
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(r"\b(Sha1|Sha256|Sha384|Sha512|Sha512_224|Sha512_256"
+                   r"|Sha3_(?:224|256|384|512)|Keccak(?:224|256|384|512)"
+                   r"|Shake(?:128|256)|Blake2b(?:512|384|256)?|Blake2s|Md5)\b"),
+        _rustcrypto_hash,
     ),
     (
         frozenset({"rs"}),
