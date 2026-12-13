@@ -299,6 +299,13 @@ def test_fixed_iv_is_flagged_only_without_a_random_source():
     assert "static-iv" in keys("const iv = Buffer.alloc(16, 0)\n", "js")
     assert "static-iv" not in keys(
         "unsigned char iv[16] = {0};\nRAND_bytes(iv, 16);\n")
+    # a zero-filled Rust buffer that the next lines fill is storage, not an IV
+    assert "static-iv" not in keys(
+        "let mut salt = [0u8; 32];\nrng.fill_bytes(&mut salt);\n", "rs")
+    assert "static-iv" not in keys(
+        "let mut nonce_codesize = [0u8; 32];\n"
+        "(U256::from(n)).to_big_endian(nonce_codesize.as_mut_slice());\n", "rs")
+    assert "static-iv" in keys("let mut nonce = [0u8; 12];\nencrypt(nonce);\n", "rs")
 
 
 def test_tls_verification_off_is_flagged_in_every_language():
@@ -755,6 +762,16 @@ def test_csharp_and_rust_mac_comparisons_are_language_aware():
     assert "mac-compare-non-constant" in keys("if mac == expected { return }\n", "rs")
     assert "mac-compare-non-constant" not in keys(
         "if mac.ct_eq(&expected).into() { return }\n", "rs")
+    # a public digest/commitment comparison in a ZK prover is not a MAC
+    assert "mac-compare-non-constant" not in keys(
+        "MaybePruned::Pruned(digest) => digest == &Digest::ZERO,\n", "rs")
+    # an upper-case constant is not the word `mac`
+    assert "mac-compare-non-constant" not in keys(
+        "if base == MACHINE_REGS_ADDR.waddr() { return }\n", "rs")
+    assert "mac-compare-non-constant" not in keys(
+        "if self.trace.cycles.last().unwrap().machine_mode != 0 { return }\n", "rs")
+    assert "mac-compare-non-constant" in keys(
+        "if computed_hmac != received_hmac { return }\n", "rs")
 
 
 def test_a_fixed_hkdf_salt_is_a_domain_separator_not_an_iv():

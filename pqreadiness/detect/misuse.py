@@ -187,8 +187,10 @@ MAC_EQUAL = {
                      r"\.\s*SequenceEqual\s*\(\s*(?:mac|hmac|digest)\w*\s*\)|"
                      + _MAC_WORD + r"\s*(?:==|!=)\s*" + _MACISH +
                      r"|" + _MACISH + r"\s*(?:==|!=)\s*" + _MAC_WORD, re.I),
-    "rs": re.compile(r"\b(?:mac|hmac|digest)\w*\s*==|"
-                     r"==\s*(?:mac|hmac|digest)\w*", re.I),
+    # Rust compares public commitments by value: a `Digest` equality in a ZK prover
+    # is not a MAC, and `MACHINE_REGS_ADDR` is not `mac`. Only a real mac/hmac name,
+    # in the case Rust spells variables, counts.
+    "rs": re.compile(r"\b(?:mac|hmac)(?:_\w*)?\s*(?:==|!=)|(?:==|!=)\s*\w*(?:mac|hmac)\b"),
 }
 _TYPE_CHECK_LINE = re.compile(r"\btypeof\b|\binstanceof\b")
 _RANDOM_SOURCE = re.compile(
@@ -233,6 +235,9 @@ _GO_FILL_SITE = (
     r"|\b{t}\s*\[[^\]\n]*\]\s*=(?!=)"
     r"|\b{t}\s*\[[^\]\n]*\]\s*\.\s*(?:copy_from_slice|copy_from|clone_from_slice|extend_from_slice|fill)\s*\("
     r"|\b{t}\s*\.\s*(?:copy_from_slice|copy_from|fill)\s*\("
+    r"|\b{t}\s*\.\s*fill_bytes\s*\("
+    r"|\bfill_bytes\s*\(\s*&mut\s+{t}\b"
+    r"|\b\w+(?:\.\w+)*\s*\(\s*{t}\s*\.\s*\w+\s*\("
     r"|\b\w+(?:\.\w+)*\s*\(\s*{t}\s*\["
     r"|\b\w*[Rr]and\w*\s*\.\s*\w+\s*\(\s*{t}\b"
     r"|\bReadFull\s*\([^)\n]*\b{t}\b"
