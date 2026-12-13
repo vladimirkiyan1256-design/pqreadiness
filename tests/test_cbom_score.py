@@ -18,6 +18,31 @@ def asset(key: str, location: str = "a.py", line: int = 1, surface: str = "sourc
     return CryptoAsset(info, surface, location, line=line, evidence="x", **kwargs)
 
 
+def test_repeat_damping_stops_at_a_component_boundary():
+    same = ScanResult()
+    same.add(asset("md5", location="svc/a.py"))
+    same.add(asset("md5", location="svc/b.py"))
+    split = ScanResult()
+    split.add(asset("md5", location="svc-a/x.py"))
+    split.add(asset("md5", location="svc-b/x.py"))
+
+    # Same folder: the second copy is damped, so it costs less than two components.
+    assert score(same).score > score(split).score
+
+
+def _penalty_total(report) -> float:
+    return sum(penalty for _label, penalty in report.penalties)
+
+
+def test_two_components_are_two_algorithm_groups():
+    result = ScanResult()
+    result.add(asset("md5", location="alpha/x.py"))
+    result.add(asset("md5", location="beta/x.py"))
+    report = score(result)
+    assert [label for label, _penalty in report.penalties] == [
+        "MD5 at alpha/x.py", "MD5 at beta/x.py"]
+
+
 def test_grade_thresholds():
     assert grade_for(100) == "A"
     assert grade_for(85) == "A"

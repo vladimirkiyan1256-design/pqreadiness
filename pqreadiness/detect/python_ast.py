@@ -10,6 +10,7 @@ HASH_CALLS = {"md5", "sha1", "sha256", "sha512", "sha3_256", "blake2b", "sha224"
 
 CURVES = {
     "SECP192R1": "P-192",
+    "SECP224R1": "P-224",
     "SECP256R1": "P-256",
     "SECP384R1": "P-384",
     "SECP521R1": "P-521",
@@ -25,8 +26,17 @@ PROTOCOL_ATTRS = {
 
 
 class _Imports:
-    def __init__(self) -> None:
+    """Import aliases of one scope; `resolve` falls back to the enclosing scope.
+
+    Python binds an import to the scope that declares it, so a `from hashlib
+    import sha1 as digest` inside one function says nothing about `digest` used
+    in another. A flat module-wide table leaked local imports onto the whole file
+    and produced hash findings for calls that import something else entirely.
+    """
+
+    def __init__(self, parent: "_Imports | None" = None) -> None:
         self.aliases: dict[str, str] = {}
+        self.parent = parent
 
     def visit(self, node: ast.AST) -> None:
         if isinstance(node, ast.Import):
@@ -43,11 +53,68 @@ class _Imports:
 
     def resolve(self, node: ast.AST) -> str | None:
         if isinstance(node, ast.Name):
-            return self.aliases.get(node.id, node.id)
+            return self._name(node.id)
         if isinstance(node, ast.Attribute):
             base = self.resolve(node.value)
             return f"{base}.{node.attr}" if base else None
         return None
+
+    def _name(self, name: str) -> str:
+        scope: _Imports | None = self
+        while scope is not None:
+            if name in scope.aliases:
+                return scope.aliases[name]
+            scope = scope.parent
+        return name
+
+
+def _scope_imports(body: list[ast.stmt], parent: "_Imports | None") -> "_Imports":
+    """Imports declared directly in this scope, ignoring nested defs and classes."""
+    imports = _Imports(parent)
+    stack = list(body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        imports.visit(node)
+        stack.extend(ast.iter_child_nodes(node))
+    return imports
+
+
+def _walk_scope(node: ast.AST, imports: "_Imports", handle) -> None:
+    """Visit every expression of a scope with the imports that are in force."""
+    for statement in ast.iter_child_nodes(node):
+        handle(statement, imports)
+        _walk_scope(statement, imports, handle)
+
+
+def _walk_imports(tree: ast.Module, handle) -> None:
+    """Walk the tree carrying import scopes: module, each function, each class."""
+    imports = _scope_imports(tree.body, None)
+
+    def visit(node: ast.AST, scope: _Imports) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for extra in (*node.decorator_list, node.args, node.returns):
+                if extra is not None:
+                    _walk_scope(extra, scope, handle)
+            inner = _scope_imports(node.body, scope)
+            for statement in node.body:
+                handle(statement, inner)
+                _walk_scope(statement, inner, handle)
+            return
+        if isinstance(node, ast.ClassDef):
+            for extra in (*node.decorator_list, *node.bases):
+                _walk_scope(extra, scope, handle)
+            inner = _scope_imports(node.body, scope)
+            for statement in node.body:
+                handle(statement, inner)
+                _walk_scope(statement, inner, handle)
+            return
+        handle(node, scope)
+        _walk_scope(node, scope, handle)
+
+    for statement in tree.body:
+        visit(statement, imports)
 
 
 def _string_arg(call: ast.Call, index: int = 0) -> str | None:
@@ -140,12 +207,19 @@ def _rule_call(dotted: str, call: ast.Call, source: ast.AST) -> list[AlgorithmIn
     if tail == "ECDSA" and (lowered.startswith("ec.") or "cryptography" in lowered):
         return [registry.ec_info(None, signing=True)]
 
+    if tail == "exchange" and _ecdh_receiver(dotted):
+        return [registry.ec_info(None)]
+
     if tail == "generate_private_key" and ("ec" in lowered or "elliptic" in lowered):
         curve = None
         if call.args:
             arg = call.args[0]
             curve = CURVES.get(getattr(arg, "func", None) and getattr(arg.func, "attr", ""), None)
-        return [registry.ec_info(curve)]
+        found = [registry.ec_key_info(curve)]
+        weak = registry.ec_weak_curve(curve)
+        if weak is not None:
+            found.append(weak)
+        return found
 
     if "x25519" in lowered:
         return [registry.lookup("x25519")]
@@ -169,6 +243,12 @@ def _rule_call(dotted: str, call: ast.Call, source: ast.AST) -> list[AlgorithmIn
 
 
 _LIBCRYPTO_BASE = {"_lib", "lib", "libcrypto", "ffi", "_ffi"}
+
+
+def _ecdh_receiver(dotted: str) -> bool:
+    """`private_key.exchange(...)`: the EC counterpart of a local name is a key object."""
+    receiver = dotted.rsplit(".", 1)[0].rsplit(".", 1)[-1].lower()
+    return "key" in receiver or receiver in {"peer", "ephemeral"}
 
 
 def _libcrypto_symbol(dotted: str) -> list[AlgorithmInfo]:
@@ -204,9 +284,6 @@ def _downgraded(info: AlgorithmInfo) -> AlgorithmInfo:
 
 def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
     tree = ast.parse(text, filename=path)
-    imports = _Imports()
-    for node in ast.walk(tree):
-        imports.visit(node)
 
     lines = text.splitlines()
     hits: list[tuple[AlgorithmInfo, int, str]] = []
@@ -218,7 +295,7 @@ def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
         snippet = lines[line - 1].strip()[:160] if line - 1 < len(lines) else ""
         hits.append((info, line, snippet))
 
-    for node in ast.walk(tree):
+    def handle(node: ast.AST, imports: _Imports) -> None:
         if isinstance(node, ast.Call):
             dotted = imports.resolve(node.func)
             if dotted:
@@ -242,4 +319,6 @@ def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
                     emit(registry.lookup("rsa"), node)
                 elif token.startswith("es"):
                     emit(registry.lookup("ecdsa"), node)
+
+    _walk_imports(tree, handle)
     return hits

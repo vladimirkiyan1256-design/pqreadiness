@@ -4,7 +4,7 @@ from pqreadiness import registry
 from pqreadiness.findings import position_label, problem_groups, replacement_ru, why_ru
 from pqreadiness.models import AlgorithmInfo, CryptoAsset, ScanResult
 from pqreadiness.pdf import render
-from pqreadiness.report import to_html, to_markdown
+from pqreadiness.report import _versions_md, to_html, to_markdown
 from pqreadiness.score import score
 
 
@@ -32,6 +32,49 @@ def test_markdown_points_at_file_line_and_snippet():
     assert "hashlib.md5(password.encode()).hexdigest()" in section
     assert "Причина:" in section
     assert "Замена: SHA-256 or SHA-3" in section
+
+
+def test_passport_names_version_and_counting_rules():
+    result = vulnerable()
+    md = to_markdown(result, score(result), target="demo")
+    page = to_html(result, score(result), target="demo")
+    for text in (md, page):
+        assert "Паспорт прогона" in text
+        assert "pqreadiness 0.1.0" in text
+        assert "Тестовые файлы по умолчанию пропускаются" in text
+        assert "Единица учёта" in text
+        assert "затухает внутри одного компонента" in text
+    assert "не git-репозиторий" in md
+
+
+def test_dependency_matches_are_unverified_applicability():
+    from pqreadiness.bankdata import Ref
+
+    class Ctx:
+        label = "Cargo.toml"
+        where = "Cargo.toml"
+        total = 1
+        kev = 0
+        scope = ""
+        refs = [Ref(id="CVE-2021-0001", kind="cve", title="t", vendor="v", product="p",
+                    severity="high", score=7.5, date="2021-01-01", kev=False, url="")]
+
+    md = "\n".join(_versions_md([Ctx]))
+    assert "применимость: неизвестна" in md
+    assert "не заменяет оценку применимости" in md
+
+
+def test_bounty_scope_disclaimer():
+    from tests.test_bounty_profile import asset
+
+    result = ScanResult()
+    result.add(asset("bls-unchecked-point", location="src/verify.rs", line=10))
+    md = to_markdown(result, score(result, profile="bounty"), target="chain")
+    page = to_html(result, score(result, profile="bounty"), target="chain")
+    for text in (md, page):
+        assert "Область bounty-оценки" in text
+        assert "уязвимости зависимостей" in text
+        assert "Не входят языки и форматы" in text
 
 
 def test_report_cites_the_standard_next_to_the_finding():

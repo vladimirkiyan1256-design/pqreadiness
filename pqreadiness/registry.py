@@ -85,6 +85,39 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "Sign with both ECDSA and ML-DSA until the new scheme is settled, and keep the "
              "signature suite replaceable rather than hard-wired to one algorithm.",
     ),
+    "ec-key": _a(
+        "ec-key", "EC key", "signature", "key-material", "info",
+        "ML-KEM-768 + ML-DSA-65 key material for new code",
+        quantum=True,
+        note="EC key material: the same curve serves signing and key agreement, so the role "
+             "is decided at the call site, not at key generation.",
+    ),
+    "ec-weak-curve": _a(
+        "ec-weak-curve", "EC curve below the 112-bit floor", "parameter", "parameter", "high",
+        "P-256 or P-384 (brainpoolP256r1/384r1 where a national profile requires it)",
+        deprecated=True,
+        note="Classical weakness, not a quantum one: NIST SP 800-57 rates P-192 at about "
+             "96 bits and P-224 at about 112 bits, and P-192 is below the floor most "
+             "policies still accept. It is reported separately from the quantum "
+             "vulnerability every EC curve shares, so the two causes are not mixed in one "
+             "status.",
+    ),
+    "ec": _a(
+        "ec", "EC (family, curve and role unspecified)", "signature", "key-material", "medium",
+        "P-256 ECDSA for signing or P-256 ECDH for key agreement, both hybrid at migration",
+        quantum=True,
+        note="`EC` is a key type, not a scheme: the same name covers ECDSA signing and ECDH "
+             "key agreement, and the curve decides the strength. Calling it ECDSA invents "
+             "both the algorithm and the role.",
+    ),
+    "eddsa": _a(
+        "eddsa", "EdDSA (family: Ed25519 or Ed448)", "signature", "signature", "high",
+        "ML-DSA-65 or SLH-DSA (hybrid during migration)",
+        quantum=True,
+        note="RFC 8032 family: the identifier names the scheme family, not the curve. "
+             "Ed25519 and Ed448 differ in security level and in size, so the family is "
+             "kept as its own record until the curve is known.",
+    ),
     "ed25519": _a(
         "ed25519", "Ed25519", "signature", "signature", "high",
         "ML-DSA-65 or SLH-DSA (hybrid during migration)",
@@ -406,6 +439,44 @@ def ec_info(curve: str | None, *, signing: bool = False) -> AlgorithmInfo:
     base = ALGORITHMS["ecdsa" if signing else "ecdh"]
     label = f"ECDSA-{curve}" if signing and curve else f"ECDH-{curve}" if curve else base.label
     return AlgorithmInfo(**{**base.__dict__, "label": label, "parameter": curve})
+
+
+WEAK_EC_CURVES = {
+    "p-192": "P-192", "secp192r1": "P-192", "prime192v1": "P-192",
+    "secp192k1": "secp192k1", "brainpoolp160r1": "brainpoolP160r1",
+    "brainpoolp192r1": "brainpoolP192r1",
+    "p-224": "P-224", "secp224r1": "P-224", "secp224k1": "secp224k1",
+    "brainpoolp224r1": "brainpoolP224r1",
+}
+
+# Curves whose classical strength is below the 112-bit floor policy assumes. The
+# quantum exposure is not here: every EC curve falls to Shor's algorithm, so that
+# stays on the algorithm record and the weak parameter is its own finding.
+
+
+def ec_weak_curve(curve: str | None) -> AlgorithmInfo | None:
+    """The classical weakness of a curve, reported apart from its quantum risk."""
+    if not curve:
+        return None
+    label = WEAK_EC_CURVES.get(curve.strip().lower())
+    if label is None:
+        return None
+    base = ALGORITHMS["ec-weak-curve"]
+    return AlgorithmInfo(**{**base.__dict__, "label": f"{base.label} ({label})",
+                            "parameter": curve})
+
+
+def ec_key_info(curve: str | None) -> AlgorithmInfo:
+    """EC key material whose role is still open: it may sign or agree later.
+
+    `ec.generate_private_key(ec.SECP256R1())` creates a key, not an operation, so
+    calling it ECDH invents the role the call site has not chosen yet.
+    """
+    base = ALGORITHMS["ec-key"]
+    return AlgorithmInfo(
+        **{**base.__dict__, "severity": "info",
+           "label": f"EC key ({curve})" if curve else "EC key", "parameter": curve}
+    )
 
 
 def parameterized(base_key: str, parameter: str | None, label: str | None = None) -> AlgorithmInfo:

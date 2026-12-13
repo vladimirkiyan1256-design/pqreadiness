@@ -96,11 +96,6 @@ def allows_strings(pattern: re.Pattern[str]) -> bool:
     return '"' in text or "'" in text or "`" in text
 
 
-def is_provenance(comment: str) -> bool:
-    """A header comment citing the upstream source is evidence, not prose."""
-    return "http://" in comment or "https://" in comment
-
-
 def blank_comments(source: str, extension: str) -> str:
     """Replace comment spans with spaces, keeping every offset and line number."""
     text = Text(source, extension)

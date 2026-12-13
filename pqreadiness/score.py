@@ -93,6 +93,19 @@ def axis_for(asset: CryptoAsset) -> str:
     return "pq"
 
 
+def _component(asset: CryptoAsset) -> str:
+    """Where the finding sits: surface plus the file's folder.
+
+    Repeat damping has to stop at a component boundary. Three services that each
+    keep an MD5 are three findings; folded into one repository-wide group the
+    second and third cost 50% and 25%, and a second vulnerable component looked
+    cheaper than it is.
+    """
+    location = (asset.location or "").replace("\\", "/")
+    folder = location.rsplit("/", 1)[0] if "/" in location else "."
+    return f"{asset.surface}:{folder or '.'}"
+
+
 def damped_total(penalties: list[float]) -> float:
     """Первая находка алгоритма стоит полного штрафа, следующие — 50%, 25%, дальше 10%.
 
@@ -114,7 +127,7 @@ def score(result: ScanResult, dependency_findings=None, *,
     counts: dict[str, int] = {key: 0 for key in ("critical", "high", "medium", "low", "info")}
     by_surface: dict[str, int] = {}
     penalties: list[tuple[str, float]] = []
-    per_algorithm: dict[tuple[str, str], list[float]] = {}
+    per_algorithm: dict[tuple[str, str, str], list[float]] = {}
     axis_counts: dict[str, dict[str, int]] = {"risk": {}, "pq": {}}
     quantum = 0
     deprecated = 0
@@ -171,7 +184,7 @@ def score(result: ScanResult, dependency_findings=None, *,
             penalties.append((f"{info.label} at {asset.location}", round(penalty, 1)))
             continue
         axis_counts[axis][info.severity] = axis_counts[axis].get(info.severity, 0) + 1
-        per_algorithm.setdefault((axis, info.key), []).append(penalty)
+        per_algorithm.setdefault((axis, _component(asset), info.key), []).append(penalty)
         penalties.append((f"{info.label} at {asset.location}", round(penalty, 1)))
 
     dep_counts: dict[str, int] = {}
@@ -208,7 +221,7 @@ def score(result: ScanResult, dependency_findings=None, *,
                             DEP_CAP * prof.dependency_scale) if dep_penalties else 0.0
 
     totals = {"risk": 0.0, "pq": 0.0}
-    for (axis, _key), values in per_algorithm.items():
+    for (axis, _place, _key), values in per_algorithm.items():
         totals[axis] += damped_total(values)
     for axis in totals:
         totals[axis] = min(totals[axis], AXIS_CAP[axis])

@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .bankdata import KIND_RU
+from . import git
+from . import __version__
 from .corpus import citation_for, citations_for_algorithm, format_citation
 from .findings import (
     PROBLEM_LIMIT,
@@ -241,6 +243,7 @@ def _ref_bits(ref) -> list[str]:
         bits.append(ref.date)
     if ref.kev and ref.kind != "kev":
         bits.append("KEV")
+    bits.append("применимость: неизвестна (unknown)")
     return bits
 
 
@@ -307,6 +310,64 @@ def reachability_ru(asset) -> str:
     return ""
 
 
+def _project_commit(target: str) -> str:
+    """The commit the report describes, so two runs are comparable."""
+    if target in {"-", "demo", "example"}:
+        return ""
+    try:
+        head = git.head_commit(target)
+    except Exception:
+        return ""
+    return f"{head.sha[:12]} ({head.date})" if head else ""
+
+
+def _passport_md(result: ScanResult, score: ScoreReport, target: str) -> list[str]:
+    profile = getattr(score, "profile", "") or "default"
+    commit = _project_commit(target)
+    vendored = sum(1 for asset in result.assets if asset.vendored)
+    return [
+        "## Паспорт прогона",
+        "",
+        f"- Сканер: pqreadiness {__version__}; профиль: {profile}.",
+        f"- Проект: `{target_label(target)}`; версия: "
+        f"{commit if commit else 'не git-репозиторий, содержимое файлов на момент скана'}.",
+        "- Что входит: исходники, конфигурации, манифесты зависимостей, TLS-проба живого "
+        "эндпоинта, если она запускалась.",
+        "- Тестовые файлы по умолчанию пропускаются (`--include-tests` включает их обратно), "
+        "поэтому баги реализации в тестах в баллы не входят.",
+        f"- Вендорный код (`vendor/`, `third_party/`) виден в списке активов ({vendored} шт.), "
+        "но штраф за него не начисляется.",
+        "- Единица учёта — строка файла с одним алгоритмом; одинаковые (поверхность, файл, "
+        "строка, алгоритм) считаются один раз.",
+        "- Повторы одного алгоритма в разных местах дают отдельные строки, а штраф за них "
+        "затухает внутри одного компонента (папки), не по всему репозиторию.",
+        "- Количество активов между прогонами меняется вместе с набором файлов и этими "
+        "правилами: сравнение по числу активов без учета коммита и профиля не показывает "
+        "динамику риска.",
+        "",
+    ]
+
+
+def _bounty_scope_md(score: ScoreReport) -> list[str]:
+    if getattr(score, "profile", "") != "bounty":
+        return []
+    return [
+        "## Область bounty-оценки",
+        "",
+        "- В bounty score входят только баги реализации криптографии: неверный режим, "
+        "фиксированный IV или nonce, отсутствие проверки точки или скаляра, "
+        "непостоянное сравнение MAC, слабый RNG для ключа.",
+        "- Не входят: постквантовая готовность и миграционный план, устаревшие алгоритмы "
+        "без ошибки реализации, уязвимости зависимостей из CVE/OSV (своя ось баллов), "
+        "вендорный и сгенерированный код, тесты.",
+        "- Не входят языки и форматы, для которых у сканера нет правил: находка там не "
+        "доказательство отсутствия проблемы.",
+        "- Отсутствие находки в bounty-отчёте не означает, что эксплуатируемых багов нет: "
+        "достижимость кода из внешнего ввода не проверяется.",
+        "",
+    ]
+
+
 def _versions_md(versions) -> list[str]:
     if not versions:
         return []
@@ -319,6 +380,13 @@ def _versions_md(versions) -> list[str]:
         "базы OSV, который поставляется вместе со сканером. Dev- и build-зависимости "
         "тоже проверяются и остаются в списке, но помечены: решает читатель, попадают они "
         "в поставку или нет.",
+        "",
+        "Совпадение по версии — это не подтверждённая уязвимость. Применимость CVE к проекту "
+        "(достижимость уязвимого кода из внешнего ввода, включённость функции в сборку, "
+        "наличие смягчающих настроек) остаётся неизвестной и помечена "
+        "`применимость: неизвестна (unknown)`. Каталог CISA KEV говорит, что уязвимость "
+        "эксплуатируют в реальных атаках; он повышает вес находки, но не заменяет оценку "
+        "применимости. Дата публикации CVE — дата записи в базе, а не дата сканирования проекта.",
         "",
     ]
     for ctx in versions:
@@ -379,7 +447,9 @@ def _versions_html(versions) -> str:
             "<p class='note'>Связь по продукту и версии: версия из манифеста попадает "
             "в диапазон, указанный в CVE или в записи OSV. Пакетные экосистемы сверяются "
             "по офлайн-срезу базы OSV, который поставляется вместе со сканером. "
-            "Dev- и build-зависимости тоже проверяются и остаются в списке, но помечены.</p>"
+            "Dev- и build-зависимости тоже проверяются и остаются в списке, но помечены. "
+            "Совпадение по версии не подтверждает уязвимость: применимость CVE к проекту "
+            "неизвестна (<code>unknown</code>), KEV повышает вес, но оценку не заменяет.</p>"
             + "".join(cards))
 
 
@@ -716,6 +786,8 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     lines += _versions_md(versions)
     if compliance:
         lines += _compliance_md(result, scope)
+    lines += _passport_md(result, score, target)
+    lines += _bounty_scope_md(score)
 
     lines += [
         "",
@@ -814,6 +886,20 @@ def _places_html(result: ScanResult, keys: frozenset[str] | None = None) -> str:
         note = (f"<p class='note'>Показаны первые {PROBLEM_LIMIT} из {total_problems} находок; "
                 "полный перечень — в CBOM.</p>")
     return note + cards
+
+
+def _md_block_html(title: str, lines: list[str]) -> str:
+    items = "".join(
+        f"<li>{html.escape(line[2:])}</li>" for line in lines if line.startswith("- "))
+    return f'<h2>{html.escape(title)}</h2><ul class="refs">{items}</ul>' if items else ""
+
+
+def _passport_html(result: ScanResult, score: ScoreReport, target: str) -> str:
+    return _md_block_html("Паспорт прогона", _passport_md(result, score, target))
+
+
+def _bounty_scope_html(score: ScoreReport) -> str:
+    return _md_block_html("Область bounty-оценки", _bounty_scope_md(score))
 
 
 def to_html(result: ScanResult, score: ScoreReport, *, target: str,
@@ -972,6 +1058,8 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {_compliance_html(result, scope) if compliance else ''}
 {strengths_html}
 {migration_html}
+{_passport_html(result, score, target)}
+{_bounty_scope_html(score)}
 <footer>Отчёт сформирован pqreadiness. Оценка детерминированная; отсутствие находки не доказывает отсутствие проблемы.</footer>
 </body></html>
 """

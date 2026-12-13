@@ -62,9 +62,15 @@ def test_code_after_a_comment_still_counts():
     assert "ECDSA" in labels("// note\nuse k256::SecretKey;\n", "rs")
 
 
-def test_provenance_comment_still_counts():
-    assert "RSA" in labels(
+def test_provenance_comment_is_not_a_finding():
+    # P13: a header comment citing the upstream source is evidence, not a call.
+    assert "RSA" not in labels(
         "// https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/rsa/rsa.go", "go")
+    assert "RSA" in labels(
+        "// https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/rsa/rsa.go\n"
+        "rsa.GenerateKey(rand.Reader, 2048)\n", "go")
+    assert "MD5" not in labels(
+        "// copied from https://example.org/a.js: crypto.createHash('md5')", "js")
 
 
 def test_prose_in_a_string_is_not_a_finding():

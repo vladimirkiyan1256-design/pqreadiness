@@ -1,76 +1,44 @@
-# Отчёт о готовности к постквантовой миграции: examples/demo-app
+# Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-13 18:58 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-13 22:52 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
 ## Сводка
 
-- Риск сегодня: D (40.3 из 100) — сломанная и устаревшая криптография
-- Готовность к постквантовой миграции: B (78.0 из 100) — квантово-уязвимые, но рабочие сегодня алгоритмы
-- Найдено активов: 4 (критично 2, высоких 2, средних 0, низких 0)
-- Квантово-уязвимых: 1; устаревших: 3
-- Просканировано файлов: 1; эндпоинтов: 0
-- Уязвимых версий в манифестах: 16 (−13.7 к оценке)
+- Риск сегодня: C (56.2 из 100) — сломанная и устаревшая криптография
+- Готовность к постквантовой миграции: A (100.0 из 100) — квантово-уязвимые, но рабочие сегодня алгоритмы
+- Найдено активов: 12 (критично 0, высоких 3, средних 0, низких 0)
+- Квантово-уязвимых: 0; устаревших: 3
+- Просканировано файлов: 73; эндпоинтов: 0
+- Уязвимых версий в манифестах: 13 (−13.8 к оценке)
 - Сверено по: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей
+- Пропущено тестовых файлов (юнит-тесты, по умолчанию): 55
+- Исключено по умолчанию: 12 файлов (тестовые корпуса, примеры и бенчмарки по умолчанию)
 
 ## Что делать в первую очередь
 
 | Актив | Где | Риск | Замена |
 |---|---|---|---|
-| MD5 | app.py:8 | критично | SHA-256 or SHA-3 |
-| RSA-1024 | app.py:20 | критично | Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures |
-| TLS 1.0 | app.py:16 | высокий | TLS 1.3 (1.2 minimum) |
-| SHA-1 | app.py:12 | высокий | SHA-256 or SHA-3 |
+| SHA-1 | pqreadiness/bankdata.py:332 | высокий | SHA-256 or SHA-3 |
+| SHA-1 | pqreadiness/collect.py:211 | высокий | SHA-256 or SHA-3 |
+| SHA-1 | scripts/build_crypto_corpus_v2.py:758 | высокий | SHA-256 or SHA-3 |
 
 ## План миграции
 
 ### Волна 2 — код и конфигурация, 1–6 месяцев
 
-Замены локальные и проверяются обычными тестами: RSA-1024, TLS 1.0, MD5 и SHA-1.
+Замены локальные и проверяются обычными тестами: SHA-1.
 
-- MD5 и SHA-1 в коде заменить на SHA-256 или SHA-3
-- Подписи на RSA-1024 перевести на гибрид ECDSA/ML-DSA, не дожидаясь квантового компьютера
-
-### Волна 3 — переработка схемы и корни доверия, 6–18 месяцев
-
-Самая долгая часть: требует поддержки на стороне всех верификаторов.
-
-- Перевести подписи на RSA-1024 и сертификаты на ML-DSA после того, как гибридный обмен ключами заработал
-- Инвентаризировать прошивки и корни доверия — их нельзя обновить после поставки
-- Зафиксировать криптоагильность: смена алгоритма не должна требовать перевыпуска железа
+- SHA-1 в коде заменить на SHA-256 или SHA-3
 
 ## Проблемные места
 
 Показаны находки с риском выше информационного: файл, строка, фрагмент кода и замена. Дальше по убыванию риска.
 
-### app.py
+### pqreadiness/bankdata.py
 
-**код · строка 20 · RSA-1024 · критично**
-
-Причина: Квантово-уязвимый и ослабленный уже сегодня: ключ RSA на 1024 бит факторизуем современными средствами. После появления квантового компьютера подделать подпись станет практично: Шор восстанавливает закрытый ключ, а уже выданные подписи и доверенные установки придётся перевыпускать.
-
-Замена: Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures
-
-Первоисточник: «Weak algorithms such as 3DES, CBC mode, RC4, SHA-1, MD5, P-192, and RSA-1024 have not been registered for use in TLS 1.3.» — RFC 9190, § Security Claims — https://www.rfc-editor.org/rfc/rfc9190.txt
-
-```
-return rsa.generate_private_key(public_exponent=65537, key_size=1024)
-```
-
-**код · строка 8 · MD5 · критично**
-
-Причина: Устаревший: практические атаки известны, современные стандарты его запрещают или он снят с поддержки.
-
-Замена: SHA-256 or SHA-3
-
-Первоисточник: «In 1996, [DOB1995] demonstrated a collision pair for the MD5 compression function with a chosen initial value.» — RFC 6151, § 2.1 Collision Resistance — https://www.rfc-editor.org/rfc/rfc6151.txt
-
-```
-return hashlib.md5(data).hexdigest()
-```
-
-**код · строка 12 · SHA-1 · высокий**
+**код · строка 332 · SHA-1 · высокий**
 
 Причина: Устаревший: практические атаки известны, современные стандарты его запрещают или он снят с поддержки.
 
@@ -79,54 +47,91 @@ return hashlib.md5(data).hexdigest()
 Первоисточник: «SHA-1 provides less collision resistance than was originally expected, and collision resistance has been shown to affect some (but not all) applications that use digital signatures.» — RFC 6194, § 4 Conclusions — https://www.rfc-editor.org/rfc/rfc6194.txt
 
 ```
-return hashlib.sha1(data).hexdigest()
+digest = hashlib.sha1()
 ```
 
-**код · строка 16 · TLS 1.0 · высокий**
+### pqreadiness/collect.py
+
+**код · строка 211 · SHA-1 · высокий**
 
 Причина: Устаревший: практические атаки известны, современные стандарты его запрещают или он снят с поддержки.
 
-Замена: TLS 1.3 (1.2 minimum)
+Замена: SHA-256 or SHA-3
 
-Первоисточник: «Negotiation of TLS 1.0 from any version of TLS MUST NOT be permitted.» — RFC 8996, § Do Not Use TLS 1.0 — https://www.rfc-editor.org/rfc/rfc8996.txt
+Первоисточник: «SHA-1 provides less collision resistance than was originally expected, and collision resistance has been shown to affect some (but not all) applications that use digital signatures.» — RFC 6194, § 4 Conclusions — https://www.rfc-editor.org/rfc/rfc6194.txt
 
 ```
-return ssl.SSLContext(ssl.PROTOCOL_TLSv1)
+return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
+```
+
+### scripts/build_crypto_corpus_v2.py
+
+**код · строка 758 · SHA-1 · высокий**
+
+Причина: Устаревший: практические атаки известны, современные стандарты его запрещают или он снят с поддержки.
+
+Замена: SHA-256 or SHA-3
+
+Первоисточник: «SHA-1 provides less collision resistance than was originally expected, and collision resistance has been shown to affect some (but not all) applications that use digital signatures.» — RFC 6194, § 4 Conclusions — https://www.rfc-editor.org/rfc/rfc6194.txt
+
+```
+hashlib.sha1("\n".join(block_text(b) for b in run).encode()) \
 ```
 
 ## Полный список активов
 
 | Поверхность | Расположение | Строка | Алгоритм | Риск |
 |---|---|---|---|---|
-| код | app.py | 8 | MD5 | критично |
-| код | app.py | 12 | SHA-1 | высокий |
-| код | app.py | 16 | TLS 1.0 | высокий |
-| код | app.py | 20 | RSA-1024 | критично |
+| код | pqreadiness/bankdata.py | 332 | SHA-1 | высокий |
+| код | pqreadiness/cloud_live.py | 82 | SHA-256 | информационно |
+| код | pqreadiness/cloud_live.py | 108 | SHA-256 | информационно |
+| код | pqreadiness/collect.py | 211 | SHA-1 | высокий |
+| код | pqreadiness/memory.py | 54 | SHA-256 | информационно |
+| код | pqreadiness/memory.py | 62 | SHA-256 | информационно |
+| код | pqreadiness/waivers.py | 20 | SHA-256 | информационно |
+| код | scripts/build_corpus_citations.py | 110 | SHA-256 | информационно |
+| код | scripts/build_crypto_corpus_v2.py | 758 | SHA-1 | высокий |
+| код | scripts/build_crypto_corpus_v2.py | 845 | SHA-256 | информационно |
+| код | scripts/build_crypto_corpus_v2.py | 1035 | SHA-256 | информационно |
+| код | scripts/collect_crypto_corpus.py | 403 | SHA-256 | информационно |
 ## Версии зависимостей
 
 Здесь связь не по словам, а по продукту и версии: версия из манифеста попадает в диапазон, указанный в CVE или в записи OSV. Записи без явного диапазона не в счёт. Пакетные экосистемы (crates.io, PyPI, npm, Go и другие) сверяются по офлайн-срезу базы OSV, который поставляется вместе со сканером. Dev- и build-зависимости тоже проверяются и остаются в списке, но помечены: решает читатель, попадают они в поставку или нет.
 
-### cryptography 3.3.2
+Совпадение по версии — это не подтверждённая уязвимость. Применимость CVE к проекту (достижимость уязвимого кода из внешнего ввода, включённость функции в сборку, наличие смягчающих настроек) остаётся неизвестной и помечена `применимость: неизвестна (unknown)`. Каталог CISA KEV говорит, что уязвимость эксплуатируют в реальных атаках; он повышает вес находки, но не заменяет оценку применимости. Дата публикации CVE — дата записи в базе, а не дата сканирования проекта.
 
-Манифест: `requirements.txt`. Совпадений по версии: 11.
+### setuptools ≥ 68
 
-- `CVE-2026-26007` · OSV · CVSS 8 — cryptography Vulnerable to a Subgroup Attack Due to Missing Subgroup Validation for SECT Curves. Исправлено в 46.0.5 (https://osv.dev/vulnerability/CVE-2026-26007)
-- `CVE-2023-50782` · OSV · CVSS 7.5 — Python Cryptography package vulnerable to Bleichenbacher timing oracle attack. Исправлено в 42.0.0 (https://osv.dev/vulnerability/CVE-2023-50782)
-- `GHSA-537c-gmf6-5ccf` · OSV · CVSS 7.5 — Vulnerable OpenSSL included in cryptography wheels. Исправлено в 48.0.1 (https://osv.dev/vulnerability/GHSA-537c-gmf6-5ccf)
+Манифест: `pyproject.toml`. Совпадений по версии: 4.
 
-### requests 2.25.1
+- `CVE-2024-6345` · OSV · CVSS 8.8 · применимость: неизвестна (unknown) — setuptools vulnerable to Command Injection via package URL. Исправлено в 70.0.0 (https://osv.dev/vulnerability/CVE-2024-6345)
+- `CVE-2025-47273` · OSV · CVSS 8 · применимость: неизвестна (unknown) — setuptools has a path traversal vulnerability in PackageIndex.download that leads to Arbitrary File Write. Исправлено в 78.1.1 (https://osv.dev/vulnerability/CVE-2025-47273)
+- `CVE-2026-59890` · OSV · CVSS 6.1 · применимость: неизвестна (unknown) — setuptools: MANIFEST.in exclusion bypass in sdist via Unicode normalization collision (NFC/NFD) on macOS APFS/HFS+. Исправлено в 83.0.0 (https://osv.dev/vulnerability/CVE-2026-59890)
 
-Манифест: `requirements.txt`. Совпадений по версии: 4.
+### cryptography ≥ 42
 
-- `CVE-2023-32681` · OSV · CVSS 6.1 — Unintended leak of Proxy-Authorization header in requests. Исправлено в 2.31.0 (https://osv.dev/vulnerability/CVE-2023-32681)
-- `CVE-2024-35195` · OSV · CVSS 5.6 — Requests `Session` object does not verify requests after making first request with verify=False. Исправлено в 2.32.0 (https://osv.dev/vulnerability/CVE-2024-35195)
-- `CVE-2024-47081` · OSV · CVSS 5.3 — Requests vulnerable to .netrc credentials leak via malicious URLs. Исправлено в 2.32.4 (https://osv.dev/vulnerability/CVE-2024-47081)
+Манифест: `pyproject.toml`. Совпадений по версии: 8.
 
-### pyOpenSSL 20.0.1
+- `CVE-2026-26007` · OSV · CVSS 8 · применимость: неизвестна (unknown) — cryptography Vulnerable to a Subgroup Attack Due to Missing Subgroup Validation for SECT Curves. Исправлено в 46.0.5 (https://osv.dev/vulnerability/CVE-2026-26007)
+- `CVE-2026-69249` · OSV · CVSS 8 · применимость: неизвестна (unknown) — python-cryptography: Duplicate self-signed intermediates can cause exponential path-building. Исправлено в 49.0.0 (https://osv.dev/vulnerability/CVE-2026-69249)
+- `CVE-2024-26130` · OSV · CVSS 7.5 · применимость: неизвестна (unknown) — cryptography NULL pointer dereference with pkcs12.serialize_key_and_certificates when called with a non-matching certificate and private key and an hmac_hash override. Исправлено в 42.0.4 (https://osv.dev/vulnerability/CVE-2024-26130)
 
-Манифест: `requirements.txt`. Совпадений по версии: 1.
+### pytest ≥ 8
 
-- `CVE-2026-27448` · OSV · CVSS 3 — pyOpenSSL allows TLS connection bypass via unhandled callback exception in set_tlsext_servername_callback. Исправлено в 26.0.0 (https://osv.dev/vulnerability/CVE-2026-27448)
+Манифест: `pyproject.toml`. Совпадений по версии: 1.
+
+- `CVE-2025-71176` · OSV · CVSS 6.8 · применимость: неизвестна (unknown) — pytest has vulnerable tmpdir handling. Исправлено в 9.0.3 (https://osv.dev/vulnerability/CVE-2025-71176)
+
+## Паспорт прогона
+
+- Сканер: pqreadiness 0.1.0; профиль: enterprise.
+- Проект: `текущий каталог`; версия: 87e1627dfeda (2026-12-13).
+- Что входит: исходники, конфигурации, манифесты зависимостей, TLS-проба живого эндпоинта, если она запускалась.
+- Тестовые файлы по умолчанию пропускаются (`--include-tests` включает их обратно), поэтому баги реализации в тестах в баллы не входят.
+- Вендорный код (`vendor/`, `third_party/`) виден в списке активов (0 шт.), но штраф за него не начисляется.
+- Единица учёта — строка файла с одним алгоритмом; одинаковые (поверхность, файл, строка, алгоритм) считаются один раз.
+- Повторы одного алгоритма в разных местах дают отдельные строки, а штраф за них затухает внутри одного компонента (папки), не по всему репозиторию.
+- Количество активов между прогонами меняется вместе с набором файлов и этими правилами: сравнение по числу активов без учета коммита и профиля не показывает динамику риска.
 
 
 ## Методика и ограничения

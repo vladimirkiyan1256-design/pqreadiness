@@ -156,11 +156,15 @@ def test_java_algorithm_constant():
 def test_java_constant_ignores_jwk_type_literal():
     # "TYPE_VALUE" не называет алгоритм: это литерал типа JWK, а не выбор криптографии.
     assert labels('static final String TYPE_VALUE = "EC";', "java") == set()
-    assert "ECDSA" in labels('static final String KEY_ALGORITHM = "EC";', "java")
+    # P4: `EC` is a key type, not ECDSA; the generic family is reported as such.
+    assert "EC (family, curve and role unspecified)" in labels(
+        'static final String KEY_ALGORITHM = "EC";', "java")
 
 
 def test_java_eddsa_identifier_constant():
-    assert "Ed25519" in labels('private static final String ID = "EdDSA";', "java")
+    # P4: EdDSA is the RFC 8032 family, not Ed25519 specifically.
+    assert "EdDSA (family: Ed25519 or Ed448)" in labels(
+        'private static final String ID = "EdDSA";', "java")
 
 
 def test_rust_native_rsa_crate():
@@ -205,9 +209,10 @@ def test_go_native_asymmetric_packages():
 
 def test_python_native_key_packages():
     assert "RSA" in labels("from Crypto.PublicKey import RSA", "py")
-    assert "ECDSA" in labels("from Crypto.PublicKey import ECC", "py")
+    assert "EC (family, curve and role unspecified)" in labels(
+        "from Crypto.PublicKey import ECC", "py")
     assert "RSA" in labels("from cryptography.hazmat.primitives.asymmetric import rsa", "py")
-    assert "ECDSA" in labels("ec.generate_private_key(ec.SECP256R1())", "py")
+    assert "ECDSA" not in labels("ec.generate_private_key(ec.SECP256R1())", "py")
     assert "ECDSA" in labels("key.sign(msg, ec.ECDSA(hashes.SHA256()))", "py")
     assert "DSA" in labels("dsa.generate_private_key(1024)", "py")
 
@@ -221,16 +226,34 @@ def test_python_weak_hash_primitives():
 
 def test_c_embedded_tls_libraries():
     assert "RSA" in labels("mbedtls_rsa_init(&ctx, MBEDTLS_RSA_PKCS_V15, 0);", "c")
-    assert "ECDSA" in labels("mbedtls_ecp_group_load(&grp, MBEDTLS_ECP_DP_SECP256R1);", "c")
+    assert "EC (family, curve and role unspecified)" in labels(
+        "mbedtls_ecp_group_load(&grp, MBEDTLS_ECP_DP_SECP256R1);", "c")
     assert "RSA" in labels("wolfSSL_RSA_new();", "c")
     assert "RSA" in labels("pk = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);", "c")
-    assert "ECDSA" in labels("EVP_PKEY_CTX_new_id(EVP_PKEY_EC, NULL);", "c")
+    assert "EC (family, curve and role unspecified)" in labels(
+        "EVP_PKEY_CTX_new_id(EVP_PKEY_EC, NULL);", "c")
 
 
 def test_js_native_key_generation():
     assert "RSA" in labels("forge.pki.rsa.generateKeyPair({bits: 2048})", "js")
-    assert "ECDSA" in labels('crypto.generateKeyPairSync("ec", {})', "js")
+    assert "EC (family, curve and role unspecified)" in labels(
+        'crypto.generateKeyPairSync("ec", {})', "js")
     assert "RSA" in labels('subtle.generateKey({name: "RSASSA-PKCS1-v1_5"}, true, [])', "js")
+
+
+def test_generic_names_do_not_collide_with_concrete_algorithms():
+    # P4: a generic name and a concrete one must stay two different records.
+    assert "ECDSA" not in labels('crypto.generateKeyPairSync("ec", {})', "js")
+    assert "Ed25519" not in labels('private static final String ID = "EdDSA";', "java")
+    assert "EC (family, curve and role unspecified)" not in labels(
+        "use ecdsa::SigningKey;", "rs")
+    assert "EdDSA (family: Ed25519 or Ed448)" not in labels("use ed25519_dalek::SigningKey;", "rs")
+
+
+def test_js_hmac_digest_is_named_after_its_hash():
+    assert "HMAC-MD5" in labels("crypto.createHmac('md5', key)", "js")
+    assert "HMAC-SHA256" in labels("crypto.createHmac('sha256', key)", "js")
+    assert "HMAC-SHA1" in labels("crypto.createHmac('sha-1', key)", "js")
 
 
 def test_go_own_scheme_implementation():
@@ -241,7 +264,8 @@ def test_go_own_scheme_implementation():
 
 
 def test_go_vendored_stdlib_copy():
-    assert "RSA" in labels(
+    # P13: the upstream URL in a vendored header is provenance, not a call.
+    assert "RSA" not in labels(
         "// https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/rsa/rsa.go", "go"
     )
 

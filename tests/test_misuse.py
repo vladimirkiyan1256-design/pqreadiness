@@ -33,6 +33,19 @@ def test_scalar_with_fr_check_is_left_alone():
     assert "bls-unchecked-scalar" not in keys(text)
 
 
+def test_a_checked_scalar_does_not_cover_its_neighbour():
+    text = ("blst_scalar_from_bendian(&a, ba);\n"
+            "if (!blst_scalar_fr_check(&a)) return 0;\n"
+            "blst_scalar_from_bendian(&b, bb);\n")
+    assert keys(text).count("bls-unchecked-scalar") == 1
+
+
+def test_two_unchecked_scalars_are_two_findings():
+    text = ("blst_scalar_from_bendian(&a, ba);\n"
+            "blst_scalar_from_bendian(&b, bb);\n")
+    assert keys(text).count("bls-unchecked-scalar") == 2
+
+
 def test_memcmp_on_tag_is_flagged():
     text = "if (memcmp(expected_tag, computed_tag, 32) != 0) return 0;\n"
     assert "constant-time-compare" in keys(text)

@@ -396,8 +396,7 @@ RUST_BATCH_CALL = re.compile(
 def _scalar_and_batch(text: str, batch: re.Pattern) -> list[tuple]:
     """A scalar from bytes needs an Fr check; a batch verify is a transcript review."""
     found = []
-    scalar = _first_unguarded(text, SCALAR_PARSE, SCALAR_GUARD, window=3)
-    if scalar is not None:
+    for scalar in _unguarded_scalars(text):
         found.append((registry.ALGORITHMS["bls-unchecked-scalar"],
                       _line_of(text, scalar.start()), _snippet(text, scalar.start())))
     call = batch.search(text)
@@ -529,6 +528,46 @@ def _trusted_source(text: str, match: re.Match) -> bool:
     end = text.find(")", match.end())
     args = text[match.end():end] if end >= 0 else ""
     return bool(TRUSTED.search(args))
+
+
+SCALAR_VAR = re.compile(
+    r"\bblst_scalar_from_(?:bendian|lendian|le_bytes|be_bytes)\w*\s*\(\s*&?\s*([A-Za-z_]\w*)")
+SCALAR_GUARD_CALL = r"(?:blst_scalar_fr_check|is_canonical|fr_check|scalar_is_valid)"
+
+
+def _scalar_guarded(snippet: str, variable: str) -> bool:
+    return bool(re.search(
+        SCALAR_GUARD_CALL + r"\s*\(\s*&?\s*" + re.escape(variable) + r"\b", snippet))
+
+
+def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
+    """Every parsed scalar that no check covers.
+
+    The guard is bound to the variable it checks: `fr_check(&a)` says nothing
+    about `b` parsed two lines below, and only a guard within `window` lines of
+    the parse counts, so a check at the top of the file no longer hides a scalar
+    at the bottom. One unchecked scalar per variable is reported.
+    """
+    lines = text.splitlines()
+    seen: dict[str, re.Match] = {}
+    file_guarded = bool(SCALAR_GUARD.search(text))
+    for match in SCALAR_PARSE.finditer(text):
+        if _is_declaration(text, match) or _trusted_source(text, match):
+            continue
+        variable = SCALAR_VAR.match(text, match.start())
+        name = variable.group(1) if variable else ""
+        if not name:
+            if not file_guarded:
+                seen.setdefault("", match)
+            continue
+        if name in seen:
+            continue
+        line = text.count("\n", 0, match.start())
+        snippet = "\n".join(lines[max(0, line - window):line + window + 1])
+        if _scalar_guarded(snippet, name):
+            continue
+        seen[name] = match
+    return list(seen.values())
 
 
 def _first_unguarded(text: str, trigger: re.Pattern, guard: re.Pattern, window: int = 0):
@@ -1087,8 +1126,7 @@ def _scan_c(text: str) -> list[tuple]:
         found.append((registry.ALGORITHMS["bls-unchecked-point"],
                       _line_of(text, point.start()), _snippet(text, point.start())))
 
-    scalar = _first_unguarded(text, SCALAR_PARSE, SCALAR_GUARD, window=3)
-    if scalar is not None:
+    for scalar in _unguarded_scalars(text):
         found.append((registry.ALGORITHMS["bls-unchecked-scalar"],
                       _line_of(text, scalar.start()), _snippet(text, scalar.start())))
 

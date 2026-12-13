@@ -45,10 +45,10 @@ _NAME_MAP = {
     "aes-128": "aes-128",
     "aes-256": "aes-256",
     "rsa": "rsa",
-    "ec": "ecdsa",
+    "ec": "ec",
     "ecdsa": "ecdsa",
     "ed25519": "ed25519",
-    "eddsa": "ed25519",
+    "eddsa": "eddsa",
     "ed448": "ed448",
     "dsa": "dsa",
     "dh": "dh",
@@ -118,6 +118,14 @@ def _hmac_name(match: re.Match[str]) -> list[AlgorithmInfo]:
     return [info] if info else []
 
 
+def _hmac_digest(match: re.Match[str]) -> list[AlgorithmInfo]:
+    """`createHmac('sha256')` is HMAC-SHA-256, not HMAC-SHA-1 and not nothing."""
+    digest = match.group(1).lower().replace("-", "").replace("_", "")
+    key = _HMAC_KEYS.get(digest)
+    info = registry.lookup(key) if key else None
+    return [info] if info else []
+
+
 @lru_cache(maxsize=512)
 def algorithm_by_name(name: str) -> AlgorithmInfo | None:
     cleaned = name.strip().lower().replace("_", "-")
@@ -178,10 +186,11 @@ def _cffi_symbol(match: re.Match[str]) -> list[AlgorithmInfo]:
 def _native_key(name: str) -> list[AlgorithmInfo]:
     """Имя из нативного API (rsa::, crypto/ecdsa, forge.pki.rsa) → алгоритм."""
     key = {
-        "rsa": "rsa", "ecc": "ecdsa", "ec": "ecdsa", "ecp": "ecdsa", "ecdsa": "ecdsa", "dsa": "dsa",
+        "rsa": "rsa", "ecc": "ec", "ec": "ec", "ecp": "ec", "ecdsa": "ecdsa", "dsa": "dsa",
         "ed25519": "ed25519", "ed25519_dalek": "ed25519", "ed448": "ed448",
         "p256": "ecdsa", "p384": "ecdsa", "p521": "ecdsa", "k256": "ecdsa",
         "secp256k1": "ecdsa",
+        "eddsa": "eddsa",
         "x25519": "x25519", "bls12-381": "bls12-381", "bls12_381": "bls12-381",
         "dh": "dh", "ecdh": "ecdh",
     }.get(name.lower())
@@ -400,7 +409,7 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     (
         frozenset({"js", "ts", "jsx", "tsx"}),
         re.compile(r'createHmac\(\s*[\'"]([^\'"]+)'),
-        lambda m: [registry.lookup("hmac-sha1")] if "sha1" in m.group(1).lower() else [],
+        _hmac_digest,
     ),
     (
         frozenset({"js", "ts", "jsx", "tsx"}),
@@ -643,7 +652,7 @@ def scan_text(path: str, text: str, extension: str) -> list[tuple[AlgorithmInfo,
         keep_strings = lexer.allows_strings(pattern)
         for match in pattern.finditer(text):
             kind = masked.kind(match.start())
-            if kind == "comment" and not lexer.is_provenance(masked.region(match.start())):
+            if kind == "comment":
                 continue
             if kind == "string":
                 if not keep_strings:
