@@ -57,6 +57,23 @@ def test_rust_x25519():
     assert "X25519" in labels("x25519::SecretKey::random(rng)", "rs")
 
 
+def test_noble_curve_exports_are_assets():
+    assert "ECDSA" in labels("from '@noble/curves/secp256k1.js';", "js")
+    assert "ECDSA" in labels("const P = p256.Point.BASE;", "js")
+    assert "X25519" in labels("x25519.getPublicKey(k)", "js")
+    assert "Ed448" in labels("from '@noble/curves/ed448.js';", "js")
+    # a packet tag or a string is not a curve
+    assert labels("const tag = packet.tag;", "js") == set()
+
+
+def test_pycryptodome_module_attribute_names_the_cipher():
+    assert "AES" in labels("Crypto.Cipher.AES", "py")
+    assert "AES" in labels("from Crypto.Cipher import AES, PKCS1_OAEP", "py")
+    assert "3DES" in labels("from Crypto.Cipher import DES3", "py") or \
+           "Triple DES" in labels("from Crypto.Cipher import DES3", "py")
+    assert labels("conn.do('p256.')", "py") == set()
+
+
 def test_rustcrypto_type_names_carry_the_size_and_the_mode():
     assert "AES-128" in labels("let c = Aes128::new(&key);", "rs")
     assert "AES-256" in labels("let c = Aes256Gcm::new(&key);", "rs")

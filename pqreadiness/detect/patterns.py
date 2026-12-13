@@ -139,11 +139,20 @@ def _native_key(name: str) -> list[AlgorithmInfo]:
     """Имя из нативного API (rsa::, crypto/ecdsa, forge.pki.rsa) → алгоритм."""
     key = {
         "rsa": "rsa", "ecc": "ecdsa", "ec": "ecdsa", "ecp": "ecdsa", "ecdsa": "ecdsa", "dsa": "dsa",
-        "ed25519": "ed25519", "ed25519_dalek": "ed25519",
+        "ed25519": "ed25519", "ed25519_dalek": "ed25519", "ed448": "ed448",
         "p256": "ecdsa", "p384": "ecdsa", "p521": "ecdsa", "k256": "ecdsa",
         "secp256k1": "ecdsa",
+        "x25519": "x25519", "bls12-381": "bls12-381", "bls12_381": "bls12-381",
         "dh": "dh", "ecdh": "ecdh",
     }.get(name.lower())
+    return [a for a in (registry.lookup(key),) if a] if key else []
+
+
+def _pycryptodome_cipher(match: re.Match[str]) -> list[AlgorithmInfo]:
+    """`Crypto.Cipher.AES` / `from Crypto.Cipher import AES, DES3`: PyCryptodome
+    names the cipher as a module attribute, so no call ever carries it."""
+    name = (match.group(1) or match.group(2) or "").lower()
+    key = {"aes": "aes", "des": "des", "des3": "3des", "chacha20": "chacha20"}.get(name)
     return [a for a in (registry.lookup(key),) if a] if key else []
 
 
@@ -308,6 +317,14 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     ),
     (
         frozenset({"js", "ts", "jsx", "tsx"}),
+        # noble-curves: the curve is a module export, not a call argument
+        re.compile(r'\bfrom\s+[\'"]@noble/curves/(secp256k1|p256|p384|p521|ed25519|ed448|x25519|bls12-381)'
+                   r'|@noble/curves/(secp256k1|p256|p384|p521|ed25519|ed448|x25519|bls12-381)\b'
+                   r'|(?<![\w$.])(secp256k1|p256|p384|p521|ed25519|ed448|x25519|bls12_381)\s*\.'),
+        lambda m: _native_key(m.group(1) or m.group(2) or m.group(3)),
+    ),
+    (
+        frozenset({"js", "ts", "jsx", "tsx"}),
         re.compile(r'createHash\(\s*[\'"]([^\'"]+)'),
         lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a],
     ),
@@ -360,6 +377,12 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"py"}),
         re.compile(r'\bCrypto\.PublicKey\.(RSA|ECC|DSA)\b|\bfrom\s+Crypto\.PublicKey\s+import\s+(?:[^"\n]*,\s*)?(RSA|ECC|DSA)\b'),
         lambda m: _native_key(m.group(1) or m.group(2)),
+    ),
+    (
+        frozenset({"py"}),
+        re.compile(r'\bCrypto\.Cipher\.(AES|DES3?|ChaCha20)\b'
+                   r'|\bfrom\s+Crypto\.Cipher\s+import\s+[^\n]*?(AES|DES3?|ChaCha20)\b'),
+        _pycryptodome_cipher,
     ),
     (
         frozenset({"py"}),
