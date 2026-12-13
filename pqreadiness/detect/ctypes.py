@@ -93,6 +93,15 @@ class Types:
     layouts: dict[str, list[tuple[str, object]] | None] = field(default_factory=dict)
     # File-scope variables (descriptor tables, handlers): name -> type name.
     globals: dict[str, str] = field(default_factory=dict)
+    # Cached token probe (see `declaration_names`): a body without any of these
+    # tokens cannot declare a struct, a typedef or a function pointer.
+    _probe: frozenset[str] | None = field(default=None, repr=False, compare=False)
+
+    def declaration_names(self) -> frozenset[str]:
+        """Identifiers a declaration can start with: known types and `struct`."""
+        if self._probe is None:
+            self._probe = frozenset(self.aliases) | frozenset(self.fnptrs) | {"struct"}
+        return self._probe
 
     def canonical(self, name: str) -> str:
         """Follow `typedef A B;` chains to the struct name at the end."""
@@ -391,6 +400,7 @@ def parse_types(text: str) -> Types:
             continue
         fnptrs.setdefault(match.group(1), set()).add(arity(match.group(2)))
     types.fnptrs = _discard_conflicts(fnptrs)
+    types._probe = None
     for match in TYPEDEF_STRUCT_ALIAS.finditer(text):
         aliases.setdefault(match.group(2), set()).add(match.group(1))
         types.structs.add(match.group(1))
@@ -425,6 +435,10 @@ TYPEDEF_VAR = re.compile(
 
 def declarations(types: Types, text: str) -> dict[str, str]:
     """Locals, parameters and file-scope variables: name -> type name."""
+    probe = types.declaration_names()
+    if probe.isdisjoint(IDENT_RE.findall(text)):
+        # No known type name and no `struct` keyword: nothing can be declared.
+        return {}
     found: dict[str, str] = {}
     for match in TYPEDEF_VAR.finditer(text):
         name, variable = match.group(1), match.group(3)

@@ -158,10 +158,11 @@ def _brace_span(text: str, start: int) -> tuple[int, int]:
 
 
 def parse_file(path: str, text: str,
-               types: ctypes_env.Types | None = None) -> list[Function]:
+               types: ctypes_env.Types | None = None,
+               own: ctypes_env.Types | None = None) -> list[Function]:
     """Functions of one file; `types` adds the headers the file includes."""
     cleaned = clean(text)
-    local = ctypes_env.parse_types(cleaned)
+    local = ctypes_env.parse_types(cleaned) if own is None else own
     if types is not None:
         local = ctypes_env.merge(types, local)
     return _parse(cleaned, path, 0, "", local)
@@ -368,7 +369,8 @@ def analyze(base: Path, files: list[str],
         types = ctypes_env.merge(*inherited) if inherited else ctypes_env.Types()
         table_stores.extend(ctypes_env.parse_tables(
             ctypes_env.merge(local_types, *inherited), clean(text)))
-        for function in parse_file(relative, text, types):
+        for function in parse_file(relative, text, types,
+                                   own=local_types):
             definitions[function.name].append(function)
 
     by_node = {_node(function): function

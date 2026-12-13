@@ -1094,3 +1094,39 @@ def test_callback_calls_reads_the_callee_after_any_separator():
     assert [expr for _, expr in callback_calls(body)] == [
         "a->read", "b->write", "c[0]", "d->parse", "e->free",
     ]
+
+
+def test_declarations_skip_a_body_without_any_known_type():
+    from pqreadiness.detect.ctypes import declarations
+
+    types = parse_types("typedef uint64_t word_t;\n")
+    hints = types.declaration_names()
+
+    assert {"word_t", "struct"} <= hints
+    assert declarations(types, "x = a->read(p); y = size * 2;\n") == {}
+    assert declarations(types, "word_t w;\n") == {"w": "uint64_t"}
+    assert declarations(types, "struct blst_raw raw;\n") == {"raw": "blst_raw"}
+
+
+def test_a_merged_types_knows_the_names_of_both_sides():
+    from pqreadiness.detect.ctypes import declarations, merge
+
+    base = parse_types("")
+    base.declaration_names()
+    header = parse_types("typedef void (*foo_handler)(int);\n")
+
+    merged = merge(base, header)
+
+    assert declarations(merged, "foo_handler h;\n") == {"h": "foo_handler"}
+
+
+def test_parse_file_reuses_the_types_it_is_given(tmp_path: Path):
+    root = project(tmp_path)
+    text = API_C
+    own = parse_types(text)
+
+    given = parse_file("api.c", text, None, own=own)
+    recomputed = parse_file("api.c", text)
+
+    assert [f.name for f in given] == [f.name for f in recomputed]
+    assert [f.body for f in given] == [f.body for f in recomputed]
