@@ -57,6 +57,14 @@ def test_rust_x25519():
     assert "X25519" in labels("x25519::SecretKey::random(rng)", "rs")
 
 
+def test_rustcrypto_type_names_carry_the_size_and_the_mode():
+    assert "AES-128" in labels("let c = Aes128::new(&key);", "rs")
+    assert "AES-256" in labels("let c = Aes256Gcm::new(&key);", "rs")
+    assert labels("let c = ChaCha20Poly1305::new(&key);", "rs") == {"ChaCha20"}
+    # a name that only starts with Aes but spells no size is not a cipher use
+    assert labels("let c = AesKey::new(&key);", "rs") == set()
+
+
 def test_go_x509_signature_algorithms():
     assert "SHA-1" in labels("x509.SHA1WithRSA", "go")
     assert "MD5" in labels("x509.MD5WithRSA", "go")

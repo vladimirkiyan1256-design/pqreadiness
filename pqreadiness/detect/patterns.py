@@ -91,6 +91,16 @@ def algorithm_by_name(name: str) -> AlgorithmInfo | None:
     return None
 
 
+def _rustcrypto_type(match: re.Match[str]) -> list[AlgorithmInfo]:
+    """`Aes128`, `Aes256Gcm`, `ChaCha20Poly1305`: the RustCrypto name spells the size
+    and the mode, so the family is invisible to the textual string rules."""
+    if match.group(1):
+        size = match.group(1)
+        key = "aes" if size == "192" else "aes-" + size
+        return [a for a in (registry.lookup(key),) if a]
+    return [a for a in (registry.lookup("chacha20"),) if a]
+
+
 def _cipher_name(match: re.Match[str]) -> list[AlgorithmInfo]:
     spec = match.group(1).lower()
     found: list[AlgorithmInfo] = []
@@ -274,6 +284,12 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"rs"}),
         re.compile(r'\bx25519::|\buse\b[^;\n]*\bx25519\b'),
         lambda m: [a for a in (registry.lookup("x25519"),) if a],
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(r"\bAes(128|192|256)(?:Gcm|GcmSiv|Ctr|Cbc|Ecb|Xts)?\b"
+                   r"|\bChaCha(?:20|12|8)Poly1305\b"),
+        _rustcrypto_type,
     ),
     (
         frozenset({"go"}),

@@ -295,6 +295,11 @@ def test_mac_compared_with_equality_is_flagged():
     assert "mac-compare-non-constant" in keys("if bytes.Equal(mac, want) {\n", "go")
     assert "mac-compare-non-constant" in keys("if tag == expected_tag:\n", "py")
     assert "mac-compare-non-constant" in keys("if (tag === received) {\n", "js")
+    # an OpenPGP packet tag compared with the packet's own tag is not a MAC
+    assert "mac-compare-non-constant" not in keys(
+        "return this.find(packet => packet.constructor.tag === tag);\n", "js")
+    assert "mac-compare-non-constant" in keys(
+        "if (tag === receivedTag) { return false; }\n", "js")
 
 
 def test_fixed_iv_is_flagged_only_without_a_random_source():

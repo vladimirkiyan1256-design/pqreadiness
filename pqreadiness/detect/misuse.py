@@ -207,6 +207,10 @@ MAC_EQUAL = {
     "rs": re.compile(r"\b(?:mac|hmac)(?:_\w*)?\s*(?:==|!=)|(?:==|!=)\s*\w*(?:mac|hmac)\b"),
 }
 _TYPE_CHECK_LINE = re.compile(r"\btypeof\b|\binstanceof\b")
+# In JS both sides named exactly `tag` are an OpenPGP/DNS packet or record tag
+# (`packet.constructor.tag === tag`), not a MAC: the two sides are the same kind
+# of token. `expectedTag`/`receivedTag` do not match, `_` and letters being word chars.
+_JS_PACKET_TAG = re.compile(r"(?<![\w$])tag\s*[!=]==?\s*tag\b")
 _RANDOM_SOURCE = re.compile(
     r"\brand\b|\bcrand\b|RAND_bytes|urandom|getrandom|\bOsRng\b|randomBytes|SystemRandom"
     r"|\bSecureRandom\b|\bRandomNumberGenerator\b", re.I)
@@ -894,6 +898,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
                     continue
             # `typeof tag === 'string'` compares a type, not a tag
             if _TYPE_CHECK_LINE.search(line) or _reviewed(source, text, match.start()):
+                continue
+            if lang == "js" and _JS_PACKET_TAG.search(match.group(0)):
                 continue
             found.append((registry.ALGORITHMS[key],
                           _line_of(text, match.start()), line))
