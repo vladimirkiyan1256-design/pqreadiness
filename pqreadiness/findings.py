@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .models import CryptoAsset, ScanResult
-from .registry import severity_rank
+from .registry import BUG_KEYS, severity_rank
 
 SURFACE_RU = {"source": "код", "config": "конфигурация", "binary": "бинарник",
               "tls": "TLS-эндпоинт", "certificate": "сертификат"}
@@ -95,6 +95,8 @@ def why_ru(asset: CryptoAsset) -> str:
                     "После появления квантового компьютера " + _quantum_effect(info))
         return ("Квантово-уязвимый: сегодня работает штатно, но после появления квантового "
                 "компьютера " + _quantum_effect(info))
+    if info.key in BUG_KEYS:
+        return "Ошибка реализации: алгоритм может быть верным, но код ослабляет его."
     if info.severity in {"critical", "high", "medium"}:
         return "Алгоритм ослаблен: параметры или режим не соответствуют текущим требованиям."
     if info.severity == "info":

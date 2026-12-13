@@ -44,6 +44,22 @@ GO_POINT_PARSE = re.compile(
 GO_POINT_GUARD = re.compile(
     r"\.\s*(?:KeyValidate|SigValidate|InG1|InG2)\s*\(|"
     r"\bblst_p[12]_(?:affine_)?in_g[12]\s*\(")
+# Points are usually declared on one line and uncompressed on the next, so the
+# guard has to be looked up per variable: a KeyValidate on another key in the
+# same file says nothing about this one.
+GO_POINT_VAR = re.compile(
+    r"\bvar\s+(\w+)\s+(?:blst\.)?(?:PublicKey|Signature|P1Affine|P2Affine|"
+    r"blstPublicKey|blstSignature)\b"
+    r"|(?<![\w.])(\w+)\s*(?::=|=)\s*(?:new\s*\(\s*(?:blst\.)?(?:PublicKey|Signature|"
+    r"P1Affine|P2Affine|blstPublicKey|blstSignature)\s*\)"
+    r"|&\s*(?:blst\.)?(?:PublicKey|P1Affine|P2Affine|blstPublicKey)\s*\{\s*\})")
+
+
+def _go_guarded(text: str, var: str) -> bool:
+    name = re.escape(var)
+    return bool(re.search(
+        rf"\b{name}\s*\.\s*(?:KeyValidate|SigValidate|InG1|InG2)\s*\(|"
+        rf"\bblst_p[12]_(?:affine_)?in_g[12]\s*\([^;\n]*\b{name}\b", text))
 TLS_OFF = {
     "c": re.compile(r"\bSSL_CTX_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b|"
                     r"\bSSL_set_verify\s*\([^;\n]*\bSSL_VERIFY_NONE\b|"
@@ -94,9 +110,11 @@ OAEP = re.compile(r"\bRSA_PKCS1_OAEP_PADDING\b|\bOAEP\b|\bOaep\b|\boaep\b")
 WEAK_RANDOM = {
     # the package may be aliased (`import mrand "math/rand"`), so the selector is
     # checked by name in the loop below, not fixed here
+    # the selector must not be a field of another value: `genesis.Nonce =
+    # genesisHeader.Nonce.Uint64()` converts a header field, it draws no randomness
     "go": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
-                     r"[^;\n]*\b\w+\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b"
-                     r"|\b\w+\.Read\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)",
+                     r"[^;\n]*(?<![\w.])\w+\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b"
+                     r"|(?<![\w.])\w+\.Read\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)",
                      re.I),
     "js": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
                      r"[^;\n]*\bMath\.random\s*\(", re.I),
@@ -147,6 +165,9 @@ ECB_MODE = re.compile(
 # Textbook RSA: no padding at all, so encryption is deterministic and
 # multiplicative and raw-RSA signatures are forgeable.
 RSA_NO_PAD = re.compile(r"\bRSA_NO_PADDING\b|\bNoPadding\b", re.I)
+# a bare `NoPadding` outside Java, C# and Python names an encoding alphabet
+# (`base32.NoPadding`) or a GPT cipher mode; textbook RSA is this constant
+_RSA_NO_PADDING_CONST = re.compile(r"\bRSA_NO_PADDING\b")
 _FIXED_SIDE_CALL = re.compile(r"\b[\w$]*(?:decrypt|sign|verify)\w*\s*\(")
 _USE_OR_IMPORT = re.compile(r"\b(?:pub\s+)?use\s+\b|\bimport\s+\b")
 _CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\bCipherUtilities\.GetCipher\s*\("
@@ -187,6 +208,19 @@ def _go_make_filled(text: str, match: re.Match) -> bool:
 RUST_UNCOMPRESS = re.compile(r"(?:\.|::)\s*uncompress\s*\(")
 RUST_GUARD = re.compile(
     r"\b(?:validate|key_validate|verify_key|subgroup_check|in_g1|in_g2)\s*\(")
+RUST_POINT_VAR = re.compile(
+    r"\blet\s+(?:mut\s+)?(\w+)\s*(?::[^=;\n]+)?=\s*[^;\n]*?"
+    r"(?:PublicKey|Signature|P1Affine|P2Affine)::"
+    r"(?:deserialize|from_compressed|uncompress)\s*\(")
+
+
+def _rust_guarded(text: str, var: str) -> bool:
+    name = re.escape(var)
+    return bool(re.search(
+        rf"\b{name}\s*\.\s*(?:key_validate|validate|verify_key|subgroup_check|"
+        rf"in_g1|in_g2)\s*\(|"
+        rf"\b(?:key_validate|validate|verify_key|subgroup_check)\s*\(\s*&?\s*{name}\b",
+        text))
 
 MAX_FINDINGS = 3
 
@@ -332,7 +366,7 @@ def _go_imports(text: str) -> dict[str, str]:
 _GO_IMPORT = re.compile(
     r'^[ \t]*(?:import[ \t]+)?(?:(\w+|\.)[ \t]+)?"([\w./\-]+)"', re.M)
 _GO_RAND_CALL = re.compile(
-    r"\b(\w+)\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b", re.I)
+    r"(?<![\w.])(\w+)\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b", re.I)
 
 
 def _go_pkg_of(alias: str, imports: dict[str, str]) -> str:
@@ -345,6 +379,18 @@ def _go_pkg_of(alias: str, imports: dict[str, str]) -> str:
         return imports[alias]
     low = alias.lower()
     return "crypto/rand" if "crypto" in low or low == "crand" else "math/rand"
+
+
+def _go_math_rand(alias: str, imports: dict[str, str]) -> bool:
+    """Whether a selector names math/rand in this file.
+
+    A file with an import block says what every selector is bound to, and any
+    other selector is a value's field (`genesisHeader.Nonce.Uint64()` converts a
+    header field); only a fragment without imports is guessed by name.
+    """
+    if alias in imports:
+        return imports[alias].startswith("math/rand")
+    return not imports and _go_pkg_of(alias, imports).startswith("math/rand")
 # `import . "math/rand"` binds Intn/Read in file scope, with no selector at all
 _GO_DOT_RAND = re.compile(
     r'^[ \t]*(?:import[ \t]+)?\.[ \t]+"math/rand(?:/v2)?"', re.M)
@@ -378,13 +424,32 @@ def _capped(found: list[tuple], key: str) -> int:
 
 
 def _scan_go(text: str) -> list[tuple]:
-    """Go blst wrappers: `new(blstPublicKey).Uncompress` needs KeyValidate.
+    """Go blst wrappers: an uncompressed point needs KeyValidate on that point.
 
     Secret keys are left alone: blst's Deserialize rejects a non-canonical key
     and the clients check IsZero afterwards, so flagging them would be noise.
     """
+    found = []
+    for match in GO_POINT_VAR.finditer(text):
+        var = match.group(1) or match.group(2)
+        use = re.search(rf"\b{re.escape(var)}\s*\.\s*(?:Uncompress|BatchUncompress|"
+                        rf"Deserialize)\s*\(", text[match.end():])
+        if use is None or _go_guarded(text, var):
+            continue
+        found.append((registry.ALGORITHMS["bls-unchecked-point"],
+                      _line_of(text, match.end() + use.start()),
+                      _snippet(text, match.end() + use.start())))
+        if len(found) >= MAX_FINDINGS:
+            return found
+    if found:
+        return found
+    # the chained form `new(blstPublicKey).Uncompress(x)` carries no declaration
     point = GO_POINT_PARSE.search(text)
-    if point is None or GO_POINT_GUARD.search(text):
+    if point is None:
+        return []
+    assigned = re.search(r"(\w+)\s*(?::=|=)\s*$", text[max(0, point.start() - 80):point.start()])
+    var = assigned.group(1) if assigned else ""
+    if (var and _go_guarded(text, var)) or (not var and GO_POINT_GUARD.search(text)):
         return []
     return [(registry.ALGORITHMS["bls-unchecked-point"],
              _line_of(text, point.start()), text[
@@ -393,11 +458,26 @@ def _scan_go(text: str) -> list[tuple]:
 
 
 def _scan_rust(text: str) -> list[tuple]:
-    """Direct `uncompress` on a blst point is unchecked unless the caller checks.
+    """Direct `uncompress` on a blst point is unchecked unless that key is validated.
 
     Lighthouse and the c-kzg Rust bindings only reach it through wrappers that
     call `key_validate`, so this fires on raw blst use and stays quiet there.
+    The guard is looked up per variable: validating one key says nothing about
+    another one deserialised in the same file.
     """
+    found = []
+    for match in RUST_POINT_VAR.finditer(text):
+        var = match.group(1)
+        if _rust_guarded(text, var):
+            continue
+        line = text[text.rfind("\n", 0, match.start()) + 1:
+                    text.find("\n", match.start())].strip()[:160]
+        found.append((registry.ALGORITHMS["bls-unchecked-point"],
+                      _line_of(text, match.start()), line))
+        if len(found) >= MAX_FINDINGS:
+            return found
+    if found:
+        return found
     match = RUST_UNCOMPRESS.search(text)
     if match is None or RUST_GUARD.search(text):
         return []
@@ -407,10 +487,46 @@ def _scan_rust(text: str) -> list[tuple]:
              _line_of(text, match.start()), line)]
 
 
-LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py",
+LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py", "sol": "sol",
                "js": "js", "jsx": "js", "ts": "js", "tsx": "js", "mjs": "js",
                "java": "java", "kt": "java", "scala": "java", "cs": "cs",
                **{ext: "c" for ext in C_EXTENSIONS}}
+
+SOL_ECRECOVER = re.compile(r"\b(\w+)\s*=\s*ecrecover\s*\(")
+SOL_BLOCK_RAND = re.compile(
+    r"(?:keccak256|sha256)\s*\([^;]{0,400}?"
+    r"\b(?:block\s*\.\s*(?:timestamp|number|difficulty|prevrandao|coinbase)|blockhash\s*\()"
+    r"[^;]{0,400}%\s*[^;\n]+", re.I)
+
+
+def _sol_checked(text: str, var: str) -> bool:
+    """The recovered address is compared, guarded, or handed to a checked variable."""
+    name = re.escape(var)
+    return bool(re.search(
+        rf"\b{name}\b\s*(?:==|!=)|(?:==|!=)\s*\b{name}\b|"
+        rf"\b(?:require|assert|if)\s*\([^;{{}}]*\b{name}\b|"
+        rf"\b\w+\s*=\s*{name}\s*;", text))
+
+
+def _scan_sol(text: str, source: str | None = None) -> list[tuple]:
+    """Solidity bug classes: an unchecked ecrecover and a block field ground into a range."""
+    found: list[tuple] = []
+    for match in SOL_ECRECOVER.finditer(text):
+        var = match.group(1)
+        if var == "_" or _sol_checked(text, var) or _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["sol-unchecked-ecrecover"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "sol-unchecked-ecrecover") >= MAX_FINDINGS:
+            break
+    for match in SOL_BLOCK_RAND.finditer(text):
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["sol-weak-randomness"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "sol-weak-randomness") >= MAX_FINDINGS:
+            break
+    return found
 
 
 def _context_before(text: str, index: int, lines: int = 5) -> str:
@@ -501,7 +617,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
             if lang == "go" and key == "weak-random-key":
                 imports = _go_imports(text)
                 if not any(
-                        _go_pkg_of(m.group(1), imports).startswith("math/rand")
+                        _go_math_rand(m.group(1), imports)
                         for m in _GO_RAND_CALL.finditer(line)):
                     continue
             # `typeof tag === 'string'` compares a type, not a tag
@@ -536,6 +652,11 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
     for key, pattern in (("ecb-mode", ECB_MODE), ("rsa-no-padding", RSA_NO_PAD)):
         for match in pattern.finditer(text):
             line = _snippet(source if source is not None else text, match.start())
+            # outside Java, C# and Python `NoPadding` alone is an encoding
+            # alphabet (Go's base32/base64) or a cipher-mode name, not a choice
+            if key == "rsa-no-padding" and lang not in ("java", "cs", "py") \
+                    and not _RSA_NO_PADDING_CONST.search(line):
+                continue
             # a constant name is not a mode: `EVP_aes_128_ecb` in a lookup table, or
             # the fixed side of a scheme (decrypt/sign), is reviewed by the caller
             context = _context_before(source if source is not None else text, match.start())
@@ -588,6 +709,8 @@ def scan_file(location: str, text: str, extension: str) -> list[tuple]:
         found = _scan_rust(text)
     elif lang == "c":
         found = _scan_c(text)
+    elif lang == "sol":
+        found = _scan_sol(text, source)
     else:
         found = []
     if lang is not None:

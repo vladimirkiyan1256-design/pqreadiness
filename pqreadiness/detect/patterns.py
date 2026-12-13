@@ -358,6 +358,13 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     ),
     (
         frozenset({"py"}),
+        # an EC key is ECDH by default; signing with it is ECDSA, and a file that
+        # only signs had no signature asset at all
+        re.compile(r'\bec\.ECDSA\s*\(|\becdsa\.(?:\w+\.)?(?:SigningKey|VerifyingKey)\b'),
+        lambda m: [a for a in (registry.lookup("ecdsa"),) if a],
+    ),
+    (
+        frozenset({"py"}),
         re.compile(r'\bhashes\.(MD5|SHA1)\b|\b(?:MD5|SHA1)\(\)|\b(MD5|SHA1)\.new\('),
         lambda m: [a for a in (algorithm_by_name(m.group(1) or m.group(2)),) if a],
     ),

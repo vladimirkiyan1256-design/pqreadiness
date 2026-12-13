@@ -86,6 +86,100 @@ def test_go_secret_key_deserialize_is_not_a_point():
     assert keys(text, "go") == []
 
 
+def test_go_declared_point_uncompressed_without_a_guard_is_flagged():
+    text = ("var pk blstPublicKey\n"
+            "if err := pk.Uncompress(enc); err != nil {\n\treturn nil, err\n}\n")
+    assert "bls-unchecked-point" in keys(text, "go")
+
+
+def test_go_declared_point_with_keyvalidate_is_left_alone():
+    text = ("pk := new(blst.PublicKey)\n"
+            "if err := pk.Uncompress(enc); err != nil {\n\treturn nil, err\n}\n"
+            "if !pk.KeyValidate() {\n\treturn nil, err\n}\n")
+    assert "bls-unchecked-point" not in keys(text, "go")
+
+
+def test_go_guard_on_another_key_does_not_cover_the_second_one():
+    text = ("p1 := new(blstPublicKey)\n"
+            "if err := p1.Uncompress(enc1); err != nil {\n\treturn err\n}\n"
+            "if !p1.KeyValidate() {\n\treturn err\n}\n"
+            "p2 := new(blstPublicKey)\n"
+            "if err := p2.Uncompress(enc2); err != nil {\n\treturn err\n}\n")
+    assert "bls-unchecked-point" in keys(text, "go")
+
+
+def test_rust_validate_on_another_key_does_not_cover_the_second_one():
+    text = ("let a = blst::min_pk::PublicKey::uncompress(x)?;\n"
+            "a.validate()?;\n"
+            "let b = blst::min_pk::PublicKey::uncompress(y)?;\n")
+    assert "bls-unchecked-point" in keys(text, "rs")
+
+
+def test_go_field_conversion_is_not_a_random_source():
+    text = ('package core\n\nimport (\n\t"math/rand"\n)\n\n'
+            'func f(genesis *Genesis, header *Header) {\n'
+            '\tgenesis.Nonce = header.Nonce.Uint64()\n'
+            '\t_ = rand.Intn(5)\n}\n')
+    assert "weak-random-key" not in keys(text, "go")
+
+
+def test_go_unimported_selector_is_not_guessed_as_math_rand():
+    text = ('package core\n\nimport (\n\t"math/big"\n)\n\n'
+            'func f(key *Key, header *Header) {\n'
+            '\tkey.Uint64 = header.Nonce.Uint64()\n}\n')
+    assert "weak-random-key" not in keys(text, "go")
+
+
+def test_go_math_rand_in_an_importing_file_is_still_flagged():
+    text = ('package core\n\nimport "math/rand"\n\nfunc f() {\n'
+            '\tkey := rand.Uint64()\n\t_ = key\n}\n')
+    assert "weak-random-key" in keys(text, "go")
+
+
+def test_go_base32_nopadding_is_not_textbook_rsa():
+    text = ('package core\n\nimport "encoding/base32"\n\n'
+            'var enc = base32.NewEncoding("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")'
+            '.WithPadding(base32.NoPadding)\n')
+    assert "rsa-no-padding" not in keys(text, "go")
+
+
+def test_go_openssl_no_padding_constant_is_flagged():
+    text = "C.RSA_public_encrypt(n, in, out, key, C.RSA_NO_PADDING)\n"
+    assert "rsa-no-padding" in keys(text, "go")
+
+
+def test_sol_unchecked_ecrecover_is_flagged():
+    text = ("function f(bytes32 h, uint8 v, bytes32 r, bytes32 s) public pure "
+            "returns (address) {\n"
+            "    address signer = ecrecover(h, v, r, s);\n"
+            "    return signer;\n}\n")
+    assert "sol-unchecked-ecrecover" in keys(text, "sol")
+
+
+def test_sol_ecrecover_checked_against_zero_is_left_alone():
+    text = ("address signer = ecrecover(h, v, r, s);\n"
+            "require(signer != address(0));\n")
+    assert "sol-unchecked-ecrecover" not in keys(text, "sol")
+
+
+def test_sol_ecrecover_compared_with_the_owner_is_left_alone():
+    text = ("address signer = ecrecover(h, v, r, s);\n"
+            "require(signer == owner, \"bad signer\");\n")
+    assert "sol-unchecked-ecrecover" not in keys(text, "sol")
+
+
+def test_sol_block_timestamp_ground_into_a_range_is_weak_randomness():
+    text = ("uint256 idx = uint256(keccak256(abi.encodePacked(block.timestamp, "
+            "msg.sender))) % players.length;\n")
+    assert "sol-weak-randomness" in keys(text, "sol")
+
+
+def test_sol_token_id_from_block_fields_is_not_randomness():
+    text = ("uint256 id = uint256(keccak256(abi.encodePacked(block.timestamp, "
+            "msg.sender)));\n")
+    assert "sol-weak-randomness" not in keys(text, "sol")
+
+
 def test_point_parsed_from_a_trusted_setup_is_not_flagged():
     text = (
         "C_KZG_RET load_trusted_setup(\n"

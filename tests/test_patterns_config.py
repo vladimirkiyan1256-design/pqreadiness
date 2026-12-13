@@ -165,6 +165,7 @@ def test_python_native_key_packages():
     assert "ECDSA" in labels("from Crypto.PublicKey import ECC", "py")
     assert "RSA" in labels("from cryptography.hazmat.primitives.asymmetric import rsa", "py")
     assert "ECDSA" in labels("ec.generate_private_key(ec.SECP256R1())", "py")
+    assert "ECDSA" in labels("key.sign(msg, ec.ECDSA(hashes.SHA256()))", "py")
     assert "DSA" in labels("dsa.generate_private_key(1024)", "py")
 
 

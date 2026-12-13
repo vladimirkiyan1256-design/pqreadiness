@@ -256,6 +256,27 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "RSA signatures are forgeable (CWE-780). Confirm the call is encryption, not the "
              "fixed side of a verified scheme.",
     ),
+    "sol-unchecked-ecrecover": _a(
+        "sol-unchecked-ecrecover", "ecrecover result used without a check", "signature",
+        "signature", "high",
+        "OpenZeppelin ECDSA.recover plus a check that the signer is the expected address",
+        note="ecrecover returns address(0) for a malformed signature and returns some address "
+             "for any signature over any hash, so a result that is never compared with the "
+             "expected signer and never checked against address(0) lets anyone pass the check "
+             "with garbage (SWC-117). Comparing the recover() result with the expected address "
+             "is the fix.",
+    ),
+    "sol-weak-randomness": _a(
+        "sol-weak-randomness", "Randomness from block fields in Solidity", "random", "random",
+        "high",
+        "Chainlink VRF, or a commit-reveal scheme with a delayed reveal",
+        note="block.timestamp, block.number, block.prevrandao, blockhash and block.coinbase are "
+             "chosen or observed by the block producer and are public before the transaction "
+             "settles, so a number derived from them can be predicted or ground into a "
+             "favourable range (SWC-120). The finding is the modulo that turns such a hash "
+             "into a range: a token id or an idempotency key from the same fields is not "
+             "randomness.",
+    ),
     "pbkdf2-low-iterations": _a(
         "pbkdf2-low-iterations", "PBKDF2 with a low iteration count", "kdf", "kdf", "high",
         "600 000 iterations for PBKDF2-HMAC-SHA256 (OWASP 2023), or Argon2id",
@@ -388,4 +409,6 @@ BUG_KEYS = frozenset({
     "ecb-mode",
     "rsa-no-padding",
     "pbkdf2-low-iterations",
+    "sol-unchecked-ecrecover",
+    "sol-weak-randomness",
 })
