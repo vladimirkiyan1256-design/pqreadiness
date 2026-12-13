@@ -114,7 +114,9 @@ WEAK_RANDOM = {
     # checked by name in the loop below, not fixed here
     # the selector must not be a field of another value: `genesis.Nonce =
     # genesisHeader.Nonce.Uint64()` converts a header field, it draws no randomness
-    "go": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*(?::=|=)\s*"
+    "go": re.compile(r"(?:(?<![\w.])(?:key|nonce|iv|salt|secret|seed|session|token)\w*"
+                     r"|(?<=\.)(?:key|nonce|iv|salt|secret|seed|session)\w*)"
+                     r"\s*(?::=|=)\s*"
                      r"[^;\n]*(?<![\w.])\w+\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b"
                      r"|(?<![\w.])\w+\.Read\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)",
                      re.I),
@@ -220,7 +222,7 @@ _RSA_NAME = re.compile(r"\bRSA\b")
 _SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(
     r"\b((?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*)(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
-    r"(?:\[\]byte\s*\{|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*(?:,\s*0\s*)?\)|"
+    r"(?:\[\]byte\s*\{\s*0|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*(?:,\s*0\s*)?\)|"
     r"new byte\[\s*\d+\s*\]|\{[^{}\n]*\b0\b[^{}\n]*\}|[\"'][0-9a-fA-F]{16,}[\"']|"
     r"make\s*\(\s*\[\]byte\s*,|bytes\s*\(\s*\d+\s*\)|\[\s*0(?:u8)?\s*;\s*\d+\s*\])"
     r"|\b(?:Nonce|Iv|Nonce12)\s*::\s*from_slice\s*\(\s*b?[\"']0+[\"']")
@@ -236,7 +238,10 @@ _GO_FILL_SITE = (
     r"|\b{t}\s*\[[^\]\n]*\]\s*\.\s*(?:copy_from_slice|copy_from|clone_from_slice|extend_from_slice|fill)\s*\("
     r"|\b{t}\s*\.\s*(?:copy_from_slice|copy_from|fill)\s*\("
     r"|\b{t}\s*\.\s*fill_bytes\s*\("
+    r"|\btry_fill_bytes\s*\(\s*&mut\s+{t}\b"
     r"|\bfill_bytes\s*\(\s*&mut\s+{t}\b"
+    r"|&mut\s+{t}\s*(?:\[|\)|,|\.)"
+    r"|&\s*{t}\s*\.\s*\w+\s*\("
     r"|\b\w+(?:\.\w+)*\s*\(\s*{t}\s*\.\s*\w+\s*\("
     r"|\b\w+(?:\.\w+)*\s*\(\s*{t}\s*\["
     r"|\b\w*[Rr]and\w*\s*\.\s*\w+\s*\(\s*{t}\b"
@@ -319,6 +324,34 @@ RUST_POINT_VAR = re.compile(
     r"\blet\s+(?:mut\s+)?(\w+)\s*(?::[^=;\n]+)?=\s*[^;\n]*?"
     r"(?:PublicKey|Signature|P1Affine|P2Affine)::"
     r"(?:deserialize|from_compressed|uncompress)\s*\(")
+# `PublicKey` alone is not BLS: curve25519 and the KEM crates use the same name,
+# and their deserialisation is the ordinary path, not an unchecked subgroup.
+RUST_BLS_CONTEXT = re.compile(
+    r"\bblst\b|blstPublicKey|BLS12[_-]?381\b|bls12_381::|P1Affine|P2Affine|"
+    r"bls_signatures|blst_public_key")
+RUST_TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*mod\s+\w+\s*\{")
+
+
+def _rust_test_ranges(text: str) -> list[tuple[int, int]]:
+    """Offsets of `#[cfg(test)] mod tests { ... }` blocks.
+
+    Rust keeps unit tests inside the source file, so a zero IV there is a test
+    vector; the finder has to know where the tests start and end.
+    """
+    ranges = []
+    for match in RUST_TEST_MOD.finditer(text):
+        depth = 0
+        pos = match.end() - 1
+        while pos < len(text):
+            if text[pos] == "{":
+                depth += 1
+            elif text[pos] == "}":
+                depth -= 1
+                if depth == 0:
+                    ranges.append((match.start(), pos))
+                    break
+            pos += 1
+    return ranges
 GO_BATCH_CALL = re.compile(
     r"\b(?:AggregateVerify|AggregateVerifyCompressed|FastAggregateVerify|"
     r"VerifyMultipleAggregateSignatures|verify_aggregate_kzg_proof)\w*\s*\(")
@@ -619,6 +652,8 @@ def _scan_rust(text: str) -> list[tuple]:
     another one deserialised in the same file.
     """
     found = []
+    if not RUST_BLS_CONTEXT.search(text):
+        return []
     for match in RUST_POINT_VAR.finditer(text):
         var = match.group(1)
         if _rust_guarded(text, var):
@@ -960,6 +995,11 @@ def scan_file(location: str, text: str, extension: str) -> list[tuple]:
         # timing or allocation-hygiene finding there is noise. A scheme-level misuse
         # (ECB, textbook RSA, weak RNG) stays: it is visible in the code either way.
         found = [item for item in found if item[0].key not in _TEST_SILENT_KEYS]
+    if lang == "rs" and found:
+        blocks = [(_line_of(text, start), _line_of(text, end))
+                  for start, end in _rust_test_ranges(text)]
+        found = [item for item in found
+                 if not any(first <= item[1] <= last for first, last in blocks)]
     return found
 
 

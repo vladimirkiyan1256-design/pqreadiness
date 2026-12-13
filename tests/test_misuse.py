@@ -826,3 +826,35 @@ def test_c_allocation_null_checks_are_recognised_in_every_usual_shape():
         "if ((instance->pseudo_rands = (uint64_t *) malloc(n)) == NULL) { return -1; }\n")
     assert "unchecked-allocation" in keys(
         "buf = malloc(n);\nmemcpy(buf, src, n);\n")
+
+
+def test_an_empty_protobuf_slice_is_not_a_fixed_iv():
+    assert "static-iv" not in keys("m.Salt = []byte{}\n", "go")
+    assert "static-iv" in keys("m.Salt = []byte{0, 0, 0, 0}\n", "go")
+
+
+def test_a_token_amount_is_not_a_secret_token():
+    assert "weak-random-key" not in keys(
+        "val.Tokens = sdkmath.NewInt(rand.Int63())\n", "go")
+    assert "weak-random-key" in keys("token := rand.Int63()\n", "go")
+    assert "weak-random-key" in keys("req.Nonce = rand.Int63()\n", "go")
+
+
+def test_a_curve25519_public_key_is_not_a_bls_point():
+    assert keys("let pk = PublicKey::deserialize(bytes)?;\n", "rs") == []
+    assert "bls-unchecked-point" in keys(
+        "use blst::min_pk::PublicKey;\nlet pk = PublicKey::deserialize(bytes)?;\n", "rs")
+
+
+def test_rust_nonce_filled_by_try_fill_bytes_is_storage():
+    assert "static-iv" not in keys(
+        "let mut iv = [0u8; 12];\nrng.try_fill_bytes(&mut iv).expect(\"rng\");\n", "rs")
+
+
+def test_rust_unit_tests_inside_the_source_file_are_left_alone():
+    code = ("fn prod() { let iv = [0u8; 12]; cipher(iv); }\n"
+            "#[cfg(test)]\nmod tests {\n"
+            "    #[test]\n    fn roundtrip() { let iv = [0u8; 12]; cipher(iv); }\n}\n")
+    found = [(info.key, line) for info, line, _s in scan_file("src/x.rs", code, "rs")
+             if info.key == "static-iv"]
+    assert [line for _k, line in found] == [1]
