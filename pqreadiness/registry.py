@@ -39,6 +39,18 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         deprecated=True,
         note="Collision-broken since 2004; unusable for signatures, certificates and integrity.",
     ),
+    "md2": _a(
+        "md2", "MD2", "hash", "hash", "critical",
+        "SHA-256 or SHA-3",
+        deprecated=True,
+        note="RFC 1319; collision-broken (Rogier–Chauvaud 1995) and never used for new designs.",
+    ),
+    "md4": _a(
+        "md4", "MD4", "hash", "hash", "critical",
+        "SHA-256 or SHA-3",
+        deprecated=True,
+        note="RFC 1320; collisions are trivial, well below MD5's cost.",
+    ),
     "sha1": _a(
         "sha1", "SHA-1", "hash", "hash", "high",
         "SHA-256 or SHA-3",
@@ -121,6 +133,11 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         note="64-bit block allows SWEET32; removed from TLS 1.3 and from most standards.",
     ),
     "des": _a("des", "DES", "symmetric", "block-cipher", "critical", "AES-256-GCM", deprecated=True),
+    "rc2": _a(
+        "rc2", "RC2", "symmetric", "block-cipher", "high", "AES-256-GCM",
+        deprecated=True,
+        note="RFC 2268; 64-bit block, effectively 40–64-bit keys. Not DES, so not reported as DES.",
+    ),
     "rc4": _a("rc4", "RC4", "symmetric", "stream-cipher", "critical", "AES-256-GCM", deprecated=True),
     "blowfish": _a(
         "blowfish", "Blowfish", "symmetric", "block-cipher", "high",
@@ -313,6 +330,8 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         note="Stateless hash-based signatures, conservative fallback.",
     ),
     "hmac-sha1": _a("hmac-sha1", "HMAC-SHA1", "mac", "mac", "medium", "HMAC-SHA256", deprecated=True),
+    "hmac-md5": _a("hmac-md5", "HMAC-MD5", "mac", "mac", "medium", "HMAC-SHA256", deprecated=True),
+    "hmac-sha256": _a("hmac-sha256", "HMAC-SHA256", "mac", "mac", "info", "no change"),
     "pbkdf2-sha1": _a(
         "pbkdf2-sha1", "PBKDF2-HMAC-SHA1", "kdf", "kdf", "medium",
         "Argon2id or PBKDF2-HMAC-SHA256 with a high iteration count",

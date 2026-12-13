@@ -176,7 +176,7 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
     for info, line, snippet in found:
         if info is None:
             continue
-        if info.family == "key-agreement" and info.quantum_vulnerable and _HYBRID_KEM.search(text):
+        if _hybrid_covers(text, info, line):
             # Classical half of a hybrid ML-KEM exchange (e.g. mlkem768x25519-sha256).
             result.hybrid_covered += 1
             continue
@@ -189,11 +189,28 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
         ))
 
 
-_HYBRID_KEM = re.compile(
-    r"(?:\bml[-_]?kem\w*|\bmlkem\w*|ML-KEM).{0,400}?(?:x25519|X25519|curve25519)"
-    r"|(?:x25519|X25519|curve25519).{0,400}?(?:\bml[-_]?kem\w*|\bmlkem\w*|ML-KEM)",
-    re.S | re.I,
+# An explicit hybrid group name (X25519MLKEM768, SecP256r1MLKEM768,
+# mlkem768x25519) covers the classical half by itself: the two names are one
+# identifier, so there is nothing to guess. A bare ML-KEM token only counts
+# within a few lines, so a mention elsewhere in the file no longer hides an
+# unrelated X25519 exchange.
+_HYBRID_GROUP = re.compile(
+    r"(?:ml[-_]?kem\w*|mlkem\w*|kyber\w*)(?:[-_]?(?:x25519|curve25519|secp256r1|p256|prime256v1)\w*)"
+    r"|(?:x25519|curve25519|secp256r1|p256|prime256v1)(?:[-_]?(?:ml[-_]?kem\w*|mlkem\w*|kyber\w*))",
+    re.I,
 )
+_HYBRID_TOKEN = re.compile(r"\bml[-_]?kem\w*|\bmlkem\w*|\bkyber\w*", re.I)
+_HYBRID_WINDOW = 3
+
+
+def _hybrid_covers(text: str, info, line: int) -> bool:
+    if info.family != "key-agreement" or not info.quantum_vulnerable:
+        return False
+    if _HYBRID_GROUP.search(text):
+        return True
+    lines = text.splitlines()
+    window = "\n".join(lines[max(0, line - 1 - _HYBRID_WINDOW):line + _HYBRID_WINDOW])
+    return bool(_HYBRID_TOKEN.search(window))
 
 TEST_PATTERNS = (
     "test_", "_test.", ".test.", "_test.go", "Test.java", "Tests.cs",

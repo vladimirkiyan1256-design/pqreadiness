@@ -84,6 +84,11 @@ class Text:
         span = self._span(offset)
         return self._source[span[0]:span[1]] if span else ""
 
+    def literal_start(self, offset: int) -> int | None:
+        """Offset of the opening quote of the literal the offset sits in."""
+        span = self._span(offset)
+        return span[0] if span else None
+
 
 def allows_strings(pattern: re.Pattern[str]) -> bool:
     """Rules that quote a literal match inside strings on purpose (imports, alg names)."""

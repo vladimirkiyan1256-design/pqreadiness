@@ -17,8 +17,8 @@ def _alg(key: str, parameter: str | None = None) -> AlgorithmInfo | None:
 
 
 _NAME_MAP = {
-    "md2": "md5",
-    "md4": "md5",
+    "md2": "md2",
+    "md4": "md4",
     "md5": "md5",
     "sha": "sha1",
     "sha-1": "sha1",
@@ -35,7 +35,7 @@ _NAME_MAP = {
     "desede": "3des",
     "3des": "3des",
     "tripledes": "3des",
-    "rc2": "des",
+    "rc2": "rc2",
     "rc4": "rc4",
     "arc4": "rc4",
     "blowfish": "blowfish",
@@ -81,6 +81,21 @@ def _named_constant(match: re.Match[str]) -> list[AlgorithmInfo]:
     return [info] if info else []
 
 
+_HMAC_KEYS = {"md5": "hmac-md5", "sha1": "hmac-sha1", "sha256": "hmac-sha256"}
+
+
+def _hmac_name(match: re.Match[str]) -> list[AlgorithmInfo]:
+    """`Mac.getInstance("HmacMD5")` is HMAC-MD5, not HMAC-SHA1.
+
+    The JCA spells the digest after the `Hmac` prefix, so the name has to be
+    mapped as a whole; returning hmac-sha1 for every MAC was a mislabel, and
+    HmacSHA256 produced no asset at all.
+    """
+    suffix = match.group(1).lower().replace("-", "")[4:]
+    info = registry.lookup(_HMAC_KEYS[suffix]) if suffix in _HMAC_KEYS else None
+    return [info] if info else []
+
+
 def algorithm_by_name(name: str) -> AlgorithmInfo | None:
     cleaned = name.strip().lower().replace("_", "-")
     if cleaned in _NAME_MAP:
@@ -106,6 +121,8 @@ def _cipher_name(match: re.Match[str]) -> list[AlgorithmInfo]:
     found: list[AlgorithmInfo] = []
     if "3des" in spec or "desede" in spec:
         found.append(registry.lookup("3des"))
+    elif "rc2" in spec:
+        found.append(registry.lookup("rc2"))
     elif "des" in spec:
         found.append(registry.lookup("des"))
     elif "rc4" in spec or "arc4" in spec:
@@ -255,8 +272,8 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
     ),
     (
         frozenset({"java", "kt", "scala"}),
-        re.compile(r'Mac\.getInstance\(\s*"(Hmac\w+)"'),
-        lambda m: [a for a in (registry.lookup("hmac-sha1"),) if "md5" in m.group(1).lower() or "sha1" in m.group(1).lower()],
+        re.compile(r'Mac\.getInstance\(\s*"(Hmac[A-Za-z0-9-]+)"'),
+        _hmac_name,
     ),
     (
         frozenset({"java", "kt", "scala"}),
@@ -605,8 +622,14 @@ def scan_text(path: str, text: str, extension: str) -> list[tuple[AlgorithmInfo,
             kind = masked.kind(match.start())
             if kind == "comment" and not lexer.is_provenance(masked.region(match.start())):
                 continue
-            if kind == "string" and not keep_strings:
-                continue
+            if kind == "string":
+                if not keep_strings:
+                    continue
+                start = masked.literal_start(match.start())
+                # A match nested well inside a larger literal is documentation
+                # or example text ("crypto.createHash('md5')"), not a call.
+                if start is not None and match.start() - start > 1:
+                    continue
             found = resolver(match)
             if not found:
                 continue

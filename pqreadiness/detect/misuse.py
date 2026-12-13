@@ -396,7 +396,7 @@ RUST_BATCH_CALL = re.compile(
 def _scalar_and_batch(text: str, batch: re.Pattern) -> list[tuple]:
     """A scalar from bytes needs an Fr check; a batch verify is a transcript review."""
     found = []
-    scalar = _first_unguarded(text, SCALAR_PARSE, SCALAR_GUARD)
+    scalar = _first_unguarded(text, SCALAR_PARSE, SCALAR_GUARD, window=3)
     if scalar is not None:
         found.append((registry.ALGORITHMS["bls-unchecked-scalar"],
                       _line_of(text, scalar.start()), _snippet(text, scalar.start())))
@@ -531,11 +531,29 @@ def _trusted_source(text: str, match: re.Match) -> bool:
     return bool(TRUSTED.search(args))
 
 
-def _first_unguarded(text: str, trigger: re.Pattern, guard: re.Pattern):
-    if guard.search(text):
+def _first_unguarded(text: str, trigger: re.Pattern, guard: re.Pattern, window: int = 0):
+    """First parse call that no guard covers.
+
+    With window=0 a guard anywhere in the file counts (point deserialization:
+    one subgroup check means the file knows the rule). With window=N the guard
+    only covers calls within N lines, so a checked scalar no longer hides an
+    unchecked neighbour much further down the file.
+    """
+    if not window:
+        if guard.search(text):
+            return None
+        for match in trigger.finditer(text):
+            if _is_declaration(text, match) or _trusted_source(text, match):
+                continue
+            return match
         return None
+    lines = text.splitlines()
     for match in trigger.finditer(text):
         if _is_declaration(text, match) or _trusted_source(text, match):
+            continue
+        line = text.count("\n", 0, match.start())
+        snippet = "\n".join(lines[max(0, line - window):line + window + 1])
+        if guard.search(snippet):
             continue
         return match
     return None
@@ -1068,7 +1086,7 @@ def _scan_c(text: str) -> list[tuple]:
         found.append((registry.ALGORITHMS["bls-unchecked-point"],
                       _line_of(text, point.start()), _snippet(text, point.start())))
 
-    scalar = _first_unguarded(text, SCALAR_PARSE, SCALAR_GUARD)
+    scalar = _first_unguarded(text, SCALAR_PARSE, SCALAR_GUARD, window=3)
     if scalar is not None:
         found.append((registry.ALGORITHMS["bls-unchecked-scalar"],
                       _line_of(text, scalar.start()), _snippet(text, scalar.start())))

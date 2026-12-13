@@ -895,3 +895,12 @@ def test_rust_unit_tests_inside_the_source_file_are_left_alone():
     found = [(info.key, line) for info, line, _s in scan_file("src/x.rs", code, "rs")
              if info.key == "static-iv"]
     assert [line for _k, line in found] == [1]
+
+
+def test_scalar_guard_only_covers_calls_near_it():
+    text = ("blst_scalar_from_bendian(&a, x);\n"
+            "if (!blst_scalar_fr_check(&a)) return 0;\n"
+            "use(&a);\nuse(&a);\nuse(&a);\nuse(&a);\nuse(&a);\nuse(&a);\n"
+            "blst_scalar_from_bendian(&b, y);\n")
+    found = [(info.key, line) for info, line, _s in scan_file("src/x.c", text, "c")]
+    assert found == [("bls-unchecked-scalar", 9)]

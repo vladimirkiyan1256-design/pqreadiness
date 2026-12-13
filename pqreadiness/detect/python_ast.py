@@ -137,6 +137,9 @@ def _rule_call(dotted: str, call: ast.Call, source: ast.AST) -> list[AlgorithmIn
         bits = _kwarg_int(call, ("bits", "key_size")) or _positional_int(call, 0)
         return [registry.rsa_info(bits)]
 
+    if tail == "ECDSA" and (lowered.startswith("ec.") or "cryptography" in lowered):
+        return [registry.ec_info(None, signing=True)]
+
     if tail == "generate_private_key" and ("ec" in lowered or "elliptic" in lowered):
         curve = None
         if call.args:
