@@ -100,7 +100,8 @@ class Types:
     def declaration_names(self) -> frozenset[str]:
         """Identifiers a declaration can start with: known types and `struct`."""
         if self._probe is None:
-            self._probe = frozenset(self.aliases) | frozenset(self.fnptrs) | {"struct"}
+            self._probe = (frozenset(self.aliases) | frozenset(self.fnptrs)
+                           | frozenset(self.structs) | {"struct"})
         return self._probe
 
     def canonical(self, name: str) -> str:
@@ -444,6 +445,10 @@ def declarations(types: Types, text: str) -> dict[str, str]:
         name, variable = match.group(1), match.group(3)
         if name in types.aliases or types.is_fnptr(name):
             found[variable] = types.canonical(name) if name in types.aliases else name
+        elif name in types.structs:
+            # `typedef struct {...} blst_p1;` names the struct itself; such a
+            # local is the one `reach` must follow, so it is declared here.
+            found[variable] = types.canonical(name)
     for match in STRUCT_VAR.finditer(text):
         struct, variable = match.group(1), match.group(3)
         found[variable] = types.canonical(struct)

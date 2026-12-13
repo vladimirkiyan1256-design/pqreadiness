@@ -1130,3 +1130,36 @@ def test_parse_file_reuses_the_types_it_is_given(tmp_path: Path):
 
     assert [f.name for f in given] == [f.name for f in recomputed]
     assert [f.body for f in given] == [f.body for f in recomputed]
+
+
+def test_an_anonymous_struct_typedef_local_registers_the_callback(tmp_path: Path):
+    source = """\
+#include "api.h"
+
+typedef struct {
+    int (*parse)(const char *data);
+} ops;
+
+static int parse_point(const char *data) {
+    blst_p1_affine p;
+    blst_p1_uncompress((blst_p1_affine_serialized *)p, data);
+    return 0;
+}
+
+static void install(ops *o) {
+    o->parse = parse_point;
+}
+
+int start(void) {
+    ops o;
+    install(&o);
+    return o.parse(0);
+}
+"""
+    (tmp_path / "api.h").write_text("int start(void);\n", encoding="utf-8")
+    (tmp_path / "api.c").write_text(source, encoding="utf-8")
+
+    analysis = analyze(tmp_path, ["api.h", "api.c"])
+
+    line = _line_of(source, "blst_p1_uncompress")
+    assert analysis.classify("api.c", line)[:2] == ("reachable", "start")
