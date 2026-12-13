@@ -740,10 +740,17 @@ def test_weak_randomness_is_read_in_the_idiom_of_the_language():
     assert "weak-random-key" not in keys(
         "var rng = RandomNumberGenerator.Create();\nrng.GetBytes(key);\n", "cs")
     assert "weak-random-key" in keys("key = random.randbytes(32)\n", "py")
-    assert "weak-random-key" in keys(
+    # ThreadRng is a ChaCha12 CSPRNG seeded from the OS (rand docs, Security);
+    # SmallRng is the non-cryptographic one
+    assert "weak-random-key" not in keys(
         "use rand::RngCore;\n"
         "let mut key = [0u8; 32];\n"
         "rand::thread_rng().fill_bytes(&mut key);\n", "rs")
+    assert "weak-random-key" in keys(
+        "use rand::RngCore;\n"
+        "let mut key = [0u8; 32];\n"
+        "let mut rng = SmallRng::from_entropy();\n"
+        "rng.fill_bytes(&mut key);\n", "rs")
     assert "weak-random-key" not in keys(
         "let mut key = [0u8; 32];\nOsRng.fill_bytes(&mut key);\n", "rs")
 

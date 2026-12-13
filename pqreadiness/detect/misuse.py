@@ -138,11 +138,11 @@ WEAK_RANDOM = {
                        r"\s*\(\s*(?:key|iv|nonce|salt|secret|seed)\w*\s*\)", re.I),
     "rs": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*"
                      r"[^;\n]*\bSmallRng\b"
-                     # `rand::thread_rng().fill_bytes(&mut key)` is the same weak source;
-                     # OsRng and getrandom carry the word Os/random and are excluded above
-                     r"|\b(?:thread_rng|rand::thread_rng)\s*\(\s*\)\s*\.\s*"
-                     r"(?:fill_bytes|fill)\s*\(\s*&?\s*mut\s+"
-                     r"(?:key|nonce|iv|salt|secret|seed)\w*\s*\)", re.I),
+                     # `rand::thread_rng()` is absent on purpose: ThreadRng is a
+                     # ChaCha12 CSPRNG seeded from the OS. Its documented limit is a
+                     # fork or a snapshot without `reseed`, not predictability, and
+                     # the old rule flagged every protocol challenge nonce.
+                     , re.I),
     # .NET's Random is a linear congruential generator, like java.util.Random
     "cs": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed)\w*\s*=\s*"
                      r"[^;\n]*\bnew\s+(?:System\.)?Random\s*\("
@@ -157,6 +157,11 @@ WEAK_RANDOM_REUSE = {
     "cs": re.compile(r"\b(\w+)\s*\.\s*NextBytes\s*\(\s*"
                      r"(?:key|iv|nonce|salt|secret|seed)\w*\s*\)"),
 }
+# `let mut rng = SmallRng::from_entropy(); rng.fill_bytes(&mut key)` binds the
+# receiver to the non-cryptographic generator on another line.
+_RS_SMALL_FILL = re.compile(
+    r"\b(\w+)\s*\.\s*(?:fill_bytes|fill)\s*\(\s*&?\s*mut\s+"
+    r"(?:key|nonce|iv|salt|secret|seed)\w*")
 WEAK_RANDOM_RECEIVER = {
     "java": r"\b(?:java\.util\.)?Random\b\s+{name}\b|"
             r"\b{name}\s*=\s*new\s+(?:java\.util\.)?Random\s*\(",
@@ -900,6 +905,18 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
         for match in reuse.finditer(text):
             if re.search(WEAK_RANDOM_RECEIVER[lang].format(
                     name=re.escape(match.group(1))), text) is None:
+                continue
+            if _reviewed(source, text, match.start()):
+                continue
+            found.append((registry.ALGORITHMS["weak-random-key"],
+                          _line_of(text, match.start()), _snippet(text, match.start())))
+            if _capped(found, "weak-random-key") >= MAX_FINDINGS:
+                break
+    # `let mut rng = SmallRng::from_entropy(); rng.fill_bytes(&mut key)`
+    if lang == "rs":
+        for match in _RS_SMALL_FILL.finditer(text):
+            if re.search(r"\b" + re.escape(match.group(1))
+                         + r"\s*=\s*[^;\n]*\bSmallRng\b", text) is None:
                 continue
             if _reviewed(source, text, match.start()):
                 continue

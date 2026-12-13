@@ -587,6 +587,27 @@ def _declared_here(function: Function, headers: list[str],
     return not known or len(function.params) in known
 
 
+def _method_index(definitions: dict[str, list[Function]]) -> dict[str, list[Function]]:
+    """Method name -> functions declared as `Class::name`, built once per analysis.
+
+    The fallback below used to `endswith` every definition name on every call
+    without a local match: 100k calls over 2k definitions cost 29 s on liboqs.
+    """
+    entry = _SUFFIX_CACHE.get(id(definitions))
+    if entry is not None and entry[0] is definitions:
+        return entry[1]
+    index: dict[str, list[Function]] = {}
+    for name, functions in definitions.items():
+        if "::" in name:
+            index.setdefault(name.rsplit("::", 1)[1], []).extend(functions)
+    _SUFFIX_CACHE.clear()
+    _SUFFIX_CACHE[id(definitions)] = (definitions, index)
+    return index
+
+
+_SUFFIX_CACHE: dict[int, tuple[dict, dict[str, list[Function]]]] = {}
+
+
 def resolve(definitions: dict[str, list[Function]], caller_path: str,
             callee: str, arity: int | None = None) -> list[Function]:
     """Callees a call from ``caller_path`` can bind to.
@@ -600,8 +621,7 @@ def resolve(definitions: dict[str, list[Function]], caller_path: str,
     candidates = definitions.get(callee, [])
     if not candidates:
         # `obj.decode()` names the method without its class: match the tail.
-        candidates = [function for name, functions in definitions.items()
-                      if name.endswith("::" + callee) for function in functions]
+        candidates = _method_index(definitions).get(callee, [])
     if not candidates:
         return []
     local = [function for function in candidates if function.path == caller_path]
