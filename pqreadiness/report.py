@@ -293,6 +293,15 @@ def reachability_ru(asset) -> str:
         if reason == "field":
             return ("Достижимость не определена: вызов идёт через поле с "
                     f"неизвестным типом.{found}")
+        if "not exported" in reason:
+            function = reason.removeprefix("enclosing function ").removesuffix(
+                " is not exported")
+            return (f"Достижимость не определена: место внутри приватной "
+                    f"функции `{function}` — до неё нет пути от публичного API "
+                    f"в пределах файла.{found}")
+        if "no enclosing function" in reason:
+            return ("Достижимость не определена: место вне распознанных "
+                    f"функций.{found}")
         return (f"Достижимость не определена: место вне распознанных функций."
                 f"{found}")
     return ""

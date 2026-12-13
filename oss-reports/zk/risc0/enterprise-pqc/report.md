@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: /tmp/repos/risc0
 
-Дата: 2026-12-13 16:12 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-13 19:02 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/risc0/risc0
 

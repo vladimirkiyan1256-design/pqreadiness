@@ -10,16 +10,16 @@
           "informationUri": "https://github.com/pqreadiness/pqreadiness",
           "rules": [
             {
-              "id": "PQ-BN254",
-              "name": "BN254",
+              "id": "PQ-DEP-CVE-2023-0286",
+              "name": "CVE-2023-0286",
               "shortDescription": {
-                "text": "BN254 (pairing)"
+                "text": "cryptography 3.3.2 is in range for CVE-2023-0286"
               },
               "fullDescription": {
-                "text": "Pairing-friendly curve used by zk-SNARK verifiers (alt_bn128): the same discrete logarithm assumption that Shor's algorithm breaks."
+                "text": "Vulnerable OpenSSL included in cryptography wheels"
               },
               "help": {
-                "text": "Recommended replacement: No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2023-0286",
                 "markdown": ""
               },
               "defaultConfiguration": {
@@ -27,43 +27,25 @@
               },
               "properties": {
                 "severity": "high",
-                "quantumVulnerable": true,
-                "deprecated": false
+                "cvss": 7.4,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
               }
             },
             {
-              "id": "PQ-ECDSA",
-              "name": "ECDSA",
+              "id": "PQ-DEP-CVE-2023-23931",
+              "name": "CVE-2023-23931",
               "shortDescription": {
-                "text": "ECDSA (signature)"
+                "text": "cryptography 3.3.2 is in range for CVE-2023-23931"
               },
               "fullDescription": {
-                "text": "Quantum-vulnerable; the discrete logarithm problem falls to Shor's algorithm. Sign with both ECDSA and ML-DSA until the new scheme is settled, and keep the signature suite replaceable rather than hard-wired to one algorithm."
+                "text": "Cipher.update_into can corrupt memory if passed an immutable python object as the outbuf"
               },
               "help": {
-                "text": "Recommended replacement: Hybrid ML-DSA-65 + ECDSA during migration",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "severity": "high",
-                "quantumVulnerable": true,
-                "deprecated": false
-              }
-            },
-            {
-              "id": "PQ-SOL-ECRECOVER-MALLEABLE",
-              "name": "ecrecover without the EIP-2 low-s bound",
-              "shortDescription": {
-                "text": "ecrecover without the EIP-2 low-s bound (signature)"
-              },
-              "fullDescription": {
-                "text": "secp256k1 gives two valid signatures for one message, (r, s) and (r, n - s). A contract that accepts both lets the same signed authorisation be replayed under a different signature hash, which defeats a used-signature mapping or a permit nonce (SWC-117). The fix checks s <= n/2, or recovers through OpenZeppelin ECDSA, which does it."
-              },
-              "help": {
-                "text": "Recommended replacement: OpenZeppelin ECDSA.recover, which rejects s in the upper half of the curve order",
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2023-23931",
                 "markdown": ""
               },
               "defaultConfiguration": {
@@ -71,21 +53,433 @@
               },
               "properties": {
                 "severity": "medium",
+                "cvss": 6.5,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2023-32681",
+              "name": "CVE-2023-32681",
+              "shortDescription": {
+                "text": "requests 2.25.1 is in range for CVE-2023-32681"
+              },
+              "fullDescription": {
+                "text": "Unintended leak of Proxy-Authorization header in requests"
+              },
+              "help": {
+                "text": "Upgrade or pin requests. https://osv.dev/vulnerability/CVE-2023-32681",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "cvss": 6.1,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2023-49083",
+              "name": "CVE-2023-49083",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for CVE-2023-49083"
+              },
+              "fullDescription": {
+                "text": "cryptography vulnerable to NULL-dereference when loading PKCS7 certificates"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2023-49083",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "cvss": 5.9,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2023-50782",
+              "name": "CVE-2023-50782",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for CVE-2023-50782"
+              },
+              "fullDescription": {
+                "text": "Python Cryptography package vulnerable to Bleichenbacher timing oracle attack"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2023-50782",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "cvss": 7.5,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2024-0727",
+              "name": "CVE-2024-0727",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for CVE-2024-0727"
+              },
+              "fullDescription": {
+                "text": "Null pointer dereference in PKCS12 parsing"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2024-0727",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "cvss": 5.5,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2024-35195",
+              "name": "CVE-2024-35195",
+              "shortDescription": {
+                "text": "requests 2.25.1 is in range for CVE-2024-35195"
+              },
+              "fullDescription": {
+                "text": "Requests `Session` object does not verify requests after making first request with verify=False"
+              },
+              "help": {
+                "text": "Upgrade or pin requests. https://osv.dev/vulnerability/CVE-2024-35195",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "cvss": 5.6,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2024-47081",
+              "name": "CVE-2024-47081",
+              "shortDescription": {
+                "text": "requests 2.25.1 is in range for CVE-2024-47081"
+              },
+              "fullDescription": {
+                "text": "Requests vulnerable to .netrc credentials leak via malicious URLs"
+              },
+              "help": {
+                "text": "Upgrade or pin requests. https://osv.dev/vulnerability/CVE-2024-47081",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "cvss": 5.3,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2026-25645",
+              "name": "CVE-2026-25645",
+              "shortDescription": {
+                "text": "requests 2.25.1 is in range for CVE-2026-25645"
+              },
+              "fullDescription": {
+                "text": "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function"
+              },
+              "help": {
+                "text": "Upgrade or pin requests. https://osv.dev/vulnerability/CVE-2026-25645",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "cvss": 4.4,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2026-26007",
+              "name": "CVE-2026-26007",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for CVE-2026-26007"
+              },
+              "fullDescription": {
+                "text": "cryptography Vulnerable to a Subgroup Attack Due to Missing Subgroup Validation for SECT Curves"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2026-26007",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "cvss": 8.0,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2026-27448",
+              "name": "CVE-2026-27448",
+              "shortDescription": {
+                "text": "pyOpenSSL 20.0.1 is in range for CVE-2026-27448"
+              },
+              "fullDescription": {
+                "text": "pyOpenSSL allows TLS connection bypass via unhandled callback exception in set_tlsext_servername_callback"
+              },
+              "help": {
+                "text": "Upgrade or pin pyOpenSSL. https://osv.dev/vulnerability/CVE-2026-27448",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "severity": "low",
+                "cvss": 3.0,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-CVE-2026-34073",
+              "name": "CVE-2026-34073",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for CVE-2026-34073"
+              },
+              "fullDescription": {
+                "text": "cryptography has incomplete DNS name constraint enforcement on peer names"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2026-34073",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "severity": "low",
+                "cvss": 5.3,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-GHSA-537c-gmf6-5ccf",
+              "name": "GHSA-537c-gmf6-5ccf",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for GHSA-537c-gmf6-5ccf"
+              },
+              "fullDescription": {
+                "text": "Vulnerable OpenSSL included in cryptography wheels"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/GHSA-537c-gmf6-5ccf",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "cvss": 7.5,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-GHSA-5cpq-8wj7-hf2v",
+              "name": "GHSA-5cpq-8wj7-hf2v",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for GHSA-5cpq-8wj7-hf2v"
+              },
+              "fullDescription": {
+                "text": "Vulnerable OpenSSL included in cryptography wheels"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/GHSA-5cpq-8wj7-hf2v",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "severity": "low",
+                "cvss": 3.0,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-GHSA-jm77-qphf-c4w8",
+              "name": "GHSA-jm77-qphf-c4w8",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for GHSA-jm77-qphf-c4w8"
+              },
+              "fullDescription": {
+                "text": "pyca/cryptography's wheels include vulnerable OpenSSL"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/GHSA-jm77-qphf-c4w8",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "severity": "low",
+                "cvss": 3.0,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-DEP-GHSA-v8gr-m533-ghj9",
+              "name": "GHSA-v8gr-m533-ghj9",
+              "shortDescription": {
+                "text": "cryptography 3.3.2 is in range for GHSA-v8gr-m533-ghj9"
+              },
+              "fullDescription": {
+                "text": "Vulnerable OpenSSL included in cryptography wheels"
+              },
+              "help": {
+                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/GHSA-v8gr-m533-ghj9",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "severity": "low",
+                "cvss": 3.0,
+                "kev": false,
+                "tags": [
+                  "dependency",
+                  "cryptography"
+                ]
+              }
+            },
+            {
+              "id": "PQ-MD5",
+              "name": "MD5",
+              "shortDescription": {
+                "text": "MD5 (hash)"
+              },
+              "fullDescription": {
+                "text": "Collision-broken since 2004; unusable for signatures, certificates and integrity."
+              },
+              "help": {
+                "text": "Recommended replacement: SHA-256 or SHA-3",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "critical",
                 "quantumVulnerable": false,
+                "deprecated": true
+              }
+            },
+            {
+              "id": "PQ-RSA",
+              "name": "RSA-1024",
+              "shortDescription": {
+                "text": "RSA-1024 (signature)"
+              },
+              "fullDescription": {
+                "text": "Broken by Shor's algorithm on a cryptographically relevant quantum computer. Run the replacement hybrid with RSA during the migration and keep the algorithm swappable: in 2026 structured-lattice schemes themselves came under study. Key size is below the 2048-bit floor as well."
+              },
+              "help": {
+                "text": "Recommended replacement: Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "critical",
+                "quantumVulnerable": true,
                 "deprecated": false
               }
             },
             {
-              "id": "PQ-SOL-WEAK-RANDOMNESS",
-              "name": "Randomness from block fields in Solidity",
+              "id": "PQ-SHA1",
+              "name": "SHA-1",
               "shortDescription": {
-                "text": "Randomness from block fields in Solidity (random)"
+                "text": "SHA-1 (hash)"
               },
               "fullDescription": {
-                "text": "block.timestamp, block.number, block.prevrandao, blockhash and block.coinbase are chosen or observed by the block producer and are public before the transaction settles, so a number derived from them can be predicted or ground into a favourable range (SWC-120). The finding is the modulo that turns such a hash into a range: a token id or an idempotency key from the same fields is not randomness."
+                "text": "Practical chosen-prefix collisions; forbidden in signatures and certificates."
               },
               "help": {
-                "text": "Recommended replacement: Chainlink VRF, or a commit-reveal scheme with a delayed reveal",
+                "text": "Recommended replacement: SHA-256 or SHA-3",
                 "markdown": ""
               },
               "defaultConfiguration": {
@@ -94,37 +488,86 @@
               "properties": {
                 "severity": "high",
                 "quantumVulnerable": false,
-                "deprecated": false
+                "deprecated": true
+              }
+            },
+            {
+              "id": "PQ-TLSV1.0",
+              "name": "TLS 1.0",
+              "shortDescription": {
+                "text": "TLS 1.0 (protocol)"
+              },
+              "fullDescription": {
+                "text": "Deprecated by RFC 8996; fails PCI DSS and modern procurement reviews."
+              },
+              "help": {
+                "text": "Recommended replacement: TLS 1.3 (1.2 minimum)",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "quantumVulnerable": false,
+                "deprecated": true
               }
             }
           ]
         }
       },
       "automationDetails": {
-        "id": "pqreadiness//tmp/solprobe"
+        "id": "pqreadiness/examples/demo-app"
       },
       "results": [
         {
-          "ruleId": "PQ-ECDSA",
+          "ruleId": "PQ-RSA",
           "level": "error",
           "message": {
-            "text": "ECDSA on source surface: address signer = ecrecover(h, v, r, s);"
+            "text": "RSA-1024 on source surface: return rsa.generate_private_key(public_exponent=65537, key_size=1024)"
           },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "UncheckedEcrecover.sol"
+                  "uri": "app.py"
                 },
                 "region": {
-                  "startLine": 7
+                  "startLine": 20
                 }
               }
             }
           ],
           "properties": {
             "surface": "source",
-            "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
+            "replacement": "Hybrid first: X25519MLKEM768 for key exchange, ML-DSA-65 alongside RSA for signatures",
+            "severity": "critical",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-TLSV1.0",
+          "level": "error",
+          "message": {
+            "text": "TLS 1.0 on source surface: return ssl.SSLContext(ssl.PROTOCOL_TLSv1)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app.py"
+                },
+                "region": {
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "TLS 1.3 (1.2 minimum)",
             "severity": "high",
             "reachability": "",
             "reach_entry": "",
@@ -132,70 +575,16 @@
           }
         },
         {
-          "ruleId": "PQ-SOL-ECRECOVER-MALLEABLE",
-          "level": "warning",
-          "message": {
-            "text": "ecrecover without the EIP-2 low-s bound on source surface: address signer = ecrecover(h, v, r, s);"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "UncheckedEcrecover.sol"
-                },
-                "region": {
-                  "startLine": 7
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "OpenZeppelin ECDSA.recover, which rejects s in the upper half of the curve order",
-            "severity": "medium",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
+          "ruleId": "PQ-MD5",
           "level": "error",
           "message": {
-            "text": "BN254 on source surface: return ecMul(a, b) == c;"
+            "text": "MD5 on source surface: return hashlib.md5(data).hexdigest()"
           },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "Pairing.sol"
-                },
-                "region": {
-                  "startLine": 6
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: function ecMul(uint256[2] memory p, uint256[2] memory s) internal pure returns (uint256[2] memory) {"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "Pairing.sol"
+                  "uri": "app.py"
                 },
                 "region": {
                   "startLine": 8
@@ -205,7 +594,34 @@
           ],
           "properties": {
             "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "critical",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA1",
+          "level": "error",
+          "message": {
+            "text": "SHA-1 on source surface: return hashlib.sha1(data).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app.py"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "properties": {
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
             "severity": "high",
             "reachability": "",
             "reach_entry": "",
@@ -213,30 +629,515 @@
           }
         },
         {
-          "ruleId": "PQ-SOL-WEAK-RANDOMNESS",
+          "ruleId": "PQ-DEP-CVE-2026-26007",
           "level": "error",
           "message": {
-            "text": "Randomness from block fields in Solidity on source surface: uint256 seed = uint256(keccak256(abi.encodePacked(block.timestamp, block.prevrandao, msg.sender)));"
+            "text": "cryptography 3.3.2 is affected by CVE-2026-26007 (CVSS 8): cryptography Vulnerable to a Subgroup Attack Due to Missing Subgroup Validation for SECT Curves"
           },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "TimestampRandom.sol"
+                  "uri": "requirements.txt"
                 },
                 "region": {
-                  "startLine": 6
+                  "startLine": 1
                 }
               }
             }
           ],
           "properties": {
-            "surface": "source",
-            "replacement": "Chainlink VRF, or a commit-reveal scheme with a delayed reveal",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 8.0,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2026-26007",
+            "scope": "runtime",
+            "security-severity": "8"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2026-26007:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2023-50782",
+          "level": "error",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by CVE-2023-50782 (CVSS 7.5): Python Cryptography package vulnerable to Bleichenbacher timing oracle attack"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 7.5,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2023-50782",
+            "scope": "runtime",
+            "security-severity": "7.5"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2023-50782:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-GHSA-537c-gmf6-5ccf",
+          "level": "error",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by GHSA-537c-gmf6-5ccf (CVSS 7.5): Vulnerable OpenSSL included in cryptography wheels"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 7.5,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/GHSA-537c-gmf6-5ccf",
+            "scope": "runtime",
+            "security-severity": "7.5"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "GHSA-537c-gmf6-5ccf:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2023-0286",
+          "level": "error",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by CVE-2023-0286 (CVSS 7.4): Vulnerable OpenSSL included in cryptography wheels"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 7.4,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2023-0286",
+            "scope": "runtime",
+            "security-severity": "7.4"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2023-0286:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2023-23931",
+          "level": "warning",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by CVE-2023-23931 (CVSS 6.5): Cipher.update_into can corrupt memory if passed an immutable python object as the outbuf"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 6.5,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2023-23931",
+            "scope": "runtime",
+            "security-severity": "6.5"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2023-23931:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2023-32681",
+          "level": "warning",
+          "message": {
+            "text": "requests 2.25.1 is affected by CVE-2023-32681 (CVSS 6.1): Unintended leak of Proxy-Authorization header in requests"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "requests",
+            "version": "2.25.1",
+            "ecosystem": "pip",
+            "cvss": 6.1,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2023-32681",
+            "scope": "runtime",
+            "security-severity": "6.1"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2023-32681:requests 2.25.1"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2023-49083",
+          "level": "warning",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by CVE-2023-49083 (CVSS 5.9): cryptography vulnerable to NULL-dereference when loading PKCS7 certificates"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 5.9,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2023-49083",
+            "scope": "runtime",
+            "security-severity": "5.9"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2023-49083:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2024-35195",
+          "level": "warning",
+          "message": {
+            "text": "requests 2.25.1 is affected by CVE-2024-35195 (CVSS 5.6): Requests `Session` object does not verify requests after making first request with verify=False"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "requests",
+            "version": "2.25.1",
+            "ecosystem": "pip",
+            "cvss": 5.6,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2024-35195",
+            "scope": "runtime",
+            "security-severity": "5.6"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2024-35195:requests 2.25.1"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2024-0727",
+          "level": "warning",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by CVE-2024-0727 (CVSS 5.5): Null pointer dereference in PKCS12 parsing"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 5.5,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2024-0727",
+            "scope": "runtime",
+            "security-severity": "5.5"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2024-0727:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2024-47081",
+          "level": "warning",
+          "message": {
+            "text": "requests 2.25.1 is affected by CVE-2024-47081 (CVSS 5.3): Requests vulnerable to .netrc credentials leak via malicious URLs"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "requests",
+            "version": "2.25.1",
+            "ecosystem": "pip",
+            "cvss": 5.3,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2024-47081",
+            "scope": "runtime",
+            "security-severity": "5.3"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2024-47081:requests 2.25.1"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2026-34073",
+          "level": "note",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by CVE-2026-34073 (CVSS 5.3): cryptography has incomplete DNS name constraint enforcement on peer names"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 5.3,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2026-34073",
+            "scope": "runtime",
+            "security-severity": "5.3"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2026-34073:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2026-25645",
+          "level": "warning",
+          "message": {
+            "text": "requests 2.25.1 is affected by CVE-2026-25645 (CVSS 4.4): Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "requests",
+            "version": "2.25.1",
+            "ecosystem": "pip",
+            "cvss": 4.4,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2026-25645",
+            "scope": "runtime",
+            "security-severity": "4.4"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2026-25645:requests 2.25.1"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-CVE-2026-27448",
+          "level": "note",
+          "message": {
+            "text": "pyOpenSSL 20.0.1 is affected by CVE-2026-27448 (CVSS 3): pyOpenSSL allows TLS connection bypass via unhandled callback exception in set_tlsext_servername_callback"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "pyOpenSSL",
+            "version": "20.0.1",
+            "ecosystem": "pip",
+            "cvss": 3.0,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/CVE-2026-27448",
+            "scope": "runtime",
+            "security-severity": "3"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "CVE-2026-27448:pyOpenSSL 20.0.1"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-GHSA-5cpq-8wj7-hf2v",
+          "level": "note",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by GHSA-5cpq-8wj7-hf2v (CVSS 3): Vulnerable OpenSSL included in cryptography wheels"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 3.0,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/GHSA-5cpq-8wj7-hf2v",
+            "scope": "runtime",
+            "security-severity": "3"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "GHSA-5cpq-8wj7-hf2v:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-GHSA-jm77-qphf-c4w8",
+          "level": "note",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by GHSA-jm77-qphf-c4w8 (CVSS 3): pyca/cryptography's wheels include vulnerable OpenSSL"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 3.0,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/GHSA-jm77-qphf-c4w8",
+            "scope": "runtime",
+            "security-severity": "3"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "GHSA-jm77-qphf-c4w8:cryptography 3.3.2"
+          }
+        },
+        {
+          "ruleId": "PQ-DEP-GHSA-v8gr-m533-ghj9",
+          "level": "note",
+          "message": {
+            "text": "cryptography 3.3.2 is affected by GHSA-v8gr-m533-ghj9 (CVSS 3): Vulnerable OpenSSL included in cryptography wheels"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "dependency": "cryptography",
+            "version": "3.3.2",
+            "ecosystem": "pip",
+            "cvss": 3.0,
+            "kev": false,
+            "url": "https://osv.dev/vulnerability/GHSA-v8gr-m533-ghj9",
+            "scope": "runtime",
+            "security-severity": "3"
+          },
+          "partialFingerprints": {
+            "pqreadinessDependency": "GHSA-v8gr-m533-ghj9:cryptography 3.3.2"
           }
         }
       ]

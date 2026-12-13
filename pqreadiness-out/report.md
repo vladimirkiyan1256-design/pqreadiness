@@ -1,6 +1,8 @@
 # Отчёт о готовности к постквантовой миграции: examples/demo-app
 
-Дата: 2026-12-13 10:16 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-13 18:58 UTC. Инструмент: pqreadiness.
+
+Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
 ## Сводка
 

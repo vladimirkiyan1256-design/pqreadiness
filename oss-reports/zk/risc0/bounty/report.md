@@ -1,6 +1,6 @@
 # Баги криптографии: bug-bounty — /tmp/repos/risc0
 
-Дата: 2026-12-13 16:14 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-13 19:04 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/risc0/risc0
 

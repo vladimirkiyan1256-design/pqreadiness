@@ -245,3 +245,16 @@ def test_strengths_section_lists_only_safe_algorithms_with_citation(tmp_path):
     assert "## Сильные стороны" in markdown
     assert "AES-256" in markdown
     assert "RSA-1024" not in markdown.split("## Сильные стороны")[1].split("##")[0]
+
+
+def test_reachability_unknown_private_function_is_reported_as_such():
+    from pqreadiness.models import CryptoAsset
+    from pqreadiness.registry import ALGORITHMS
+    from pqreadiness.report import reachability_ru
+
+    asset = CryptoAsset(
+        ALGORITHMS["mac-compare-non-constant"], "source", "lib.rs", 6,
+        reachability="unknown",
+        reach_unknown_reason="enclosing function internal_check is not exported")
+    text = reachability_ru(asset)
+    assert "приватной функции `internal_check`" in text

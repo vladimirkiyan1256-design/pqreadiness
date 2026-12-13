@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: /tmp/repos/zkevm-circuits
 
-Дата: 2026-12-13 16:17 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-13 19:07 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/scroll-tech/zkevm-circuits
 

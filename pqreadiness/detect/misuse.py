@@ -362,7 +362,7 @@ RUST_POINT_VAR = re.compile(
 RUST_BLS_CONTEXT = re.compile(
     r"\bblst\b|blstPublicKey|BLS12[_-]?381\b|bls12_381::|P1Affine|P2Affine|"
     r"bls_signatures|blst_public_key")
-RUST_TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*mod\s+\w+\s*\{")
+RUST_TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:mod\s+\w+|impl[^\{]*)\s*\{")
 
 
 def _rust_test_ranges(text: str) -> list[tuple[int, int]]:
@@ -1073,8 +1073,9 @@ def scan_file(location: str, text: str, extension: str) -> list[tuple]:
     if lang == "rs" and found:
         blocks = [(_line_of(text, start), _line_of(text, end))
                   for start, end in _rust_test_ranges(text)]
-        found = [item for item in found
-                 if not any(first <= item[1] <= last for first, last in blocks)]
+        if blocks:
+            found = [item for item in found
+                     if not any(first <= item[1] <= last for first, last in blocks)]
     return found
 
 

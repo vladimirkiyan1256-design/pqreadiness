@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: /tmp/repos/sp1
 
-Дата: 2026-12-13 16:16 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-13 19:06 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/succinctlabs/sp1
 

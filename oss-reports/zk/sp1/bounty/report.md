@@ -1,6 +1,6 @@
 # Баги криптографии: bug-bounty — /tmp/repos/sp1
 
-Дата: 2026-12-13 16:17 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-13 19:07 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/succinctlabs/sp1
 

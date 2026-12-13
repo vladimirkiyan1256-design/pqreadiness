@@ -1,6 +1,6 @@
 # Баги криптографии: bug-bounty — /tmp/repos/zkevm-circuits
 
-Дата: 2026-12-13 16:19 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-13 19:09 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/scroll-tech/zkevm-circuits
 

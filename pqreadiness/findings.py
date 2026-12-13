@@ -159,8 +159,13 @@ def merged_groups(result: ScanResult, limit: int = PROBLEM_LIMIT,
     total = 0
     for asset in problems:
         rows = groups.setdefault(asset.location, [])
+        # Rows collapse by label, but only when reachability agrees: a finding
+        # in an exported function and the same bug in a private helper read as
+        # two different problems ("reachable" vs "unknown, not exported").
         for row in rows:
-            if row[0].algorithm.label == asset.algorithm.label:
+            if (row[0].algorithm.label == asset.algorithm.label
+                    and row[0].reachability == asset.reachability
+                    and row[0].reach_entry == asset.reach_entry):
                 if asset.line is not None:
                     row[1].append(asset.line)
                 break

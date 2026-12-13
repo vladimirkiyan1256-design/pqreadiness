@@ -904,3 +904,14 @@ def test_scalar_guard_only_covers_calls_near_it():
             "blst_scalar_from_bendian(&b, y);\n")
     found = [(info.key, line) for info, line, _s in scan_file("src/x.c", text, "c")]
     assert found == [("bls-unchecked-scalar", 9)]
+
+
+def test_rust_cfg_test_impl_is_silent_for_mac_compare():
+    text = ("pub struct K { mac: [u8; 32] }\n"
+            "#[cfg(test)]\nimpl PartialEq for K {\n"
+            "    fn eq(&self, other: &Self) -> bool {\n"
+            "        self.mac == other.mac\n"
+            "    }\n}\n")
+    # Same code without the cfg(test) attribute does fire.
+    assert "mac-compare-non-constant" in keys(text.replace("#[cfg(test)]\n", ""), "rs")
+    assert keys(text, "rs") == []
