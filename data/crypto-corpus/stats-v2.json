@@ -1,8 +1,8 @@
 {
  "documents": 1142,
- "chars": 45985260,
- "formulas": 723,
- "tables": 1029,
+ "chars": 45984649,
+ "formulas": 712,
+ "tables": 1028,
  "by_kind": {
   "advisory": 127,
   "certificate": 8,

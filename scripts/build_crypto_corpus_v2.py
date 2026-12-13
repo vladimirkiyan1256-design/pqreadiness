@@ -713,6 +713,70 @@ def apply_formula_fixes(docs: list[dict], fixes_path: Path) -> int:
     return changed
 
 
+def block_text(block: dict) -> str:
+    """Текст блока в том виде, в каком он попадает в doc["text"]."""
+    if block.get("type") == "table":
+        return "\n".join(" | ".join(row) for row in block.get("rows") or [])
+    return block.get("text") or block.get("latex") or ""
+
+
+def apply_text_fixes(docs: list[dict], fixes_path: Path) -> int:
+    """Правки абзацев и таблиц, сверенные с исходным PDF (text-fixes.json).
+
+    Docling разбирает таблицы начальных значений FIPS 180-4 в мусор
+    (") 0 ( 4 H = c3d2e1f0", значения SHA-224 внутри формулы SHA-512).
+    Каждая правка заменяет ``count`` блоков сразу за абзацем ``after`` на
+    ``blocks``, а в doc["text"] — тот же участок до маркера ``until``.
+    Правка идемпотентна: уже применённая пропускается, а изменившийся
+    разбор падает с ошибкой, а не проходит молча.
+    """
+    if not fixes_path.exists():
+        return 0
+    fixes = json.loads(fixes_path.read_text(encoding="utf-8"))
+    changed = 0
+    for doc in docs:
+        for fix in (f for f in fixes if f["doc"] == doc.get("id")):
+            replacement_texts = [block_text(b) for b in fix["blocks"]]
+            blocks = [b for section in walk_sections(doc.get("sections") or [])
+                      for b in section.get("blocks") or []]
+            if all(any(block_text(b) == text for b in blocks) for text in replacement_texts):
+                continue
+            applied = False
+            for section in walk_sections(doc.get("sections") or []):
+                section_blocks = section.get("blocks") or []
+                for index, block in enumerate(section_blocks):
+                    if not block_text(block).startswith(fix["after"]):
+                        continue
+                    run = section_blocks[index + 1:index + 1 + fix["count"]]
+                    if len(run) != fix["count"]:
+                        continue
+                    if fix.get("expect_sha1") and \
+                            hashlib.sha1("\n".join(block_text(b) for b in run).encode()) \
+                            .hexdigest() != fix["expect_sha1"]:
+                        continue
+                    if not block_text(run[-1]).startswith(fix.get("expect_last") or ""):
+                        continue
+                    section["blocks"] = (section_blocks[:index + 1]
+                                         + [dict(b) for b in fix["blocks"]]
+                                         + section_blocks[index + 1 + fix["count"]:])
+                    text = doc.get("text") or ""
+                    head = text.find(block_text(block))
+                    tail = text.find(fix["until"], head + 1) if head >= 0 else -1
+                    if head >= 0 and tail > head:
+                        doc["text"] = (text[:head + len(block_text(block))] + "\n\n"
+                                       + "\n\n".join(replacement_texts) + "\n\n" + text[tail:])
+                    changed += 1
+                    applied = True
+                    break
+                if applied:
+                    break
+            if not applied:
+                raise RuntimeError(
+                    f"text-fixes: {fix['doc']}: не найден участок «{fix['after'][:60]}» — "
+                    "разбор изменился, правку нужно заново сверить с PDF")
+    return changed
+
+
 def repair_formulas(corpus_path: Path) -> int:
     """Приводит формулы уже собранного корпуса к нормализованному виду."""
     docs: list[dict] = []
@@ -722,6 +786,7 @@ def repair_formulas(corpus_path: Path) -> int:
                 continue
             docs.append(json.loads(line))
     changed = apply_formula_fixes(docs, corpus_path.with_name("formula-fixes.json"))
+    changed += apply_text_fixes(docs, corpus_path.with_name("text-fixes.json"))
     for doc in docs:
         for section in walk_sections(doc.get("sections") or []):
             blocks = section.get("blocks") or []

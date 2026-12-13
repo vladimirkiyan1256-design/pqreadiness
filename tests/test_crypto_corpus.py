@@ -230,6 +230,59 @@ def test_formula_fixes_already_applied():
     assert pending == [], f"правки не применены к корпусу: {pending}"
 
 
+def test_text_fixes_already_applied():
+    fixes_path = Path(__file__).resolve().parents[1] / "data/crypto-corpus/text-fixes.json"
+    corpus_path = fixes_path.with_name("corpus-v2.jsonl.gz")
+    fixes = json.loads(fixes_path.read_text(encoding="utf-8"))
+    with gzip.open(corpus_path, "rt", encoding="utf-8") as handle:
+        corpus = {doc["id"]: doc for doc in map(json.loads, handle) if doc.get("id")}
+    for fix in fixes:
+        doc = corpus[fix["doc"]]
+        text = doc["text"]
+        blocks = [v2.block_text(b) for s in doc["sections"] for b in s["blocks"]]
+        for block in fix["blocks"]:
+            assert block["text"] in text, f"{fix['doc']}: нет {block['text'][:40]!r}"
+            assert block["text"] in blocks, f"{fix['doc']}: блок не в разделе"
+    garbage = [b for b in blocks if b.startswith(") 0 ( ")]
+    assert garbage == [], f"nist-fips-180-4: разбор снова сломан: {garbage[:2]}"
+    assert "befa{4}{fa}{4}" not in text
+
+
+def test_apply_text_fixes_is_idempotent_and_loud_on_drift(tmp_path):
+    fixes = [{
+        "doc": "d", "after": "Значения:", "count": 2, "expect_last": ") 0 ( 1 H",
+        "until": "Дальше:",
+        "blocks": [{"type": "para", "text": "H_0 = 01\nH_1 = 02"}],
+    }]
+    fixes_path = tmp_path / "text-fixes.json"
+    fixes_path.write_text(json.dumps(fixes, ensure_ascii=False), encoding="utf-8")
+    doc = {
+        "id": "d",
+        "text": "Значения:\n\n) 0 ( 0 H = 01\n\n) 0 ( 1 H = 02\n\nДальше: текст",
+        "sections": [{"blocks": [
+            {"type": "para", "text": "Значения:"},
+            {"type": "para", "text": ") 0 ( 0 H = 01"},
+            {"type": "para", "text": ") 0 ( 1 H = 02"},
+            {"type": "para", "text": "Дальше: текст"},
+        ]}],
+    }
+    assert v2.apply_text_fixes([doc], fixes_path) == 1
+    assert doc["text"].startswith("Значения:\n\nH_0 = 01\nH_1 = 02\n\nДальше:")
+    assert [v2.block_text(b) for b in doc["sections"][0]["blocks"]] == [
+        "Значения:", "H_0 = 01\nH_1 = 02", "Дальше: текст"]
+    assert v2.apply_text_fixes([doc], fixes_path) == 0
+
+    drifted = {"id": "d", "text": "Значения:\n\nчто-то другое\n\nДальше:",
+               "sections": [{"blocks": [{"type": "para", "text": "Значения:"},
+                                        {"type": "para", "text": "что-то другое"}]}]}
+    try:
+        v2.apply_text_fixes([drifted], fixes_path)
+    except RuntimeError as error:
+        assert "text-fixes: d" in str(error)
+    else:
+        raise AssertionError("изменившийся разбор должен падать, а не проходить молча")
+
+
 def test_normalize_latex_keeps_valid_latex():
     for latex in (
         "\\times _ { T _ { q } }",
