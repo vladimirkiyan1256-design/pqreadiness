@@ -117,12 +117,15 @@ WEAK_RANDOM = {
     "go": re.compile(r"(?:(?<![\w.])(?:key|nonce|iv|salt|secret|seed|session|token)\w*"
                      r"|(?<=\.)(?:key|nonce|iv|salt|secret|seed|session)\w*)"
                      r"\s*(?::=|=)\s*"
+                     # a scalar cast is a wire-header nonce or a counter, not key
+                     # material: `nonce := uint64(rand.Int63())` in btcd's peer
+                     r"(?!\s*(?:uint8|uint16|uint32|uint64|int8|int16|int32|int64)\()"
                      r"[^;\n]*(?<![\w.])\w+\.(?:Intn|Int63|Int31|Int|Uint32|Uint64|Read)\b"
                      r"|(?<![\w.])\w+\.Read\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)",
                      re.I),
     "js": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
                      r"[^;\n]*\bMath\.random\s*\(", re.I),
-    "py": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*\s*=\s*"
+    "py": re.compile(r"\b(?:key|nonce|iv|salt|secret|seed|session|token)\w*(?<!_id)\s*=\s*"
                      r"[^;\n]*\brandom\.(?:random|randint|randrange|getrandbits|choice|"
                      r"randbytes|choices|sample)\s*\(", re.I),
     # `key[i] = rand()` is the array form of the same mistake

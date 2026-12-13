@@ -285,6 +285,10 @@ def test_key_from_a_non_crypto_rng_is_flagged():
     assert "weak-random-key" not in keys("nonce = os.urandom(12)\n", "py")
     # a jitter or a retry delay is not key material
     assert "weak-random-key" not in keys("delay := rand.Intn(100)\n", "go")
+    # a wire-header nonce cast to a scalar is a counter, not key material (btcd peer)
+    assert "weak-random-key" not in keys("nonce := uint64(rand.Int63())\n", "go")
+    # a key_id is an identifier drawn until unique, not key material (tink-py)
+    assert "weak-random-key" not in keys("key_id = random.randint(1, MAX_INT32)\n", "py")
 
 
 def test_mac_compared_with_equality_is_flagged():
