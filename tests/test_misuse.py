@@ -538,7 +538,22 @@ def test_static_iv_idioms_are_read_per_language():
     assert "static-iv" not in keys(
         "key := make([]byte, 32)\nio.ReadFull(r, key)\n", "go")
     assert "static-iv" in keys(
+        "let nonce = [0u8; 12];\naead.seal(dst, nonce, msg);\n", "rs")
+    assert "static-iv" not in keys(
+        "let mut nonce = [0u8; 12];\nnonce[..4].copy_from_slice(&salt);\n"
+        "nonce[4..].copy_from_slice(&payload[..8]);\n", "rs")
+    assert "static-iv" in keys(
         "nonce := make([]byte, 12)\nc.Seal(dst, nonce, msg, ad)\n", "go")
+    # a comment that states why the fixed nonce is safe is the reviewed exception
+    assert "static-iv" not in keys(
+        "// The nonce is fixed because each key is only used once.\n"
+        "nonce := make([]byte, 12)\n", "go")
+    # a zero-length buffer with spare capacity is a salt that is appended to
+    assert "static-iv" not in keys(
+        "salt := make([]byte, 0, len(ourPublicKey)+len(theirPublicKey))\n", "go")
+    # a field sized once and filled per message is storage, not a value
+    assert "static-iv" not in keys("c.nonce = make([]byte, Nn)\n", "go")
+    assert "static-iv" in keys("c.iv = []byte{0, 0, 0, 0}\n", "go")
 
 
 def test_scrypt_uses_one_pbkdf2_iteration_by_definition():

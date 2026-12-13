@@ -189,19 +189,62 @@ _GO_MAKE = re.compile(r"\bmake\s*\(\s*\[\]byte\s*,")
 _GO_FILL_SITE = (
     r"\bcopy\s*\(\s*{t}\b"
     r"|\b{t}\s*\[[^\]\n]*\]\s*=(?!=)"
+    r"|\b{t}\s*\[[^\]\n]*\]\s*\.\s*(?:copy_from_slice|copy_from|clone_from_slice|extend_from_slice|fill)\s*\("
+    r"|\b{t}\s*\.\s*(?:copy_from_slice|copy_from|fill)\s*\("
     r"|\b\w+(?:\.\w+)*\s*\(\s*{t}\s*\["
     r"|\b\w*[Rr]and\w*\s*\.\s*\w+\s*\(\s*{t}\b"
     r"|\bReadFull\s*\([^)\n]*\b{t}\b"
     r"|\b\w*(?:generate|derive|expandKey|hkdf|pbkdf2|scrypt)\w*\s*\(\s*[^)\n]*\b{t}\b")
 
 
-def _go_make_filled(text: str, match: re.Match) -> bool:
-    """A zeroed Go buffer that the following lines fill is not a fixed IV."""
-    if not _GO_MAKE.search(match.group(0)) or not match.groups():
+_ZERO_FILLED = re.compile(r"\[\s*0(?:u8)?\s*;\s*\d+\s*\]|make\s*\(\s*\[\]byte\s*,")
+
+
+def _buffer_filled(text: str, match: re.Match) -> bool:
+    """A zero-filled buffer that the next few lines fill is not a fixed IV.
+
+    Go's `make([]byte, N)` and Rust's `[0u8; 12]` are both storage that the
+    caller writes before use (TLS 1.2 builds its nonce as salt ‖ explicit nonce).
+    """
+    if not _ZERO_FILLED.search(match.group(0)) or not match.groups():
         return False
     target = r"(?:[\w$]+\.)*" + re.escape(match.group(1))
     tail = "\n".join(text[match.end():].split("\n")[:10])
     return re.search(_GO_FILL_SITE.replace("{t}", target), tail, re.I) is not None
+
+
+_IV_JUSTIFIED = re.compile(
+    r"(?:nonce|\biv\b)[^.\n]{0,160}?"
+    r"(?:only used once|used once|single[- ]use|fresh random|per message|unique key)"
+    r"|\bfresh random", re.I)
+
+
+def _justified_iv(text: str, index: int) -> bool:
+    """A comment stating why a fixed nonce is safe is the reviewed exception itself.
+
+    age's `primitives.go` says so above `nonce := make([]byte, NonceSize)`: the
+    spec derives each key from fresh randomness, so the zero nonce is used once.
+    """
+    above = "\n".join(text[:index].split("\n")[-9:])
+    comment = " ".join(line.strip() for line in above.splitlines()
+                       if line.lstrip().startswith(("//", "#", "/*", "*")))
+    return bool(comment) and _IV_JUSTIFIED.search(comment) is not None
+
+
+def _field_buffer_alloc(text: str, match: re.Match) -> bool:
+    """`c.nonce = make([]byte, Nn)` sizes a reusable buffer; the value comes later."""
+    return text[match.start() - 1:match.start()] == "." and _GO_MAKE.search(match.group(0)) is not None
+
+
+_MAKE_LEN = re.compile(r"make\s*\(\s*\[\]byte\s*,\s*([^,)\n]+)")
+
+
+def _empty_buffer_alloc(text: str, match: re.Match) -> bool:
+    """`make([]byte, 0, n)` is an empty buffer that is appended to, not an IV."""
+    m = _MAKE_LEN.search(text, match.start())
+    if not m or m.start() > match.end() + 40:
+        return False
+    return m.group(1).strip() == "0"
 # Rust clients (Lighthouse on blst) deserialise through wrappers that call
 # key_validate; a direct `uncompress` call is the one place the check is the
 # caller's job. The negative lookbehind keeps `serialize_uncompressed` out.
@@ -642,7 +685,10 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
                     break
     for match in STATIC_IV.finditer(text):
         if _RANDOM_SOURCE.search(_window(text, match.start(), 3)) \
-                or _go_make_filled(text, match) \
+                or _buffer_filled(text, match) \
+                or _field_buffer_alloc(text, match) \
+                or _empty_buffer_alloc(text, match) \
+                or _justified_iv(source if source is not None else text, match.start()) \
                 or _reviewed(source, text, match.start()):
             continue
         found.append((registry.ALGORITHMS["static-iv"],
