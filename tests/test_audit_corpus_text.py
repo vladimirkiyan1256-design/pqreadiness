@@ -37,6 +37,21 @@ def test_repaired_pseudocode_is_not_damage():
     assert audit.problem(CLEAN_PSEUDOCODE, "docling") is None
 
 
+def test_reversed_math_without_doubled_letters_is_a_known_gap():
+    """Known limitation, not a behaviour to rely on.
+
+    The third rule keys on doubled one-letter variables, so a reversed
+    equation whose variables are all distinct slips through. Loosening the
+    operator threshold instead catches RFC hex dumps (rfc-2268, rfc-2991,
+    rfc-3713) and re-flowed section titles, so the gap is documented rather
+    than closed. If this test ever fails, the rule got stricter: check for
+    new false positives on the live corpus before accepting that.
+    """
+    reversed_no_doubles = ("3. For t=0 to 79: { T a b ROTL c d e W K e d c b f a "
+                           "ROTL T = = == = + + + + = 30 5 }")
+    assert audit.problem(reversed_no_doubles, "docling") is None
+
+
 def _corpus(path: Path, blocks: list[str], fmt: str = "docling") -> Path:
     doc = {"id": "d", "format": fmt, "text": "\n\n".join(blocks),
            "sections": [{"blocks": [{"type": "para", "text": b} for b in blocks]}]}
