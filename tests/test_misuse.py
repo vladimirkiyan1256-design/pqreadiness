@@ -767,3 +767,33 @@ def test_go_tls_with_a_peer_callback_is_certificate_pinning():
         "cfg := &tls.Config{InsecureSkipVerify: true}\n", "go")
 
 
+
+
+def test_a_test_vectors_memcmp_is_not_a_timing_finding():
+    text = "if (memcmp(expected_tag, computed_tag, 32) != 0) return 0;\n"
+    in_test = [info.key for info, _line, _snippet
+               in scan_file("test/default/codecs.c", text, "c")]
+    in_prod = [info.key for info, _line, _snippet
+               in scan_file("src/codecs.c", text, "c")]
+    assert "constant-time-compare" not in in_test
+    assert "constant-time-compare" in in_prod
+    allocation = "buf = malloc(n);\nmemcpy(buf, src, n);\n"
+    assert not [info.key for info, _l, _s in scan_file("test/alloc.c", allocation, "c")]
+    assert [info.key for info, _l, _s in scan_file("src/alloc.c", allocation, "c")]
+
+
+def test_c_allocation_null_checks_are_recognised_in_every_usual_shape():
+    def keys(code):
+        return [info.key for info, _line, _snippet in scan_file("src/x.c", code, "c")]
+
+    assert "unchecked-allocation" not in keys(
+        "if ((p = malloc(n)) == NULL) { return -1; }\n")
+    assert "unchecked-allocation" not in keys(
+        "*region = (block *) malloc(sizeof(block) * m);\nif (*region == NULL) { return -1; }\n")
+    assert "unchecked-allocation" not in keys(
+        "ctx.ad = (uint8_t *) malloc(n);\nctx.salt = (uint8_t *) malloc(n);\n"
+        "if (!ctx.salt || !ctx.ad) { return -1; }\n")
+    assert "unchecked-allocation" not in keys(
+        "if ((instance->pseudo_rands = (uint64_t *) malloc(n)) == NULL) { return -1; }\n")
+    assert "unchecked-allocation" in keys(
+        "buf = malloc(n);\nmemcpy(buf, src, n);\n")

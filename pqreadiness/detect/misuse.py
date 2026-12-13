@@ -28,7 +28,7 @@ SECRETISH = re.compile(
 CONSTANT_TIME = re.compile(
     r"\b(?:CRYPTO_memcmp|timingsafe_bcmp|timingsafe_memcmp|consttime_memequal)\s*\(")
 ALLOC_CALL = re.compile(
-    r"\b\w+\s*=\s*(?:\([^)]*\)\s*)?(?:malloc|calloc|realloc)\s*\([^;\n]*")
+    r"\b((?:\w+\s*(?:->|\.)\s*)*\w+)\s*=\s*(?:\([^)]*\)\s*)?(?:malloc|calloc|realloc)\s*\([^;\n]*")
 NULL_GUARD = re.compile(
     r"\bif\s*\(\s*(?:!|0\s*==|\w+\s*==\s*(?:NULL|0)\b)"
     r"|\w+\s*!=\s*(?:NULL|nullptr|0)\b|\bnullptr\s*!=")
@@ -531,6 +531,30 @@ _GO_BARE_READ = re.compile(
     r"|\bRead\s*\(\s*(?:key|nonce|iv|salt|secret|seed)\w*\s*\)", re.I)
 
 
+def _alloc_guarded(text: str, alloc: re.Match) -> bool:
+    """Is this allocation's NULL result checked, the way C actually checks it?
+
+    The check may name the plain variable, a member it was stored in
+    (`ctx.out`), a dereferenced pointer (`*region`), a negation (`!ctx.out`),
+    or sit in the assignment condition itself
+    (`if ((p = calloc(...)) == NULL)`).
+    """
+    var = alloc.group(1)
+    esc = re.escape(var)
+    line_start = text.rfind("\n", 0, alloc.start()) + 1
+    window = _window(text, line_start, ALLOC_WINDOW + 1)
+    equals = r"\s*(?:==|!=)\s*(?:NULL|nullptr|0)\b"
+    if re.search(rf"(?<![\w.\]]){esc}{equals}", window):
+        return True
+    if re.search(rf"\*\s*{esc}{equals}", window):
+        return True
+    if re.search(rf"!\s*{esc}\b", window):
+        return True
+    if re.search(rf"\(+\s*{esc}\s*=\s*[\s\S]*?\){equals}", window):
+        return True
+    return False
+
+
 def _window(text: str, index: int, lines: int) -> str:
     pos = index
     for _ in range(lines):
@@ -884,6 +908,18 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None) -> list[t
     return found
 
 
+_TEST_DIRS = {
+    "test", "tests", "__tests__", "spec", "specs",
+    "testdata", "test-data", "test-vectors", "testvectors", "fuzz", "fuzzers",
+}
+
+
+def _in_test_path(location: str) -> bool:
+    parts = location.replace("\\", "/").split("/")
+    return any(part in _TEST_DIRS or part.endswith(("-test", "_test", "-tests", "_tests"))
+               for part in parts[:-1])
+
+
 def scan_file(location: str, text: str, extension: str) -> list[tuple]:
     """Findings for C/C++, Go, Rust, JS/TS, Python, Java/Kotlin and C# sources."""
     source = text
@@ -901,6 +937,10 @@ def scan_file(location: str, text: str, extension: str) -> list[tuple]:
         found = []
     if lang is not None:
         found += _scan_bug_classes(text, lang, source)
+    if _in_test_path(location):
+        # Test scaffolding asserts against known-answer vectors and builds its own
+        # pools; a misuse finding there is not a vulnerability in the shipped code.
+        found = []
     return found
 
 
@@ -918,7 +958,7 @@ def _scan_c(text: str) -> list[tuple]:
                       _line_of(text, scalar.start()), _snippet(text, scalar.start())))
 
     for alloc in ALLOC_CALL.finditer(text):
-        if NULL_GUARD.search(_window(text, alloc.end(), ALLOC_WINDOW)):
+        if _alloc_guarded(text, alloc):
             continue
         found.append((registry.ALGORITHMS["unchecked-allocation"],
                       _line_of(text, alloc.start()), _snippet(text, alloc.start())))
