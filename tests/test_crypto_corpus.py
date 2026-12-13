@@ -240,6 +240,11 @@ def test_text_fixes_already_applied():
         doc = corpus[fix["doc"]]
         text = doc["text"]
         blocks = [v2.block_text(b) for s in doc["sections"] for b in s["blocks"]]
+        if "broken" in fix:
+            assert fix["broken"] not in text, f"{fix['doc']}: разбор всё ещё сломан"
+            assert fix["text"] in text, f"{fix['doc']}: нет {fix['text'][:40]!r}"
+            assert fix["text"] in blocks, f"{fix['doc']}: блок не в разделе"
+            continue
         for block in fix["blocks"]:
             assert block["text"] in text, f"{fix['doc']}: нет {block['text'][:40]!r}"
             assert block["text"] in blocks, f"{fix['doc']}: блок не в разделе"

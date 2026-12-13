@@ -75,5 +75,47 @@
       {"type": "para", "text": "H_0^(0) = 22312194FC2BF72C\nH_1^(0) = 9F555FA3C84C64C2\nH_2^(0) = 2393B86B6F53B151\nH_3^(0) = 963877195940EABD\nH_4^(0) = 96283EE2A88EFFE3\nH_5^(0) = BE5E1E2553863992\nH_6^(0) = 2B0199FC2C85B8AA\nH_7^(0) = 0EB72DDC81C52CA2"}
     ],
     "note": "5.3.6.2 — та же порча, что и в 5.3.6.1"
+  },
+  {
+    "doc": "nist-fips-180-4",
+    "broken": "3. For t=0 to 79: { T a a b b ROTL c c d d e W K e d c b f a ROTL T t t t = = == = + + + + = ) ( ) , , ( ) ( 30 5 }",
+    "text": "3. For t=0 to 79:\n{\nT = ROTL^5(a) + f_t(b,c,d) + e + K_t + W_t\ne = d\nd = c\nc = ROTL^30(b)\nb = a\na = T\n}",
+    "note": "§6.1.2 шаг 3 (с. 19): Docling выдал уравнения этой строкой в обратном порядке"
+  },
+  {
+    "doc": "nist-fips-180-4",
+    "broken": ") 1 ( 4 ) ( 4 ) 1 ( 3 ) ( 3 ) 1 ( 2 ) ( 2 ) 1 ( 1 ) ( 1 ) 1 ( 0 ) ( 0 - - - - - + = + = + = + = + = i i i i i i i i i i H e H H d H H c H H b H H a H }",
+    "text": "H_0^(i) = a + H_0^(i-1)\nH_1^(i) = b + H_1^(i-1)\nH_2^(i) = c + H_2^(i-1)\nH_3^(i) = d + H_3^(i-1)\nH_4^(i) = e + H_4^(i-1)\n}",
+    "note": "§6.1.2 шаг 4 (с. 19): индексы и порядок перевёрнуты"
+  },
+  {
+    "doc": "nist-fips-180-4",
+    "broken": "For i=1 to N: { 1. For t=0 to 15: { ) (i t t M W = }",
+    "text": "For i=1 to N:\n{\n1. For t=0 to 15:\n{\nW_t = M_t^(i)\n}",
+    "note": "§6.1.3 шаг 1 (с. 20): подпись с верхним индексом разобрана как «) (i»"
+  },
+  {
+    "doc": "nist-fips-180-4",
+    "broken": ") 1 ( 4 ) 1 ( 3 ) 1 ( 2 ) 1 ( 1 ) 1 ( 0 - - - - - == === i i i i i H e H d H c H b H a 3. For t=0 to 79: { MASK t s ∧ =",
+    "text": "a = H_0^(i-1)\nb = H_1^(i-1)\nc = H_2^(i-1)\nd = H_3^(i-1)\ne = H_4^(i-1)\n3. For t=0 to 79:\n{\ns = t ∧ MASK",
+    "note": "§6.1.3 шаг 2 и начало шага 3 (с. 20)"
+  },
+  {
+    "doc": "nist-fips-180-4",
+    "broken": "If 16 ≥ t then { ) ( ) 2 ( ) 8 ( ) 13 ( 1 s MASK s MASK s MASK s s W W W W ROTL W ⊕ ⊕ ⊕ = ∧ + ∧ + ∧ + } T a a b b ROTL c c d d e W K e d c b f a ROTL T s t t = = == = + + + + = ) ( ) , , ( ) ( 30 5",
+    "text": "If t ≥ 16 then\n{\nW_s = ROTL^1(W_(s+13)∧MASK ⊕ W_(s+8)∧MASK ⊕ W_(s+2)∧MASK ⊕ W_s)\n}\nT = ROTL^5(a) + f_t(b,c,d) + e + K_t + W_s\ne = d\nd = c\nc = ROTL^30(b)\nb = a\na = T",
+    "note": "§6.1.3 шаг 3, ветка t ≥ 16 (с. 21): формула W_s разобрана справа налево"
+  },
+  {
+    "doc": "nist-fips-180-4",
+    "broken": ") 1 ( 4 ) ( 4 1 ( 3 ) ( 3 ) 1 ( 2 ) ( 2 ) 1 ( 1 ) ( 1 ) 1 ( 0 ) ( 0 - - - - - + = + = + = + = + = i i i i i i i i i i H e H H d H H c H H b H H a H }",
+    "text": "H_0^(i) = a + H_0^(i-1)\nH_1^(i) = b + H_1^(i-1)\nH_2^(i) = c + H_2^(i-1)\nH_3^(i) = d + H_3^(i-1)\nH_4^(i) = e + H_4^(i-1)\n}",
+    "note": "§6.1.3 шаг 4 (с. 21)"
+  },
+  {
+    "doc": "nist-fips-180-4",
+    "broken": "3. For t=0 to 63: { 2 1 1 } 256 { 0 2 } 256 { } 256 { 1 1 ) , , ( ) ( ) , , ( ) ( T T a a b b c c d T d e e f f g g h c b a Maj a T W K g f e Ch e h T t t + = = == + == = = + = + + + + = ∑ ∑ } 4. Compute the i th intermediate hash value H (i) : ) 1 ( 7 ) ( 7 ) 1 ( 6 ) ( 6 ) 1 ( 5 ) ( 5 ) 1 ( 4 ) ( 4 ) 1 ( 3 ) ( 3 ) 1 ( 2 ) ( 2 ) 1 ( 1 ) ( 1 ) 1 ( 0 ) ( 0 - - - - - - - - + = + = + = + = + = + = + = + = i i i i i i i i i i i i i i i i H h H H g H H f H H e H H d H H c H H b H H a H",
+    "text": "3. For t=0 to 63:\n{\nT_1 = h + Σ1^(256)(e) + Ch(e,f,g) + K_t^(256) + W_t\nT_2 = Σ0^(256)(a) + Maj(a,b,c)\nh = g\ng = f\nf = e\ne = d + T_1\nd = c\nc = b\nb = a\na = T_1 + T_2\n}\n4. Compute the i-th intermediate hash value H^(i):\nH_0^(i) = a + H_0^(i-1)\nH_1^(i) = b + H_1^(i-1)\nH_2^(i) = c + H_2^(i-1)\nH_3^(i) = d + H_3^(i-1)\nH_4^(i) = e + H_4^(i-1)\nH_5^(i) = f + H_5^(i-1)\nH_6^(i) = g + H_6^(i-1)\nH_7^(i) = h + H_7^(i-1)",
+    "note": "§6.2.2 шаги 3–4 (с. 23): суммирование Σ0/Σ1 и присваивания перевёрнуты"
   }
 ]
