@@ -105,11 +105,17 @@ jobs:
           PY
 
       - name: Upload SARIF to code scanning
-        if: always() && hashFiles('pq-out/sarif.json') != ''
+        # code scanning (and the security-events permission) exists only on
+        # public repositories or with GitHub Advanced Security; on a private
+        # repo without it the upload fails with "Resource not accessible by
+        # integration", so run it only where it can succeed. The SARIF file
+        # is still kept in the report artifact.
+        if: always() && hashFiles('pq-out/sarif.json') != '' && !github.event.repository.private
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: pq-out/sarif.json
           category: pqreadiness
+        continue-on-error: true
 
       - name: Upload report
         if: always()
