@@ -115,7 +115,6 @@ jobs:
         with:
           sarif_file: pq-out/sarif.json
           category: pqreadiness
-        continue-on-error: true
 
       - name: Upload report
         if: always()
