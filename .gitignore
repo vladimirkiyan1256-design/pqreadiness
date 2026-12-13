@@ -10,8 +10,6 @@ pqreadiness-panel/
 pq-out/
 *.sqlite3
 
-# промежуточные выгрузки корпуса: пересобираются из index.csv
-data/crypto-corpus/corpus-v2.rfc.jsonl.gz
 .cache/
 
 # скриншоты проверок в браузере (инструментальные артефакты)
