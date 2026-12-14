@@ -8,7 +8,7 @@
     "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
     "config_hash": "d2a1ddcee8f09a145d7611b68cfa327c0a422724e824377de970f633f32379ce",
     "profile": "enterprise",
-    "project_commit": "5bddb72a6e88d310c273401ff1db87f90c7316ff",
+    "project_commit": "046b5c09e7eb1cdff00f1075443d955870e0328c",
     "fresh_as_of": "2026-12-14",
     "config": {
       "profile": "enterprise",
