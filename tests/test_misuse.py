@@ -40,6 +40,18 @@ def test_a_checked_scalar_does_not_cover_its_neighbour():
     assert keys(text).count("bls-unchecked-scalar") == 1
 
 
+def test_scalar_destination_expression_binds_its_own_guard():
+    text = ("blst_scalar_from_bendian(&(x->scalar), bytes);\n"
+            "if (!blst_scalar_fr_check(&x->scalar)) return 0;\n")
+    assert "bls-unchecked-scalar" not in keys(text)
+
+
+def test_guard_on_another_expression_does_not_cover_the_destination():
+    text = ("blst_scalar_from_bendian(&(x->scalar), bytes);\n"
+            "if (!blst_scalar_fr_check(&y->scalar)) return 0;\n")
+    assert "bls-unchecked-scalar" in keys(text)
+
+
 def test_two_unchecked_scalars_are_two_findings():
     text = ("blst_scalar_from_bendian(&a, ba);\n"
             "blst_scalar_from_bendian(&b, bb);\n")

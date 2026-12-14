@@ -530,14 +530,27 @@ def _trusted_source(text: str, match: re.Match) -> bool:
     return bool(TRUSTED.search(args))
 
 
+_SCALAR_DEST_ATOM = r"(?:\([^()]*\)|[^,()])"
 SCALAR_VAR = re.compile(
-    r"\bblst_scalar_from_(?:bendian|lendian|le_bytes|be_bytes)\w*\s*\(\s*&?\s*([A-Za-z_]\w*)")
+    r"\bblst_scalar_from_(?:bendian|lendian|le_bytes|be_bytes)\w*\s*\(\s*&?\s*("
+    + _SCALAR_DEST_ATOM + r"+?)\s*[,)]")
 SCALAR_GUARD_CALL = r"(?:blst_scalar_fr_check|is_canonical|fr_check|scalar_is_valid)"
 
 
+def _dest_name(raw: str) -> str:
+    """The place a parse writes to, as written: `s`, `x->scalar`, `k[i]`."""
+    name = re.sub(r"\s+", "", raw)
+    while len(name) > 2 and name[0] == "(" and name[-1] == ")":
+        name = name[1:-1]
+    return name
+
+
 def _scalar_guarded(snippet: str, variable: str) -> bool:
+    if not variable:
+        return bool(re.search(SCALAR_GUARD_CALL + r"\s*\(", snippet))
     return bool(re.search(
-        SCALAR_GUARD_CALL + r"\s*\(\s*&?\s*" + re.escape(variable) + r"\b", snippet))
+        SCALAR_GUARD_CALL + r"\s*\(\s*&?\s*\(*\s*(?<!\w)"
+        + re.escape(variable) + r"(?!\w)", snippet))
 
 
 def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
@@ -548,9 +561,12 @@ def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
     line between parse and check unvalidated, so only parse→check (the value
     that exists is checked) or a guard on the parse's own line counts; a
     re-write of the variable after the check marks the last parse unchecked.
-    One unchecked scalar per variable is reported; a parse whose variable
-    cannot be named is unchecked unless a guard shares its line (there is no
-    variable to bind a guard to, so a file-level mention proves nothing).
+    One unchecked scalar per variable is reported; the variable is the place
+    the parse writes to, so `fr_check(&x->scalar)` covers
+    `blst_scalar_from_bendian(&x->scalar, …)` and nothing else. A parse whose
+    destination cannot be named is unchecked unless a guard shares its line
+    (there is no variable to bind a guard to, so a file-level mention proves
+    nothing).
     """
     lines = text.splitlines()
     guarded: dict[str, bool] = {}
@@ -559,7 +575,7 @@ def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
         if _is_declaration(text, match) or _trusted_source(text, match):
             continue
         variable = SCALAR_VAR.match(text, match.start())
-        name = variable.group(1) if variable else ""
+        name = _dest_name(variable.group(1)) if variable else ""
         line = text.count("\n", 0, match.start())
         parses.append((name, match, line))
     # a guard covers the LAST parse of the variable inside the window after it;
