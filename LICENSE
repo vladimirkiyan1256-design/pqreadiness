@@ -1,0 +1,41 @@
+Copyright (c) 2026 Vladimir Kiyan. All rights reserved.
+
+PROPRIETARY AND CONFIDENTIAL. ALL RIGHTS RESERVED.
+
+This repository and everything in it — source code, tests, scripts, documentation,
+reports, configuration, and every dataset, corpus, snapshot, index, citation file
+and generated artifact included in or produced from it (together, the "Material") —
+is proprietary. No licence, express or implied, is granted to any person or entity
+other than the copyright holder.
+
+Without the prior written permission of the copyright holder, you may not:
+
+ 1. copy, reproduce, mirror, clone (beyond a transient technical copy needed to
+    view the repository), publish or redistribute the Material, in whole or in part;
+ 2. use, run, execute, deploy or provide the Material as a service, product,
+    component or part of any commercial or non-commercial offering;
+ 3. modify, adapt, translate, refactor, decompile, disassemble or create derivative
+    works from the Material;
+ 4. extract, reuse, aggregate, train on, fine-tune on, benchmark against, or
+    incorporate into any dataset, corpus, model or index the Material or any part
+    of it, including the datasets under `data/`, the reports under `oss-reports/`
+    and `pqreadiness-out/`, and the test corpora under `tests/`;
+ 5. sublicense, sell, rent, lease, lend, assign or otherwise transfer the Material
+    or any rights in it;
+ 6. remove, obscure or alter this notice, any copyright notice, or any attribution
+    contained in the Material.
+
+Any use of the Material outside the scope of a separate written agreement with the
+copyright holder is unauthorised and infringes copyright.
+
+THE MATERIAL IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+MATERIAL OR THE USE OR OTHER DEALINGS IN THE MATERIAL.
+
+Third-party components remain under their own licences; nothing here grants rights
+to them or overrides their terms.
+
+Requests for permission: contact the copyright holder in writing.
