@@ -1,0 +1,1261 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:uuid:003f04ee-db9e-283b-a4e6-7f115150ed8e",
+  "author": "pqreadiness",
+  "timestamp": "2026-12-14T19:59:39Z",
+  "version": 1,
+  "tooling": {
+    "name": "pqreadiness",
+    "version": "0.1.0"
+  },
+  "statements": [
+    {
+      "@id": "urn:uuid:074aa9ac-4703-54b0-9763-dd849fd1a1a1",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-d408f41ab322e999"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:dd60054a-2547-f6d6-0a0e-b691831e8bfc",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-d408f41ab322e999-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:ff04f478-53c0-ab03-17bf-b5d963b06386",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-d1225327f5a1b8ba"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3410f22d-5d62-2a55-06d9-6776f2b6297b",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-83fa446366ef74bc"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:dd4c77c0-66ed-ffd7-0ca2-ab14d80c0702",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-f0a6468ac180bf92"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:93d40ca7-164d-0af8-7125-e80e109767f1",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-ef478e2e1a32a284"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:526fb8bd-4801-cf26-c6a8-e8dfdf3a7b8c",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-004a9def9f13e734"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2aa23059-4e8e-370d-7e42-09a090a8daec",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-ddf4402261f159f1"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1a2e6c6f-6b97-fadc-2210-ca8aae3aa9fe",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-45b2ae28d344c7b8"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:9b75d3f8-3a35-0317-9837-7706de62ea8a",
+      "vulnerability": {
+        "name": "BLAKE2",
+        "@id": "PQ-e6916548841cbb36"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a9baab59-bfee-64a0-7eb8-7c27f49ee0cf",
+      "vulnerability": {
+        "name": "BLAKE2",
+        "@id": "PQ-2a63ac5843035e6d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:93c38ae0-a221-8b53-4141-d38aabc7a6fe",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-90fcd7aebfcffc14"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:89e844e5-6acc-dfb0-0406-e49bcbd81589",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-73002c225d51c172"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:d5af7462-3161-a8a8-59cc-5a75306411e6",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-8909a6107496a4dd"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ead96298-2f0f-f39a-944a-5e8c94f66405",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-ffcc89c2eda93102"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:032d833b-6542-2ac6-5b8c-d6f6152d8128",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-7eb9670fa90e854f"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:171bbbe1-4eba-1c13-23a4-99d44101fb3f",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-694107e4c76a23e6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ac557976-e5d1-e043-5930-48cf5a7a626a",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-a9a7959b9fe05f13"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ab7dc6f9-6a26-3292-10cc-e7f8701d06c7",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-ab423d5cafed3c48"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3c77a3ef-0cba-03c1-16f8-78baef15692b",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-09e77a2be942cd5a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:df8e4193-789d-6451-6fc2-2a3c4394a2a5",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-da987cb6499cf279"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:b9e15945-f3a6-c43c-c347-10e9cf475bc7",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-6c9a7945f2d9c670"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:0dd54a6a-3b4b-6072-7df9-bed798e4fe0a",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-7ceba9b640fc7273"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:09fe49bf-fe3a-3503-3184-f9295eaf732d",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-589fe068717c397a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a1461224-cfee-bcad-f252-d4a21f7225c9",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-50219c1ff2c6e610"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:67a05b1c-c291-193d-985b-d174db616df6",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-2640b80cac953cb7"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e7e5f752-0055-94fa-0fc4-e028cac9f788",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-6b4129e3f25c701b"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:cf6d1f06-3ce5-5488-3989-37d9682cbb2e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-de9a2038689e8438"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6dde091c-4379-c7a9-9cb4-910f896dd8ea",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-db3ae6b9561ea27d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f0c597c8-b11c-201c-e5be-5e640d1f5379",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-06e5595e45eaf422"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:85937a3a-c93f-16a5-8bf8-8667cd032b08",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-f4423edb04d87649"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3fb90cc1-ab04-e820-031c-8e731252a06c",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-ae983de10afe6a8e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:25a7258c-b3bc-25e9-5c6b-a9d808d3179b",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-ae983de10afe6a8e-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f59f5a89-b786-aaf6-3362-0ee5bdb935ed",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-e16a9eb7a6f80931"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:68c244fc-21e7-2ad8-766f-58ffa240e356",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-766d396eb67813a7"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:0dbf2d12-fefd-31a8-1c99-a56a8825101c",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-700745a722c61c92"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d585eac1-9a9b-b9d7-f76a-9f0b94533495",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-cd546bba9db2bcd1"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:fed65336-0317-623b-88f0-fa205231540a",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-3fecc77b062ecce2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:13381b16-04e1-1563-caf1-9d8eded35da4",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-2976c8e9e83d6221"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:8000f19c-3c9f-17d7-5f78-4511a18f8e4e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-12b3245fc4e63cca"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:fc57b924-d483-b483-cade-41638e4d1eb8",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-90323d3fe0521c4c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:7b2713a7-c85f-4059-773b-71ae0b3f9c10",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-00df0d804e522773"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:eb5fc32f-28a6-e61d-b7cd-724006eb7153",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-77f2199200233ada"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:92ad79fb-cb7b-57cc-a7be-8cf71dad4db9",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-0882e8604a71340f"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:ad7ccf7c-8ea8-6c9f-6fe8-fa9a06644474",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-a012907edea3adaa"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:867c3ff5-6f5d-d175-37b4-63709a738576",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-014e65583b6296ca"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:0ac70728-a77c-9dc5-1ff6-140416a0fca0",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-e1f06f6aceb23e8f"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:b6bc7a79-1247-3f66-082a-e0bd1a0b0fa7",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-a1b461a5f6e6b8c6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:bc47e690-1d3a-4131-a162-5e683f8269d2",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-092fddc1c1e3ab43"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:ee44c5ac-8b9c-7d5f-7b6f-00e43bfc7025",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-fb62c2ff627d58d6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8af2d4e5-5419-9091-151d-545a055fd221",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-fb62c2ff627d58d6-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:489622a6-2ed6-84ae-7b23-5682549f3864",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-fb62c2ff627d58d6-3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:10bb5d98-2f02-9f37-5399-f8ba882e2fc0",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-731c5d58fef57134"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:072c6571-2ae6-c371-cd88-b46ad491d231",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-731c5d58fef57134-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:38d10a4e-9309-0505-a0fa-bf4d5b1e4391",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-731c5d58fef57134-3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:7bfccab4-f711-ffd3-6278-f3b68205daa4",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-5be4c406396ecd77"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:624d1cec-8f73-c030-1517-3a3f4b168a04",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-33044318a4aad0a8"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:33d89b57-15b5-d302-4d19-80116cb7a129",
+      "vulnerability": {
+        "name": "ecrecover without the EIP-2 low-s bound",
+        "@id": "PQ-10a81338581a1354"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:e04f2b67-e944-ca4d-e08b-2f67f08dbb23",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-d2503691cbfb3034"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:67adb193-4cfb-27df-14d4-5b0480e6cb07",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-1c61d8772cf45a62"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:853767c2-a7c6-b7a1-52f0-2ec832200230",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-bef47b56338cf2eb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d7f10fe3-fc3b-7f1b-a02f-0c962b524d21",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-0859325d252e2eaf"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:2a51290c-0474-227e-d8d7-8c9cc5bca64a",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-34809a6e683cb028"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8ed368dc-42f6-484b-1d21-973c3976d68b",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5ab13204fc93b302"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8638781e-3721-1145-eedf-df889727f17a",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-8f901f0dc3d99abb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a3fefd0c-7e97-9343-96ae-d9140b01dbb3",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-f3a95d813eb0d281"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:03974673-803b-fb24-90e9-de42a24fc57d",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-8c5d7c802b161c20"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f289c7cc-83a3-b272-0ef0-b38993a4cbb2",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-9c940b7fe01b7c81"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:b8d3acec-72b7-5952-91e2-59b962ae4000",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-9e75dcfe6ab1f627"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:aee240a3-1956-44e5-7d24-c4bc1c9e21d8",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-d0ddd38e3c132de3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:0cb0baf5-d08e-38b2-961c-d38d2fa70e53",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-518bcdc4c39eedb9"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:98c43045-2ed5-406c-96cc-643e650216fe",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-5865bf846a68f42d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:65d3af2c-3bdf-a4f9-27ac-70f4f35b6bea",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-0258f8c51c64a55d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:812712cd-5e1f-d45a-79d2-8703a3d85579",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-6c6567d4a2e22588"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d6650ec5-8959-4db2-7da3-913cfc64e260",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-fa0c6cf2fdd95265"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:9fd97ea6-fa1b-2f72-eee8-02d8964e8085",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3c957c7ed0d197f0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:dbe382fd-a16c-d608-ea54-d02e575aee92",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e9d79ad3a2505a1d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:ed61828a-a9e2-9400-6ae9-c0b40dab4fb9",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-09951a48a06e2d9d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zksync-era",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zksync-era"
+          }
+        }
+      ],
+      "status": "affected"
+    }
+  ]
+}

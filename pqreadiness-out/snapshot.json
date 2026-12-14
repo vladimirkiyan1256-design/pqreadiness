@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-13 23:51 UTC",
+  "created": "2026-12-14 20:00 UTC",
   "target": ".",
   "grade": "C",
   "score": 56.2,
@@ -44,6 +44,27 @@
       "line": 20,
       "severity": "info"
     },
+    "e770e8428b99e729cb541b073a5c98a1#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/rulepack.py",
+      "line": 34,
+      "severity": "info"
+    },
+    "d5484ba6d2ba64aaeca046e81f14bc48#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/identity.py",
+      "line": 31,
+      "severity": "info"
+    },
+    "fc22b1e98211a87bd37496466e175c97#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/vex.py",
+      "line": 24,
+      "severity": "info"
+    },
     "ee1abf358bd0cc104880239ab30febde#0": {
       "algorithm": "SHA-256",
       "surface": "source",
@@ -62,7 +83,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "scripts/collect_crypto_corpus.py",
-      "line": 403,
+      "line": 451,
       "severity": "info"
     },
     "2f1629fed806e90b054e45a48b687b9c#0": {
@@ -76,14 +97,14 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "scripts/build_crypto_corpus_v2.py",
-      "line": 845,
+      "line": 874,
       "severity": "info"
     },
     "163df4d3ea36bd59e4546ade6e33d51a#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "scripts/build_crypto_corpus_v2.py",
-      "line": 1035,
+      "line": 1112,
       "severity": "info"
     },
     "dd1ddc51bf96bc984102025e5e547d84#0": {

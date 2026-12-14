@@ -673,6 +673,7 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"c", "h", "cc", "cpp", "hpp"}),
         re.compile(
             r'\b(?:SHA1|MD5)_(?:Init|Update|Final|Transform)\w*\b'
+            r'|\b(?:SHA1|MD5)\(\s*[\w&*]'
             r'|\b(?!EVP_)\w+_(?:sha1|md5)(?:_\w+)?\s*\('
             r'|\b(?:GCRY_MD_(?:SHA1|MD5)|MBEDTLS_MD_(?:SHA1|MD5))\b'
         ),

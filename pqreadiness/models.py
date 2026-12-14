@@ -44,6 +44,20 @@ class CryptoAsset:
             parts.append(str(self.line))
         return "|".join(parts)
 
+    @property
+    def id(self) -> str:
+        """Stable across file order and line shifts; see ``identity``."""
+        from .identity import finding_id
+
+        return finding_id(
+            surface=self.surface,
+            location=self.location,
+            algorithm=self.algorithm.label,
+            parameter=self.algorithm.parameter or "",
+            evidence=self.evidence,
+            extra=self.reach_entry or "",
+        )
+
 
 @dataclass
 class ScanResult:
@@ -61,6 +75,11 @@ class ScanResult:
     dependencies: list = field(default_factory=list)
     manifest_files: list[str] = field(default_factory=list)
     chunked_files: list[str] = field(default_factory=list)
+    suppressed_fingerprints: list[str] = field(default_factory=list)
+    duplicates: int = 0
+    manifest: dict = field(default_factory=dict)
+    project_rules: list = field(default_factory=list)
+    policy: object | None = None
 
     def add(self, asset: CryptoAsset) -> None:
         if asset.evidence:
@@ -76,4 +95,5 @@ class ScanResult:
                 continue
             seen.add(key)
             unique.append(asset)
+        self.duplicates += len(self.assets) - len(unique)
         self.assets = unique

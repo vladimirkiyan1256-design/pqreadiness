@@ -1,14 +1,16 @@
 # Баги криптографии: bug-bounty — /tmp/repos/sp1
 
-Дата: 2026-12-13 19:07 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-14 19:54 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/succinctlabs/sp1
 
 ## Сводка
 
 - Баги криптографии (bounty): A (100.0 из 100) — критично 0, высоких 0, всего 0
-- Найдено активов: 100 (критично 0, высоких 68, средних 0, низких 0)
+- Найдено активов: 89 (критично 0, высоких 57, средних 0, низких 0)
 - Просканировано файлов: 1099; эндпоинтов: 0
+- По категориям: pq_risk 57, weak_primitive 32
+- По контексту использования: хеширование 33, подпись 27, не определён 29
 - Уязвимых версий в манифестах: 49 (в ось багов не входят)
 - Сверено по: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей
 - Git-зависимости: 7 — форк закреплён на коммите, его версия с базой уязвимостей не сравнивается (источник не проверен)
@@ -54,10 +56,6 @@
 | код | crates/core/runner/build.rs | 7 | SHA-256 | информационно |
 | код | crates/core/runner/build.rs | 128 | SHA-256 | информационно |
 | код | crates/curves/src/edwards/mod.rs | 8 | Ed25519 | высокий |
-| код | crates/curves/src/weierstrass/bls12_381.rs | 70 | BLS12-381 | высокий |
-| код | crates/curves/src/weierstrass/bls12_381.rs | 96 | BLS12-381 | высокий |
-| код | crates/curves/src/weierstrass/bn254.rs | 32 | BN254 | высокий |
-| код | crates/curves/src/weierstrass/bn254.rs | 59 | BN254 | высокий |
 | код | crates/curves/src/weierstrass/mod.rs | 4 | ECDSA | высокий |
 | код | crates/curves/src/weierstrass/mod.rs | 22 | ECDSA | высокий |
 | код | crates/curves/src/weierstrass/mod.rs | 122 | BN254 | высокий |
@@ -89,14 +87,9 @@
 | код | crates/sdk/src/network/tee/mod.rs | 81 | ECDSA | высокий |
 | код | crates/sdk/src/network/tee/mod.rs | 84 | ECDSA | высокий |
 | код | crates/sdk/src/network/tee/mod.rs | 87 | ECDSA | высокий |
-| код | crates/verifier/src/constants.rs | 3 | BN254 | высокий |
 | код | crates/verifier/src/groth16/ark_converter.rs | 1 | BN254 | высокий |
-| код | crates/verifier/src/groth16/ark_converter.rs | 33 | BN254 | высокий |
-| код | crates/verifier/src/groth16/ark_converter.rs | 52 | BN254 | высокий |
-| код | crates/verifier/src/groth16/ark_converter.rs | 67 | BN254 | высокий |
 | код | crates/verifier/src/groth16/mod.rs | 17 | SHA-256 | информационно |
 | код | crates/verifier/src/groth16/mod.rs | 94 | SHA-256 | информационно |
-| код | crates/verifier/src/plonk/converter.rs | 131 | BN254 | высокий |
 | код | crates/verifier/src/plonk/hash_to_field.rs | 48 | SHA-256 | информационно |
 | код | crates/verifier/src/plonk/mod.rs | 23 | SHA-256 | информационно |
 | код | crates/verifier/src/plonk/mod.rs | 100 | SHA-256 | информационно |
@@ -111,8 +104,6 @@
 | код | crates/zkvm/entrypoint/src/syscalls/mod.rs | 27 | BLS12-381 | высокий |
 | код | crates/zkvm/entrypoint/src/syscalls/mod.rs | 28 | BN254 | высокий |
 | код | crates/zkvm/entrypoint/src/syscalls/mod.rs | 42 | ECDSA | высокий |
-| код | crates/zkvm/lib/src/bls12381.rs | 44 | BLS12-381 | высокий |
-| код | crates/zkvm/lib/src/bn254.rs | 30 | BN254 | высокий |
 | код | sp1-gpu/crates/server/src/server.rs | 190 | SHA-256 | информационно |
 | код | sp1-gpu/crates/server/src/server.rs | 191 | SHA-256 | информационно |
 | код | zkevm/libzkevm/src/precompile/bls12_381.rs | 12 | BLS12-381 | высокий |
@@ -131,93 +122,95 @@
 
 Здесь связь не по словам, а по продукту и версии: версия из манифеста попадает в диапазон, указанный в CVE или в записи OSV. Записи без явного диапазона не в счёт. Пакетные экосистемы (crates.io, PyPI, npm, Go и другие) сверяются по офлайн-срезу базы OSV, который поставляется вместе со сканером. Dev- и build-зависимости тоже проверяются и остаются в списке, но помечены: решает читатель, попадают они в поставку или нет.
 
+Совпадение по версии — это не подтверждённая уязвимость. Применимость CVE к проекту (достижимость уязвимого кода из внешнего ввода, включённость функции в сборку, наличие смягчающих настроек) остаётся неизвестной и помечена `применимость: неизвестна (unknown)`. Каталог CISA KEV говорит, что уязвимость эксплуатируют в реальных атаках; он повышает вес находки, но не заменяет оценку применимости. Дата публикации CVE — дата записи в базе, а не дата сканирования проекта.
+
 ### p3-challenger 0.4.3-succinct
 
 Манифест: `Cargo.lock`. Совпадений по версии: 1.
 
-- `CVE-2026-46654` · OSV · CVSS 8 — Plonky3 MultiField32Challenger: transcript malleability and challenge entropy loss. Исправлено в 0.4.3 (https://osv.dev/vulnerability/CVE-2026-46654)
+- `CVE-2026-46654` · OSV · CVSS 8 · применимость: неизвестна (unknown) — Plonky3 MultiField32Challenger: transcript malleability and challenge entropy loss. Исправлено в 0.4.3 (https://osv.dev/vulnerability/CVE-2026-46654)
 
 ### quinn-proto 0.11.14
 
 Манифест: `Cargo.lock` (Cargo.lock не указывает область: уточнить по Cargo.toml). Совпадений по версии: 7.
 
-- `CVE-2026-145176` · OSV · CVSS 7.5 — Peer minimum ACK delay can panic quinn-proto when ACK_FREQUENCY transmission is enabled. Исправлено в 0.11.18 (https://osv.dev/vulnerability/CVE-2026-145176)
-- `CVE-2026-25800` · OSV · CVSS 7.5 — Quinn: Remote memory exhaustion in quinn-proto from unbounded out-of-order stream reassembly. Исправлено в 0.11.15 (https://osv.dev/vulnerability/CVE-2026-25800)
-- `RUSTSEC-2026-0338` · OSV — Remote peer can panic quinn-proto with zero-length STREAM frames during unordered reads. Исправлено в 0.11.18 (https://osv.dev/vulnerability/RUSTSEC-2026-0338)
+- `CVE-2026-145176` · OSV · CVSS 7.5 · применимость: неизвестна (unknown) — Peer minimum ACK delay can panic quinn-proto when ACK_FREQUENCY transmission is enabled. Исправлено в 0.11.18 (https://osv.dev/vulnerability/CVE-2026-145176)
+- `CVE-2026-25800` · OSV · CVSS 7.5 · применимость: неизвестна (unknown) — Quinn: Remote memory exhaustion in quinn-proto from unbounded out-of-order stream reassembly. Исправлено в 0.11.15 (https://osv.dev/vulnerability/CVE-2026-25800)
+- `RUSTSEC-2026-0338` · OSV · применимость: неизвестна (unknown) — Remote peer can panic quinn-proto with zero-length STREAM frames during unordered reads. Исправлено в 0.11.18 (https://osv.dev/vulnerability/RUSTSEC-2026-0338)
 
 ### aws-smithy-json 0.62.5
 
 Манифест: `Cargo.lock` (Cargo.lock не указывает область: уточнить по Cargo.toml). Совпадений по версии: 1.
 
-- `CVE-2026-18140` · OSV · CVSS 7.5 — aws-smithy-json: Uncontrolled recursion in the aws-smithy-json unknown-key skip path allows unauthenticated remote denial of service in smithy-rs generated servers. Исправлено в 0.62.7 (https://osv.dev/vulnerability/CVE-2026-18140)
+- `CVE-2026-18140` · OSV · CVSS 7.5 · применимость: неизвестна (unknown) — aws-smithy-json: Uncontrolled recursion in the aws-smithy-json unknown-key skip path allows unauthenticated remote denial of service in smithy-rs generated servers. Исправлено в 0.62.7 (https://osv.dev/vulnerability/CVE-2026-18140)
 
 ### ark-crypto-primitives 0.5.0
 
 Манифест: `Cargo.lock` (Cargo.lock не указывает область: уточнить по Cargo.toml). Совпадений по версии: 1.
 
-- `RUSTSEC-2026-0664` · OSV · CVSS 7.5 — `MultiPath::verify` accepts Merkle multi-proofs in which only the first opening is valid. Исправлено в 0.5.1 (https://osv.dev/vulnerability/RUSTSEC-2026-0664)
+- `RUSTSEC-2026-0664` · OSV · CVSS 7.5 · применимость: неизвестна (unknown) — `MultiPath::verify` accepts Merkle multi-proofs in which only the first opening is valid. Исправлено в 0.5.1 (https://osv.dev/vulnerability/RUSTSEC-2026-0664)
 
 ### cmov 0.5.3
 
 Манифест: `Cargo.lock` (Cargo.lock не указывает область: уточнить по Cargo.toml). Совпадений по версии: 1.
 
-- `CVE-2026-50185` · OSV · CVSS 5.5 — Cmov/CmovEq on aarch64 can produce wrong results if high-bits of registers are set . Исправлено в 0.5.4 (https://osv.dev/vulnerability/CVE-2026-50185)
+- `CVE-2026-50185` · OSV · CVSS 5.5 · применимость: неизвестна (unknown) — Cmov/CmovEq on aarch64 can produce wrong results if high-bits of registers are set . Исправлено в 0.5.4 (https://osv.dev/vulnerability/CVE-2026-50185)
 
 ### serde_with 3.18.0
 
 Манифест: `Cargo.lock`. Совпадений по версии: 1.
 
-- `GHSA-7gcf-g7xr-8hxj` · OSV · CVSS 5.5 — serde_with: KeyValueMap serialization panics on empty sequence or map entries. Исправлено в 3.21.0 (https://osv.dev/vulnerability/GHSA-7gcf-g7xr-8hxj)
+- `GHSA-7gcf-g7xr-8hxj` · OSV · CVSS 5.5 · применимость: неизвестна (unknown) — serde_with: KeyValueMap serialization panics on empty sequence or map entries. Исправлено в 3.21.0 (https://osv.dev/vulnerability/GHSA-7gcf-g7xr-8hxj)
 
 ### opentelemetry_sdk 0.23.0
 
 Манифест: `Cargo.lock`. Совпадений по версии: 1.
 
-- `CVE-2026-48504` · OSV · CVSS 5.3 — opentelemetry_sdk has unbounded memory allocation in W3C Baggage propagation. Исправлено в 0.32.1 (https://osv.dev/vulnerability/CVE-2026-48504)
+- `CVE-2026-48504` · OSV · CVSS 5.3 · применимость: неизвестна (unknown) — opentelemetry_sdk has unbounded memory allocation in W3C Baggage propagation. Исправлено в 0.32.1 (https://osv.dev/vulnerability/CVE-2026-48504)
 
 ### tracing-subscriber 0.2.25
 
 Манифест: `Cargo.lock`. Совпадений по версии: 1.
 
-- `CVE-2025-58160` · OSV · CVSS 3 —  Tracing logging user input may result in poisoning logs with ANSI escape sequences. Исправлено в 0.3.20 (https://osv.dev/vulnerability/CVE-2025-58160)
+- `CVE-2025-58160` · OSV · CVSS 3 · применимость: неизвестна (unknown) —  Tracing logging user input may result in poisoning logs with ANSI escape sequences. Исправлено в 0.3.20 (https://osv.dev/vulnerability/CVE-2025-58160)
 
 ### p3-symmetric 0.4.3-succinct
 
 Манифест: `Cargo.lock`. Совпадений по версии: 1.
 
-- `GHSA-3g92-f9ch-qjcm` · OSV · CVSS 3 — Plonky3: The sponge construction used to get a hash function from a cryptographic permutation is not collision resistant for inputs of different lengths (https://osv.dev/vulnerability/GHSA-3g92-f9ch-qjcm)
+- `GHSA-3g92-f9ch-qjcm` · OSV · CVSS 3 · применимость: неизвестна (unknown) — Plonky3: The sponge construction used to get a hash function from a cryptographic permutation is not collision resistant for inputs of different lengths (https://osv.dev/vulnerability/GHSA-3g92-f9ch-qjcm)
 
 ### git2 0.19.0
 
 Манифест: `Cargo.lock` (Cargo.lock не указывает область: уточнить по Cargo.toml). Совпадений по версии: 1.
 
-- `GHSA-j39j-6gw9-jw6h` · OSV · CVSS 3 — git2 has potential undefined behavior when dereferencing Buf struct . Исправлено в 0.20.4 (https://osv.dev/vulnerability/GHSA-j39j-6gw9-jw6h)
+- `GHSA-j39j-6gw9-jw6h` · OSV · CVSS 3 · применимость: неизвестна (unknown) — git2 has potential undefined behavior when dereferencing Buf struct . Исправлено в 0.20.4 (https://osv.dev/vulnerability/GHSA-j39j-6gw9-jw6h)
 
 ### quinn-udp 0.5.14
 
 Манифест: `Cargo.lock` (Cargo.lock не указывает область: уточнить по Cargo.toml). Совпадений по версии: 1.
 
-- `CVE-2026-145181` · OSV — Receive loop can spin after a truncated datagram. Исправлено в 0.5.16 (https://osv.dev/vulnerability/CVE-2026-145181)
+- `CVE-2026-145181` · OSV · применимость: неизвестна (unknown) — Receive loop can spin after a truncated datagram. Исправлено в 0.5.16 (https://osv.dev/vulnerability/CVE-2026-145181)
 
 ### h2 0.3.27
 
 Манифест: `Cargo.lock` (Cargo.lock не указывает область: уточнить по Cargo.toml). Совпадений по версии: 1.
 
-- `RUSTSEC-2026-0258` · OSV — h2 unbounded empty DATA frames. Исправлено в 0.4.16 (https://osv.dev/vulnerability/RUSTSEC-2026-0258)
+- `RUSTSEC-2026-0258` · OSV · применимость: неизвестна (unknown) — h2 unbounded empty DATA frames. Исправлено в 0.4.16 (https://osv.dev/vulnerability/RUSTSEC-2026-0258)
 
 ### crypto-bigint 0.5.5
 
 Манифест: `Cargo.lock`. Совпадений по версии: 1.
 
-- `RUSTSEC-2026-0387` · OSV — Multiple timing variability issues in operations intended to be constant-time. Исправлено в 0.7.6 (https://osv.dev/vulnerability/RUSTSEC-2026-0387)
+- `RUSTSEC-2026-0387` · OSV · применимость: неизвестна (unknown) — Multiple timing variability issues in operations intended to be constant-time. Исправлено в 0.7.6 (https://osv.dev/vulnerability/RUSTSEC-2026-0387)
 
 ### serde_json 1.0.149
 
 Манифест: `Cargo.lock`. Совпадений по версии: 3.
 
-- `RUSTSEC-2026-0649` · OSV — Deserializing RawValue from Map skips JSON validation. Исправлено в 1.0.157 (https://osv.dev/vulnerability/RUSTSEC-2026-0649)
-- `RUSTSEC-2026-0650` · OSV — Parsing Value from untrusted input can overflow stack. Исправлено в 1.0.157 (https://osv.dev/vulnerability/RUSTSEC-2026-0650)
-- `RUSTSEC-2026-0659` · OSV — Deserialization of `bool` in a map key can produce non-UTF-8 error message. Исправлено в 1.0.156 (https://osv.dev/vulnerability/RUSTSEC-2026-0659)
+- `RUSTSEC-2026-0649` · OSV · применимость: неизвестна (unknown) — Deserializing RawValue from Map skips JSON validation. Исправлено в 1.0.157 (https://osv.dev/vulnerability/RUSTSEC-2026-0649)
+- `RUSTSEC-2026-0650` · OSV · применимость: неизвестна (unknown) — Parsing Value from untrusted input can overflow stack. Исправлено в 1.0.157 (https://osv.dev/vulnerability/RUSTSEC-2026-0650)
+- `RUSTSEC-2026-0659` · OSV · применимость: неизвестна (unknown) — Deserialization of `bool` in a map key can produce non-UTF-8 error message. Исправлено в 1.0.156 (https://osv.dev/vulnerability/RUSTSEC-2026-0659)
 
 ### https://github.com/sp1-patches/bn @ git@2bc7d524f4e7
 
@@ -241,21 +234,21 @@
 
 Манифест: `crates/recursion/gnark-ffi/go/go.mod`. Совпадений по версии: 17.
 
-- `CVE-2026-46595` · OSV · CVSS 10 — golang.org/x/crypto: Invoking VerifiedPublicKeyCallback permissions skip enforcement. Исправлено в 0.52.0 (https://osv.dev/vulnerability/CVE-2026-46595)
-- `CVE-2026-39830` · OSV · CVSS 9.1 — golang.org/x/crypto: Invoking client can cause server deadlock on unexpected responses. Исправлено в 0.52.0 (https://osv.dev/vulnerability/CVE-2026-39830)
-- `CVE-2026-39831` · OSV · CVSS 9.1 — golang.org/x/crypto: FIDO/U2F security key physical presence check can be bypassed. Исправлено в 0.52.0 (https://osv.dev/vulnerability/CVE-2026-39831)
+- `CVE-2026-46595` · OSV · CVSS 10 · применимость: неизвестна (unknown) — golang.org/x/crypto: Invoking VerifiedPublicKeyCallback permissions skip enforcement. Исправлено в 0.52.0 (https://osv.dev/vulnerability/CVE-2026-46595)
+- `CVE-2026-39830` · OSV · CVSS 9.1 · применимость: неизвестна (unknown) — golang.org/x/crypto: Invoking client can cause server deadlock on unexpected responses. Исправлено в 0.52.0 (https://osv.dev/vulnerability/CVE-2026-39830)
+- `CVE-2026-39831` · OSV · CVSS 9.1 · применимость: неизвестна (unknown) — golang.org/x/crypto: FIDO/U2F security key physical presence check can be bypassed. Исправлено в 0.52.0 (https://osv.dev/vulnerability/CVE-2026-39831)
 
 ### golang.org/x/sys 0.38.0
 
 Манифест: `crates/recursion/gnark-ffi/go/go.mod`. Совпадений по версии: 1.
 
-- `CVE-2026-39824` · OSV — Invoking integer overflow in NewNTUnicodeString in golang.org/x/sys/windows. Исправлено в 0.44.0 (https://osv.dev/vulnerability/CVE-2026-39824)
+- `CVE-2026-39824` · OSV · применимость: неизвестна (unknown) — Invoking integer overflow in NewNTUnicodeString in golang.org/x/sys/windows. Исправлено в 0.44.0 (https://osv.dev/vulnerability/CVE-2026-39824)
 
 ### tendermint-light-client-verifier 0.34.1
 
 Манифест: `crates/test-artifacts/programs/Cargo.lock`. Совпадений по версии: 1.
 
-- `GHSA-6jrf-4jv4-r9mw` · OSV · CVSS 8 — tendermint-rs's Light Client Verifier allows malicious validators to spoof votes from other validators . Исправлено в 0.40.3 (https://osv.dev/vulnerability/GHSA-6jrf-4jv4-r9mw)
+- `GHSA-6jrf-4jv4-r9mw` · OSV · CVSS 8 · применимость: неизвестна (unknown) — tendermint-rs's Light Client Verifier allows malicious validators to spoof votes from other validators . Исправлено в 0.40.3 (https://osv.dev/vulnerability/GHSA-6jrf-4jv4-r9mw)
 
 ### https://github.com/sp1-patches/curve25519-dalek @ git@9fad72890942
 
@@ -279,15 +272,43 @@
 
 Манифест: `patch-testing/Cargo.lock` (Cargo.lock не указывает область: уточнить по Cargo.toml). Совпадений по версии: 8.
 
-- `CVE-2026-41676` · OSV · CVSS 8 — rust-openssl: Deriver::derive and PkeyCtxRef::derive can overflow short buffers on OpenSSL 1.1.1. Исправлено в 0.10.78 (https://osv.dev/vulnerability/CVE-2026-41676)
-- `CVE-2026-41678` · OSV · CVSS 8 — rust-openssl has incorrect bounds assertion in aes key wrap. Исправлено в 0.10.78 (https://osv.dev/vulnerability/CVE-2026-41678)
-- `CVE-2026-41681` · OSV · CVSS 8 — rust-openssl: rustMdCtxRef::digest_final() writes past caller buffer with no length check. Исправлено в 0.10.78 (https://osv.dev/vulnerability/CVE-2026-41681)
+- `CVE-2026-41676` · OSV · CVSS 8 · применимость: неизвестна (unknown) — rust-openssl: Deriver::derive and PkeyCtxRef::derive can overflow short buffers on OpenSSL 1.1.1. Исправлено в 0.10.78 (https://osv.dev/vulnerability/CVE-2026-41676)
+- `CVE-2026-41678` · OSV · CVSS 8 · применимость: неизвестна (unknown) — rust-openssl has incorrect bounds assertion in aes key wrap. Исправлено в 0.10.78 (https://osv.dev/vulnerability/CVE-2026-41678)
+- `CVE-2026-41681` · OSV · CVSS 8 · применимость: неизвестна (unknown) — rust-openssl: rustMdCtxRef::digest_final() writes past caller buffer with no length check. Исправлено в 0.10.78 (https://osv.dev/vulnerability/CVE-2026-41681)
 
 ### https://github.com/sp1-patches/RustCrypto-RSA/ @ git@42f7ff51ff69
 
 Манифест: `patch-testing/Cargo.lock`. Git-зависимость закреплена на коммите: версия форка с базой уязвимостей не сверяется. Крейтов из этого форка: 1.
 
 - rsa 0.9.6
+
+## Охват и свежесть
+
+- Статус проверки: полный. Файлов просмотрено 1099, исключено 423, тестовых пропущено 304.
+- База: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей, 2026-12-08 (свежая).
+- Учтено в оценке: 89 активов на поверхности source; TLS-эндпоинтов проверено 0.
+
+## Паспорт прогона
+
+- Сканер: pqreadiness 0.1.0; профиль: bounty.
+- Проект: `/tmp/repos/sp1`; версия: f37456d2a5cc (2026-12-09).
+- Набор правил: rule pack 2026.12.1, хеш правил `96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215`.
+- Конфигурация: хеш `31215ce2383380e725c023fbd7560787ae436812a2e9b91dd1b881db79f85ba8` (профиль, исключения, подавления, база данных).
+- Свежесть данных: 2026-12-14.
+- Что входит: исходники, конфигурации, манифесты зависимостей, TLS-проба живого эндпоинта, если она запускалась.
+- Тестовые файлы по умолчанию пропускаются (`--include-tests` включает их обратно), поэтому баги реализации в тестах в баллы не входят.
+- Вендорный код (`vendor/`, `third_party/`) виден в списке активов (0 шт.), но штраф за него не начисляется.
+- Единица учёта — строка файла с одним алгоритмом; одинаковые (поверхность, файл, строка, алгоритм) считаются один раз.
+- Повторы одного алгоритма в разных местах дают отдельные строки, а штраф за них затухает внутри одного компонента (папки), не по всему репозиторию.
+- Количество активов между прогонами меняется вместе с набором файлов и этими правилами: сравнение по числу активов без учета коммита и профиля не показывает динамику риска.
+- Достижимость: для C строится граф вызовов от внешнего ввода; для Go, Rust, Java/Kotlin/C#, JS/TS и Python — эвристика «вызов лежит в экспортируемой функции, и её параметры используются на строке вызова». Статус «неизвестна» значит, что доказать не удалось: это не доказательство недостижимости, и риск она не снижает.
+
+## Область bounty-оценки
+
+- В bounty score входят только баги реализации криптографии: неверный режим, фиксированный IV или nonce, отсутствие проверки точки или скаляра, непостоянное сравнение MAC, слабый RNG для ключа.
+- Не входят: постквантовая готовность и миграционный план, устаревшие алгоритмы без ошибки реализации, уязвимости зависимостей из CVE/OSV (своя ось баллов), вендорный и сгенерированный код, тесты.
+- Не входят языки и форматы, для которых у сканера нет правил: находка там не доказательство отсутствия проблемы.
+- Отсутствие находки в bounty-отчёте не означает, что эксплуатируемых багов нет: достижимость кода из внешнего ввода не проверяется.
 
 
 ## Методика и ограничения

@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "created": "2026-12-13 19:07 UTC",
+  "created": "2026-12-14 19:54 UTC",
   "target": "/tmp/repos/sp1",
   "grade": "D",
   "score": 90.4,
   "pq_grade": "F",
   "pq_score": 25.0,
   "profile": "bounty",
-  "zk_curve_count": 42,
+  "zk_curve_count": 31,
   "findings": {
     "f336724e758fcd3f38641f4a1ee5c603#0": {
       "algorithm": "BLS12-381",
@@ -387,13 +387,6 @@
       "line": 8,
       "severity": "high"
     },
-    "c65f2c5328d4873eb3d7ced74c7162d5#0": {
-      "algorithm": "BN254",
-      "surface": "source",
-      "location": "crates/verifier/src/constants.rs",
-      "line": 3,
-      "severity": "high"
-    },
     "ff3c72537c16fc5c3e1214080e96e5e9#0": {
       "algorithm": "SHA-256",
       "surface": "source",
@@ -407,13 +400,6 @@
       "location": "crates/verifier/src/utils.rs",
       "line": 28,
       "severity": "info"
-    },
-    "e20d5fcf7a22f4df94b4b814dcfa32a8#0": {
-      "algorithm": "BN254",
-      "surface": "source",
-      "location": "crates/verifier/src/plonk/converter.rs",
-      "line": 131,
-      "severity": "high"
     },
     "2c728cb2f356c5424800b17f09602eae#0": {
       "algorithm": "SHA-256",
@@ -478,27 +464,6 @@
       "line": 1,
       "severity": "high"
     },
-    "2ba6dcf503c319bc762efdfb594ecc1f#1": {
-      "algorithm": "BN254",
-      "surface": "source",
-      "location": "crates/verifier/src/groth16/ark_converter.rs",
-      "line": 33,
-      "severity": "high"
-    },
-    "2ba6dcf503c319bc762efdfb594ecc1f#2": {
-      "algorithm": "BN254",
-      "surface": "source",
-      "location": "crates/verifier/src/groth16/ark_converter.rs",
-      "line": 52,
-      "severity": "high"
-    },
-    "2ba6dcf503c319bc762efdfb594ecc1f#3": {
-      "algorithm": "BN254",
-      "surface": "source",
-      "location": "crates/verifier/src/groth16/ark_converter.rs",
-      "line": 67,
-      "severity": "high"
-    },
     "5d11ab8cb9b4111cae0c6f5806259489#0": {
       "algorithm": "SHA-256",
       "surface": "source",
@@ -539,20 +504,6 @@
       "surface": "source",
       "location": "crates/recursion/gnark-ffi/go/sp1/trusted_setup/trusted_setup.go",
       "line": 126,
-      "severity": "high"
-    },
-    "c1ac69651fcdff2508e879c7aac4ecac#0": {
-      "algorithm": "BN254",
-      "surface": "source",
-      "location": "crates/zkvm/lib/src/bn254.rs",
-      "line": 30,
-      "severity": "high"
-    },
-    "7625c2c3c1ab236430aee4d2bf84473c#0": {
-      "algorithm": "BLS12-381",
-      "surface": "source",
-      "location": "crates/zkvm/lib/src/bls12381.rs",
-      "line": 44,
       "severity": "high"
     },
     "ec8b23eb535b6eeaeb079caa5515d5cf#0": {
@@ -602,34 +553,6 @@
       "surface": "source",
       "location": "crates/curves/src/edwards/mod.rs",
       "line": 8,
-      "severity": "high"
-    },
-    "5a2e20a11d0aa6ce957ad0656f6229c3#0": {
-      "algorithm": "BLS12-381",
-      "surface": "source",
-      "location": "crates/curves/src/weierstrass/bls12_381.rs",
-      "line": 70,
-      "severity": "high"
-    },
-    "5a2e20a11d0aa6ce957ad0656f6229c3#1": {
-      "algorithm": "BLS12-381",
-      "surface": "source",
-      "location": "crates/curves/src/weierstrass/bls12_381.rs",
-      "line": 96,
-      "severity": "high"
-    },
-    "431c39ffa94eedf44d3f76dbc651f170#0": {
-      "algorithm": "BN254",
-      "surface": "source",
-      "location": "crates/curves/src/weierstrass/bn254.rs",
-      "line": 32,
-      "severity": "high"
-    },
-    "431c39ffa94eedf44d3f76dbc651f170#1": {
-      "algorithm": "BN254",
-      "surface": "source",
-      "location": "crates/curves/src/weierstrass/bn254.rs",
-      "line": 59,
       "severity": "high"
     },
     "d905d78e14a31a13f9667758b3aa274d#0": {

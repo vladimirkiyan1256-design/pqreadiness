@@ -1600,7 +1600,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6ace00626ea50946"
+          },
           "properties": {
+            "finding_id": "PQ-6ace00626ea50946",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -1627,7 +1631,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-82c2e7f97f42ed5c"
+          },
           "properties": {
+            "finding_id": "PQ-82c2e7f97f42ed5c",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -1654,7 +1662,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-be7e21c0bdde3766"
+          },
           "properties": {
+            "finding_id": "PQ-be7e21c0bdde3766",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -1681,7 +1693,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7154d3ceea11893a"
+          },
           "properties": {
+            "finding_id": "PQ-7154d3ceea11893a",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -1708,7 +1724,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f1172d0d95481e5e"
+          },
           "properties": {
+            "finding_id": "PQ-f1172d0d95481e5e",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -1735,7 +1755,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-575fb254ae03ce18"
+          },
           "properties": {
+            "finding_id": "PQ-575fb254ae03ce18",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -1762,7 +1786,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e07e818b67a33ca0"
+          },
           "properties": {
+            "finding_id": "PQ-e07e818b67a33ca0",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -1789,7 +1817,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-cb77a33e95dcd1da"
+          },
           "properties": {
+            "finding_id": "PQ-cb77a33e95dcd1da",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -1816,7 +1848,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6600eb25aa53d018"
+          },
           "properties": {
+            "finding_id": "PQ-6600eb25aa53d018",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -1843,7 +1879,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3bf09d9ba039350d"
+          },
           "properties": {
+            "finding_id": "PQ-3bf09d9ba039350d",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -1870,7 +1910,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-9d77f8668b746fa6"
+          },
           "properties": {
+            "finding_id": "PQ-9d77f8668b746fa6",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -1897,7 +1941,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-282fab52a9656dd7"
+          },
           "properties": {
+            "finding_id": "PQ-282fab52a9656dd7",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -1924,7 +1972,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-aa21b5bca601d48a"
+          },
           "properties": {
+            "finding_id": "PQ-aa21b5bca601d48a",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -1951,7 +2003,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-37675e64bf4aa37d"
+          },
           "properties": {
+            "finding_id": "PQ-37675e64bf4aa37d",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -1978,7 +2034,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-731945234f27a5cb"
+          },
           "properties": {
+            "finding_id": "PQ-731945234f27a5cb",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2005,7 +2065,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-bbe23cf13ffefbba"
+          },
           "properties": {
+            "finding_id": "PQ-bbe23cf13ffefbba",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2032,7 +2096,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-cfb0a923b0e90933"
+          },
           "properties": {
+            "finding_id": "PQ-cfb0a923b0e90933",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2059,7 +2127,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-003844cbc2e747c9"
+          },
           "properties": {
+            "finding_id": "PQ-003844cbc2e747c9",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2086,7 +2158,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f42fca3464a97cb6"
+          },
           "properties": {
+            "finding_id": "PQ-f42fca3464a97cb6",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2113,7 +2189,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e4bc395db86f5ac4"
+          },
           "properties": {
+            "finding_id": "PQ-e4bc395db86f5ac4",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2140,7 +2220,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-be068e6befb1d00c"
+          },
           "properties": {
+            "finding_id": "PQ-be068e6befb1d00c",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2167,7 +2251,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2a7d1bba6422b7b6"
+          },
           "properties": {
+            "finding_id": "PQ-2a7d1bba6422b7b6",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2194,7 +2282,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2a7d1bba6422b7b6"
+          },
           "properties": {
+            "finding_id": "PQ-2a7d1bba6422b7b6",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2221,7 +2313,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-843e07893043a49d"
+          },
           "properties": {
+            "finding_id": "PQ-843e07893043a49d",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2248,7 +2344,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6324f19e4517dd18"
+          },
           "properties": {
+            "finding_id": "PQ-6324f19e4517dd18",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2275,7 +2375,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-843e07893043a49d"
+          },
           "properties": {
+            "finding_id": "PQ-843e07893043a49d",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2302,7 +2406,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5f29f12feb51fdb8"
+          },
           "properties": {
+            "finding_id": "PQ-5f29f12feb51fdb8",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2329,7 +2437,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-971a027813bd4396"
+          },
           "properties": {
+            "finding_id": "PQ-971a027813bd4396",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2356,7 +2468,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-997a58f6b5a7e615"
+          },
           "properties": {
+            "finding_id": "PQ-997a58f6b5a7e615",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2383,7 +2499,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f07368df5daf4e34"
+          },
           "properties": {
+            "finding_id": "PQ-f07368df5daf4e34",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2410,7 +2530,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-a67a5ed7325c750a"
+          },
           "properties": {
+            "finding_id": "PQ-a67a5ed7325c750a",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2437,7 +2561,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2bd8c998226a34a0"
+          },
           "properties": {
+            "finding_id": "PQ-2bd8c998226a34a0",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2464,7 +2592,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3ec68159de965729"
+          },
           "properties": {
+            "finding_id": "PQ-3ec68159de965729",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2491,7 +2623,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-652633ad524e89d2"
+          },
           "properties": {
+            "finding_id": "PQ-652633ad524e89d2",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2518,7 +2654,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-b2861068eeff41db"
+          },
           "properties": {
+            "finding_id": "PQ-b2861068eeff41db",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2545,7 +2685,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-40679b02c2ebff49"
+          },
           "properties": {
+            "finding_id": "PQ-40679b02c2ebff49",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2572,7 +2716,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-215c42bfb38b77f8"
+          },
           "properties": {
+            "finding_id": "PQ-215c42bfb38b77f8",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2599,7 +2747,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-4e81598a7208c890"
+          },
           "properties": {
+            "finding_id": "PQ-4e81598a7208c890",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2626,7 +2778,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-cf19cd920b177d94"
+          },
           "properties": {
+            "finding_id": "PQ-cf19cd920b177d94",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2653,7 +2809,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f2db302522a3f216"
+          },
           "properties": {
+            "finding_id": "PQ-f2db302522a3f216",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2680,7 +2840,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d892934b0a28bde6"
+          },
           "properties": {
+            "finding_id": "PQ-d892934b0a28bde6",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2707,7 +2871,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-012551be2f1953de"
+          },
           "properties": {
+            "finding_id": "PQ-012551be2f1953de",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2734,7 +2902,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-012551be2f1953de"
+          },
           "properties": {
+            "finding_id": "PQ-012551be2f1953de",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2761,7 +2933,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-dacec839b7aa9743"
+          },
           "properties": {
+            "finding_id": "PQ-dacec839b7aa9743",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2788,7 +2964,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-aca6b282e8517079"
+          },
           "properties": {
+            "finding_id": "PQ-aca6b282e8517079",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2815,7 +2995,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5a9805da9c6277b7"
+          },
           "properties": {
+            "finding_id": "PQ-5a9805da9c6277b7",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2842,7 +3026,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-b37b95efb1953bc3"
+          },
           "properties": {
+            "finding_id": "PQ-b37b95efb1953bc3",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2869,7 +3057,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-516de3d9b0b8c4e0"
+          },
           "properties": {
+            "finding_id": "PQ-516de3d9b0b8c4e0",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2896,7 +3088,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ec4f91a7ebf796cc"
+          },
           "properties": {
+            "finding_id": "PQ-ec4f91a7ebf796cc",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2923,7 +3119,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8f982f9f6b039abb"
+          },
           "properties": {
+            "finding_id": "PQ-8f982f9f6b039abb",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2950,7 +3150,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-cb7b6d75ed694a98"
+          },
           "properties": {
+            "finding_id": "PQ-cb7b6d75ed694a98",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2977,7 +3181,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-094fa5e53ae405a9"
+          },
           "properties": {
+            "finding_id": "PQ-094fa5e53ae405a9",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3004,7 +3212,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3eec637e4d08ab61"
+          },
           "properties": {
+            "finding_id": "PQ-3eec637e4d08ab61",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -3031,36 +3243,13 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-67c78e941685faf8"
+          },
           "properties": {
+            "finding_id": "PQ-67c78e941685faf8",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: /// https://github.com/Consensys/gnark-crypto/blob/a7d721497f2a98b1f292886bb685fd3c5a90f930/ecc/bn254/marshal.go#L32-L42"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/verifier/src/constants.rs"
-                },
-                "region": {
-                  "startLine": 3
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
             "reachability": "",
             "reach_entry": "",
@@ -3085,7 +3274,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-aaa107aa378fbedc"
+          },
           "properties": {
+            "finding_id": "PQ-aaa107aa378fbedc",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3112,37 +3305,14 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-534541bdcf376f3a"
+          },
           "properties": {
+            "finding_id": "PQ-534541bdcf376f3a",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: /// See https://github.com/jtguibas/gnark/blob/26e3df73fc223292be8b7fc0b7451caa4059a649/backend/plonk/bn254/solidity.go"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/verifier/src/plonk/converter.rs"
-                },
-                "region": {
-                  "startLine": 131
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
             "reachability": "",
             "reach_entry": "",
             "tainted": false
@@ -3166,7 +3336,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-c42dcd2194076ab4"
+          },
           "properties": {
+            "finding_id": "PQ-c42dcd2194076ab4",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3193,7 +3367,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fb770b126affba42"
+          },
           "properties": {
+            "finding_id": "PQ-fb770b126affba42",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3220,7 +3398,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3b75cec23563dc64"
+          },
           "properties": {
+            "finding_id": "PQ-3b75cec23563dc64",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3247,7 +3429,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3b8501fb5b8671cf"
+          },
           "properties": {
+            "finding_id": "PQ-3b8501fb5b8671cf",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3274,7 +3460,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-c88d85759cad0e73"
+          },
           "properties": {
+            "finding_id": "PQ-c88d85759cad0e73",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3301,7 +3491,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5541af715399c430"
+          },
           "properties": {
+            "finding_id": "PQ-5541af715399c430",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3328,7 +3522,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d9c7d9ebe3be9e2b"
+          },
           "properties": {
+            "finding_id": "PQ-d9c7d9ebe3be9e2b",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3355,7 +3553,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-425e7f8af744e6bb"
+          },
           "properties": {
+            "finding_id": "PQ-425e7f8af744e6bb",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3382,88 +3584,11 @@
               }
             }
           ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: /// Taken from https://github.com/anza-xyz/agave/blob/c54d840/curves/bn254/src/compression.rs#L176-L189"
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e57a82cd9799a722"
           },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/verifier/src/groth16/ark_converter.rs"
-                },
-                "region": {
-                  "startLine": 33
-                }
-              }
-            }
-          ],
           "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: /// Taken from https://github.com/anza-xyz/agave/blob/c54d840/curves/bn254/src/compression.rs#L219"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/verifier/src/groth16/ark_converter.rs"
-                },
-                "region": {
-                  "startLine": 52
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: /// Adapted from https://github.com/anza-xyz/agave/blob/c54d840/curves/bn254/src/compression.rs#L255"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/verifier/src/groth16/ark_converter.rs"
-                },
-                "region": {
-                  "startLine": 67
-                }
-              }
-            }
-          ],
-          "properties": {
+            "finding_id": "PQ-e57a82cd9799a722",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3490,7 +3615,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-1641db8225e7ac7e"
+          },
           "properties": {
+            "finding_id": "PQ-1641db8225e7ac7e",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3517,7 +3646,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-39e91367a7f8a02a"
+          },
           "properties": {
+            "finding_id": "PQ-39e91367a7f8a02a",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3544,7 +3677,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6a59d2c2139555f9"
+          },
           "properties": {
+            "finding_id": "PQ-6a59d2c2139555f9",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3571,7 +3708,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-390d239422ddfa34"
+          },
           "properties": {
+            "finding_id": "PQ-390d239422ddfa34",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3598,7 +3739,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6fd2021aea55b3f0"
+          },
           "properties": {
+            "finding_id": "PQ-6fd2021aea55b3f0",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3625,63 +3770,13 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ddda31bfd2e55a30"
+          },
           "properties": {
+            "finding_id": "PQ-ddda31bfd2e55a30",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: /// https://github.com/ethereum/py_pairing/blob/5f609da/py_ecc/bn128/bn128_field_elements.py"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/zkvm/lib/src/bn254.rs"
-                },
-                "region": {
-                  "startLine": 30
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BLS12-381",
-          "level": "error",
-          "message": {
-            "text": "BLS12-381 on source surface: /// https://github.com/ethereum/py_ecc/blob/7b9e1b3/py_ecc/bls12_381/bls12_381_curve.py#L38-L45"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/zkvm/lib/src/bls12381.rs"
-                },
-                "region": {
-                  "startLine": 44
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
             "reachability": "",
             "reach_entry": "",
@@ -3706,7 +3801,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e9347abe4b7ecd7e"
+          },
           "properties": {
+            "finding_id": "PQ-e9347abe4b7ecd7e",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3733,7 +3832,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fd9596fa48924a43"
+          },
           "properties": {
+            "finding_id": "PQ-fd9596fa48924a43",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3760,7 +3863,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-dc9574284bda506d"
+          },
           "properties": {
+            "finding_id": "PQ-dc9574284bda506d",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3787,7 +3894,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d79428a1eae7911c"
+          },
           "properties": {
+            "finding_id": "PQ-d79428a1eae7911c",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -3814,7 +3925,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6fa659d3aab4f8b6"
+          },
           "properties": {
+            "finding_id": "PQ-6fa659d3aab4f8b6",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3841,7 +3956,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f020b16893e022af"
+          },
           "properties": {
+            "finding_id": "PQ-f020b16893e022af",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3868,117 +3987,13 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-1bbebd56f119380f"
+          },
           "properties": {
+            "finding_id": "PQ-1bbebd56f119380f",
             "surface": "source",
             "replacement": "ML-DSA-65 or SLH-DSA (hybrid during migration)",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BLS12-381",
-          "level": "error",
-          "message": {
-            "text": "BLS12-381 on source surface: // https://github.com/ethereum/py_ecc/blob/7b9e1b3/py_ecc/bls12_381/bls12_381_curve.py#L31"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/curves/src/weierstrass/bls12_381.rs"
-                },
-                "region": {
-                  "startLine": 70
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BLS12-381",
-          "level": "error",
-          "message": {
-            "text": "BLS12-381 on source surface: // https://github.com/ethereum/py_ecc/blob/7b9e1b3/py_ecc/bls12_381/bls12_381_curve.py#L21-L23"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/curves/src/weierstrass/bls12_381.rs"
-                },
-                "region": {
-                  "startLine": 96
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: // https://github.com/ethereum/py_pairing/blob/5f609da/py_ecc/bn128/bn128_field_elements.py#L10-L11"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/curves/src/weierstrass/bn254.rs"
-                },
-                "region": {
-                  "startLine": 32
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
-            "severity": "high",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-BN254",
-          "level": "error",
-          "message": {
-            "text": "BN254 on source surface: // https://github.com/ethereum/py_pairing/blob/5f609da/py_ecc/bn128/bn128_field_elements.py"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "crates/curves/src/weierstrass/bn254.rs"
-                },
-                "region": {
-                  "startLine": 59
-                }
-              }
-            }
-          ],
-          "properties": {
-            "surface": "source",
-            "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
             "reachability": "",
             "reach_entry": "",
@@ -4003,7 +4018,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6df38c16cd56bb7d"
+          },
           "properties": {
+            "finding_id": "PQ-6df38c16cd56bb7d",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4030,7 +4049,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e2257f0345809d7c"
+          },
           "properties": {
+            "finding_id": "PQ-e2257f0345809d7c",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4057,7 +4080,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-adea8921fbd69d15"
+          },
           "properties": {
+            "finding_id": "PQ-adea8921fbd69d15",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4084,7 +4111,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-37d6fcba3161c03c"
+          },
           "properties": {
+            "finding_id": "PQ-37d6fcba3161c03c",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4111,7 +4142,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-bed19b100ff2e955"
+          },
           "properties": {
+            "finding_id": "PQ-bed19b100ff2e955",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4138,7 +4173,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7ba55dc1e1280c58"
+          },
           "properties": {
+            "finding_id": "PQ-7ba55dc1e1280c58",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4165,7 +4204,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d158a5b4fc8de476"
+          },
           "properties": {
+            "finding_id": "PQ-d158a5b4fc8de476",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4192,7 +4235,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-bb5273c944d48ea0"
+          },
           "properties": {
+            "finding_id": "PQ-bb5273c944d48ea0",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4219,7 +4266,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f377477e33fe3b68"
+          },
           "properties": {
+            "finding_id": "PQ-f377477e33fe3b68",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -4246,7 +4297,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-98785f143a3f2b1d"
+          },
           "properties": {
+            "finding_id": "PQ-98785f143a3f2b1d",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -4273,7 +4328,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ed1eaad7a74e65e9"
+          },
           "properties": {
+            "finding_id": "PQ-ed1eaad7a74e65e9",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -4311,7 +4370,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-46654:p3-challenger 0.4.3-succinct"
+            "pqreadinessDependency": "PQ-582f5a318d6e7e09"
           }
         },
         {
@@ -4343,7 +4402,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-145176:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-295083987dd03a65"
           }
         },
         {
@@ -4375,7 +4434,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-18140:aws-smithy-json 0.62.5"
+            "pqreadinessDependency": "PQ-b5079486f8814157"
           }
         },
         {
@@ -4407,7 +4466,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-25800:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-1bab44e46025e4f2"
           }
         },
         {
@@ -4439,7 +4498,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0664:ark-crypto-primitives 0.5.0"
+            "pqreadinessDependency": "PQ-ea5f7dd0a3b90f98"
           }
         },
         {
@@ -4471,7 +4530,7 @@
             "security-severity": "5.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-50185:cmov 0.5.3"
+            "pqreadinessDependency": "PQ-7512addfd1b0b320"
           }
         },
         {
@@ -4503,7 +4562,7 @@
             "security-severity": "5.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-7gcf-g7xr-8hxj:serde_with 3.18.0"
+            "pqreadinessDependency": "PQ-e677777e2f822d75"
           }
         },
         {
@@ -4535,7 +4594,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-48504:opentelemetry_sdk 0.23.0"
+            "pqreadinessDependency": "PQ-9eb20670bfcf5502"
           }
         },
         {
@@ -4567,7 +4626,7 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2025-58160:tracing-subscriber 0.2.25"
+            "pqreadinessDependency": "PQ-f11cf21fe13368a3"
           }
         },
         {
@@ -4599,7 +4658,7 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-3g92-f9ch-qjcm:p3-symmetric 0.4.3-succinct"
+            "pqreadinessDependency": "PQ-97d3df3061e73aae"
           }
         },
         {
@@ -4631,7 +4690,7 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-j39j-6gw9-jw6h:git2 0.19.0"
+            "pqreadinessDependency": "PQ-23bff06005396802"
           }
         },
         {
@@ -4663,7 +4722,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-145181:quinn-udp 0.5.14"
+            "pqreadinessDependency": "PQ-75182525fd428883"
           }
         },
         {
@@ -4695,7 +4754,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0258:h2 0.3.27"
+            "pqreadinessDependency": "PQ-a70589135e473784"
           }
         },
         {
@@ -4727,7 +4786,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0338:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-b83e5ac9858f4e64"
           }
         },
         {
@@ -4759,7 +4818,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0339:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-c4086c9f6973bd69"
           }
         },
         {
@@ -4791,7 +4850,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0342:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-73e48277a56dc351"
           }
         },
         {
@@ -4823,7 +4882,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0387:crypto-bigint 0.5.5"
+            "pqreadinessDependency": "PQ-c393d0ce8d061f25"
           }
         },
         {
@@ -4855,7 +4914,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0523:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-58cdd794bd561862"
           }
         },
         {
@@ -4887,7 +4946,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0524:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-dd7a39397fb8ea84"
           }
         },
         {
@@ -4919,7 +4978,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0649:serde_json 1.0.149"
+            "pqreadinessDependency": "PQ-5aecae1ee3313321"
           }
         },
         {
@@ -4951,7 +5010,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0650:serde_json 1.0.149"
+            "pqreadinessDependency": "PQ-4098d216c1d11e39"
           }
         },
         {
@@ -4983,7 +5042,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0659:serde_json 1.0.149"
+            "pqreadinessDependency": "PQ-6706b5ab122770cc"
           }
         },
         {
@@ -5015,7 +5074,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2bc7d524f4e7:substrate-bn 0.6.0"
+            "pqreadinessDependency": "PQ-f86f20ebd34aa61a"
           }
         },
         {
@@ -5047,7 +5106,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@5e6c06846425:bls12_381 0.8.0"
+            "pqreadinessDependency": "PQ-554bd77993d265f6"
           }
         },
         {
@@ -5079,7 +5138,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@f074fbff1b10:primeorder 0.13.1"
+            "pqreadinessDependency": "PQ-a7112ae4175dd2d9"
           }
         },
         {
@@ -5111,7 +5170,7 @@
             "security-severity": "10"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-46595:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-9c80e16c3762314d"
           }
         },
         {
@@ -5143,7 +5202,7 @@
             "security-severity": "9.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39830:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-7a637d2399935ca7"
           }
         },
         {
@@ -5175,7 +5234,7 @@
             "security-severity": "9.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39831:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-d47272719e31072d"
           }
         },
         {
@@ -5207,7 +5266,7 @@
             "security-severity": "9.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39832:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-0733f9e88bdc1d96"
           }
         },
         {
@@ -5239,7 +5298,7 @@
             "security-severity": "9.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39833:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-fb854784d890f756"
           }
         },
         {
@@ -5271,7 +5330,7 @@
             "security-severity": "9.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39834:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-35412b4b427833dd"
           }
         },
         {
@@ -5303,7 +5362,7 @@
             "security-severity": "9.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-42508:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-052b5528aa49946e"
           }
         },
         {
@@ -5335,7 +5394,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39829:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-08ab7bb84c57464f"
           }
         },
         {
@@ -5367,7 +5426,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-46597:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-442f62ccd1e30504"
           }
         },
         {
@@ -5399,7 +5458,7 @@
             "security-severity": "6.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39827:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-e7eec2457f50201e"
           }
         },
         {
@@ -5431,7 +5490,7 @@
             "security-severity": "6.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39828:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-aa5291443e169756"
           }
         },
         {
@@ -5463,7 +5522,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39835:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-cdc0dfa6cbfe4f5c"
           }
         },
         {
@@ -5495,7 +5554,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-46598:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-da6390066c03072f"
           }
         },
         {
@@ -5527,7 +5586,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39824:golang.org/x/sys 0.38.0"
+            "pqreadinessDependency": "PQ-631cea43e392d492"
           }
         },
         {
@@ -5559,7 +5618,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-56854:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-2f39ab31a0e1fca1"
           }
         },
         {
@@ -5591,7 +5650,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-56855:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-6b251f7baa1e8c6a"
           }
         },
         {
@@ -5623,7 +5682,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-78662:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-cbf9c8ad12a75030"
           }
         },
         {
@@ -5655,7 +5714,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GO-2026-5932:golang.org/x/crypto 0.45.0"
+            "pqreadinessDependency": "PQ-0615edc8521d78e9"
           }
         },
         {
@@ -5687,7 +5746,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-6jrf-4jv4-r9mw:tendermint-light-client-verifier 0.34.1"
+            "pqreadinessDependency": "PQ-4f197defdb2d51aa"
           }
         },
         {
@@ -5719,7 +5778,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@9fad72890942:ed25519-dalek 2.1.1"
+            "pqreadinessDependency": "PQ-0ae6bb3f34c1765e"
           }
         },
         {
@@ -5751,7 +5810,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@a0d1b818e40a:ed25519-consensus 2.1.0"
+            "pqreadinessDependency": "PQ-b793561db155380c"
           }
         },
         {
@@ -5783,7 +5842,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@bfe4a61a64de:curve25519-dalek-ng 4.1.1"
+            "pqreadinessDependency": "PQ-5552503cb4f592a5"
           }
         },
         {
@@ -5815,7 +5874,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-41676:openssl 0.10.75"
+            "pqreadinessDependency": "PQ-968e69140ff05ff5"
           }
         },
         {
@@ -5847,7 +5906,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-41678:openssl 0.10.75"
+            "pqreadinessDependency": "PQ-73ebcad238e1fad0"
           }
         },
         {
@@ -5879,7 +5938,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-41681:openssl 0.10.75"
+            "pqreadinessDependency": "PQ-dd28b8c94db33204"
           }
         },
         {
@@ -5911,7 +5970,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-41898:openssl 0.10.75"
+            "pqreadinessDependency": "PQ-1c69cfd7edbf4c97"
           }
         },
         {
@@ -5943,7 +6002,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-42327:openssl 0.10.75"
+            "pqreadinessDependency": "PQ-47561a2c6d7a95ec"
           }
         },
         {
@@ -5975,7 +6034,7 @@
             "security-severity": "5.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-44662:openssl 0.10.75"
+            "pqreadinessDependency": "PQ-b1a617b4ae3b177a"
           }
         },
         {
@@ -6007,7 +6066,7 @@
             "security-severity": "5.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-45784:openssl 0.10.75"
+            "pqreadinessDependency": "PQ-338daa8eb358e6d5"
           }
         },
         {
@@ -6039,7 +6098,7 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-41677:openssl 0.10.75"
+            "pqreadinessDependency": "PQ-db073f8db5b4bbe3"
           }
         },
         {
@@ -6071,10 +6130,61 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@42f7ff51ff69:rsa 0.9.6"
+            "pqreadinessDependency": "PQ-e97852ec5967d587"
           }
         }
-      ]
+      ],
+      "properties": {
+        "pqreadiness": {
+          "scanner": "pqreadiness",
+          "scanner_version": "0.1.0",
+          "rule_pack": "2026.12.1",
+          "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
+          "config_hash": "31215ce2383380e725c023fbd7560787ae436812a2e9b91dd1b881db79f85ba8",
+          "profile": "bounty",
+          "project_commit": "f37456d2a5cc099935363d18c2717f7f7db65725",
+          "fresh_as_of": "2026-12-14",
+          "config": {
+            "profile": "bounty",
+            "exclusions": [],
+            "default_exclusions": [
+              "**/benches/data",
+              "**/bogo/keys",
+              "**/fuzz/corpus*",
+              "**/test-data",
+              "**/test-vectors",
+              "**/test_data",
+              "**/test_vectors",
+              "**/testdata",
+              "**/tests/data",
+              "**/tests/fixtures",
+              "**/testvectors",
+              "**/vectors",
+              "benches",
+              "benchmarks",
+              "examples",
+              "test-ca",
+              "test-certs",
+              "test-data",
+              "test-keys",
+              "test-vectors",
+              "test_data",
+              "test_vectors",
+              "testdata",
+              "testvectors",
+              "vectors"
+            ],
+            "suppressions": {
+              "count": 0,
+              "hash": ""
+            },
+            "dataset_base": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
+            "fresh_as_of": "2026-12-14",
+            "scope": "",
+            "policy": {}
+          }
+        }
+      }
     }
   ]
 }

@@ -416,7 +416,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-b05395e215480dbe"
+          },
           "properties": {
+            "finding_id": "PQ-b05395e215480dbe",
             "surface": "source",
             "replacement": "SHA-256 or SHA-3",
             "severity": "high",
@@ -443,7 +447,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2e25278867ef503d"
+          },
           "properties": {
+            "finding_id": "PQ-2e25278867ef503d",
             "surface": "source",
             "replacement": "SHA-256 or SHA-3",
             "severity": "high",
@@ -470,7 +478,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-18f9d98e80e8bc45"
+          },
           "properties": {
+            "finding_id": "PQ-18f9d98e80e8bc45",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -497,7 +509,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3c5034e9c000187f"
+          },
           "properties": {
+            "finding_id": "PQ-3c5034e9c000187f",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -524,7 +540,104 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-06095c1a7593af5b"
+          },
           "properties": {
+            "finding_id": "PQ-06095c1a7593af5b",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(canonical_json(value).encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/rulepack.py"
+                },
+                "region": {
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7cdfd9af35135bfa"
+          },
+          "properties": {
+            "finding_id": "PQ-7cdfd9af35135bfa",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return \"PQ-\" + hashlib.sha256(payload.encode(\"utf-8\")).hexdigest()[:16]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/identity.py"
+                },
+                "region": {
+                  "startLine": 31
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2826a33a8528f80e"
+          },
+          "properties": {
+            "finding_id": "PQ-2826a33a8528f80e",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/vex.py"
+                },
+                "region": {
+                  "startLine": 24
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-a9b8f8e021b2510a"
+          },
+          "properties": {
+            "finding_id": "PQ-a9b8f8e021b2510a",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -551,7 +664,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-66fad923feed4071"
+          },
           "properties": {
+            "finding_id": "PQ-66fad923feed4071",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -578,7 +695,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-b54b8fdb1e1fca1b"
+          },
           "properties": {
+            "finding_id": "PQ-b54b8fdb1e1fca1b",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -600,12 +721,16 @@
                   "uri": "scripts/collect_crypto_corpus.py"
                 },
                 "region": {
-                  "startLine": 403
+                  "startLine": 451
                 }
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-854bdd4309bbf70d"
+          },
           "properties": {
+            "finding_id": "PQ-854bdd4309bbf70d",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -632,7 +757,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ce5a38f876b21233"
+          },
           "properties": {
+            "finding_id": "PQ-ce5a38f876b21233",
             "surface": "source",
             "replacement": "SHA-256 or SHA-3",
             "severity": "high",
@@ -654,12 +783,16 @@
                   "uri": "scripts/build_crypto_corpus_v2.py"
                 },
                 "region": {
-                  "startLine": 845
+                  "startLine": 874
                 }
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3750a7504f802849"
+          },
           "properties": {
+            "finding_id": "PQ-3750a7504f802849",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -681,12 +814,16 @@
                   "uri": "scripts/build_crypto_corpus_v2.py"
                 },
                 "region": {
-                  "startLine": 1035
+                  "startLine": 1112
                 }
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ad074decc2943295"
+          },
           "properties": {
+            "finding_id": "PQ-ad074decc2943295",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -713,7 +850,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-cfced637ae303a0d"
+          },
           "properties": {
+            "finding_id": "PQ-cfced637ae303a0d",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -751,7 +892,7 @@
             "security-severity": "8.8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-6345:setuptools ≥ 68"
+            "pqreadinessDependency": "PQ-9b3b4aaa60053ee5"
           }
         },
         {
@@ -783,7 +924,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2025-47273:setuptools ≥ 68"
+            "pqreadinessDependency": "PQ-33f55f4770601273"
           }
         },
         {
@@ -799,7 +940,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -815,7 +956,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-26007:cryptography ≥ 42"
+            "pqreadinessDependency": "PQ-1241e1d698eb1d6a"
           }
         },
         {
@@ -831,7 +972,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -847,7 +988,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-69249:cryptography ≥ 42"
+            "pqreadinessDependency": "PQ-9e9e95714fa174b3"
           }
         },
         {
@@ -863,7 +1004,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -879,7 +1020,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-26130:cryptography ≥ 42"
+            "pqreadinessDependency": "PQ-3e613dcae1f6b138"
           }
         },
         {
@@ -895,7 +1036,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -911,7 +1052,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-537c-gmf6-5ccf:cryptography ≥ 42"
+            "pqreadinessDependency": "PQ-24eacdf116bcc4fd"
           }
         },
         {
@@ -927,7 +1068,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -943,7 +1084,7 @@
             "security-severity": "6.8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2025-71176:pytest ≥ 8"
+            "pqreadinessDependency": "PQ-25630b2c23aed60b"
           }
         },
         {
@@ -975,7 +1116,7 @@
             "security-severity": "6.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-59890:setuptools ≥ 68"
+            "pqreadinessDependency": "PQ-5d555cbbfda00b53"
           }
         },
         {
@@ -991,7 +1132,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -1007,7 +1148,7 @@
             "security-severity": "5.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-0727:cryptography ≥ 42"
+            "pqreadinessDependency": "PQ-a03d6400fcb0c814"
           }
         },
         {
@@ -1023,7 +1164,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -1039,7 +1180,7 @@
             "security-severity": "5.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-h4gh-qq45-vh27:cryptography ≥ 42"
+            "pqreadinessDependency": "PQ-23380a61af330530"
           }
         },
         {
@@ -1055,7 +1196,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -1071,7 +1212,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-34073:cryptography ≥ 42"
+            "pqreadinessDependency": "PQ-9c7776420e84945e"
           }
         },
         {
@@ -1087,7 +1228,7 @@
                   "uri": "pyproject.toml"
                 },
                 "region": {
-                  "startLine": 15
+                  "startLine": 16
                 }
               }
             }
@@ -1103,7 +1244,7 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-12797:cryptography ≥ 42"
+            "pqreadinessDependency": "PQ-f41117d857e6a74b"
           }
         },
         {
@@ -1135,10 +1276,61 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-xmj3-9gf7-h52w:setuptools ≥ 68"
+            "pqreadinessDependency": "PQ-28bef59bf05e1541"
           }
         }
-      ]
+      ],
+      "properties": {
+        "pqreadiness": {
+          "scanner": "pqreadiness",
+          "scanner_version": "0.1.0",
+          "rule_pack": "2026.12.1",
+          "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
+          "config_hash": "d2a1ddcee8f09a145d7611b68cfa327c0a422724e824377de970f633f32379ce",
+          "profile": "enterprise",
+          "project_commit": "c7e617d4996027c2b6e90043d9a98adcde0eedaf",
+          "fresh_as_of": "2026-12-14",
+          "config": {
+            "profile": "enterprise",
+            "exclusions": [],
+            "default_exclusions": [
+              "**/benches/data",
+              "**/bogo/keys",
+              "**/fuzz/corpus*",
+              "**/test-data",
+              "**/test-vectors",
+              "**/test_data",
+              "**/test_vectors",
+              "**/testdata",
+              "**/tests/data",
+              "**/tests/fixtures",
+              "**/testvectors",
+              "**/vectors",
+              "benches",
+              "benchmarks",
+              "examples",
+              "test-ca",
+              "test-certs",
+              "test-data",
+              "test-keys",
+              "test-vectors",
+              "test_data",
+              "test_vectors",
+              "testdata",
+              "testvectors",
+              "vectors"
+            ],
+            "suppressions": {
+              "count": 0,
+              "hash": ""
+            },
+            "dataset_base": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
+            "fresh_as_of": "2026-12-14",
+            "scope": "",
+            "policy": {}
+          }
+        }
+      }
     }
   ]
 }

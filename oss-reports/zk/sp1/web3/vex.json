@@ -1,0 +1,1437 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:uuid:e2d71eeb-7e42-8ffd-d241-dd7c7844892f",
+  "author": "pqreadiness",
+  "timestamp": "2026-12-14T19:55:54Z",
+  "version": 1,
+  "tooling": {
+    "name": "pqreadiness",
+    "version": "0.1.0"
+  },
+  "statements": [
+    {
+      "@id": "urn:uuid:1ecb53c5-68c4-bde3-5bd8-93c1be530caf",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-6ace00626ea50946"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:9c335e07-c514-99d7-cb35-e1730a7fe9bb",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-82c2e7f97f42ed5c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:03d95696-ee37-04d6-f916-1b53181de744",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-be7e21c0bdde3766"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6b8b8582-7a7e-65cc-b8ab-7673a01e01d8",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-7154d3ceea11893a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ac03a55c-5c2f-ad88-4ea9-f7654dbf0ac1",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-f1172d0d95481e5e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:5931995c-554b-7a3a-718c-99c7f829550e",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-575fb254ae03ce18"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:5baa996d-7369-3af9-24ef-0838213b1f4a",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-e07e818b67a33ca0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c2cc1b12-5f07-90ea-06bd-b0cd210e9768",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-cb77a33e95dcd1da"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:38629e4a-a76f-b40f-6a6e-910eb63a2f62",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-6600eb25aa53d018"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f3011c81-a02a-7a91-1640-10c0c4bbc6a9",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-3bf09d9ba039350d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:29f606d2-8fea-159e-0c4e-9b8612af8594",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-9d77f8668b746fa6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:01268b0e-a0d9-3eb1-ef67-9fc604331983",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-282fab52a9656dd7"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:572a4b7c-e0dd-2647-3d5c-5e2e787fafa4",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-aa21b5bca601d48a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:b67bff22-3080-29eb-58b8-2658863c9256",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-37675e64bf4aa37d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:5d4d0b73-8737-0f83-ef5e-7e8a04ae6887",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-731945234f27a5cb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ba4acc34-7b82-f2e3-7f7b-529e177d566c",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-bbe23cf13ffefbba"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f9d48720-ff5b-1424-2f97-6a0ac92834bc",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-cfb0a923b0e90933"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:87d38955-6556-736e-ef10-11aac4d68ea4",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-003844cbc2e747c9"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ea1162bb-8c33-2653-8434-6aa2a94c42d2",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-f42fca3464a97cb6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:25d695af-0e47-136c-7211-229858c12d74",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e4bc395db86f5ac4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8589833e-72d4-c687-0629-2b2de0d1ea56",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-be068e6befb1d00c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:cef9daa0-e14d-bbe5-d644-a407646b8a72",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-2a7d1bba6422b7b6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:7e64f67f-55b5-7587-ad59-0a1f72c87332",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-2a7d1bba6422b7b6-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:1eca157b-f1ab-ab5b-d56e-ce7e54fb4199",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-843e07893043a49d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:fbf31f9d-5975-b65a-f5d2-896a8df9aa07",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-6324f19e4517dd18"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:b7a238ff-f98b-06f1-c064-9f059c8d1a3e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-843e07893043a49d-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:db3e6d99-01d5-fbf2-25cd-f9923779ae42",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5f29f12feb51fdb8"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:0f367162-b650-5087-8126-352281c08698",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-971a027813bd4396"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:93230374-ee3b-1164-7727-3a3ecb62f0c4",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-997a58f6b5a7e615"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:42466df2-c1f9-3cfd-ced1-dc8b8e6624da",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-f07368df5daf4e34"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d0f805b9-5e33-7c7d-9b87-e42ffc223e38",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-a67a5ed7325c750a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6585724f-12fe-8f67-94b5-a677086dcfbf",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-2bd8c998226a34a0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:7b3c148e-3e24-b4f8-23e4-b06b3e88c9bf",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-3ec68159de965729"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:5c3f8e9f-764b-8aa9-61e6-8c40add4240b",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-652633ad524e89d2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6c2d89a4-56f6-cf73-fc67-2bcb16d63e8f",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-b2861068eeff41db"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:b9f53871-cbb0-0824-52d7-bd0357e95453",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-40679b02c2ebff49"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:41d1973d-7ab9-14f0-4eb9-78834ac72f46",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-215c42bfb38b77f8"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:633e2902-464e-b342-3ce1-c7563bf01cbc",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-4e81598a7208c890"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:45e44648-ce40-4f9a-1cfa-e19840c333d0",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-cf19cd920b177d94"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:8de80be7-c9cb-7eea-ba0b-87e1d7e5745c",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-f2db302522a3f216"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a279a40a-18c0-2372-791a-0a06baac172a",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-d892934b0a28bde6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:8113bfa5-468c-7d4e-42ca-51d67ff0aa02",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-012551be2f1953de"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:edbd1433-a378-d8bb-8bc9-d884cddbce5c",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-012551be2f1953de-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:67077a5a-4853-449e-1c5f-8c12d6de2581",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-dacec839b7aa9743"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8809861c-db3f-d760-bbc9-fe2552d702e9",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-aca6b282e8517079"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:2ba301a5-23c7-843a-416d-233a3a27711c",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5a9805da9c6277b7"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a9336043-7f8b-58b4-bbc5-42bd2de3d178",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-b37b95efb1953bc3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:00cf4e89-0c43-2bf6-d1df-92da7ceb1552",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-516de3d9b0b8c4e0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:4e48f5ac-cedd-249e-ca59-0af7df051e14",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ec4f91a7ebf796cc"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:33117a5a-7fac-e373-d797-bd41be3f06d6",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-8f982f9f6b039abb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6ba772fa-a121-9f3c-beec-a9ec16cbb92e",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-cb7b6d75ed694a98"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:0fd1e34b-d0f6-d7f4-bf19-ce5caf5704ac",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-094fa5e53ae405a9"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3fd2649d-cf73-7260-b5d6-fd5f13606641",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-3eec637e4d08ab61"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1df20dca-927f-7c42-945c-182a34eb518b",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-67c78e941685faf8"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2dd3c64d-3dee-cd0c-c9e0-aff26d80948a",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-aaa107aa378fbedc"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:871b08f8-c103-6235-eb08-39719875aa0a",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-534541bdcf376f3a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:c8f6c5d0-b13e-8550-143f-ea5d92ace66b",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-c42dcd2194076ab4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:699e84f1-e17f-8092-c6f4-9705d31b01a2",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-fb770b126affba42"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:ada101fe-5f00-c0c9-cc6d-7c76be118b6f",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3b75cec23563dc64"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:481852c5-5079-42af-d1ee-b390b6f39aa7",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3b8501fb5b8671cf"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:0000f610-c6dc-55b3-376d-381afd05c858",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-c88d85759cad0e73"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:e4edbc64-c5ef-283d-7271-e0b3652f58b3",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5541af715399c430"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:fdcb552e-218f-df71-416f-16f55cb15a74",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-d9c7d9ebe3be9e2b"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:16e14dc9-8bd0-c5d8-e649-61747f56242d",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-425e7f8af744e6bb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:4651e78c-8947-b40f-dc8b-ed21134b24a8",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-e57a82cd9799a722"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:52b8692c-dd0d-dca9-dc87-10a8e2a70a63",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-1641db8225e7ac7e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8dc59a72-5173-0d11-b19c-9a3c166fc7b3",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-39e91367a7f8a02a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:4d983d76-c8eb-33f7-c1ff-dad2ab99b290",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-6a59d2c2139555f9"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:0e56c4b9-d184-5258-29a7-b89fbce49c70",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-390d239422ddfa34"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:3738bc85-dcb6-7e83-3827-27daa2646f94",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-6fd2021aea55b3f0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:9ee6700b-0e6a-952c-7a97-9659a6ee676b",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ddda31bfd2e55a30"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e27d0074-4719-4ac1-6095-8353a6f4817e",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e9347abe4b7ecd7e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:5b545447-6aa7-1bee-2ec4-729623b27fa5",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-fd9596fa48924a43"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:5fed71bc-efff-d8fb-49c9-130ba7ec9c92",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-dc9574284bda506d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:5f9bc596-e077-c83e-0de9-d5262f3375d4",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-d79428a1eae7911c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f6d2b33d-d9e6-7360-b842-047258a99680",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-6fa659d3aab4f8b6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a791ba12-b634-2cff-a88a-2dbd41e49e85",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-f020b16893e022af"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:cd0aa039-8d2a-041d-8204-e99dd372ac42",
+      "vulnerability": {
+        "name": "Ed25519",
+        "@id": "PQ-1bbebd56f119380f"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e75bdec3-559e-d4e2-838a-1f5aa9a6cdbf",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-6df38c16cd56bb7d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2ee178ba-5534-2a4d-462e-823f2449a186",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-e2257f0345809d7c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:96797ee1-3b0e-601e-443f-e2c91e62b29c",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-adea8921fbd69d15"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:39690591-24da-ebd5-e387-fa532c5fe0a6",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-37d6fcba3161c03c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c838f903-2fd7-104e-229f-5744d87e5ff2",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-bed19b100ff2e955"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:b623d49a-f0b6-93b3-b295-fca06cc021d5",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-7ba55dc1e1280c58"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1ac46d3d-5b89-9faf-1461-71e32c30ba87",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-d158a5b4fc8de476"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:48e81114-2360-f82f-11f1-2bb68a9a28e6",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-bb5273c944d48ea0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:d15d0c12-cc8c-2350-2d40-e6d61fe5e8db",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-f377477e33fe3b68"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:9987e58c-a828-ac01-6071-cb9832640b88",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-98785f143a3f2b1d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c47eebda-340d-7102-6dc8-d62caa086e96",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ed1eaad7a74e65e9"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/sp1",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/sp1"
+          }
+        }
+      ],
+      "status": "affected"
+    }
+  ]
+}

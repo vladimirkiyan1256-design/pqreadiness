@@ -26,6 +26,7 @@ from .findings import (
     why_ru,
 )
 from .models import CryptoAsset, ScanResult
+from .context import CATEGORIES, category, risk_text, usage_context
 from .registry import ALGORITHMS, BUG_KEYS
 from .planning import migration_steps
 from .score import ScoreReport, bug_findings, grade_for, top_findings
@@ -36,6 +37,16 @@ SEVERITY_RU = {
     "medium": "средний",
     "low": "низкий",
     "info": "информационно",
+}
+
+CONTEXT_RU = {
+    "signature": "подпись",
+    "key_exchange": "обмен ключами",
+    "encryption": "шифрование",
+    "keygen": "генерация ключей",
+    "hash": "хеширование",
+    "mac": "MAC",
+    "unknown": "не определён",
 }
 
 
@@ -74,6 +85,17 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Буква {score.grade_cap} ниже балла: {score.grade_cap_reason}. "
             f"Балл {score.score:g} сам по себе соответствует букве {grade_for(score.score)}.")
+    if result.assets:
+        by_category: dict[str, int] = {}
+        by_context: dict[str, int] = {}
+        for asset in result.assets:
+            by_category[category(asset)] = by_category.get(category(asset), 0) + 1
+            use = usage_context(asset)
+            by_context[use] = by_context.get(use, 0) + 1
+        lines.append("По категориям: " + ", ".join(
+            f"{name} {count}" for name, count in sorted(by_category.items())))
+        lines.append("По контексту использования: " + ", ".join(
+            f"{CONTEXT_RU.get(name, name)} {count}" for name, count in sorted(by_context.items())))
     if getattr(score, "profile", "enterprise") == "web3" and score.zk_curve_count:
         lines.append(
             f"PQ-готовность ZK-примитивов (отдельная метрика): {score.zk_pq_grade} "
@@ -322,6 +344,27 @@ def _project_commit(target: str) -> str:
     return f"{head.sha[:12]} ({head.date})" if head else ""
 
 
+def _scope_md(result: ScanResult, score: ScoreReport, target: str) -> list[str]:
+    from . import freshness
+
+    summary = freshness.for_report(result, score)
+    lines = ["## Охват и свежесть", ""]
+    lines += [f"- {line}" for line in freshness.summary_lines(summary)]
+    lines.append(
+        f"- Учтено в оценке: {len(result.assets)} активов на поверхности "
+        f"{', '.join(sorted({asset.surface for asset in result.assets})) or 'нет'}; "
+        f"TLS-эндпоинтов проверено {summary['files']['endpoints']}.")
+    if summary["exclusions"]["patterns"]:
+        lines.append("- Исключения: " + ", ".join(
+            f"`{pattern}`" for pattern in summary["exclusions"]["patterns"]) + ".")
+    if summary["suppressed"]["assets"]:
+        lines.append(
+            f"- Подавлено настройкой: {summary['suppressed']['assets']} активов; "
+            "причины и сроки — в политике проекта.")
+    lines.append("")
+    return lines
+
+
 def _passport_md(result: ScanResult, score: ScoreReport, target: str) -> list[str]:
     profile = getattr(score, "profile", "") or "default"
     commit = _project_commit(target)
@@ -332,6 +375,18 @@ def _passport_md(result: ScanResult, score: ScoreReport, target: str) -> list[st
         f"- Сканер: pqreadiness {__version__}; профиль: {profile}.",
         f"- Проект: `{target_label(target)}`; версия: "
         f"{commit if commit else 'не git-репозиторий, содержимое файлов на момент скана'}.",
+    ]
+    manifest = result.manifest or {}
+    if manifest:
+        lines += [
+            f"- Набор правил: rule pack {manifest.get('rule_pack', '?')}, "
+            f"хеш правил `{manifest.get('rule_pack_hash', '')}`.",
+            "- Конфигурация: хеш "
+            f"`{manifest.get('config_hash', '')}` (профиль, исключения, "
+            "подавления, база данных).",
+            f"- Свежесть данных: {manifest.get('fresh_as_of') or 'не указана'}.",
+        ]
+    lines += [
         "- Что входит: исходники, конфигурации, манифесты зависимостей, TLS-проба живого "
         "эндпоинта, если она запускалась.",
         "- Тестовые файлы по умолчанию пропускаются (`--include-tests` включает их обратно), "
@@ -704,12 +759,13 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 f"| {asset.algorithm.note or asset.algorithm.replacement} |"
             )
     elif findings:
-        lines += ["| Актив | Где | Риск | Замена |", "|---|---|---|---|"]
+        lines += ["| Актив | Где | Риск | Контекст | Замена |", "|---|---|---|---|---|"]
         for asset in findings:
             where = f"{asset.location}:{asset.line}" if asset.line else asset.location
+            use = usage_context(asset)
             lines.append(
                 f"| {asset.algorithm.label} | {where} | {SEVERITY_RU.get(asset.algorithm.severity, asset.algorithm.severity)} "
-                f"| {asset.algorithm.replacement} |"
+                f"| {CONTEXT_RU.get(use, use)} | {asset.algorithm.replacement} |"
             )
     elif bounty:
         lines.append("Багов реализации криптографии не найдено.")
@@ -801,6 +857,7 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     lines += _versions_md(versions)
     if compliance:
         lines += _compliance_md(result, scope)
+    lines += _scope_md(result, score, target)
     lines += _passport_md(result, score, target)
     lines += _bounty_scope_md(score)
 
@@ -835,10 +892,89 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     return "\n".join(lines) + "\n"
 
 
+LANGUAGES = {
+    ".c": "C", ".h": "C", ".cc": "C++", ".cpp": "C++", ".hpp": "C++",
+    ".go": "Go", ".rs": "Rust", ".java": "Java", ".kt": "Kotlin", ".scala": "Scala",
+    ".cs": "C#", ".py": "Python", ".js": "JavaScript", ".mjs": "JavaScript",
+    ".ts": "TypeScript", ".tsx": "TypeScript", ".sol": "Solidity", ".rb": "Ruby",
+    ".php": "PHP", ".swift": "Swift",
+}
+
+
+def _language_of(location: str) -> str:
+    suffix = Path(location).suffix.lower()
+    return LANGUAGES.get(suffix, "")
+
+
+def _filter_bar(result: ScanResult) -> str:
+    if not result.assets:
+        return ""
+    surfaces = sorted({_surface(asset) for asset in result.assets})
+    languages = sorted({_language_of(asset.location) for asset in result.assets} - {""})
+    severity = ["critical", "high", "medium", "low", "info"]
+    surface_options = "".join(
+        f"<option value='{html.escape(item)}'>{html.escape(item)}</option>"
+        for item in surfaces)
+    language_options = "".join(
+        f"<option value='{html.escape(item)}'>{html.escape(item)}</option>"
+        for item in languages)
+    severity_options = "".join(
+        f"<option value='{item}'>{html.escape(SEVERITY_RU.get(item, item))}</option>"
+        for item in severity)
+    return f"""<div class="filters" role="search" aria-label="Фильтр находок">
+  <label for="f-q">Поиск<input id="f-q" type="search" placeholder="файл, алгоритм, PQ-…" autocomplete="off"></label>
+  <label for="f-sev">Риск<select id="f-sev"><option value="">любой</option>{severity_options}</select></label>
+  <label for="f-lang">Язык<select id="f-lang"><option value="">любой</option>{language_options}</select></label>
+  <label for="f-surface">Поверхность<select id="f-surface"><option value="">любая</option>{surface_options}</select></label>
+  <button type="button" id="f-reset">Сбросить</button>
+  <span id="f-count" class="filters-count" aria-live="polite"></span>
+</div>"""
+
+
+FILTER_SCRIPT = """
+document.documentElement.classList.add('js');
+(function () {
+  var table = document.getElementById('findings-table');
+  if (!table) return;
+  var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr[data-row]'));
+  var q = document.getElementById('f-q'), sev = document.getElementById('f-sev'),
+      lang = document.getElementById('f-lang'), surface = document.getElementById('f-surface'),
+      count = document.getElementById('f-count'), reset = document.getElementById('f-reset');
+  var empty = table.querySelector('tbody tr.no-match');
+  function apply() {
+    var text = (q.value || '').trim().toLowerCase(), shown = 0;
+    rows.forEach(function (row) {
+      var ok = (!text || row.getAttribute('data-search').indexOf(text) !== -1)
+        && (!sev.value || row.getAttribute('data-sev') === sev.value)
+        && (!lang.value || row.getAttribute('data-lang') === lang.value)
+        && (!surface.value || row.getAttribute('data-surface') === surface.value);
+      row.hidden = !ok;
+      if (ok) shown += 1;
+    });
+    if (empty) empty.hidden = shown !== 0 || rows.length === 0;
+    count.textContent = rows.length ? 'Показано ' + shown + ' из ' + rows.length : '';
+  }
+  [q, sev, lang, surface].forEach(function (el) { el.addEventListener('input', apply); });
+  reset.addEventListener('click', function () {
+    q.value = ''; sev.value = ''; lang.value = ''; surface.value = ''; apply(); q.focus();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === '/' && document.activeElement !== q) { event.preventDefault(); q.focus(); }
+    if (event.key === 'Escape' && document.activeElement === q) { q.value = ''; apply(); }
+  });
+  apply();
+})();
+"""
+
+
 def _asset_row(asset: CryptoAsset) -> str:
     where = f"{asset.location}:{asset.line}" if asset.line else asset.location
     return (
-        "<tr>"
+        "<tr data-row"
+        f" data-surface='{html.escape(asset.surface)}'"
+        f" data-lang='{html.escape(_language_of(asset.location))}'"
+        f" data-sev='{html.escape(asset.algorithm.severity)}'"
+        f" data-search='{html.escape((where + ' ' + asset.algorithm.label + ' ' + asset.algorithm.replacement).lower())}'>"
         f"<td data-label='Поверхность'>{html.escape(_surface(asset))}</td>"
         f"<td data-label='Где'><code>{html.escape(where)}</code></td>"
         f"<td data-label='Алгоритм'>{html.escape(asset.algorithm.label)}</td>"
@@ -909,6 +1045,10 @@ def _md_block_html(title: str, lines: list[str]) -> str:
     return f'<h2>{html.escape(title)}</h2><ul class="refs">{items}</ul>' if items else ""
 
 
+def _scope_html(result: ScanResult, score: ScoreReport, target: str) -> str:
+    return _md_block_html("Охват и свежесть", _scope_md(result, score, target))
+
+
 def _passport_html(result: ScanResult, score: ScoreReport, target: str) -> str:
     return _md_block_html("Паспорт прогона", _passport_md(result, score, target))
 
@@ -953,7 +1093,11 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             where = f"{asset.location}:{asset.line}" if asset.line else asset.location
             severity = html.escape(asset.algorithm.severity)
             bug_rows.append(
-                "<tr>"
+                "<tr data-row"
+                f" data-surface='{html.escape(asset.surface)}'"
+                f" data-lang='{html.escape(_language_of(asset.location))}'"
+                f" data-sev='{severity}'"
+                f" data-search='{html.escape((where + ' ' + asset.algorithm.label).lower())}'>"
                 f"<td data-label='Алгоритм'>{html.escape(asset.algorithm.label)}</td>"
                 f"<td data-label='Где'><code>{html.escape(where)}</code></td>"
                 f"<td data-label='Риск' class='sev-{severity}'>"
@@ -964,14 +1108,18 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             )
         body = "".join(bug_rows) or "<tr><td colspan='4'>Багов реализации криптографии не найдено.</td></tr>"
         first_note = "<p class='meta'>Баги реализации криптографии — то, за что платит bounty.</p>"
-        first_html = ("<table><thead><tr><th>Алгоритм</th><th>Где</th><th>Риск</th>"
-                      f"<th>Почему это баг</th></tr></thead><tbody>{body}</tbody></table>")
+        first_html = ("<table id='findings-table'><thead><tr><th>Алгоритм</th><th>Где</th><th>Риск</th>"
+                      f"<th>Почему это баг</th></tr></thead><tbody>{body}"
+                      "<tr class='no-match' hidden><td colspan='4'>Ничего не найдено: ослабьте фильтр "
+                      "или сбросьте его кнопкой.</td></tr></tbody></table>")
     else:
         empty = '<tr><td colspan="5">Активы не найдены.</td></tr>'
         first_note = ""
-        first_html = ("<table><thead><tr><th>Поверхность</th><th>Где</th><th>Алгоритм</th>"
-                      "<th>Риск</th><th>Замена</th></tr></thead>"
-                      f"<tbody>{rows or empty}</tbody></table>")
+        first_html = ("<table id='findings-table'><thead><tr><th>Поверхность</th><th>Где</th>"
+                      "<th>Алгоритм</th><th>Риск</th><th>Замена</th></tr></thead>"
+                      f"<tbody>{rows or empty}"
+                      "<tr class='no-match' hidden><td colspan='5'>Ничего не найдено: ослабьте "
+                      "фильтр или сбросьте его кнопкой.</td></tr></tbody></table>")
     strengths_html = ""
     if strengths_rows(result):
         def _item(pair):
@@ -1039,12 +1187,31 @@ pre code {{ font-size:12.5px; white-space:pre; }}
 .observation {{ color:var(--muted); }} .replacement {{ color:var(--muted); }}
 .source {{ color:var(--muted); font-size:13px; overflow-wrap:anywhere; }}
 .source a {{ overflow-wrap:anywhere; }}
-ul.refs {{ margin:6px 0; padding-left:20px; font-size:14px; }}
+ul.refs {{ margin:6px 0; padding-left:20px; font-size:14px; overflow-wrap:anywhere; }}
 ul.refs li {{ margin:4px 0; }}
 ul.refs a {{ overflow-wrap:anywhere; }}
 blockquote {{ margin:8px 0; padding-left:14px; border-left:3px solid var(--line);
   color:var(--muted); font-size:14px; }}
 .note {{ color:var(--muted); font-size:14px; }}
+.filters {{ display:none; gap:12px; flex-wrap:wrap; align-items:end; margin:12px 0 4px;
+  padding:12px 14px; border:1px solid var(--line); border-radius:10px; }}
+.js .filters {{ display:flex; }}
+.filters label {{ display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted);
+  font-weight:600; }}
+.filters input, .filters select, .filters button {{ font:inherit; font-size:14px; font-weight:400;
+  color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:8px;
+  padding:10px 12px; min-height:44px; }}
+.filters input[type=search] {{ min-width:220px; }}
+.filters button {{ cursor:pointer; }}
+.filters button:hover {{ border-color:var(--accent); }}
+.filters input:focus-visible, .filters select:focus-visible, .filters button:focus-visible {{
+  outline:2px solid var(--accent); outline-offset:2px; }}
+.filters-count {{ color:var(--muted); font-size:13px; margin-left:auto; align-self:center; }}
+tr.no-match td {{ color:var(--muted); }}
+@media (max-width: 700px) {{
+  .filters label, .filters input, .filters select {{ width:100%; }}
+  .filters input[type=search] {{ min-width:0; }}
+}}
 footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 @media (max-width: 700px) {{
   body {{ padding:24px 16px 48px; }}
@@ -1065,6 +1232,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {changes_html}
 <h2>Что делать в первую очередь</h2>
 {first_note}
+{_filter_bar(result)}
 {first_html}
 <h2>Проблемные места</h2>
 <p class="meta">{"Баги реализации: файл, строка, фрагмент кода и замена." if bounty else "Файл, строка, фрагмент кода и замена — по убыванию риска."}</p>
@@ -1073,8 +1241,10 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {_compliance_html(result, scope) if compliance else ''}
 {strengths_html}
 {migration_html}
+{_scope_html(result, score, target)}
 {_passport_html(result, score, target)}
 {_bounty_scope_html(score)}
 <footer>Отчёт сформирован pqreadiness. Оценка детерминированная; отсутствие находки не доказывает отсутствие проблемы.</footer>
+<script>{FILTER_SCRIPT}</script>
 </body></html>
 """

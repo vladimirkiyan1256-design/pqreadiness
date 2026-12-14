@@ -157,5 +157,8 @@ def build_cbom(result: ScanResult, report: ScoreReport, *, target: str) -> dict:
             {"name": "pqreadiness:critical", "value": str(counts.get("critical", 0))},
             {"name": "pqreadiness:high", "value": str(counts.get("high", 0))},
             {"name": "pqreadiness:quantum_vulnerable", "value": str(report.quantum_vulnerable)},
+            *[{"name": f"pqreadiness:{key}", "value": str(value)}
+              for key, value in (result.manifest or {}).items()
+              if key not in {"config"}],
         ],
     }

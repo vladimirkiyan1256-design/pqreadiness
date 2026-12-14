@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "created": "2026-12-13 16:21 UTC",
+  "created": "2026-12-14 19:58 UTC",
   "target": "/tmp/repos/zksync-era",
   "grade": "D",
   "score": 84.4,
-  "pq_grade": "D",
-  "pq_score": 43.9,
+  "pq_grade": "F",
+  "pq_score": 25.0,
   "profile": "bounty",
   "zk_curve_count": 26,
   "findings": {

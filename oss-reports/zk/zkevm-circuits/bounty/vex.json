@@ -1,0 +1,2973 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "urn:uuid:8b39e235-1131-bdb8-0742-5ce36fbbe852",
+  "author": "pqreadiness",
+  "timestamp": "2026-12-14T19:56:29Z",
+  "version": 1,
+  "tooling": {
+    "name": "pqreadiness",
+    "version": "0.1.0"
+  },
+  "statements": [
+    {
+      "@id": "urn:uuid:b773a59d-7b49-f3dd-c944-1b15c860bd99",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-843e36c62dd80310"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:afaf40bc-41cc-8ad2-4af1-dd2477f99dbf",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-79c6fe81a3c6a75a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f93dc9d3-68f2-74c4-6637-24301edee305",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-05949d68cfb9e6ac"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:8b106892-a9f1-54db-8094-28acf6e70184",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-0c37e640c46b4ea4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:93e14417-49d3-25fa-bc72-51a18f3fcebd",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-7ebb938e15e17a54"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2785d999-46cc-2124-eada-e2fd396711c8",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-66e515f6637631bc"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:d9c5b43d-d308-088c-7268-b653af2ff59e",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-f9113c27ebd5aeab"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:7b360bac-615b-77b9-2432-1abdd4f999c5",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-be0dbcd20f4bd460"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:3076bae8-6081-ee7a-6b49-66f8e7d7c7cc",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-9dfe1f90676f220d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1364dee8-11d7-58c3-fc6a-e197d905451e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-20550354e8edf7fb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:cf1ff6db-0596-08ce-a7b8-93d38aaf5cf8",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ba17f2995319f945"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:eb4c112b-0765-5ff2-3f6c-f110df1af80a",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-b3609eed2778c8bb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1f8773d1-c983-6a02-5dbc-e6d00a6511e5",
+      "vulnerability": {
+        "name": "BLS12-381",
+        "@id": "PQ-41e1a61189f0d278"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a3355701-17de-ded7-972e-a776d8a2d445",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-01710259ba203164"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1bc87116-77cb-9433-a385-6c568de6baab",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-9d6f7157f926d581"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e9194b83-064d-ede8-c1bb-0c6a3251c613",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-c282fe71bbdc4a04"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:cd2973b3-0d8f-3d01-84bd-bde42d9bdf3b",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-8a71c3a357e12d8e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:87a98a76-f39c-e706-405c-32551010c69e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-40ad0dc8253fb11c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:46bdc1a2-af7d-59e9-484c-b16b3c257631",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-e25deacd1792124a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:d0c6dc43-8633-810b-7017-2505613cc7c7",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-e25deacd1792124a-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1b7a45e3-4cf7-bf21-51d8-4ab10116e153",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-2c2562868c5c7f62"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:18130337-2a25-8e7b-6f42-e8ad64edbafb",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-dc90aaf316a460e4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:23bbbe28-7c19-c608-de16-6b9fabe7dd08",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-fb679c02fad56ebc"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:9a7599d2-ea1a-5c2c-0cc4-01a4776c30fa",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-76f27de0213345e5"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:fa887438-e9cf-3370-17c0-b3e1c76eb418",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-0f902047c6f3b0d5"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:837a866a-a187-97ba-04a7-56c9dd26abfc",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-65f8fbb0dfa701b9"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:46843c67-a144-4a19-3df1-bfece0edb5a6",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-bcb7b0722e6bf5aa"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f5b4d585-d276-0773-d3c8-3f8e836be4ce",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-5607b02fa26717ab"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:b5dc6768-4487-2e69-882c-c80fa1c3b916",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-c34ed8724fe5489c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:b6cafef9-e356-9a0e-8e7a-f86be45bc35e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ac71bfe5de751b6c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2dc59945-345f-e7f6-5e57-78ecc8310169",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-dcf4511432cd3956"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:90e5b325-b171-64dd-616a-c03fa456abb4",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-2bd50c132e736abb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:0db34bf7-849f-478c-fd9a-fd43dfb305fe",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-e4372813a7b6f6a9"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:79e82406-3ac8-4c9d-7dbe-f9746d43fef7",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-30b9162240cf972c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:37dda6f0-ae4a-ab92-dc04-917c40c67b32",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-651ad286682eeeab"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3aaec833-f197-fe84-5315-b8024e68e6d4",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-c08202ffedb57043"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:094881db-bdc8-b9e0-92cc-b25e04614303",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-7ae857e79511b002"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6350b028-d541-7c8d-d850-049a85d9d2cb",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-087c74a22bd2bfbd"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:57fcf5b1-d02a-87a3-cb3c-21814738c2fd",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-4e10abe71113912e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ccd730f6-03aa-9a21-da69-64a3bd19472f",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-cb100c743ed1c861"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:45b1d4a5-f190-1ed7-c7a8-a0c43b42282c",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-e93200ba95826a11"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:97e19631-787e-61d2-b892-983edc4707b4",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-6b35954fb74cedcb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a4542bfd-c58a-af98-dd48-692eedad8517",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-024f241d3f5dccff"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f89e61a4-073c-3008-9691-f36570e4c749",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ee52736faf3b36df"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:03c8e33b-438a-5a79-1f0e-71e6e50c097d",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-dec00ef84487913a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f6ff0bbe-2dc4-3ed9-9e85-679bb58d182f",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-bd98362f1857c027"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2dbdf3dd-dd4e-6b55-4021-ee684283d88f",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-f454c9f5c78523e8"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6bc92533-8aa3-688b-810c-7325688b6462",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-06f1b7fe45208093"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:d22551f1-4928-534c-97ff-6e19a0be0cf7",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-b8c8218cd61ea59f"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ba21c6e4-505b-3693-172a-8594bd5e1e47",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-b5735bb1719c5012"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:21f849c2-6488-33fc-41b2-903f1aa6ea32",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-060074a64900fa05"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:e07f5631-f148-a69b-08c4-240f2cb5b90d",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-1ea562dc698602e1"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:09e7439e-4483-9d16-efa0-c10e5c05190d",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-983129bc2507706d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:5e61fb1f-7a68-2210-9813-1e6c6d893106",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5cbd69a9c0eaf871"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:34f04f45-53da-b671-8d5f-1620e6a0fa95",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-0d541a1cb8bc7117"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:444242a6-8f76-4cd2-6615-1136510a622b",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5e5cd1aa718d5f41"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:1131e7b7-3f67-5196-f39f-9aed68dedb95",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-9811241046e67e17"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:54b72990-a45c-6a92-52f4-70f1f935c110",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-859897f97119c333"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:761ca539-ff20-8afd-2480-075eab58c681",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-71d3456e23900a50"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f9ec873d-d8d9-e42b-b90a-2daa84e3db6e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ddcd731ab443d1fc"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:fb059fe5-d0dc-cae0-777b-f7df1a39bd49",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-20b99e26720862d2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:76f3c8f7-dc8c-3554-2379-d993b95a3277",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-7f42be3d9a76a7cf"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:9e3e05fc-6a24-ab60-ac69-b0ff1b8c945e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-b771215bdbc22e0d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a988ec86-27f2-4d5a-b1ac-fe4f11bf97e2",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-aee2d534ba3e1da4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f4ee6c4f-4805-444d-e69f-9174b0d1e096",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ad9a0bb8a36d73e5"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a8bf139d-a10a-2d94-9e96-7bfffba56fde",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-f74a519423e56d49"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f5dfddd5-115a-62de-ff0a-c0c4ac2ed399",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-9276626e3c8c30c4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:534116c4-3e85-df4d-af7a-fb3630b57c59",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-90cf8419dbb5455c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:41a1e66f-b634-f1cb-4548-5d540ac17fd5",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-298925d30960400b"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:5bd3086e-3dc1-5cff-2c60-1708af3b4345",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-daae91ce82b5a310"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6309a797-e84c-b8a8-140b-fdb970ff3b05",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-a2f630d811630d01"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3345740f-2e25-d862-1429-cca10de72d69",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-77454c064460aeb3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:dc40a935-5443-9b57-6479-cb19dc04b41e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-e26644a54fad69c4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:7be82ca4-f9da-5916-0052-d58b915e1040",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-bd3d873e5bbcecbf"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c5666f1b-881b-d20d-4e29-0712e2581496",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-18a2d27c4f11df43"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:52078a95-c7f9-d1f6-ac37-8e0cbf06163a",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ea00d0e8ff88a5ee"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:51938ef6-f049-70de-8736-4be302565813",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-52f21a85631ea17b"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:183d6582-fa33-bea9-d17f-7fa324c1a9ff",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-9bb0453b365fbead"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:be84070c-7213-3f94-ff69-4a14e2ccd48a",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-41fc2fa5a77496fe"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:424eae14-c10e-85a1-9155-47c483aa3c5e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-8b4ad318ba7d8483"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:dabe537f-0ec3-b546-1b6b-7d69b7b3013e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-33c5bf867d32e934"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:fd375293-79b7-c320-d4f3-5c9776b1b55a",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-68c9e22f7497c95d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:21c4e8bb-9250-f8eb-7dcb-06f203f4bdf6",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-7676aaa44161c5ca"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:53e6d50c-22a1-403d-187d-95ec32c0975d",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-61babc16e5898dff"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c90c51c0-dd3f-86e6-f18f-0053ac02dc6e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-8bda940a541efea6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:18043d9d-e1c8-9d4d-af65-ef387f8ed20c",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-9fab4ff123fb5b97"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:02c5d22c-301b-2f3b-871b-5246f81e7239",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-9faa835d9ebe1a1d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:122c512c-5827-9776-0f8b-354c9911c287",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-2ef253c4091221df"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:f2dd6df4-e0be-8e0f-3b45-972379eac7a4",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-56699288df0afe50"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:c6bac09f-6b0a-2980-a715-5f4570de4a5b",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-d486346526ec75fa"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:562a36aa-2594-8d49-c116-4baccc478c33",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-0219f11ff876a8f6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:db02f7a2-8f59-20b7-be11-bcbbb1f311cc",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-999185147daae1e0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:27e86ffd-eaea-fb47-46c5-849ffbfd0c2d",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-5acf8042b86e0d02"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:26e354ed-cbd6-fef4-77bc-32957e5c7238",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-55281bc1d2a01c86"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:7dc1debc-2a99-d3d0-b604-9a1eb79c6cf8",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-e456565c286147d8"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2ac90095-67ed-237f-bbcd-b25a71e7ccf0",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-8e339bd0b7dd610b"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ceb65f78-f2a8-4e70-555f-627fc0107d10",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-5c124a685d449615"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ecdddcd6-d791-5231-bbf5-90f6065526a7",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-5cb649c5ee3e3828"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:4ea7a803-8b97-07da-6e7e-0019d3a2f1c7",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-a51f3cbfa5f1cf68"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:6cff6364-a1db-4964-abe7-37d10ae5074d",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-0fa406d837d8126a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:58f86247-edaf-eff3-f624-54fad7854ac8",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-8627464307c4387a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:65f883f4-5ea2-58a5-6777-25e707f21ded",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-4fa59bb92f425587"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:4ebab569-0988-4551-4a59-856fce04b36c",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-2fd05e3d1b0078bb"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:168817f9-385a-2a6b-4543-096eb27b8ea5",
+      "vulnerability": {
+        "name": "SHA-3",
+        "@id": "PQ-839cde8aee187476"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:1760ed29-7c6d-fbf0-50b8-0c0ac711cd24",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-7671892e2ed9c257"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e4cca0e3-de87-f716-7835-1364d387455c",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-8be0a7d8bcaec48a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ff7e0145-de81-caa6-ce40-30ce71895575",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-f3a187e37411708c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ea8e84c6-a371-ab93-c556-57b8f46ecaeb",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-8bb77a875bfa2ab0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:ec7fa547-a747-ec00-48c9-42208dc408a5",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-f3a187e37411708c-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f71262e5-48d8-3e38-6e61-efc31f541bdb",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-14ce94a88ca257a9"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1352ffb8-a0c7-e8d7-16b2-d3172c61a868",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-f3a187e37411708c-3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:d0689440-53c6-ebe3-ae24-fe6bd082bb3a",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-2885c91cee7ccdde"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:6b6a0435-75ce-9a2f-642d-dd181dd0610a",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-a6833bdf88bcb4a2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3bbc18cc-a769-0b16-ae1c-9de2aa3e6daf",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-9e28a8e34f7f2499"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c6b67f5a-5d57-21b9-7eb9-e1db4bb47c04",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-ec2aaf1a50c5ef66"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e44fcc14-0e88-f49b-eb34-0891b7058ebf",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-ff759ba57324768e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:9b341dcc-db03-78b1-8be3-57aa94972f8b",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-780dd025b402bee4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:9d796f56-243b-209b-d302-d65b2d5db41b",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-0c59ef4431df19db"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:94418df2-132a-d06d-8ce9-525c6fbb0118",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-6753afc9c9b64be3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:22b480dc-ac52-ec75-15b7-f6885db08ef6",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ccc85710a8e0c0f6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:dadbeff9-9ff0-3958-c09e-26314f73124b",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-98749d141a7e0b89"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:31ba9e7e-9572-05c8-3c49-06bce042d7ec",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-6d459f69dfdf8383"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:660cebe2-fda0-90af-6b15-4466620f5f4a",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-13430d2afaf01ee8"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:75e204a6-45c5-3b24-afec-6b1036407c3b",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-dc79100d81eeb110"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:8d387514-0494-abae-3323-78e2056bde02",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-bd08e10ec54c5219"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:bd250a31-d8b4-b1ea-ba96-2d41146e279c",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-70949847a6e91d8c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:5609cc70-f1ab-666f-950c-fc54376cf780",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-0dcd64dfb3ed7795"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f72d50a1-2fa6-adc3-9130-74ac4c53b407",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-0b7d3c17cbac0d2d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:61a0829c-cc55-cc6a-32f3-3c8899f9843e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-6a2e84a2018ba500"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e6898c21-6b76-6b7b-f4cf-4dba30359fd0",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-ca57e9db1886c5d1"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2bc4c6e6-7701-ab01-5e0c-6ccbf147e52f",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-33fc8554a2c9594a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:48908f26-66ce-3bc5-c8fb-259dcde7495d",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-966a76c97d222c5b"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a8202279-b14c-dc90-4754-890a5d3cf343",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-a03e6e8c2074745f"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3195137c-1cba-4b29-0fcf-9f16f14c7772",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-606b3cda3aeaac6d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:4948a071-9d17-9c33-2847-8f5c2ff49253",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-b5b344ff2785dd5a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:df37a17b-24d2-e0ee-b0ea-43433a769526",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-c231723305ea43d7"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d2cc0225-7009-2455-45e3-6cb2a92b1b42",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-05ab42014fdc9894"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:f9467f54-a6fc-f757-8842-105eb6811e7f",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-8f35a7763b601a28"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a69530ad-8005-60f0-6b26-f7da9dc144ca",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3d0ac3caa608fe16"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:30553e66-df17-cb76-144c-092fb8fa5814",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-c9344135f400dca0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:aef9b4f6-911c-35a6-985a-9477ab8e2639",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-237384d241b235f7"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:8f974394-69ee-8087-9e7c-699d550f24b8",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-1dae3f6d9d0c0fff"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:b3eeee7f-95c4-d52a-96c0-7e14d99c8acf",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-5e44c8c048cdc359"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:90f66ad9-2051-6f2d-3c85-4222e10aa29d",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-25dd59bc42155f68"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a0ae9339-8e38-1688-96ee-eee2bc906233",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-1cef644370b15a83"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c2e87e54-f846-dde7-3885-a393bca1bae6",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-be530481be164461"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:86f6c7ab-57d3-3490-cdc3-3142a4a20b40",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-0b3f51dff7822b23"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:107459f4-8cd5-85fb-7a3c-2ece7a018205",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-66880d27f01c0e24"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:3d686b7f-5476-8151-87a4-bb25c492e366",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-4f88b0df86781567"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c50bc220-2879-3898-d73f-6b377edb4f3d",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-a082323fe7911c95"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:d4dda83f-e36f-d2f3-18f6-faa5777f02a3",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-0d700359297abb8f"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e68f3d07-6d35-b5db-5538-d23e19984437",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-43c3711931204450"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:e368d991-1d8d-7a32-319e-ef9afc9d2f9c",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-9dc084e14f4cabd5"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:cd35bc55-abdd-ae1b-df2c-e5c18f19b85a",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-c2ece266c83f64ea"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:423bfe69-d6e3-1419-a99c-50183c8d861b",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-b9055d2b651254c4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:330e0c5c-e18d-60ff-167c-0677c09910b9",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-0d807842ce8a571a"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a002d229-71ea-cd39-aa25-641d9d6985a6",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-6c930c2c17b64b73"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2ff37747-834b-56b3-0428-63fd8587fb2e",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-7b1c646c73c743bc"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:7ce3b422-2011-89ea-ca92-9ce31c28527c",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-c637deedca044add"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2b16e4ed-d690-7641-ce8c-b4f611a78eb7",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-3a5a3de9e3528b7c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:95749a78-97c9-2352-9e8c-9f42c20c24ed",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-c8c71fe215f22f5c"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a8592045-3296-7c78-ea63-51f71452debf",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-b8b98169a07aceb0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:fca37262-2ec7-e361-1bc6-62612d45f642",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-57a41e13005796ce"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:1fbc3e6f-098b-d593-0b16-5ec84ebbb77b",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-914a41d783a6c30d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:cffd132f-5c78-ac0e-da06-f54ab441606f",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e72fb11cf513ebe1"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:e84a3d68-27a9-4d9b-7eb5-3cbc8313fd0c",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e72fb11cf513ebe1-2"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:dafc2284-dcb7-3f04-6e44-f666bdebd5a1",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e72fb11cf513ebe1-3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:af8ccebe-6bad-a5e8-f34d-e2357070581e",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e72fb11cf513ebe1-4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8fc4c914-41ab-1303-42ba-2221d2dc40aa",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e72fb11cf513ebe1-5"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:9eee45e1-6ea4-b357-5b8a-a9c109be40ac",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e72fb11cf513ebe1-6"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:c9c6e174-fd59-69db-2286-2a668b74484b",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-6f159fc901264f38"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:eafbe9e1-dc31-fe3e-1eaa-a2dea7076ec7",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-81f908bb6fbab91d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:37d359b5-f90a-edd5-67a1-68ff1d9a55fb",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-3efe68218b5f5a9d"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:c1a93030-489f-85b0-6e0c-a6a388e239b7",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-dfbecdf7a079c81e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:7d7e8715-8a02-1b15-02ba-c9964915ecb9",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-fdbcae50c89d590e"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:f830e428-618a-ab1a-a1c6-b24a7f98a2e8",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-c122ef86e98476d1"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:2af641ca-64a4-6fd7-b21b-f62d52649243",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-4cded4492bc05222"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:41fc7a21-adcb-d326-dc5e-d7ba515109d6",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-e5e4ca94bef0d1a3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:91fd7388-5616-5f02-43f3-c69253b673d4",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-bec344a88ee535d4"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:54416239-63dc-5fa5-cf33-33598ec8e924",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-663d3330d56e34c0"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:0ca3d8b8-3cbf-8ae6-e161-3509348b67ed",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-f7bafb7171c8c589"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:9276d6c2-75aa-1e7a-bfca-9f4ff5adbb27",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-a284826a98b8a148"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:aac881fc-6d37-5b35-2cc9-e45fcec8c103",
+      "vulnerability": {
+        "name": "BN254",
+        "@id": "PQ-9b1c1347d8a8d27b"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:79574c8a-b34b-67fc-c379-542349e8134c",
+      "vulnerability": {
+        "name": "ECDSA",
+        "@id": "PQ-b204f8f8d0cda9e3"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "affected"
+    },
+    {
+      "@id": "urn:uuid:a4a6c4e5-eb84-0ce0-c11a-cec74df1a58c",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5b85fdcd85120e44"
+      },
+      "products": [
+        {
+          "@id": "/tmp/repos/zkevm-circuits",
+          "identifiers": {
+            "purl": "pkg:generic//tmp/repos/zkevm-circuits"
+          }
+        }
+      ],
+      "status": "under_investigation"
+    }
+  ]
+}

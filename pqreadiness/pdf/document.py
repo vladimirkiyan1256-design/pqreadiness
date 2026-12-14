@@ -624,6 +624,18 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     if base and getattr(report, "dependency_count", 0) and report.dependencies_checked:
         doc.text(f"сверено по: {base}", 8.0, x=summary_x, color=GRAY,
                  width=usable - 106)
+    from ..freshness import for_report, status_word
+
+    scope = for_report(result, report)
+    coverage = (f"охват: {status_word(scope['status'])} · "
+                f"файлов {scope['files']['scanned']}, исключено {scope['files']['excluded']}")
+    if scope["base"]["date"]:
+        coverage += f" · база advisories {scope['base']['date']}"
+        if scope["base"]["age_days"] is not None:
+            coverage += f" ({scope['base']['age_days']} дн.)"
+    if scope["problems"]:
+        coverage += " · " + "; ".join(scope["problems"][:2])
+    doc.text(coverage, 8.0, x=summary_x, color=GRAY, width=usable - 106)
     doc.gap(16)
 
     if changes is not None:
