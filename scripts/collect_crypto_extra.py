@@ -457,6 +457,107 @@ def collect_ghsa(per_package: int, max_total: int) -> list[dict]:
     return rows
 
 
+NVD_QUERIES = (
+    "RSA", "ECDSA", "AES", "HMAC", "SHA-1", "certificate validation",
+    "OpenSSL", "Bouncy Castle", "post-quantum", "Kyber",
+)
+
+
+def nvd_document(cve: dict) -> bytes:
+    """CVE из NVD как страница: описание, CVSS, CWE, ссылки."""
+    def esc(text: str) -> str:
+        return (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    cve_id = cve.get("id", "")
+    descriptions = [d.get("value", "") for d in cve.get("descriptions") or []
+                    if d.get("lang") == "en"]
+    parts = [f"<h1>{esc(cve_id)}</h1>",
+             f"<p>{esc(cve_id)} \u00b7 published: {(cve.get('published') or '')[:10]}"
+             + (f" \u00b7 status: {esc(cve.get('vulnStatus', ''))}" if cve.get("vulnStatus") else "")
+             + "</p>"]
+    for key in ("cvssMetricV31", "cvssMetricV40", "cvssMetricV30", "cvssMetricV2"):
+        metrics = (cve.get("metrics") or {}).get(key) or []
+        if not metrics:
+            continue
+        data = metrics[0].get("cvssData") or {}
+        parts.append(f"<p>CVSS {esc(str(data.get('baseScore', '')))} "
+                     f"({esc(data.get('baseSeverity') or metrics[0].get('baseSeverity') or '')}) "
+                     f"{esc(data.get('vectorString', ''))}</p>")
+        break
+    if descriptions:
+        parts.append(f"<h2>Description</h2><p>{esc(descriptions[0])}</p>")
+    weaknesses = [w.get("description", [{}])[0].get("value", "")
+                  for w in cve.get("weaknesses") or []]
+    weaknesses = [w for w in weaknesses if w and w != "NVD-CWE-noinfo"]
+    if weaknesses:
+        parts.append("<h2>Weaknesses</h2><ul>"
+                     + "".join(f"<li>{esc(w)}</li>" for w in weaknesses) + "</ul>")
+    refs = [r.get("url", "") for r in cve.get("references") or [] if r.get("url")][:8]
+    if refs:
+        parts.append("<h2>References</h2><ul>"
+                     + "".join(f"<li>{esc(u)}</li>" for u in refs) + "</ul>")
+    parts.append(f"<p>Source: https://nvd.nist.gov/vuln/detail/{esc(cve_id)}</p>")
+    return ("<html><body>" + "\n".join(parts) + "</body></html>").encode("utf-8")
+
+
+def collect_nvd(per_query: int, max_total: int, since: str = "2015-01-01") -> list[dict]:
+    """CVE из NVD 2.0 по криптографическим ключевым словам.
+
+    API 2.0 не принимает pubStartDate в этом окружении (404 на любую дату),
+    поэтому фильтр по дате публикации делается на клиенте, а из выдачи берутся
+    самые свежие CVE по каждому запросу.
+    """
+    key = os.environ.get("NVD_API_KEY", "")
+    entries: dict[str, dict] = {}
+    for query in NVD_QUERIES:
+        url = ("https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=%s"
+               "&resultsPerPage=2000&noRejected" % urllib.parse.quote(query))
+        headers = {"User-Agent": UA, "apiKey": key} if key else {"User-Agent": UA}
+        found = None
+        for attempt in (1, 2, 3):
+            try:
+                request = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    found = json.loads(response.read())
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code != 429 or attempt == 3:
+                    print(f"  nvd {query!r}: {exc}", file=sys.stderr)
+                    break
+                time.sleep(35)  # без ключа NVD пускает 5 запросов за 30 с
+            except Exception as exc:  # noqa: BLE001 - один запрос не валит слой
+                print(f"  nvd {query!r}: {exc}", file=sys.stderr)
+                break
+        time.sleep(0.7 if key else 7.0)
+        if not found:
+            continue
+        fresh = sorted((item.get("cve") or {} for item in found.get("vulnerabilities") or []),
+                       key=lambda c: c.get("published") or "", reverse=True)
+        taken = 0
+        for cve in fresh:
+            if not cve.get("id") or (cve.get("published") or "") < since:
+                continue
+            if cve["id"] in entries:
+                continue
+            entries[cve["id"]] = cve
+            taken += 1
+            if taken >= per_query:
+                break
+    rows: list[dict] = []
+    for cve_id in list(entries)[:max_total]:
+        cve = entries[cve_id]
+        description = next((d.get("value", "") for d in cve.get("descriptions") or []
+                            if d.get("lang") == "en"), "")
+        title = description.split(". ")[0][:180] or cve_id
+        row = {"id": cve_id.lower(), "kind": "advisory", "source": "nvd",
+               "title": title, "url": f"https://nvd.nist.gov/vuln/detail/{cve_id}"}
+        try:
+            rows.append({"row": row, "doc": v2.document(row, nvd_document(cve), row["url"])})
+        except Exception as exc:  # noqa: BLE001
+            print(f"  {row['id']}: {exc}", file=sys.stderr)
+    return rows
+
+
 def collect_vendor_pages(machine_name: str = "") -> list[dict]:
     """Страницы advisories самих библиотек: mbedTLS (OpenSSL уже в индексе)."""
     seed = [("mbedtls-advisories", "vendor", "mbedtls",
@@ -594,7 +695,8 @@ def update_index(path: Path, rows: list[dict]) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--layer",
-                        choices=["papers", "advisories", "guidance", "vendors", "certificates", "all"],
+                        choices=["papers", "advisories", "nvd", "guidance", "vendors",
+                                 "certificates", "all"],
                         default="all")
     parser.add_argument("--out", default="/tmp/corpus-extra.jsonl.gz")
     parser.add_argument("--index", default="", help="дописать строки в index.csv")
@@ -602,6 +704,8 @@ def main() -> int:
     parser.add_argument("--per-query", type=int, default=20, help="статей ePrint на один запрос")
     parser.add_argument("--per-package", type=int, default=20, help="advisories GHSA на пакет")
     parser.add_argument("--max-advisories", type=int, default=150)
+    parser.add_argument("--nvd-since", default="2015-01-01",
+                        help="CVE из NVD не раньше этой даты публикации")
     args = parser.parse_args()
 
     collected: list[dict] = []
@@ -610,6 +714,8 @@ def main() -> int:
     if args.layer in ("advisories", "all"):
         collected += collect_ghsa(args.per_package, args.max_advisories)
         collected += collect_vendor_pages(args.machine)
+    if args.layer in ("nvd", "all"):
+        collected += collect_nvd(args.per_query, args.max_advisories, args.nvd_since)
     if args.layer in ("guidance", "all"):
         collected += collect_guidance(args.machine)
     if args.layer in ("vendors", "all"):
