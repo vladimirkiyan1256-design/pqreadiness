@@ -162,18 +162,19 @@ CVE-ссылки на `nvd.nist.gov` сами по себе бесполезны
 
 ## Корпус по криптографии
 
-`data/crypto-corpus/` — полные тексты по прямому профилю сканера: 1259 документов, 46,2 млн символов.
+`data/crypto-corpus/` — полные тексты по прямому профилю сканера: 1265 документов, 46,3 млн символов.
 
 - `corpus-v2.jsonl.gz` — машиночитаемый корпус (25 МБ): у каждого документа сохранены разделы, списки, ASCII-схемы (`artwork`), таблицы построчно и формулы в LaTeX.
 - `corpus.jsonl.gz` — прежняя плоская версия (10 МБ, 816 документов): снимок старого пайплайна, оставлен для совместимости; актуальный набор — в `corpus-v2.jsonl.gz`.
 - `index.csv` — оглавление: id, вид, источник, заголовок, ссылка, размер, темы.
 - `stats.json` / `stats-v2.json` — сводки по плоской и машиночитаемой версиям.
 
-Что внутри: 787 RFC (индекс `rfc-editor.org`, отбор по заголовку — TLS/SSL, X.509/PKIX, JOSE/COSE, CMS/S-MIME, OpenPGP, DNSSEC, IPsec, PKCS, AES/GCM/HMAC/SHA, PQC; 202 из них пересобраны из RFCXML и 585 из plain-text) и 451 документ остальных органов и слоёв сверх стандартов:
+Что внутри: 787 RFC (индекс `rfc-editor.org`, отбор по заголовку — TLS/SSL, X.509/PKIX, JOSE/COSE, CMS/S-MIME, OpenPGP, DNSSEC, IPsec, PKCS, AES/GCM/HMAC/SHA, PQC; 202 из них пересобраны из RFCXML и 585 из plain-text) и 478 документов остальных органов и слоёв сверх стандартов:
 
 - **NIST, 41**: FIPS 140-3 и его Implementation Guidance, 180-4, 186-5, 197, 198-1, 202, 203, 204, 205; SP 800-38A/B/C/D/E/F/G, 800-52, 800-56A/B/C, 800-57 pt1/pt2/pt3, 800-67, 800-90A/B/C, 800-108, 800-131A, 800-133, 800-135, 800-185, 800-186, 800-208, 800-227, 800-232; IR 8547 и три страницы проектов PQC.
 - **BSI, 4**: TR-02102-1…4 (криптографические механизмы, TLS, приложения, PQC) — PDF через Docling.
-- **IETF, 3 черновика**: composite ML-DSA, composite ML-KEM, ML-KEM в TLS 1.3 — взяты как plain-text версии, чтобы в текст не попадала навигация datatracker.
+- **IETF, 9 черновиков**: composite ML-DSA, composite ML-KEM, ML-KEM в TLS 1.3 и шесть профилей CNSA 2.0 (TLS 1.3, SSH, S/MIME, IPsec, CMC, сертификаты и CRL) — взяты как plain-text версии, чтобы в текст не попадала навигация datatracker.
+- **CNSA 2.0**: сам PDF NSA с `media.defense.gov` отдаёт 403 на все запросы (curl, chromium, машина instabox), поэтому набор алгоритмов взят из официальных IETF-профилей CNSA 2.0, которые на неё ссылаются.
 - **ENISA, 2** (PDF через Docling), **IANA, 2** (реестры TLS и JOSE), **OpenSSL, 3** (CHANGES, security policy, vulnerabilities) — последние три участвуют только в слое уязвимостей, в цитаты не идут.
 - **По одному**: NCSC UK, Apple Root Program, CA/Browser Forum TLS Baseline Requirements, Mozilla Root Store Policy, AWS-LC FIPS.
 - **IACR ePrint, 140** (`scripts/collect_crypto_extra.py`, слой `papers`): статьи об атаках на реализации — побочные каналы, ошибки nonce, паддинг-оракулы, forgery на кривых; отбор поиском по ePrint, тексты аннотаций и полные страницы через машину instabox для заблокированных доменов.
