@@ -89,6 +89,12 @@ def _volatile_manifest_keys(manifest: dict) -> None:
         config.pop("fresh_as_of", None)
 
 
+def _sort_items(items) -> list:
+    """Массив объектов как набор: порядок находок зависит от обхода файлов."""
+    return sorted(items, key=lambda item: json.dumps(item, ensure_ascii=False,
+                                                      sort_keys=True))
+
+
 def normalize_scan(data: dict) -> dict:
     """scan.json: SHA снимка, свежесть и производные от строки идентификаторы."""
     data = copy.deepcopy(data)
@@ -98,6 +104,8 @@ def normalize_scan(data: dict) -> dict:
     for finding in data.get("findings") or []:
         for key in ("id", "asset_id", "line", "column"):
             finding.pop(key, None)
+    if isinstance(data.get("findings"), list):
+        data["findings"] = _sort_items(data["findings"])
     return data
 
 
@@ -138,6 +146,8 @@ def normalize_sarif(data: dict) -> dict:
                 if isinstance(region, dict):
                     for key in SARIF_REGION_KEYS:
                         region.pop(key, None)
+        if isinstance(run.get("results"), list):
+            run["results"] = _sort_items(run["results"])
     return data
 
 
@@ -160,6 +170,8 @@ def normalize_cbom(data: dict) -> dict:
         for occurrence in evidence.get("occurrences") or []:
             occurrence.pop("line", None)
             occurrence.pop("offset", None)
+    if isinstance(data.get("components"), list):
+        data["components"] = _sort_items(data["components"])
     return data
 
 
@@ -172,6 +184,8 @@ def normalize_vex(data: dict) -> dict:
         vulnerability = statement.get("vulnerability")
         if isinstance(vulnerability, dict):
             vulnerability.pop("@id", None)
+    if isinstance(data.get("statements"), list):
+        data["statements"] = _sort_items(data["statements"])
     return data
 
 

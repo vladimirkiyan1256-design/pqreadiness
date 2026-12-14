@@ -516,6 +516,14 @@ def test_pdf_with_other_score_is_reported(check_reports, monkeypatch, tmp_path, 
     assert "report.pdf" in capsys.readouterr().out
 
 
+def test_finding_order_is_not_a_difference(check_reports):
+    scan = _scan_data(3, DATE)
+    second = dict(scan["findings"][0], location="b.py", snippet="md5(data)")
+    scan["findings"] = [scan["findings"][0], second]
+    reordered = dict(scan, findings=list(reversed(scan["findings"])))
+    assert check_reports.normalize_scan(scan) == check_reports.normalize_scan(reordered)
+
+
 def test_timestamp_change_alone_passes(check_reports, monkeypatch, tmp_path):
     status, _ = run_main(check_reports, monkeypatch, tmp_path,
                          committed_kw={"date": "2026-12-15"},
