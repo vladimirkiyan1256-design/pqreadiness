@@ -1133,11 +1133,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.fail_on_new != "none":
             worst = diff.worst_new
             rank = _changes.SEVERITY_ORDER.index(args.fail_on_new)
-            if worst is not None and _changes.SEVERITY_ORDER.index(worst) <= rank:
+            if worst is not None and _changes._rank(worst) <= rank:
                 print(f"new {worst} finding since {diff.created_before or 'the previous scan'}",
                       file=sys.stderr)
                 for item in diff.new + diff.new_dependencies:
-                    if _changes.SEVERITY_ORDER.index(item.get("severity", "low")) <= rank:
+                    if _changes._rank(item.get("severity") or "") <= rank:
                         label = item.get("algorithm") or item.get("id")
                         print(f"  {label} — {item.get('location')}", file=sys.stderr)
                 return 1
