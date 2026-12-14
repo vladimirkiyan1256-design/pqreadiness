@@ -544,30 +544,51 @@ def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
     """Every parsed scalar that no check covers.
 
     The guard is bound to the variable it checks: `fr_check(&a)` says nothing
-    about `b` parsed two lines below, and only a guard within `window` lines of
-    the parse counts, so a check at the top of the file no longer hides a scalar
-    at the bottom. One unchecked scalar per variable is reported.
+    about `b` parsed two lines below. A check **before** the parse leaves every
+    line between parse and check unvalidated, so only parse→check (the value
+    that exists is checked) or a guard on the parse's own line counts; a
+    re-write of the variable after the check marks the last parse unchecked.
+    One unchecked scalar per variable is reported; a parse whose variable
+    cannot be named is unchecked unless a guard shares its line (there is no
+    variable to bind a guard to, so a file-level mention proves nothing).
     """
     lines = text.splitlines()
-    seen: dict[str, re.Match] = {}
-    file_guarded = bool(SCALAR_GUARD.search(text))
+    guarded: dict[str, bool] = {}
+    parses: list[tuple[str, re.Match, int]] = []
     for match in SCALAR_PARSE.finditer(text):
         if _is_declaration(text, match) or _trusted_source(text, match):
             continue
         variable = SCALAR_VAR.match(text, match.start())
         name = variable.group(1) if variable else ""
-        if not name:
-            if not file_guarded:
-                seen.setdefault("", match)
-            continue
-        if name in seen:
-            continue
         line = text.count("\n", 0, match.start())
-        snippet = "\n".join(lines[max(0, line - window):line + window + 1])
-        if _scalar_guarded(snippet, name):
+        parses.append((name, match, line))
+    # a guard covers the LAST parse of the variable inside the window after it;
+    # an earlier parse is stale once the variable is written again.
+    last_parse: dict[str, int] = {}
+    for index, (name, _match, _line) in enumerate(parses):
+        if name:
+            last_parse[name] = index
+    for index, (name, match, line) in enumerate(parses):
+        if not name:
+            # no variable to bind a guard to: only a guard on the same line counts
+            line_text = lines[line] if line < len(lines) else ""
+            if not _scalar_guarded(line_text, ""):
+                guarded.setdefault("", False)
             continue
-        seen[name] = match
-    return list(seen.values())
+        if name in guarded or last_parse[name] != index:
+            continue
+        after = "\n".join(lines[line:min(len(lines), line + window + 1)])
+        guarded[name] = _scalar_guarded(after, name)
+    result: list[re.Match] = []
+    reported: set[str] = set()
+    for name, match, line in parses:
+        if name and name in reported:
+            continue
+        if name:
+            reported.add(name)
+        if not guarded.get(name, False):
+            result.append(match)
+    return result
 
 
 def _first_unguarded(text: str, trigger: re.Pattern, guard: re.Pattern, window: int = 0):

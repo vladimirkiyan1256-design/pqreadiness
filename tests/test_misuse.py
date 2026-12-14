@@ -928,3 +928,19 @@ def test_rust_cfg_test_impl_is_silent_for_mac_compare():
     # Same code without the cfg(test) attribute does fire.
     assert "mac-compare-non-constant" in keys(text.replace("#[cfg(test)]\n", ""), "rs")
     assert keys(text, "rs") == []
+
+
+def test_check_before_parse_does_not_guard_the_new_value():
+    # A check of the old value says nothing about a value written after it.
+    text = ("blst_scalar_from_bendian(&s, old);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "blst_scalar_from_bendian(&s, bytes);\n")
+    assert keys(text).count("bls-unchecked-scalar") == 1
+
+
+def test_unnamed_parse_gets_no_protection_from_a_foreign_guard():
+    # No variable to bind a guard to: any check elsewhere in the file proves
+    # nothing, so the parse stays unchecked.
+    text = ("if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "blst_scalar_from_bendian(ctx + 4, bytes);\n")
+    assert "bls-unchecked-scalar" in keys(text)

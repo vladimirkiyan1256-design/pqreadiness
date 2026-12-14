@@ -49,6 +49,13 @@ jobs:
       - name: Install pqreadiness
         run: pip install .
 
+      - name: Run the test suite
+        # pytest must fail the job before any later step can hide its result:
+        # no continue-on-error, and everything below runs `if: always()`.
+        run: |
+          pip install --quiet pytest
+          pytest -q
+
       - name: Restore the previous snapshot
         uses: actions/cache@v4
         with:
