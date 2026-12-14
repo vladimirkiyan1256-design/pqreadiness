@@ -110,11 +110,21 @@ def _toml_section(text: str, index: int) -> str:
     return section
 
 
+TOML_KEY_RE = re.compile(r"^\s*([A-Za-z0-9_.\-]+)\s*=", re.MULTILINE)
+
+# PEP 621: the group name of [project.optional-dependencies] is a key inside
+# the section, not part of the header, so the entry's own `group =` line names it.
+_OPTIONAL_GROUP_SECTION = "project.optional-dependencies"
+_DEV_GROUP_WORDS = {"dev", "test", "tests", "testing", "docs", "lint"}
+
+
 def _toml_scope(text: str, index: int) -> str:
     """Scope from the TOML section the entry sits in (pyproject, Pipfile, Cargo)."""
     scope = "runtime"
+    section = ""
     for header in TOML_HEADER_RE.finditer(text[:index]):
-        name = header.group(1).lower()
+        section = header.group(1).lower()
+        name = section
         leaf = name.split(".")[-1]
         if (leaf in {"dev-dependencies", "dev", "tests", "test", "dev-packages",
                      "test-dependencies"}
@@ -124,6 +134,12 @@ def _toml_scope(text: str, index: int) -> str:
             scope = "build"
         else:
             scope = "runtime"
+    if section == "build-system":
+        return "build"
+    if section == _OPTIONAL_GROUP_SECTION:
+        key = TOML_KEY_RE.findall(text[:index])
+        group = key[-1].lower() if key else ""
+        return "dev" if group in _DEV_GROUP_WORDS else "runtime"
     return scope
 
 
