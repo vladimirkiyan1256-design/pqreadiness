@@ -270,6 +270,18 @@ def _rule_call(dotted: str, call: ast.Call, source: ast.AST) -> list[AlgorithmIn
         module = dotted.split(".")[-2].lower()
         return _hash_asset(module)
 
+    # Post-quantum libraries: `pqcrypto.kem.ml_kem_768.generate_keypair`,
+    # `oqs.KeyEncapsulation("ML-KEM-768")`.
+    if "pqcrypto" in lowered or lowered.startswith("oqs.") or ".oqs." in lowered:
+        info = registry.pqc_info(lowered)
+        if info:
+            return [info]
+        if tail in {"KeyEncapsulation", "Signature", "KeyPair"}:
+            name = _string_arg(call)
+            found = registry.pqc_info(name) if name else None
+            if found:
+                return [found]
+
     return []
 
 

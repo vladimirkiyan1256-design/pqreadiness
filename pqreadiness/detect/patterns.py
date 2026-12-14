@@ -59,6 +59,23 @@ _NAME_MAP = {
     "bn254": "bn254",
     "alt-bn128": "bn254",
     "bn128": "bn254",
+    # Post-quantum names: the JCA string is spelled without a size
+    # (`KeyPairGenerator.getInstance("ML-DSA")`), the sizes are handled by
+    # `_post_quantum`, which maps the family whatever the parameter.
+    "ml-kem": "ml-kem",
+    "mlkem": "ml-kem",
+    "kyber": "ml-kem",
+    "ml-dsa": "ml-dsa",
+    "mldsa": "ml-dsa",
+    "dilithium": "ml-dsa",
+    "slh-dsa": "slh-dsa",
+    "sphincs": "slh-dsa",
+    "sphincs+": "slh-dsa",
+    "hashml-dsa": "hashml-dsa",
+    "fn-dsa": "fn-dsa",
+    "falcon": "fn-dsa",
+    "lms": "lms",
+    "xmss": "xmss",
 }
 
 
@@ -134,7 +151,22 @@ def algorithm_by_name(name: str) -> AlgorithmInfo | None:
     for prefix in ("sha-", "aes-"):
         if cleaned.startswith(prefix):
             return registry.lookup(prefix.rstrip("-"))
-    return None
+    return registry.pqc_info(cleaned)
+
+
+def _post_quantum(raw: str) -> list[AlgorithmInfo]:
+    """A post-quantum identifier from any spelling: `ML-KEM-768` (NIST/JCA),
+    `OQS_SIG_alg_ml_dsa_65` (liboqs), `pqcrypto.kem.ml_kem_768`, `circl/sign/dilithium`."""
+    info = registry.pqc_info(raw)
+    return [info] if info else []
+
+
+def _pqc_string(match: re.Match[str]) -> list[AlgorithmInfo]:
+    return _post_quantum(match.group(1) or match.group(0))
+
+
+def _pqc_js(match: re.Match[str]) -> list[AlgorithmInfo]:
+    return _post_quantum(match.group(0).strip("'\"`"))
 
 
 def _rustcrypto_type(match: re.Match[str]) -> list[AlgorithmInfo]:
@@ -242,10 +274,17 @@ def _pairing_curve(match: re.Match[str]) -> list[AlgorithmInfo]:
 def _digest_of_java_signature(match: re.Match[str]) -> list[AlgorithmInfo]:
     spec = match.group(1).lower()
     found: list[AlgorithmInfo] = []
+    # `SLH-DSA`, `ML-DSA`, `HashML-DSA` and `FN-DSA` are post-quantum names with
+    # "DSA" inside; without this they were reported as the classical DSA scheme.
+    post_quantum = registry.pqc_info(spec)
+    if post_quantum is not None:
+        found.append(post_quantum)
     if "sha1" in spec or "sha-1" in spec:
         found.append(registry.lookup("sha1"))
     if "md5" in spec:
         found.append(registry.lookup("md5"))
+    if post_quantum is not None:
+        return found
     if "rsa" in spec:
         found.append(registry.lookup("rsa"))
     elif "ecdsa" in spec:
@@ -638,6 +677,47 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
             r'|\b(?:GCRY_MD_(?:SHA1|MD5)|MBEDTLS_MD_(?:SHA1|MD5))\b'
         ),
         _weak_digest,
+    ),
+    # Post-quantum algorithms. Names come from the library that implements them:
+    # liboqs macros, Rust crate paths, Go circl packages, npm packages and the
+    # JCA transformation strings. PQC is detected by library, not by guessing
+    # from an ordinary word, because `lms`, `xmss` and `falcon` all mean
+    # something else in everyday code.
+    (
+        frozenset({"c", "h", "cc", "cpp", "hpp"}),
+        re.compile(r'\bOQS_(?:KEM|SIG)_alg_(\w+)'),
+        _pqc_string,
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(
+            r'\b(ml_kem|ml_dsa|slh_dsa|hashml_dsa|fn_dsa|pqcrypto_[a-z0-9_]+'
+            r'|crystals_kyber|dilithium|falcon)\b\s*(?:::|\{)'
+        ),
+        _pqc_string,
+    ),
+    (
+        frozenset({"rs"}),
+        re.compile(r'\b(lms|xmss)\s*::'),
+        _pqc_string,
+    ),
+    (
+        frozenset({"go"}),
+        re.compile(r'["\'](?:github\.com/cloudflare/)?circl/(?:kem|sign)/(\w+)'),
+        _pqc_string,
+    ),
+    (
+        frozenset({"js", "ts", "jsx", "tsx"}),
+        re.compile(r'["\'`](?:@noble/post-quantum/(?:[a-z0-9-]+)|crystals-kyber|dilithium-crystals)'),
+        _pqc_js,
+    ),
+    (
+        frozenset({"java", "kt", "scala", "cs"}),
+        re.compile(
+            r'\b(?:KeyFactory|KEM)\.getInstance\(\s*'
+            r'"((?:HashML-DSA|ML-KEM|ML-DSA|SLH-DSA|FN-DSA|Falcon|LMS|XMSS)[A-Za-z0-9+._-]*)"'
+        ),
+        _pqc_string,
     ),
 ]
 

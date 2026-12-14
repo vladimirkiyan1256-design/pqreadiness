@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from .models import AlgorithmInfo
 
 SEVERITY_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
@@ -360,7 +362,33 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
     "slh-dsa": _a(
         "slh-dsa", "SLH-DSA", "signature", "signature", "info",
         "no change (FIPS 205)",
-        note="Stateless hash-based signatures, conservative fallback.",
+        note="Stateless hash-based signatures, conservative fallback. NSA CNSA 2.0 FAQ does not "
+             "allow SLH-DSA (SPHINCS+) to sign software or firmware: that role belongs to "
+             "LMS/XMSS (SP 800-208) and to ML-DSA.",
+    ),
+    "hashml-dsa": _a(
+        "hashml-dsa", "HashML-DSA", "signature", "signature", "info",
+        "no change (FIPS 204)",
+        note="Pre-hash variant of ML-DSA. NSA CNSA 2.0 FAQ treats it separately from plain "
+             "ML-DSA: it fits protocols that already carry a digest, not a default choice.",
+    ),
+    "fn-dsa": _a(
+        "fn-dsa", "FN-DSA (Falcon)", "signature", "signature", "info",
+        "no change",
+        note="NIST selected FN-DSA, but NSA CNSA 2.0 chose ML-DSA instead: a product that needs "
+             "CNSA 2.0 conformance cannot rest on FN-DSA alone.",
+    ),
+    "lms": _a(
+        "lms", "LMS", "signature", "signature", "info",
+        "no change (SP 800-208)",
+        note="Stateful hash-based signature, the CNSA 2.0 choice for signing software and "
+             "firmware. State must never be reused across signers; a cloned state is a forgery.",
+    ),
+    "xmss": _a(
+        "xmss", "XMSS", "signature", "signature", "info",
+        "no change (SP 800-208)",
+        note="Stateful hash-based signature approved by CNSA 2.0 for firmware and software "
+             "signing; the private-key state has to be kept in an HSM and never backed up twice.",
     ),
     "hmac-sha1": _a("hmac-sha1", "HMAC-SHA1", "mac", "mac", "medium", "HMAC-SHA256", deprecated=True),
     "hmac-md5": _a("hmac-md5", "HMAC-MD5", "mac", "mac", "medium", "HMAC-SHA256", deprecated=True),
@@ -414,6 +442,31 @@ def lookup(key: str) -> AlgorithmInfo | None:
         return ALGORITHMS["bn254"]
     if key in _WEAK_HASH_ALIASES:
         return ALGORITHMS["sha1"] if key in {"sha1", "sha-1"} else ALGORITHMS["md5"]
+    return None
+
+
+_PQC_NAMES: tuple[tuple[re.Pattern[str], str], ...] = (
+    # HashML-DSA before ML-DSA: the longer name contains the shorter one.
+    (re.compile(r"hashml[-_]?dsa"), "hashml-dsa"),
+    (re.compile(r"slh[-_]?dsa|sphincs"), "slh-dsa"),
+    (re.compile(r"ml[-_]?kem|mlkem|kyber"), "ml-kem"),
+    (re.compile(r"ml[-_]?dsa|mldsa|dilithium"), "ml-dsa"),
+    # A bare `falcon` is also a web framework, so FN-DSA needs a size marker.
+    (re.compile(r"fn[-_]?dsa|falcon(?:-|_)?\d"), "fn-dsa"),
+    # LMS and XMSS are short enough to collide with ordinary words (a learning
+    # management system, a table name), so only a qualified path counts.
+    (re.compile(r"(?:^|[.:/_])lms(?:[.:/_]|$)"), "lms"),
+    (re.compile(r"(?:^|[.:/_])xmss(?:[.:/_]|$)"), "xmss"),
+)
+
+
+def pqc_info(raw: str) -> AlgorithmInfo | None:
+    """Post-quantum algorithm from a library identifier: `ML-KEM-768`,
+    `OQS_SIG_alg_ml_dsa_65`, `pqcrypto.kem.ml_kem_768`, `circl/sign/dilithium`."""
+    token = raw.strip().lower()
+    for pattern, key in _PQC_NAMES:
+        if pattern.search(token):
+            return lookup(key)
     return None
 
 
