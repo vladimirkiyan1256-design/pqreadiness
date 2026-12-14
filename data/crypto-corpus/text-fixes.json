@@ -6,7 +6,10 @@
     "expect_sha1": "7e7c5724a93ae082e3dd132847ecd6ba4b76b449",
     "until": "## 5.3.2 SHA-224",
     "blocks": [
-      {"type": "para", "text": "H_0^(0) = 67452301\nH_1^(0) = efcdab89\nH_2^(0) = 98badcfe\nH_3^(0) = 10325476\nH_4^(0) = c3d2e1f0"}
+      {
+        "type": "para",
+        "text": "H_0^(0) = 67452301\nH_1^(0) = efcdab89\nH_2^(0) = 98badcfe\nH_3^(0) = 10325476\nH_4^(0) = c3d2e1f0"
+      }
     ],
     "note": "таблица 5.3.1 разобрана как восемь отдельных формул «6 7 \\, 4 \\, 5 ...»"
   },
@@ -17,7 +20,10 @@
     "expect_sha1": "8e194cb495d8b81e71c165afa8044cda17a66a30",
     "until": "## 5.3.3 SHA-256",
     "blocks": [
-      {"type": "para", "text": "H_0^(0) = c1059ed8\nH_1^(0) = 367cd507\nH_2^(0) = 3070dd17\nH_3^(0) = f70e5939\nH_4^(0) = ffc00b31\nH_5^(0) = 68581511\nH_6^(0) = 64f98fa7\nH_7^(0) = befa4fa4"}
+      {
+        "type": "para",
+        "text": "H_0^(0) = c1059ed8\nH_1^(0) = 367cd507\nH_2^(0) = 3070dd17\nH_3^(0) = f70e5939\nH_4^(0) = ffc00b31\nH_5^(0) = 68581511\nH_6^(0) = 64f98fa7\nH_7^(0) = befa4fa4"
+      }
     ],
     "note": "таблица 5.3.2 разобрана в восемь формул с пробелами внутри слова; значения — вторые 32 бита дробных частей корней 9–16-го простых чисел"
   },
@@ -28,7 +34,10 @@
     "expect_sha1": "47c18e8e8cf6f3943d6f39b41d23a95e3dae23c4",
     "until": "These words were obtained by taking the first thirty-two bits",
     "blocks": [
-      {"type": "para", "text": "H_0^(0) = 6a09e667\nH_1^(0) = bb67ae85\nH_2^(0) = 3c6ef372\nH_3^(0) = a54ff53a\nH_4^(0) = 510e527f\nH_5^(0) = 9b05688c\nH_6^(0) = 1f83d9ab\nH_7^(0) = 5be0cd19"}
+      {
+        "type": "para",
+        "text": "H_0^(0) = 6a09e667\nH_1^(0) = bb67ae85\nH_2^(0) = 3c6ef372\nH_3^(0) = a54ff53a\nH_4^(0) = 510e527f\nH_5^(0) = 9b05688c\nH_6^(0) = 1f83d9ab\nH_7^(0) = 5be0cd19"
+      }
     ],
     "note": "таблица 5.3.3 разобрана на 18 блоков, часть значений — отдельными цифрами"
   },
@@ -39,7 +48,10 @@
     "expect_sha1": "d520cdd13c6c8009cb3e14b11b8038cbd0af8a5e",
     "until": "These words were obtained by taking the first sixty-four bits of the fractional parts of the square roots of the ninth",
     "blocks": [
-      {"type": "para", "text": "H_0^(0) = cbbb9d5dc1059ed8\nH_1^(0) = 629a292a367cd507\nH_2^(0) = 9159015a3070dd17\nH_3^(0) = 152fecd8f70e5939\nH_4^(0) = 67332667ffc00b31\nH_5^(0) = 8eb44a8768581511\nH_6^(0) = db0c2e0d64f98fa7\nH_7^(0) = 47b5481dbefa4fa4"}
+      {
+        "type": "para",
+        "text": "H_0^(0) = cbbb9d5dc1059ed8\nH_1^(0) = 629a292a367cd507\nH_2^(0) = 9159015a3070dd17\nH_3^(0) = 152fecd8f70e5939\nH_4^(0) = 67332667ffc00b31\nH_5^(0) = 8eb44a8768581511\nH_6^(0) = db0c2e0d64f98fa7\nH_7^(0) = 47b5481dbefa4fa4"
+      }
     ],
     "note": "таблица 5.3.4: значения на месте, но левый столбец разобран как «) 0 ( 0 H»"
   },
@@ -50,7 +62,10 @@
     "expect_sha1": "d775fa1c76f18dee6acd3a99ba7cc86c053ca77a",
     "until": "These words were obtained by taking the first sixty-four bits of the fractional parts of the square roots of the first eight",
     "blocks": [
-      {"type": "para", "text": "H_0^(0) = 6a09e667f3bcc908\nH_1^(0) = bb67ae8584caa73b\nH_2^(0) = 3c6ef372fe94f82b\nH_3^(0) = a54ff53a5f1d36f1\nH_4^(0) = 510e527fade682d1\nH_5^(0) = 9b05688c2b3e6c1f\nH_6^(0) = 1f83d9abfb41bd6b\nH_7^(0) = 5be0cd19137e2179"}
+      {
+        "type": "para",
+        "text": "H_0^(0) = 6a09e667f3bcc908\nH_1^(0) = bb67ae8584caa73b\nH_2^(0) = 3c6ef372fe94f82b\nH_3^(0) = a54ff53a5f1d36f1\nH_4^(0) = 510e527fade682d1\nH_5^(0) = 9b05688c2b3e6c1f\nH_6^(0) = 1f83d9abfb41bd6b\nH_7^(0) = 5be0cd19137e2179"
+      }
     ],
     "note": "таблица 5.3.5: в формуле H_7 стояло befa4fa4 из SHA-224, остальные значения — в перевёрнутой строке «) 0 ( 2 H = ...»"
   },
@@ -61,7 +76,10 @@
     "expect_sha1": "be219ff3374dc14f45f52b7214ad54a9c4755b94",
     "until": "These words were obtained by executing the SHA-512/t IV Generation Function with t = 224",
     "blocks": [
-      {"type": "para", "text": "H_0^(0) = 8C3D37C819544DA2\nH_1^(0) = 73E1996689DCD4D6\nH_2^(0) = 1DFAB7AE32FF9C82\nH_3^(0) = 679DD514582F9FCF\nH_4^(0) = 0F6D2B697BD44DA8\nH_5^(0) = 77E36F7304C48942\nH_6^(0) = 3F9D85A86A1D36C8\nH_7^(0) = 1112E6AD91D692A1"}
+      {
+        "type": "para",
+        "text": "H_0^(0) = 8C3D37C819544DA2\nH_1^(0) = 73E1996689DCD4D6\nH_2^(0) = 1DFAB7AE32FF9C82\nH_3^(0) = 679DD514582F9FCF\nH_4^(0) = 0F6D2B697BD44DA8\nH_5^(0) = 77E36F7304C48942\nH_6^(0) = 3F9D85A86A1D36C8\nH_7^(0) = 1112E6AD91D692A1"
+      }
     ],
     "note": "5.3.6.1 разобран в одну строку «) 0 ( 0 H = ...» с перевёрнутым порядком столбцов"
   },
@@ -72,7 +90,10 @@
     "expect_sha1": "39da9c8852356ad31d60758a3c38bf7ce68e8775",
     "until": "These words were obtained by executing the SHA-512/t IV Generation Function with t = 256",
     "blocks": [
-      {"type": "para", "text": "H_0^(0) = 22312194FC2BF72C\nH_1^(0) = 9F555FA3C84C64C2\nH_2^(0) = 2393B86B6F53B151\nH_3^(0) = 963877195940EABD\nH_4^(0) = 96283EE2A88EFFE3\nH_5^(0) = BE5E1E2553863992\nH_6^(0) = 2B0199FC2C85B8AA\nH_7^(0) = 0EB72DDC81C52CA2"}
+      {
+        "type": "para",
+        "text": "H_0^(0) = 22312194FC2BF72C\nH_1^(0) = 9F555FA3C84C64C2\nH_2^(0) = 2393B86B6F53B151\nH_3^(0) = 963877195940EABD\nH_4^(0) = 96283EE2A88EFFE3\nH_5^(0) = BE5E1E2553863992\nH_6^(0) = 2B0199FC2C85B8AA\nH_7^(0) = 0EB72DDC81C52CA2"
+      }
     ],
     "note": "5.3.6.2 — та же порча, что и в 5.3.6.1"
   },
@@ -117,5 +138,133 @@
     "broken": "3. For t=0 to 63: { 2 1 1 } 256 { 0 2 } 256 { } 256 { 1 1 ) , , ( ) ( ) , , ( ) ( T T a a b b c c d T d e e f f g g h c b a Maj a T W K g f e Ch e h T t t + = = == + == = = + = + + + + = ∑ ∑ } 4. Compute the i th intermediate hash value H (i) : ) 1 ( 7 ) ( 7 ) 1 ( 6 ) ( 6 ) 1 ( 5 ) ( 5 ) 1 ( 4 ) ( 4 ) 1 ( 3 ) ( 3 ) 1 ( 2 ) ( 2 ) 1 ( 1 ) ( 1 ) 1 ( 0 ) ( 0 - - - - - - - - + = + = + = + = + = + = + = + = i i i i i i i i i i i i i i i i H h H H g H H f H H e H H d H H c H H b H H a H",
     "text": "3. For t=0 to 63:\n{\nT_1 = h + Σ1^(256)(e) + Ch(e,f,g) + K_t^(256) + W_t\nT_2 = Σ0^(256)(a) + Maj(a,b,c)\nh = g\ng = f\nf = e\ne = d + T_1\nd = c\nc = b\nb = a\na = T_1 + T_2\n}\n4. Compute the i-th intermediate hash value H^(i):\nH_0^(i) = a + H_0^(i-1)\nH_1^(i) = b + H_1^(i-1)\nH_2^(i) = c + H_2^(i-1)\nH_3^(i) = d + H_3^(i-1)\nH_4^(i) = e + H_4^(i-1)\nH_5^(i) = f + H_5^(i-1)\nH_6^(i) = g + H_6^(i-1)\nH_7^(i) = h + H_7^(i-1)",
     "note": "§6.2.2 шаги 3–4 (с. 23): суммирование Σ0/Σ1 и присваивания перевёрнуты"
+  },
+  {
+    "doc": "nsa-cnsa-2.0",
+    "replace": [
+      [
+        "main publickey algorithms",
+        "main public-key algorithms"
+      ],
+      [
+        "state-that is",
+        "state—that is"
+      ],
+      [
+        "standardscompliant",
+        "standards-compliant"
+      ],
+      [
+        "SHA- 512",
+        "SHA-512"
+      ],
+      [
+        "Diffie- Hellman",
+        "Diffie-Hellman"
+      ],
+      [
+        "exclusively 1 use",
+        "exclusively use"
+      ]
+    ],
+    "note": "сверено с PDF (PyMuPDF): дефис переноса и тире — «public-key», «standards-compliant», «state—that»; разрыв дефиса в ячейках таблиц II и IV («SHA-512», «Diffie-Hellman»); сноска 1 над «exclusively»"
+  },
+  {
+    "doc": "nsa-cnsa-2.0-faq",
+    "replace": [
+      [
+        "quantumresistant",
+        "quantum-resistant"
+      ],
+      [
+        "quantumvulnerable",
+        "quantum-vulnerable"
+      ],
+      [
+        "generalpurpose",
+        "general-purpose"
+      ],
+      [
+        "CRYSTALSKyber",
+        "CRYSTALS-Kyber"
+      ],
+      [
+        "key reuse",
+        "key re-use"
+      ],
+      [
+        "vendorspecific",
+        "vendor-specific"
+      ],
+      [
+        "Cybersecurityenabled",
+        "Cybersecurity-enabled"
+      ],
+      [
+        "issues-the",
+        "issues—the"
+      ],
+      [
+        "firmware-have",
+        "firmware—have"
+      ],
+      [
+        "MLKEM-1024",
+        "ML-KEM-1024"
+      ],
+      [
+        "NSPM) 121",
+        "NSPM) 12"
+      ],
+      [
+        "(NSM) 10, 2",
+        "(NSM) 10"
+      ],
+      [
+        "CNSSP 113",
+        "CNSSP 11"
+      ],
+      [
+        "CNSSP 15. 4",
+        "CNSSP 15"
+      ],
+      [
+        "CJCSN 6510 5",
+        "CJCSN 6510"
+      ],
+      [
+        "01-07-NSM. 6",
+        "01-07-NSM"
+      ],
+      [
+        "NIST SP 800-208 7",
+        "NIST SP 800-208"
+      ],
+      [
+        "CNSS Instruction 1253 8",
+        "CNSS Instruction 1253"
+      ],
+      [
+        "NIST SP 800-39 9",
+        "NIST SP 800-39"
+      ],
+      [
+        "NIST SP 800-53 10",
+        "NIST SP 800-53"
+      ],
+      [
+        "NIST SP 800-59. 11",
+        "NIST SP 800-59."
+      ],
+      [
+        "01-07NSM",
+        "01-07-NSM"
+      ],
+      [
+        "OnRamp",
+        "On-Ramp"
+      ]
+    ],
+    "note": "сверено с PDF (PyMuPDF): потерянные дефисы и тире; сноски-надстрочники (кегль 8 pt) отделены от номера — NSPM 12, NSM 10, CNSSP 11, CNSSP 15, CJCSN 6510, CNSSAM 01-07-NSM, NIST SP 800-208/800-39/800-53/800-59, CNSS Instruction 1253; перечислены все 22 надстрочных маркера документа"
   }
 ]

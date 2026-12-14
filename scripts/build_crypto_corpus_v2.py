@@ -775,6 +775,33 @@ def _apply_run_fix(doc: dict, fix: dict) -> int:
         "разбор изменился, правку нужно заново сверить с PDF")
 
 
+def _replace_tokens(doc: dict, fix: dict) -> int:
+    """Точечные замены внутри блоков: склеенные слова и надстрочные сноски.
+
+    Docling гасит дефис переноса («standardscompliant», «state-that»,
+    «SHA- 512») и оставляет надстрочный номер сноски отдельным словом после
+    того, к чему он относится («NSPM) 121» — это NSPM 12 и сноска 1). Правки
+    задаются парой «испорчено» → «в PDF» и применяются к тексту блоков и к
+    doc["text"], поэтому идемпотентны.
+    """
+    text = doc.get("text") or ""
+    pairs = [tuple(pair) for pair in fix["replace"] if pair[0] != pair[1]]
+    todo = [pair for pair in pairs if pair[0] in text]
+    if not todo:
+        return 0
+    for pair in todo:
+        broken, fixed = pair
+        for section in walk_sections(doc.get("sections") or []):
+            for block in section.get("blocks") or []:
+                if block.get("type") == "table":
+                    block["rows"] = [[cell.replace(broken, fixed) for cell in row]
+                                     for row in block.get("rows") or []]
+                elif block.get("text"):
+                    block["text"] = block["text"].replace(broken, fixed)
+        doc["text"] = (doc.get("text") or "").replace(broken, fixed)
+    return 1
+
+
 def apply_text_fixes(docs: list[dict], fixes_path: Path) -> int:
     """Правки текста, сверенные с исходным PDF (text-fixes.json).
 
@@ -798,6 +825,8 @@ def apply_text_fixes(docs: list[dict], fixes_path: Path) -> int:
         for fix in (f for f in fixes if f["doc"] == doc.get("id")):
             if "broken" in fix:
                 changed += _replace_broken(doc, fix)
+            elif "replace" in fix:
+                changed += _replace_tokens(doc, fix)
             else:
                 changed += _apply_run_fix(doc, fix)
     return changed
@@ -948,7 +977,55 @@ def pdf_structure(path: Path) -> dict | None:
                                            "items": [item.text]})
         elif label in {"code", "text", "caption", "footnote"} and (item.text or "").strip():
             sections[-1]["blocks"].append({"type": "para", "text": item.text.strip()})
+    _attach_table_captions(sections)
     return {"title": "", "sections": sections}
+
+
+TABLE_CAPTION = re.compile(r"^(?:Table|Figure)\s*(?:[IVXLC]+|\d+)?\s*[:.]", re.I)
+
+
+def _attach_table_captions(sections: list[dict]) -> None:
+    """Подпись идёт после своей таблицы — ставим её перед ней и в имя таблицы.
+
+    Docling отдаёт «Table IV: CNSA 2.0 algorithms» отдельным абзацем сразу
+    после таблицы, к которой он относится. В тексте корпуса подпись тогда
+    стояла над следующей таблицей, и таблица CNSA 1.0 называлась «Table IV:
+    CNSA 2.0».
+    """
+    for section in sections:
+        blocks = section["blocks"]
+        index = 1
+        while index < len(blocks):
+            block, previous = blocks[index], blocks[index - 1]
+            if (block.get("type") == "para" and previous.get("type") == "table"
+                    and not previous.get("name")):
+                text = (block.get("text") or "").strip()
+                if TABLE_CAPTION.match(text):
+                    previous["name"] = text
+                    blocks.pop(index)
+                    blocks.insert(index - 1, {"type": "para", "text": text})
+                    index += 1
+            index += 1
+        for block in blocks:
+            if block.get("type") == "table":
+                block["rows"] = _collapse_label_rows(block.get("rows") or [])
+
+
+def _collapse_label_rows(rows: list[list[str]]) -> list[list[str]]:
+    """Строка-метка, слитая по всем столбцам, хранится одной ячейкой.
+
+    «General Purpose Algorithms» повторялась в каждом из четырёх столбцов,
+    потому что в PDF это объединённая ячейка на всю ширину таблицы.
+    """
+    kept: list[list[str]] = []
+    for row in rows:
+        cells = [str(cell) for cell in row]
+        first = cells[0].strip() if cells else ""
+        if len(cells) > 1 and first and all(cell.strip() == first for cell in cells):
+            kept.append([cells[0]])
+        else:
+            kept.append(cells)
+    return kept
 
 
 # ------------------------------------------------------------------ driver
