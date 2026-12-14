@@ -8,7 +8,7 @@
     "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
     "config_hash": "d2a1ddcee8f09a145d7611b68cfa327c0a422724e824377de970f633f32379ce",
     "profile": "enterprise",
-    "project_commit": "f812892108e224e90c971d47430b5c8c8df9c5aa",
+    "project_commit": "5bddb72a6e88d310c273401ff1db87f90c7316ff",
     "fresh_as_of": "2026-12-14",
     "config": {
       "profile": "enterprise",
@@ -75,7 +75,7 @@
     "dependency_counts": {},
     "suppressed": 0,
     "duplicates": 0,
-    "scanned_files": 81,
+    "scanned_files": 82,
     "scanned_endpoints": 0,
     "excluded": 12,
     "errors": 0,
@@ -449,9 +449,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 81,
+      "scanned": 82,
       "excluded": 12,
-      "skipped_tests": 68,
+      "skipped_tests": 69,
       "endpoints": 0,
       "tls_in_scope": []
     },

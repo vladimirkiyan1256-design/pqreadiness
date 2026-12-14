@@ -58,6 +58,11 @@ jobs:
           pip install --quiet -e ".[dev]"
           pytest -q
 
+      - name: Committed reports match the scanner
+        # Отчёты в pqreadiness-out/ лежат в репозитории: если изменился генератор
+        # или код, который он читает, отчёт обязан быть пересобран.
+        run: python scripts/check_reports.py
+
       - name: Restore the previous snapshot
         uses: actions/cache@v4
         with:
