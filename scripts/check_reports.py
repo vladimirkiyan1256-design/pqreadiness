@@ -300,6 +300,22 @@ def plain_text(text: str) -> str:
     return HYPHEN_LIKE.sub("-", text.replace("\u00a0", " "))
 
 
+def word_differences(name: str, committed: list[str], fresh: list[str]) -> list[str]:
+    """Расхождения текста PDF по словам: перенос строк зависит от шрифта раннера."""
+    out: list[str] = []
+    matcher = difflib.SequenceMatcher(None, committed, fresh, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        if i2 > i1:
+            extra = " ".join(committed[i1:i2])
+            out.append(f"{name}: в закоммиченном отчёте лишние слова: {_brief(extra, 200)}")
+        if j2 > j1:
+            missing = " ".join(fresh[j1:j2])
+            out.append(f"{name}: в закоммиченном отчёте нет слов: {_brief(missing, 200)}")
+    return out
+
+
 def text_differences(name: str, committed: list[str], fresh: list[str]) -> list[str]:
     """Построчные расхождения текста; каждая сторона называется явно."""
     out: list[str] = []
@@ -604,11 +620,17 @@ def check_reports(committed_dir: Path, fresh_dir: Path) -> list[str]:
         except CheckError as exc:
             problems.append(f"{name}: {exc}")
             continue
-        problems.extend(text_differences(
-            name, normalize_text(committed_text), normalize_text(fresh_text)))
+        committed_lines = normalize_text(committed_text)
+        fresh_lines = normalize_text(fresh_text)
+        if name == "report.pdf":
+            problems.extend(word_differences(
+                name, " ".join(committed_lines).split(),
+                " ".join(fresh_lines).split()))
+        else:
+            problems.extend(text_differences(name, committed_lines, fresh_lines))
         extractor = _metrics_pdf if name == "report.pdf" else _metrics_markdown
-        raw_metrics = extractor(plain_text(committed_text) if name == "report.pdf"
-                                else committed_text)
+        raw_metrics = extractor(" ".join(plain_text(committed_text).split())
+                                if name == "report.pdf" else committed_text)
         if name == "report.pdf":
             metrics["pdf"] = raw_metrics
         else:
