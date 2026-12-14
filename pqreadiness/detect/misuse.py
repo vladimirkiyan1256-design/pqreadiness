@@ -559,8 +559,10 @@ def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
     The guard is bound to the variable it checks: `fr_check(&a)` says nothing
     about `b` parsed two lines below. A check **before** the parse leaves every
     line between parse and check unvalidated, so only parse→check (the value
-    that exists is checked) or a guard on the parse's own line counts; a
-    re-write of the variable after the check marks the last parse unchecked.
+    that exists is checked) or a guard on the parse's own line counts; a later
+    write of the variable — another parse or a plain `s = …` — gives it a value
+    the check never saw, so the last parse is reported unless a guard follows
+    that write.
     One unchecked scalar per variable is reported; the variable is the place
     the parse writes to, so `fr_check(&x->scalar)` covers
     `blst_scalar_from_bendian(&x->scalar, …)` and nothing else. A parse whose
@@ -580,6 +582,10 @@ def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
         parses.append((name, match, line))
     # a guard covers the LAST parse of the variable inside the window after it;
     # an earlier parse is stale once the variable is written again.
+    writes: dict[str, list[int]] = {}
+    for name in {name for name, _match, _line in parses if name}:
+        assign = re.compile(r"(?<![\w.])" + re.escape(name) + r"\s*=(?!=)")
+        writes[name] = [text.count("\n", 0, found.start()) for found in assign.finditer(text)]
     last_parse: dict[str, int] = {}
     for index, (name, _match, _line) in enumerate(parses):
         if name:
@@ -593,7 +599,11 @@ def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
             continue
         if name in guarded or last_parse[name] != index:
             continue
-        after = "\n".join(lines[line:min(len(lines), line + window + 1)])
+        # A plain write after the guard gives the variable a new value the
+        # check never saw: `parse; check; s = attacker_value;` must still be a
+        # finding, and a later check of the new value clears it again.
+        last_write = max([line, *[row for row in writes.get(name, []) if row > line]])
+        after = "\n".join(lines[last_write:min(len(lines), last_write + window + 1)])
         guarded[name] = _scalar_guarded(after, name)
     result: list[re.Match] = []
     reported: set[str] = set()

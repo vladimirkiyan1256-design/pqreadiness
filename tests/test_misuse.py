@@ -956,3 +956,27 @@ def test_unnamed_parse_gets_no_protection_from_a_foreign_guard():
     text = ("if (!blst_scalar_fr_check(&s)) return 0;\n"
             "blst_scalar_from_bendian(ctx + 4, bytes);\n")
     assert "bls-unchecked-scalar" in keys(text)
+
+
+def test_write_after_the_check_leaves_the_value_unchecked():
+    # The check saw the parsed value; the assignment gives the variable a new
+    # one that no check has seen.
+    text = ("blst_scalar_from_bendian(&s, bytes);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "s = attacker_value;\n")
+    assert "bls-unchecked-scalar" in keys(text)
+
+
+def test_check_after_the_write_clears_the_finding():
+    text = ("blst_scalar_from_bendian(&s, bytes);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "s = value_from_network;\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n")
+    assert keys(text) == []
+
+
+def test_write_after_the_check_on_an_expression_destination():
+    text = ("blst_scalar_from_bendian(&x->scalar, bytes);\n"
+            "if (!blst_scalar_fr_check(&x->scalar)) return 0;\n"
+            "x->scalar = attacker_value;\n")
+    assert "bls-unchecked-scalar" in keys(text)
