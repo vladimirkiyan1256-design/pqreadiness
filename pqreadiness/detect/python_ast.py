@@ -34,9 +34,10 @@ class _Imports:
     and produced hash findings for calls that import something else entirely.
     """
 
-    def __init__(self, parent: "_Imports | None" = None) -> None:
+    def __init__(self, parent: "_Imports | None" = None, is_class: bool = False) -> None:
         self.aliases: dict[str, str] = {}
         self.parent = parent
+        self.is_class = is_class
 
     def visit(self, node: ast.AST) -> None:
         if isinstance(node, ast.Import):
@@ -59,18 +60,34 @@ class _Imports:
             return f"{base}.{node.attr}" if base else None
         return None
 
-    def _name(self, name: str) -> str:
+    def _name(self, name: str) -> str | None:
+        """Resolve a name through the scopes that Python actually searches.
+
+        A class body is not a lexical parent of its methods: `class A: import
+        hashlib` binds `hashlib` in the class namespace only, so
+        `hashlib.md5()` inside a method is a different (unbound) name unless
+        module scope binds it too. The class body itself still sees its own
+        imports. A name that is not bound anywhere stays as written (it may be
+        a module the file imports in a way this walker does not model).
+        """
         scope: _Imports | None = self
+        first = True
+        skipped_class = False
         while scope is not None:
             if name in scope.aliases:
-                return scope.aliases[name]
+                if scope.is_class and not first:
+                    skipped_class = True
+                else:
+                    return scope.aliases[name]
             scope = scope.parent
-        return name
+            first = False
+        return None if skipped_class else name
 
 
-def _scope_imports(body: list[ast.stmt], parent: "_Imports | None") -> "_Imports":
+def _scope_imports(body: list[ast.stmt], parent: "_Imports | None",
+                   is_class: bool = False) -> "_Imports":
     """Imports declared directly in this scope, ignoring nested defs and classes."""
-    imports = _Imports(parent)
+    imports = _Imports(parent, is_class)
     stack = list(body)
     while stack:
         node = stack.pop()
@@ -81,11 +98,18 @@ def _scope_imports(body: list[ast.stmt], parent: "_Imports | None") -> "_Imports
     return imports
 
 
-def _walk_scope(node: ast.AST, imports: "_Imports", handle) -> None:
-    """Visit every expression of a scope with the imports that are in force."""
+def _walk_scope(node: ast.AST, imports: "_Imports", handle, visit) -> None:
+    """Visit every expression of a scope with the imports that are in force.
+
+    A `def` or `class` nested inside opens its own import scope: it may import
+    a different `digest` than the enclosing function does.
+    """
     for statement in ast.iter_child_nodes(node):
-        handle(statement, imports)
-        _walk_scope(statement, imports, handle)
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            visit(statement, imports)
+        else:
+            handle(statement, imports)
+            _walk_scope(statement, imports, handle, visit)
 
 
 def _walk_imports(tree: ast.Module, handle) -> None:
@@ -96,22 +120,29 @@ def _walk_imports(tree: ast.Module, handle) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for extra in (*node.decorator_list, node.args, node.returns):
                 if extra is not None:
-                    _walk_scope(extra, scope, handle)
+                    _walk_scope(extra, scope, handle, visit)
             inner = _scope_imports(node.body, scope)
             for statement in node.body:
-                handle(statement, inner)
-                _walk_scope(statement, inner, handle)
+                visit_statement(statement, inner)
             return
         if isinstance(node, ast.ClassDef):
             for extra in (*node.decorator_list, *node.bases):
-                _walk_scope(extra, scope, handle)
-            inner = _scope_imports(node.body, scope)
+                _walk_scope(extra, scope, handle, visit)
+            inner = _scope_imports(node.body, scope, is_class=True)
             for statement in node.body:
-                handle(statement, inner)
-                _walk_scope(statement, inner, handle)
+                visit_statement(statement, inner)
             return
         handle(node, scope)
-        _walk_scope(node, scope, handle)
+        _walk_scope(node, scope, handle, visit)
+
+    def visit_statement(statement: ast.AST, scope: _Imports) -> None:
+        # A def or class in the body opens its own scope; everything else is
+        # handled here with the scope that is in force.
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            visit(statement, scope)
+        else:
+            handle(statement, scope)
+            _walk_scope(statement, scope, handle, visit)
 
     for statement in tree.body:
         visit(statement, imports)

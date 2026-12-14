@@ -40,6 +40,18 @@ def test_a_checked_scalar_does_not_cover_its_neighbour():
     assert keys(text).count("bls-unchecked-scalar") == 1
 
 
+def test_scalar_destination_expression_binds_its_own_guard():
+    text = ("blst_scalar_from_bendian(&(x->scalar), bytes);\n"
+            "if (!blst_scalar_fr_check(&x->scalar)) return 0;\n")
+    assert "bls-unchecked-scalar" not in keys(text)
+
+
+def test_guard_on_another_expression_does_not_cover_the_destination():
+    text = ("blst_scalar_from_bendian(&(x->scalar), bytes);\n"
+            "if (!blst_scalar_fr_check(&y->scalar)) return 0;\n")
+    assert "bls-unchecked-scalar" in keys(text)
+
+
 def test_two_unchecked_scalars_are_two_findings():
     text = ("blst_scalar_from_bendian(&a, ba);\n"
             "blst_scalar_from_bendian(&b, bb);\n")
@@ -928,3 +940,57 @@ def test_rust_cfg_test_impl_is_silent_for_mac_compare():
     # Same code without the cfg(test) attribute does fire.
     assert "mac-compare-non-constant" in keys(text.replace("#[cfg(test)]\n", ""), "rs")
     assert keys(text, "rs") == []
+
+
+def test_check_before_parse_does_not_guard_the_new_value():
+    # A check of the old value says nothing about a value written after it.
+    text = ("blst_scalar_from_bendian(&s, old);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "blst_scalar_from_bendian(&s, bytes);\n")
+    assert keys(text).count("bls-unchecked-scalar") == 1
+
+
+def test_unnamed_parse_gets_no_protection_from_a_foreign_guard():
+    # No variable to bind a guard to: any check elsewhere in the file proves
+    # nothing, so the parse stays unchecked.
+    text = ("if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "blst_scalar_from_bendian(ctx + 4, bytes);\n")
+    assert "bls-unchecked-scalar" in keys(text)
+
+
+    text = ("blst_scalar_from_bendian(&s, bytes1);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "blst_scalar_from_bendian(&s, bytes2);\n")
+    assert "bls-unchecked-scalar" in keys(text)
+
+
+def test_check_of_one_variable_does_not_cover_another():
+    text = ("blst_scalar_from_bendian(&a, bytes_a);\n"
+            "if (!blst_scalar_fr_check(&a)) return 0;\n"
+            "blst_scalar_from_bendian(&b, bytes_b);\n")
+    found = [(info.key, line) for info, line, _ in scan_file("x.c", text, "c")]
+    assert found == [("bls-unchecked-scalar", 3)]
+
+
+def test_write_after_the_check_leaves_the_value_unchecked():
+    # The check saw the parsed value; the assignment gives the variable a new
+    # one that no check has seen.
+    text = ("blst_scalar_from_bendian(&s, bytes);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "s = attacker_value;\n")
+    assert "bls-unchecked-scalar" in keys(text)
+
+
+def test_check_after_the_write_clears_the_finding():
+    text = ("blst_scalar_from_bendian(&s, bytes);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "s = value_from_network;\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n")
+    assert keys(text) == []
+
+
+def test_write_after_the_check_on_an_expression_destination():
+    text = ("blst_scalar_from_bendian(&x->scalar, bytes);\n"
+            "if (!blst_scalar_fr_check(&x->scalar)) return 0;\n"
+            "x->scalar = attacker_value;\n")
+    assert "bls-unchecked-scalar" in keys(text)

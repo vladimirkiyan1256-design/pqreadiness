@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .. import excludes, registry
 from ..models import CryptoAsset, ScanResult
-from . import binary, config, misuse, patterns, python_ast, reach, reach_lite
+from . import binary, config, lexer, misuse, patterns, python_ast, reach, reach_lite
 from .der import DerError, parse_certificate
 from .tls import certificate_assets
 
@@ -186,7 +186,7 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
     for info, line, snippet in found:
         if info is None:
             continue
-        if _hybrid_covers(text, info, line):
+        if _hybrid_covers(text, info, line, extension, path.stem):
             # Classical half of a hybrid ML-KEM exchange (e.g. mlkem768x25519-sha256).
             result.hybrid_covered += 1
             continue
@@ -211,16 +211,120 @@ _HYBRID_GROUP = re.compile(
 )
 _HYBRID_TOKEN = re.compile(r"\bml[-_]?kem\w*|\bmlkem\w*|\bkyber\w*", re.I)
 _HYBRID_WINDOW = 3
+_HYBRID_GROUP_LINES = 40
+_HYBRID_SCOPE = re.compile(r"hybrid|ml[-_]?kem|mlkem|kyber", re.I)
+_SCOPE_DEF = re.compile(
+    r"^[ \t]*(?:export\s+)?(?:pub(?:\([^)]*\))?\s+)?"
+    r"(?:class|interface|struct|impl|trait|module|object)\s+(?P<name>\w+)", re.M)
+_FUNC_DEF = re.compile(
+    r"^[ \t]*(?:export\s+)?(?:pub(?:\([^)]*\))?\s+)?"
+    r"(?:def|func|fn|function)\s+(?P<name>\w+)", re.M)
 
 
-def _hybrid_covers(text: str, info, line: int) -> bool:
+def _enclosing_names(text: str, offset: int) -> list[str]:
+    """Names of the nearest class-like and function-like definitions above offset.
+
+    A module that implements a hybrid suite names it in the file or the class,
+    and then every exchange inside is one half of that suite. The nearest
+    definitions are enough: an unrelated class elsewhere in the file must not
+    cover an exchange in this one.
+    """
+    lines = text[:offset].splitlines()
+    if not lines:
+        return []
+    names: list[str] = []
+    limit = len(lines[-1]) - len(lines[-1].lstrip(" \t"))
+    for row in reversed(lines):
+        if not row.strip():
+            continue
+        indent = len(row) - len(row.lstrip(" \t"))
+        if indent >= limit:
+            continue
+        function = _FUNC_DEF.match(row)
+        if function and not names:
+            names.append(function.group("name"))
+            limit = indent
+            continue
+        scope = _SCOPE_DEF.match(row)
+        if scope:
+            names.append(scope.group("name"))
+            break
+    return names
+
+
+_CLOSERS = {"(": ")", "[": "]"}
+
+
+def _enclosing_group(text: str, offset: int, extension: str) -> tuple[int, int] | None:
+    """Span of the innermost `(...)` or `[...]` that contains offset.
+
+    Braces are left out on purpose: `{` opens a block as often as a literal, so
+    a PQ name anywhere in a function body would cover every exchange in it.
+    Comments and string literals are skipped, so a bracket inside text does not
+    unbalance the count.
+    """
+    try:
+        masked = lexer.Text(text, extension)
+    except Exception:
+        return None
+    stack: list[tuple[str, int]] = []
+    for index in range(offset):
+        if masked.kind(index):
+            continue
+        char = text[index]
+        if char in _CLOSERS:
+            stack.append((char, index))
+        elif char in (")", "]") and stack and _CLOSERS[stack[-1][0]] == char:
+            stack.pop()
+    if not stack or stack[-1][0] not in _CLOSERS:
+        return None
+    opener, start = stack[-1]
+    closer = _CLOSERS[opener]
+    depth = 0
+    for index in range(start, len(text)):
+        if index > start and masked.kind(index):
+            continue
+        char = text[index]
+        if char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0:
+                return start, index + 1
+    return None
+
+
+def _hybrid_covers(text: str, info, line: int, extension: str = "",
+                   scope: str = "") -> bool:
+    """Cover a classical key exchange only by a hybrid operation near it.
+
+    A hybrid identifier anywhere in the file says nothing about this call:
+    `suite = "X25519MLKEM768"` above an unrelated `X25519()` does not make the
+    latter quantum-safe. Coverage needs a combined name (`X25519MLKEM768`), a
+    PQ-KEM token in the operation itself — the enclosing call or array literal,
+    however many lines it takes — a few lines of context, or a scope that names
+    the hybrid suite: `kex_mlkem.py`, `class KexMLKEM768X25519`.
+    """
     if info.family != "key-agreement" or not info.quantum_vulnerable:
         return False
-    if _HYBRID_GROUP.search(text):
-        return True
     lines = text.splitlines()
-    window = "\n".join(lines[max(0, line - 1 - _HYBRID_WINDOW):line + _HYBRID_WINDOW])
-    return bool(_HYBRID_TOKEN.search(window))
+    if not lines:
+        return False
+    index = min(max(line - 1, 0), len(lines) - 1)
+    offset = sum(len(row) + 1 for row in lines[:index])
+    if _HYBRID_SCOPE.search(scope):
+        return True
+    if any(_HYBRID_SCOPE.search(name) for name in _enclosing_names(text, offset)):
+        return True
+    windows = ["\n".join(lines[max(0, index - _HYBRID_WINDOW):index + _HYBRID_WINDOW + 1])]
+    if extension:
+        group = _enclosing_group(text, offset, extension)
+        if group is not None and text.count("\n", *group) <= _HYBRID_GROUP_LINES:
+            windows.append(text[group[0]:group[1]])
+    for window in windows:
+        if _HYBRID_GROUP.search(window) or _HYBRID_TOKEN.search(window):
+            return True
+    return False
 
 TEST_PATTERNS = (
     "test_", "_test.", ".test.", "_test.go", "Test.java", "Tests.cs",
