@@ -29,7 +29,7 @@ from .models import CryptoAsset, ScanResult
 from .context import CATEGORIES, category, risk_text, usage_context
 from .registry import ALGORITHMS, BUG_KEYS
 from .planning import migration_steps
-from .score import ScoreReport, bug_findings, grade_for, top_findings
+from .score import RISK_MEANING, ScoreReport, bug_findings, grade_for, top_findings
 
 SEVERITY_RU = {
     "critical": "критично",
@@ -74,7 +74,8 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         ]
     else:
         lines = [
-            f"Риск сегодня: {score.grade} ({score.score} из 100) — сломанная и устаревшая криптография",
+            f"Риск сегодня: {score.grade} ({score.score} из 100) — "
+            f"{RISK_MEANING.get(score.grade, RISK_MEANING['F'])}",
             f"Готовность к постквантовой миграции: {score.pq_grade} ({score.pq_score} из 100) — "
             f"квантово-уязвимые, но рабочие сегодня алгоритмы",
             inventory,

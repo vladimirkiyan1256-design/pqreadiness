@@ -1,93 +1,41 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-14 20:00 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-14 21:15 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
 ## Сводка
 
-- Риск сегодня: C (56.2 из 100) — сломанная и устаревшая криптография
+- Риск сегодня: A (100.0 из 100) — сломанной криптографии не найдено
 - Готовность к постквантовой миграции: A (100.0 из 100) — квантово-уязвимые, но рабочие сегодня алгоритмы
-- Найдено активов: 15 (критично 0, высоких 3, средних 0, низких 0)
+- Найдено активов: 15 (критично 0, высоких 0, средних 0, низких 0)
 - Квантово-уязвимых: 0; устаревших: 3
 - Просканировано файлов: 81; эндпоинтов: 0
 - По категориям: weak_primitive 15
 - По контексту использования: хеширование 15
-- Уязвимых версий в манифестах: 13 (−13.8 к оценке)
-- Сверено по: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей
+- Зависимостей в манифестах: 7 — уязвимых версий не найдено (сверено по: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей)
 - Пропущено тестовых файлов (юнит-тесты, по умолчанию): 68
 - Исключено по умолчанию: 12 файлов (тестовые корпуса, примеры и бенчмарки по умолчанию)
 
 ## Что делать в первую очередь
 
-| Актив | Где | Риск | Контекст | Замена |
-|---|---|---|---|---|
-| SHA-1 | pqreadiness/bankdata.py:332 | высокий | хеширование | SHA-256 or SHA-3 |
-| SHA-1 | pqreadiness/collect.py:211 | высокий | хеширование | SHA-256 or SHA-3 |
-| SHA-1 | scripts/build_crypto_corpus_v2.py:758 | высокий | хеширование | SHA-256 or SHA-3 |
+Значимых находок нет.
 
 ## План миграции
 
-### Волна 2 — код и конфигурация, 1–6 месяцев
-
-Замены локальные и проверяются обычными тестами: SHA-1.
-
-- SHA-1 в коде заменить на SHA-256 или SHA-3
-
+Миграция не требуется по текущим найденным активам.
 ## Проблемные места
 
-Показаны находки с риском выше информационного: файл, строка, фрагмент кода и замена. Дальше по убыванию риска.
-
-### pqreadiness/bankdata.py
-
-**код · строка 332 · SHA-1 · высокий**
-
-Причина: Устаревший: практические атаки известны, современные стандарты его запрещают или он снят с поддержки.
-
-Замена: SHA-256 or SHA-3
-
-Первоисточник: «SHA-1 provides less collision resistance than was originally expected, and collision resistance has been shown to affect some (but not all) applications that use digital signatures.» — RFC 6194, § 4 Conclusions — https://www.rfc-editor.org/rfc/rfc6194.txt
-
-```
-digest = hashlib.sha1()
-```
-
-### pqreadiness/collect.py
-
-**код · строка 211 · SHA-1 · высокий**
-
-Причина: Устаревший: практические атаки известны, современные стандарты его запрещают или он снят с поддержки.
-
-Замена: SHA-256 or SHA-3
-
-Первоисточник: «SHA-1 provides less collision resistance than was originally expected, and collision resistance has been shown to affect some (but not all) applications that use digital signatures.» — RFC 6194, § 4 Conclusions — https://www.rfc-editor.org/rfc/rfc6194.txt
-
-```
-return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
-```
-
-### scripts/build_crypto_corpus_v2.py
-
-**код · строка 758 · SHA-1 · высокий**
-
-Причина: Устаревший: практические атаки известны, современные стандарты его запрещают или он снят с поддержки.
-
-Замена: SHA-256 or SHA-3
-
-Первоисточник: «SHA-1 provides less collision resistance than was originally expected, and collision resistance has been shown to affect some (but not all) applications that use digital signatures.» — RFC 6194, § 4 Conclusions — https://www.rfc-editor.org/rfc/rfc6194.txt
-
-```
-hashlib.sha1("\n".join(block_text(b) for b in run).encode()) \
-```
+Проблемных мест выше информационного уровня не найдено.
 
 ## Полный список активов
 
 | Поверхность | Расположение | Строка | Алгоритм | Риск |
 |---|---|---|---|---|
-| код | pqreadiness/bankdata.py | 332 | SHA-1 | высокий |
+| код | pqreadiness/bankdata.py | 332 | SHA-1 | информационно |
 | код | pqreadiness/cloud_live.py | 82 | SHA-256 | информационно |
 | код | pqreadiness/cloud_live.py | 108 | SHA-256 | информационно |
-| код | pqreadiness/collect.py | 211 | SHA-1 | высокий |
+| код | pqreadiness/collect.py | 211 | SHA-1 | информационно |
 | код | pqreadiness/identity.py | 31 | SHA-256 | информационно |
 | код | pqreadiness/memory.py | 54 | SHA-256 | информационно |
 | код | pqreadiness/memory.py | 62 | SHA-256 | информационно |
@@ -95,38 +43,10 @@ hashlib.sha1("\n".join(block_text(b) for b in run).encode()) \
 | код | pqreadiness/vex.py | 24 | SHA-256 | информационно |
 | код | pqreadiness/waivers.py | 20 | SHA-256 | информационно |
 | код | scripts/build_corpus_citations.py | 110 | SHA-256 | информационно |
-| код | scripts/build_crypto_corpus_v2.py | 758 | SHA-1 | высокий |
-| код | scripts/build_crypto_corpus_v2.py | 874 | SHA-256 | информационно |
-| код | scripts/build_crypto_corpus_v2.py | 1112 | SHA-256 | информационно |
+| код | scripts/build_crypto_corpus_v2.py | 758 | SHA-1 | информационно |
+| код | scripts/build_crypto_corpus_v2.py | 875 | SHA-256 | информационно |
+| код | scripts/build_crypto_corpus_v2.py | 1113 | SHA-256 | информационно |
 | код | scripts/collect_crypto_corpus.py | 451 | SHA-256 | информационно |
-## Версии зависимостей
-
-Здесь связь не по словам, а по продукту и версии: версия из манифеста попадает в диапазон, указанный в CVE или в записи OSV. Записи без явного диапазона не в счёт. Пакетные экосистемы (crates.io, PyPI, npm, Go и другие) сверяются по офлайн-срезу базы OSV, который поставляется вместе со сканером. Dev- и build-зависимости тоже проверяются и остаются в списке, но помечены: решает читатель, попадают они в поставку или нет.
-
-Совпадение по версии — это не подтверждённая уязвимость. Применимость CVE к проекту (достижимость уязвимого кода из внешнего ввода, включённость функции в сборку, наличие смягчающих настроек) остаётся неизвестной и помечена `применимость: неизвестна (unknown)`. Каталог CISA KEV говорит, что уязвимость эксплуатируют в реальных атаках; он повышает вес находки, но не заменяет оценку применимости. Дата публикации CVE — дата записи в базе, а не дата сканирования проекта.
-
-### setuptools ≥ 68
-
-Манифест: `pyproject.toml`. Совпадений по версии: 4.
-
-- `CVE-2024-6345` · OSV · CVSS 8.8 · применимость: неизвестна (unknown) — setuptools vulnerable to Command Injection via package URL. Исправлено в 70.0.0 (https://osv.dev/vulnerability/CVE-2024-6345)
-- `CVE-2025-47273` · OSV · CVSS 8 · применимость: неизвестна (unknown) — setuptools has a path traversal vulnerability in PackageIndex.download that leads to Arbitrary File Write. Исправлено в 78.1.1 (https://osv.dev/vulnerability/CVE-2025-47273)
-- `CVE-2026-59890` · OSV · CVSS 6.1 · применимость: неизвестна (unknown) — setuptools: MANIFEST.in exclusion bypass in sdist via Unicode normalization collision (NFC/NFD) on macOS APFS/HFS+. Исправлено в 83.0.0 (https://osv.dev/vulnerability/CVE-2026-59890)
-
-### cryptography ≥ 42
-
-Манифест: `pyproject.toml`. Совпадений по версии: 8.
-
-- `CVE-2026-26007` · OSV · CVSS 8 · применимость: неизвестна (unknown) — cryptography Vulnerable to a Subgroup Attack Due to Missing Subgroup Validation for SECT Curves. Исправлено в 46.0.5 (https://osv.dev/vulnerability/CVE-2026-26007)
-- `CVE-2026-69249` · OSV · CVSS 8 · применимость: неизвестна (unknown) — python-cryptography: Duplicate self-signed intermediates can cause exponential path-building. Исправлено в 49.0.0 (https://osv.dev/vulnerability/CVE-2026-69249)
-- `CVE-2024-26130` · OSV · CVSS 7.5 · применимость: неизвестна (unknown) — cryptography NULL pointer dereference with pkcs12.serialize_key_and_certificates when called with a non-matching certificate and private key and an hmac_hash override. Исправлено в 42.0.4 (https://osv.dev/vulnerability/CVE-2024-26130)
-
-### pytest ≥ 8
-
-Манифест: `pyproject.toml`. Совпадений по версии: 1.
-
-- `CVE-2025-71176` · OSV · CVSS 6.8 · применимость: неизвестна (unknown) — pytest has vulnerable tmpdir handling. Исправлено в 9.0.3 (https://osv.dev/vulnerability/CVE-2025-71176)
-
 ## Охват и свежесть
 
 - Статус проверки: полный. Файлов просмотрено 81, исключено 12, тестовых пропущено 68.
@@ -136,7 +56,7 @@ hashlib.sha1("\n".join(block_text(b) for b in run).encode()) \
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: c7e617d49960 (2026-12-14).
+- Проект: `текущий каталог`; версия: 662aa317fb46 (2026-12-14).
 - Набор правил: rule pack 2026.12.1, хеш правил `96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215`.
 - Конфигурация: хеш `d2a1ddcee8f09a145d7611b68cfa327c0a422724e824377de970f633f32379ce` (профиль, исключения, подавления, база данных).
 - Свежесть данных: 2026-12-14.

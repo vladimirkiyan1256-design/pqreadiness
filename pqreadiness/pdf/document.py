@@ -24,7 +24,7 @@ from ..registry import BUG_KEYS
 from ..report import strengths_rows
 from ..planning import migration_steps
 from ..report import repo_origin
-from ..score import ScoreReport, bug_findings, grade_for, top_findings
+from ..score import RISK_MEANING, ScoreReport, bug_findings, grade_for, top_findings
 from .fonts import TtfFont, build_pdf, encode_text, text_width, wrap_text
 
 PAGE_SIZE = (595.0, 842.0)
@@ -454,13 +454,16 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
              "их использование в защищённых протоколах и сертификатах, уязвимые зависимости.",
              8.5, color=GRAY, width=usable)
     doc.gap(6)
-    risk_rows = (
-        ("A", "85–100", "сломанной криптографии не найдено"),
-        ("B", "70–84", "единичные слабые места, не критичные"),
-        ("C", "55–69", "заметные слабости: устаревшие режимы, короткие ключи"),
-        ("D", "40–54", "много устаревших алгоритмов или слабая подпись/сертификаты"),
-        ("F", "0–39", "MD5/SHA-1 в подписи, TLS 1.0/1.1, RSA/ECC в защите — ломается сегодня"),
-    )
+    risk_rows = [
+        (letter, points, RISK_MEANING[letter])
+        for letter, points in (
+            ("A", "85–100"),
+            ("B", "70–84"),
+            ("C", "55–69"),
+            ("D", "40–54"),
+            ("F", "0–39"),
+        )
+    ]
     doc.gap(2)
     for letter, points, meaning in risk_rows:
         doc._room(LINE)

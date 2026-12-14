@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:52716bfd-174e-46fe-9fe4-2fd133f90d4f",
+  "serialNumber": "urn:uuid:eabc99c2-7706-4a5b-9c1d-e9ce0f067d66",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-14T20:00:16Z",
+    "timestamp": "2026-12-14T21:15:37Z",
     "tools": {
       "components": [
         {
@@ -36,7 +36,7 @@
           {
             "location": "pqreadiness/collect.py",
             "line": 211,
-            "additionalContext": "return self.root / (hashlib.sha1(url.encode()).hexdigest() + \".json\")"
+            "additionalContext": "return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + \".json\")"
           }
         ]
       }
@@ -57,7 +57,7 @@
           {
             "location": "pqreadiness/bankdata.py",
             "line": 332,
-            "additionalContext": "digest = hashlib.sha1()"
+            "additionalContext": "digest = hashlib.sha1(usedforsecurity=False)"
           }
         ]
       }
@@ -267,14 +267,14 @@
           {
             "location": "scripts/build_crypto_corpus_v2.py",
             "line": 758,
-            "additionalContext": "hashlib.sha1(\"\\n\".join(block_text(b) for b in run).encode()) \\"
+            "additionalContext": "hashlib.sha1(\"\\n\".join(block_text(b) for b in run).encode(),"
           }
         ]
       }
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:378a81d3-e5e9-5ccc-8dd4-7fb0f0ff983d",
+      "bom-ref": "urn:uuid:444111b3-eea2-5d63-9174-f79a2fd70045",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -287,7 +287,7 @@
         "occurrences": [
           {
             "location": "scripts/build_crypto_corpus_v2.py",
-            "line": 874,
+            "line": 875,
             "additionalContext": "\"sha256\": hashlib.sha256(text.encode(\"utf-8\")).hexdigest(),"
           }
         ]
@@ -295,7 +295,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:a669ce33-53f7-5c63-a426-49e7b5dd5fbd",
+      "bom-ref": "urn:uuid:e410ab8c-5222-51cd-adcb-d74c74766929",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -308,7 +308,7 @@
         "occurrences": [
           {
             "location": "scripts/build_crypto_corpus_v2.py",
-            "line": 1112,
+            "line": 1113,
             "additionalContext": "doc[\"sha256\"] = hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -339,8 +339,8 @@
       "type": "library",
       "bom-ref": "dependency-0",
       "name": "setuptools",
-      "version": "68",
-      "purl": "pkg:pip/setuptools@68",
+      "version": "84.1.0",
+      "purl": "pkg:pip/setuptools@84.1.0",
       "properties": [
         {
           "name": "pqreadiness:ecosystem",
@@ -353,6 +353,10 @@
         {
           "name": "pqreadiness:line",
           "value": "2"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "build"
         }
       ]
     },
@@ -360,8 +364,8 @@
       "type": "library",
       "bom-ref": "dependency-1",
       "name": "pytest",
-      "version": "8",
-      "purl": "pkg:pip/pytest@8",
+      "version": "9.2",
+      "purl": "pkg:pip/pytest@9.2",
       "properties": [
         {
           "name": "pqreadiness:ecosystem",
@@ -374,6 +378,10 @@
         {
           "name": "pqreadiness:line",
           "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
         }
       ]
     },
@@ -395,6 +403,10 @@
         {
           "name": "pqreadiness:line",
           "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
         }
       ]
     },
@@ -402,8 +414,8 @@
       "type": "library",
       "bom-ref": "dependency-3",
       "name": "cryptography",
-      "version": "42",
-      "purl": "pkg:pip/cryptography@42",
+      "version": "51",
+      "purl": "pkg:pip/cryptography@51",
       "properties": [
         {
           "name": "pqreadiness:ecosystem",
@@ -416,12 +428,41 @@
         {
           "name": "pqreadiness:line",
           "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
         }
       ]
     },
     {
       "type": "library",
       "bom-ref": "dependency-4",
+      "name": "pyyaml",
+      "version": "6",
+      "purl": "pkg:pip/pyyaml@6",
+      "properties": [
+        {
+          "name": "pqreadiness:ecosystem",
+          "value": "pip"
+        },
+        {
+          "name": "pqreadiness:manifest",
+          "value": "pyproject.toml"
+        },
+        {
+          "name": "pqreadiness:line",
+          "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency-5",
       "name": "mempalace",
       "version": "3.12",
       "purl": "pkg:pip/mempalace@3.12",
@@ -442,7 +483,7 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency-5",
+      "bom-ref": "dependency-6",
       "name": "docling",
       "version": "2.158",
       "purl": "pkg:pip/docling@2.158",
@@ -465,11 +506,11 @@
   "properties": [
     {
       "name": "pqreadiness:grade",
-      "value": "C"
+      "value": "A"
     },
     {
       "name": "pqreadiness:score",
-      "value": "56.2"
+      "value": "100.0"
     },
     {
       "name": "pqreadiness:pq_grade",
@@ -485,7 +526,7 @@
     },
     {
       "name": "pqreadiness:high",
-      "value": "3"
+      "value": "0"
     },
     {
       "name": "pqreadiness:quantum_vulnerable",
@@ -517,7 +558,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "c7e617d4996027c2b6e90043d9a98adcde0eedaf"
+      "value": "662aa317fb462c6d547fdd7650a7c8619cc4a000"
     },
     {
       "name": "pqreadiness:fresh_as_of",

@@ -10,361 +10,23 @@
           "informationUri": "https://github.com/pqreadiness/pqreadiness",
           "rules": [
             {
-              "id": "PQ-DEP-CVE-2024-0727",
-              "name": "CVE-2024-0727",
-              "shortDescription": {
-                "text": "cryptography 42 is in range for CVE-2024-0727"
-              },
-              "fullDescription": {
-                "text": "Null pointer dereference in PKCS12 parsing"
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2024-0727",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "severity": "medium",
-                "cvss": 5.5,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2024-12797",
-              "name": "CVE-2024-12797",
-              "shortDescription": {
-                "text": "cryptography 42 is in range for CVE-2024-12797"
-              },
-              "fullDescription": {
-                "text": "Vulnerable OpenSSL included in cryptography wheels"
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2024-12797",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "note"
-              },
-              "properties": {
-                "severity": "low",
-                "cvss": 3.0,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2024-26130",
-              "name": "CVE-2024-26130",
-              "shortDescription": {
-                "text": "cryptography 42 is in range for CVE-2024-26130"
-              },
-              "fullDescription": {
-                "text": "cryptography NULL pointer dereference with pkcs12.serialize_key_and_certificates when called with a non-matching certificate and private key and an hmac_hash override"
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2024-26130",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "severity": "high",
-                "cvss": 7.5,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2024-6345",
-              "name": "CVE-2024-6345",
-              "shortDescription": {
-                "text": "setuptools 68 is in range for CVE-2024-6345"
-              },
-              "fullDescription": {
-                "text": "setuptools vulnerable to Command Injection via package URL"
-              },
-              "help": {
-                "text": "Upgrade or pin setuptools. https://osv.dev/vulnerability/CVE-2024-6345",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "severity": "high",
-                "cvss": 8.8,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2025-47273",
-              "name": "CVE-2025-47273",
-              "shortDescription": {
-                "text": "setuptools 68 is in range for CVE-2025-47273"
-              },
-              "fullDescription": {
-                "text": "setuptools has a path traversal vulnerability in PackageIndex.download that leads to Arbitrary File Write"
-              },
-              "help": {
-                "text": "Upgrade or pin setuptools. https://osv.dev/vulnerability/CVE-2025-47273",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "severity": "high",
-                "cvss": 8.0,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2025-71176",
-              "name": "CVE-2025-71176",
-              "shortDescription": {
-                "text": "pytest 8 is in range for CVE-2025-71176"
-              },
-              "fullDescription": {
-                "text": "pytest has vulnerable tmpdir handling"
-              },
-              "help": {
-                "text": "Upgrade or pin pytest. https://osv.dev/vulnerability/CVE-2025-71176",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "severity": "medium",
-                "cvss": 6.8,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2026-26007",
-              "name": "CVE-2026-26007",
-              "shortDescription": {
-                "text": "cryptography 42 is in range for CVE-2026-26007"
-              },
-              "fullDescription": {
-                "text": "cryptography Vulnerable to a Subgroup Attack Due to Missing Subgroup Validation for SECT Curves"
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2026-26007",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "severity": "high",
-                "cvss": 8.0,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2026-34073",
-              "name": "CVE-2026-34073",
-              "shortDescription": {
-                "text": "cryptography 42 is in range for CVE-2026-34073"
-              },
-              "fullDescription": {
-                "text": "cryptography has incomplete DNS name constraint enforcement on peer names"
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2026-34073",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "note"
-              },
-              "properties": {
-                "severity": "low",
-                "cvss": 5.3,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2026-59890",
-              "name": "CVE-2026-59890",
-              "shortDescription": {
-                "text": "setuptools 68 is in range for CVE-2026-59890"
-              },
-              "fullDescription": {
-                "text": "setuptools: MANIFEST.in exclusion bypass in sdist via Unicode normalization collision (NFC/NFD) on macOS APFS/HFS+"
-              },
-              "help": {
-                "text": "Upgrade or pin setuptools. https://osv.dev/vulnerability/CVE-2026-59890",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "severity": "medium",
-                "cvss": 6.1,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-CVE-2026-69249",
-              "name": "CVE-2026-69249",
-              "shortDescription": {
-                "text": "cryptography 42 is in range for CVE-2026-69249"
-              },
-              "fullDescription": {
-                "text": "python-cryptography: Duplicate self-signed intermediates can cause exponential path-building"
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/CVE-2026-69249",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "severity": "high",
-                "cvss": 8.0,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-GHSA-537c-gmf6-5ccf",
-              "name": "GHSA-537c-gmf6-5ccf",
-              "shortDescription": {
-                "text": "cryptography 42 is in range for GHSA-537c-gmf6-5ccf"
-              },
-              "fullDescription": {
-                "text": "Vulnerable OpenSSL included in cryptography wheels"
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/GHSA-537c-gmf6-5ccf",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "severity": "high",
-                "cvss": 7.5,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-GHSA-h4gh-qq45-vh27",
-              "name": "GHSA-h4gh-qq45-vh27",
-              "shortDescription": {
-                "text": "cryptography 42 is in range for GHSA-h4gh-qq45-vh27"
-              },
-              "fullDescription": {
-                "text": "pyca/cryptography has a vulnerable OpenSSL included in cryptography wheels"
-              },
-              "help": {
-                "text": "Upgrade or pin cryptography. https://osv.dev/vulnerability/GHSA-h4gh-qq45-vh27",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "severity": "medium",
-                "cvss": 5.5,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
-              "id": "PQ-DEP-GHSA-xmj3-9gf7-h52w",
-              "name": "GHSA-xmj3-9gf7-h52w",
-              "shortDescription": {
-                "text": "setuptools 68 is in range for GHSA-xmj3-9gf7-h52w"
-              },
-              "fullDescription": {
-                "text": "setuptools: Windows path escape via namespace_packages.txt during legacy wheel installation  Description"
-              },
-              "help": {
-                "text": "Upgrade or pin setuptools. https://osv.dev/vulnerability/GHSA-xmj3-9gf7-h52w",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "note"
-              },
-              "properties": {
-                "severity": "low",
-                "cvss": 3.0,
-                "kev": false,
-                "tags": [
-                  "dependency",
-                  "cryptography"
-                ]
-              }
-            },
-            {
               "id": "PQ-SHA1",
               "name": "SHA-1",
               "shortDescription": {
                 "text": "SHA-1 (hash)"
               },
               "fullDescription": {
-                "text": "Practical chosen-prefix collisions; forbidden in signatures and certificates."
+                "text": "Practical chosen-prefix collisions; forbidden in signatures and certificates. Call is marked usedforsecurity=False, so it is not protecting security."
               },
               "help": {
                 "text": "Recommended replacement: SHA-256 or SHA-3",
                 "markdown": ""
               },
               "defaultConfiguration": {
-                "level": "error"
+                "level": "note"
               },
               "properties": {
-                "severity": "high",
+                "severity": "info",
                 "quantumVulnerable": false,
                 "deprecated": true
               }
@@ -400,9 +62,9 @@
       "results": [
         {
           "ruleId": "PQ-SHA1",
-          "level": "error",
+          "level": "note",
           "message": {
-            "text": "SHA-1 on source surface: return self.root / (hashlib.sha1(url.encode()).hexdigest() + \".json\")"
+            "text": "SHA-1 on source surface: return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + \".json\")"
           },
           "locations": [
             {
@@ -417,13 +79,13 @@
             }
           ],
           "partialFingerprints": {
-            "pqreadinessFinding": "PQ-b05395e215480dbe"
+            "pqreadinessFinding": "PQ-54d7fd8a21423ca7"
           },
           "properties": {
-            "finding_id": "PQ-b05395e215480dbe",
+            "finding_id": "PQ-54d7fd8a21423ca7",
             "surface": "source",
             "replacement": "SHA-256 or SHA-3",
-            "severity": "high",
+            "severity": "info",
             "reachability": "",
             "reach_entry": "",
             "tainted": false
@@ -431,9 +93,9 @@
         },
         {
           "ruleId": "PQ-SHA1",
-          "level": "error",
+          "level": "note",
           "message": {
-            "text": "SHA-1 on source surface: digest = hashlib.sha1()"
+            "text": "SHA-1 on source surface: digest = hashlib.sha1(usedforsecurity=False)"
           },
           "locations": [
             {
@@ -448,13 +110,13 @@
             }
           ],
           "partialFingerprints": {
-            "pqreadinessFinding": "PQ-2e25278867ef503d"
+            "pqreadinessFinding": "PQ-ce8932b9de2776e6"
           },
           "properties": {
-            "finding_id": "PQ-2e25278867ef503d",
+            "finding_id": "PQ-ce8932b9de2776e6",
             "surface": "source",
             "replacement": "SHA-256 or SHA-3",
-            "severity": "high",
+            "severity": "info",
             "reachability": "",
             "reach_entry": "",
             "tainted": false
@@ -741,9 +403,9 @@
         },
         {
           "ruleId": "PQ-SHA1",
-          "level": "error",
+          "level": "note",
           "message": {
-            "text": "SHA-1 on source surface: hashlib.sha1(\"\\n\".join(block_text(b) for b in run).encode()) \\"
+            "text": "SHA-1 on source surface: hashlib.sha1(\"\\n\".join(block_text(b) for b in run).encode(),"
           },
           "locations": [
             {
@@ -758,13 +420,13 @@
             }
           ],
           "partialFingerprints": {
-            "pqreadinessFinding": "PQ-ce5a38f876b21233"
+            "pqreadinessFinding": "PQ-edc860963a287671"
           },
           "properties": {
-            "finding_id": "PQ-ce5a38f876b21233",
+            "finding_id": "PQ-edc860963a287671",
             "surface": "source",
             "replacement": "SHA-256 or SHA-3",
-            "severity": "high",
+            "severity": "info",
             "reachability": "",
             "reach_entry": "",
             "tainted": false
@@ -783,7 +445,7 @@
                   "uri": "scripts/build_crypto_corpus_v2.py"
                 },
                 "region": {
-                  "startLine": 874
+                  "startLine": 875
                 }
               }
             }
@@ -814,7 +476,7 @@
                   "uri": "scripts/build_crypto_corpus_v2.py"
                 },
                 "region": {
-                  "startLine": 1112
+                  "startLine": 1113
                 }
               }
             }
@@ -862,422 +524,6 @@
             "reach_entry": "",
             "tainted": false
           }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2024-6345",
-          "level": "error",
-          "message": {
-            "text": "setuptools ≥ 68 is affected by CVE-2024-6345 (CVSS 8.8): setuptools vulnerable to Command Injection via package URL"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 2
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "setuptools",
-            "version": "68",
-            "ecosystem": "pip",
-            "cvss": 8.8,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2024-6345",
-            "scope": "runtime",
-            "security-severity": "8.8"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-9b3b4aaa60053ee5"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2025-47273",
-          "level": "error",
-          "message": {
-            "text": "setuptools ≥ 68 is affected by CVE-2025-47273 (CVSS 8): setuptools has a path traversal vulnerability in PackageIndex.download that leads to Arbitrary File Write"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 2
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "setuptools",
-            "version": "68",
-            "ecosystem": "pip",
-            "cvss": 8.0,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2025-47273",
-            "scope": "runtime",
-            "security-severity": "8"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-33f55f4770601273"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2026-26007",
-          "level": "error",
-          "message": {
-            "text": "cryptography ≥ 42 is affected by CVE-2026-26007 (CVSS 8): cryptography Vulnerable to a Subgroup Attack Due to Missing Subgroup Validation for SECT Curves"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "42",
-            "ecosystem": "pip",
-            "cvss": 8.0,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2026-26007",
-            "scope": "runtime",
-            "security-severity": "8"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-1241e1d698eb1d6a"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2026-69249",
-          "level": "error",
-          "message": {
-            "text": "cryptography ≥ 42 is affected by CVE-2026-69249 (CVSS 8): python-cryptography: Duplicate self-signed intermediates can cause exponential path-building"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "42",
-            "ecosystem": "pip",
-            "cvss": 8.0,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2026-69249",
-            "scope": "runtime",
-            "security-severity": "8"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-9e9e95714fa174b3"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2024-26130",
-          "level": "error",
-          "message": {
-            "text": "cryptography ≥ 42 is affected by CVE-2024-26130 (CVSS 7.5): cryptography NULL pointer dereference with pkcs12.serialize_key_and_certificates when called with a non-matching certificate and private key and an hmac_hash override"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "42",
-            "ecosystem": "pip",
-            "cvss": 7.5,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2024-26130",
-            "scope": "runtime",
-            "security-severity": "7.5"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-3e613dcae1f6b138"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-GHSA-537c-gmf6-5ccf",
-          "level": "error",
-          "message": {
-            "text": "cryptography ≥ 42 is affected by GHSA-537c-gmf6-5ccf (CVSS 7.5): Vulnerable OpenSSL included in cryptography wheels"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "42",
-            "ecosystem": "pip",
-            "cvss": 7.5,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/GHSA-537c-gmf6-5ccf",
-            "scope": "runtime",
-            "security-severity": "7.5"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-24eacdf116bcc4fd"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2025-71176",
-          "level": "warning",
-          "message": {
-            "text": "pytest ≥ 8 is affected by CVE-2025-71176 (CVSS 6.8): pytest has vulnerable tmpdir handling"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "pytest",
-            "version": "8",
-            "ecosystem": "pip",
-            "cvss": 6.8,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2025-71176",
-            "scope": "runtime",
-            "security-severity": "6.8"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-25630b2c23aed60b"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2026-59890",
-          "level": "warning",
-          "message": {
-            "text": "setuptools ≥ 68 is affected by CVE-2026-59890 (CVSS 6.1): setuptools: MANIFEST.in exclusion bypass in sdist via Unicode normalization collision (NFC/NFD) on macOS APFS/HFS+"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 2
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "setuptools",
-            "version": "68",
-            "ecosystem": "pip",
-            "cvss": 6.1,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2026-59890",
-            "scope": "runtime",
-            "security-severity": "6.1"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-5d555cbbfda00b53"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2024-0727",
-          "level": "warning",
-          "message": {
-            "text": "cryptography ≥ 42 is affected by CVE-2024-0727 (CVSS 5.5): Null pointer dereference in PKCS12 parsing"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "42",
-            "ecosystem": "pip",
-            "cvss": 5.5,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2024-0727",
-            "scope": "runtime",
-            "security-severity": "5.5"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-a03d6400fcb0c814"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-GHSA-h4gh-qq45-vh27",
-          "level": "warning",
-          "message": {
-            "text": "cryptography ≥ 42 is affected by GHSA-h4gh-qq45-vh27 (CVSS 5.5): pyca/cryptography has a vulnerable OpenSSL included in cryptography wheels"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "42",
-            "ecosystem": "pip",
-            "cvss": 5.5,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/GHSA-h4gh-qq45-vh27",
-            "scope": "runtime",
-            "security-severity": "5.5"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-23380a61af330530"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2026-34073",
-          "level": "note",
-          "message": {
-            "text": "cryptography ≥ 42 is affected by CVE-2026-34073 (CVSS 5.3): cryptography has incomplete DNS name constraint enforcement on peer names"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "42",
-            "ecosystem": "pip",
-            "cvss": 5.3,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2026-34073",
-            "scope": "runtime",
-            "security-severity": "5.3"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-9c7776420e84945e"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-CVE-2024-12797",
-          "level": "note",
-          "message": {
-            "text": "cryptography ≥ 42 is affected by CVE-2024-12797 (CVSS 3): Vulnerable OpenSSL included in cryptography wheels"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "cryptography",
-            "version": "42",
-            "ecosystem": "pip",
-            "cvss": 3.0,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/CVE-2024-12797",
-            "scope": "runtime",
-            "security-severity": "3"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-f41117d857e6a74b"
-          }
-        },
-        {
-          "ruleId": "PQ-DEP-GHSA-xmj3-9gf7-h52w",
-          "level": "note",
-          "message": {
-            "text": "setuptools ≥ 68 is affected by GHSA-xmj3-9gf7-h52w (CVSS 3): setuptools: Windows path escape via namespace_packages.txt during legacy wheel installation  Description"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pyproject.toml"
-                },
-                "region": {
-                  "startLine": 2
-                }
-              }
-            }
-          ],
-          "properties": {
-            "dependency": "setuptools",
-            "version": "68",
-            "ecosystem": "pip",
-            "cvss": 3.0,
-            "kev": false,
-            "url": "https://osv.dev/vulnerability/GHSA-xmj3-9gf7-h52w",
-            "scope": "runtime",
-            "security-severity": "3"
-          },
-          "partialFingerprints": {
-            "pqreadinessDependency": "PQ-28bef59bf05e1541"
-          }
         }
       ],
       "properties": {
@@ -1288,7 +534,7 @@
           "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
           "config_hash": "d2a1ddcee8f09a145d7611b68cfa327c0a422724e824377de970f633f32379ce",
           "profile": "enterprise",
-          "project_commit": "c7e617d4996027c2b6e90043d9a98adcde0eedaf",
+          "project_commit": "662aa317fb462c6d547fdd7650a7c8619cc4a000",
           "fresh_as_of": "2026-12-14",
           "config": {
             "profile": "enterprise",
