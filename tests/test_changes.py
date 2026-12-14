@@ -166,6 +166,22 @@ def test_cli_fail_on_new_stops_the_build(tmp_path):
     assert code == 1
 
 
+def test_cli_fail_on_new_ignores_informational_findings(tmp_path, capsys):
+    root = project(tmp_path, LEGACY)
+    first = tmp_path / "first"
+    assert main(["scan", str(root), "--out", str(first)]) == 0
+    (root / "app.py").write_text(
+        LEGACY + """
+
+def cache(data):
+    return hashlib.sha1(data, usedforsecurity=False).hexdigest()
+""", encoding="utf-8")
+    code = main(["scan", str(root), "--out", str(tmp_path / "second"),
+                 "--compare", str(first), "--fail-on-new", "critical"])
+    assert code == 0
+    assert "Traceback" not in capsys.readouterr().err
+
+
 def test_cli_fail_on_new_needs_compare(tmp_path, capsys):
     root = project(tmp_path, LEGACY)
     code = main(["scan", str(root), "--out", str(tmp_path / "out"), "--fail-on-new", "high"])
