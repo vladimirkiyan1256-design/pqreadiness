@@ -84,6 +84,24 @@ def test_hybrid_group_name_covers_the_classical_half(tmp_path):
     assert result.hybrid_covered == 1
 
 
+def test_hybrid_in_another_statement_of_the_same_file_does_not_cover(tmp_path):
+    # A hybrid suite elsewhere in the file says nothing about this exchange:
+    # only an operation near the call may cover it.
+    gap = "".join(f"filler_{n} = {n}\n" for n in range(6))
+    result = _scan(tmp_path, "hybrid.py",
+                   'suite = "X25519MLKEM768"\n' + gap + 'legacy = X25519()\n')
+    assert [asset.algorithm.key for asset in result.assets] == ["x25519"]
+    assert result.hybrid_covered == 0
+
+
+def test_hybrid_comment_mention_does_not_cover(tmp_path):
+    gap = "".join(f"filler_{n} = {n}\n" for n in range(6))
+    result = _scan(tmp_path, "c.py",
+                   '# the tunnel above uses X25519MLKEM768\n' + gap + 'legacy = X25519()\n')
+    assert [asset.algorithm.key for asset in result.assets] == ["x25519"]
+    assert result.hybrid_covered == 0
+
+
 def test_mlkem_mention_far_from_the_key_exchange_does_not_cover_it(tmp_path):
     body = "".join(f"  // filler {n}\n" for n in range(8))
     result = _scan(tmp_path, "x.go",

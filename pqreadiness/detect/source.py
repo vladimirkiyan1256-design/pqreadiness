@@ -214,12 +214,19 @@ _HYBRID_WINDOW = 3
 
 
 def _hybrid_covers(text: str, info, line: int) -> bool:
+    """Cover a classical key exchange only by a hybrid operation near it.
+
+    A hybrid identifier anywhere in the file says nothing about this call:
+    `suite = "X25519MLKEM768"` above an unrelated `X25519()` does not make the
+    latter quantum-safe. Coverage needs a combined name (`X25519MLKEM768`) or a
+    PQ-KEM token within a few lines of the exchange.
+    """
     if info.family != "key-agreement" or not info.quantum_vulnerable:
         return False
-    if _HYBRID_GROUP.search(text):
-        return True
     lines = text.splitlines()
     window = "\n".join(lines[max(0, line - 1 - _HYBRID_WINDOW):line + _HYBRID_WINDOW])
+    if _HYBRID_GROUP.search(window):
+        return True
     return bool(_HYBRID_TOKEN.search(window))
 
 TEST_PATTERNS = (
