@@ -59,12 +59,11 @@ class Suppression:
             return True
         if self.fingerprint and fingerprint(asset) == self.fingerprint:
             return True
-        if self.rule and asset.algorithm.key != self.rule.lower():
+        if not (self.rule and self.path):
             return False
-        if self.path and not asset.location.replace("\\", "/").startswith(
-                self.path.rstrip("/")):
+        if asset.algorithm.key != self.rule.lower():
             return False
-        return bool(self.rule or self.path)
+        return _under(asset.location, self.path)
 
     def to_json(self) -> dict:
         out = {"reason": self.reason, "expires": self.expires, "active": self.active}
@@ -187,6 +186,22 @@ def _secret_problem(value: Any, path: str = "") -> str:
     return ""
 
 
+def _under(location: str, path: str) -> bool:
+    """Is ``location`` inside the directory ``path``?  ``src`` is not ``src-legacy``."""
+    location = _normalise(location)
+    path = _normalise(path)
+    if path in ("", "."):
+        return True
+    return location == path or location.startswith(path + "/")
+
+
+def _normalise(text: str) -> str:
+    text = text.replace("\\", "/").strip()
+    while text.startswith("./"):
+        text = text[2:]
+    return text.strip("/")
+
+
 def _date(value: Any, where: str, errors: list[str]) -> str:
     if value in (None, ""):
         return ""
@@ -213,6 +228,12 @@ def _suppression(item: Any, index: int, today: datetime.date, errors: list[str],
               for key in ("id", "fingerprint", "rule", "path")}
     if not any(target.values()):
         errors.append(f"{where}: needs an id, a fingerprint, or rule+path")
+        return Suppression(active=False, note="invalid")
+    if bool(target["rule"]) != bool(target["path"]):
+        missing = "path" if target["rule"] else "rule"
+        present = "rule" if target["rule"] else "path"
+        errors.append(f"{where}: {present} without {missing} would suppress every "
+                      f"{present}; rule and path are required together")
         return Suppression(active=False, note="invalid")
     reason = str(item.get("reason") or "").strip()
     expires = _date(item.get("expires"), where, errors)

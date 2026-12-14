@@ -183,9 +183,50 @@ def test_manifest_carries_the_policy_hash(tmp_path):
     assert manifest["config"]["policy"]["path"].endswith(".pqreadiness.yaml")
 
 
+def test_suppression_needs_rule_and_path_together(tmp_path):
+    rule_only = write(tmp_path, """
+version: 1
+suppressions:
+  - rule: md5
+    reason: "x"
+    expires: "2099-01-01"
+""")
+    with pytest.raises(policy.PolicyError, match="rule without path"):
+        policy.load_policy(rule_only)
+    path_only = write(tmp_path, """
+version: 1
+suppressions:
+  - path: legacy/
+    reason: "x"
+    expires: "2099-01-01"
+""")
+    with pytest.raises(policy.PolicyError, match="path without rule"):
+        policy.load_policy(path_only)
+
+
 def test_suppression_by_rule_and_path_needs_both(tmp_path):
     result = scan(tmp_path, "import hashlib\nhashlib.md5(b'x')\n")
     wrong_path = policy.Suppression(rule="md5", path="other/", reason="x", active=True)
     assert not any(wrong_path.matches(asset) for asset in result.assets)
-    right_path = policy.Suppression(rule="md5", path="", reason="x", active=True)
+    right_path = policy.Suppression(rule="md5", path=".", reason="x", active=True)
     assert all(right_path.matches(asset) for asset in result.assets)
+    rule_only = policy.Suppression(rule="md5", reason="x", active=True)
+    assert not any(rule_only.matches(asset) for asset in result.assets)
+
+
+def test_suppression_path_stops_at_a_directory_boundary(tmp_path):
+    for name in ("src/a.py", "src-legacy/b.py"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("import hashlib\nhashlib.md5(b'x')\n", encoding="utf-8")
+    result = ScanResult()
+    source.scan_path(tmp_path, result)
+    assert sorted(asset.location for asset in result.assets) == ["src-legacy/b.py", "src/a.py"]
+    suppression = policy.Suppression(rule="md5", path="src", reason="x", active=True)
+    matched = sorted(asset.location for asset in result.assets if suppression.matches(asset))
+    assert matched == ["src/a.py"]
+    trailing = policy.Suppression(rule="md5", path="src/", reason="x", active=True)
+    assert sorted(asset.location for asset in result.assets if trailing.matches(asset)) == ["src/a.py"]
+    assert not policy.Suppression(rule="md5", path="src-core", reason="x",
+                                  active=True).matches(result.assets[0])
+
