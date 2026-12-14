@@ -133,7 +133,7 @@ def extract_text(content_type: str, body: bytes) -> tuple[str, str]:
 # ---------------------------------------------------------------- discovery
 
 RFC_TITLE_RE = re.compile(
-    r"\b(tls|ssl|dtls|cipher|crypt|signature|certificate|x\.509|pkix|hash|hmac|aes|sha-?\d|"
+    r"\b(gost|shangmi|sm[234]|tls|ssl|dtls|cipher|crypt|signature|certificate|x\.509|pkix|hash|hmac|aes|sha-?\d|"
     r"rsa|elliptic curve|ecdsa|eddsa|diffie-hellman|post-quantum|ml-kem|ml-dsa|slh-dsa|"
     r"kyber|dilithium|oaep|pkcs|ocsp|openpgp|jose|jwk|cose|hpke|key exchange|dnssec|"
     r"ipsec|s/mime|key deriv|random number|encryption|authenticated)\b", re.IGNORECASE)
