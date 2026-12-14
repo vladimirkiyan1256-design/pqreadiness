@@ -584,7 +584,7 @@ def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
     # an earlier parse is stale once the variable is written again.
     writes: dict[str, list[int]] = {}
     for name in {name for name, _match, _line in parses if name}:
-        assign = re.compile(r"(?<![\w.])" + re.escape(name) + r"\s*=(?!=)")
+        assign = re.compile(r"(?<![\w.>])" + re.escape(name) + r"\s*=(?!=)")
         writes[name] = [text.count("\n", 0, found.start()) for found in assign.finditer(text)]
     last_parse: dict[str, int] = {}
     for index, (name, _match, _line) in enumerate(parses):
@@ -606,12 +606,11 @@ def _unguarded_scalars(text: str, window: int = 3) -> list[re.Match]:
         after = "\n".join(lines[last_write:min(len(lines), last_write + window + 1)])
         guarded[name] = _scalar_guarded(after, name)
     result: list[re.Match] = []
-    reported: set[str] = set()
-    for name, match, line in parses:
-        if name and name in reported:
+    for index, (name, match, _line) in enumerate(parses):
+        # the unchecked value is the LAST parse of the variable: an earlier
+        # parse is overwritten, the finding belongs on the value that survives
+        if name and last_parse[name] != index:
             continue
-        if name:
-            reported.add(name)
         if not guarded.get(name, False):
             result.append(match)
     return result

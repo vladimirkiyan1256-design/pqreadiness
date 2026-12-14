@@ -958,6 +958,20 @@ def test_unnamed_parse_gets_no_protection_from_a_foreign_guard():
     assert "bls-unchecked-scalar" in keys(text)
 
 
+    text = ("blst_scalar_from_bendian(&s, bytes1);\n"
+            "if (!blst_scalar_fr_check(&s)) return 0;\n"
+            "blst_scalar_from_bendian(&s, bytes2);\n")
+    assert "bls-unchecked-scalar" in keys(text)
+
+
+def test_check_of_one_variable_does_not_cover_another():
+    text = ("blst_scalar_from_bendian(&a, bytes_a);\n"
+            "if (!blst_scalar_fr_check(&a)) return 0;\n"
+            "blst_scalar_from_bendian(&b, bytes_b);\n")
+    found = [(info.key, line) for info, line, _ in scan_file("x.c", text, "c")]
+    assert found == [("bls-unchecked-scalar", 3)]
+
+
 def test_write_after_the_check_leaves_the_value_unchecked():
     # The check saw the parsed value; the assignment gives the variable a new
     # one that no check has seen.

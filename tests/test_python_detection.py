@@ -242,52 +242,59 @@ def test_nested_def_still_sees_the_enclosing_import(tmp_path):
     assert {"SHA-1"} == labels(code)
 
 
-def test_class_body_import_does_not_reach_the_method():
+def _pipeline_labels(tmp_path, code: str) -> set[str]:
+    """Labels the production scan pipeline reports for one Python file."""
+    (tmp_path / "module.py").write_text(code, encoding="utf-8")
+    return {asset.algorithm.label for asset in scan_path(tmp_path).assets}
+
+
+def test_class_body_import_does_not_reach_the_method(tmp_path):
     # `import hashlib` in the class body binds a name in the class namespace;
     # a method does not look it up, so `hashlib` there is not this import.
     code = ('class Example:\n'
             '    import hashlib\n'
             '    def calculate(self, data):\n'
             '        return hashlib.md5(data)\n')
-    assert "MD5" not in labels(code)
+    assert "MD5" not in _pipeline_labels(tmp_path, code)
 
 
-def test_module_import_reaches_the_method():
+def test_module_import_reaches_the_method(tmp_path):
     code = ('import hashlib\n'
             'class Example:\n'
             '    def calculate(self, data):\n'
             '        return hashlib.md5(data)\n')
-    assert "MD5" in labels(code)
+    assert "MD5" in _pipeline_labels(tmp_path, code)
 
 
-def test_method_local_import_is_seen():
+def test_method_local_import_is_seen(tmp_path):
     code = ('class Example:\n'
             '    def calculate(self, data):\n'
             '        from hashlib import sha1 as digest\n'
             '        return digest(data)\n')
-    assert "SHA-1" in labels(code)
+    assert "SHA-1" in _pipeline_labels(tmp_path, code)
 
 
-def test_class_import_does_not_override_the_module_binding():
+def test_class_import_does_not_override_the_module_binding(tmp_path):
     code = ('import hashlib\n'
             'class Example:\n'
             '    import hashlib\n'
             '    def calculate(self, data):\n'
             '        return hashlib.md5(data)\n')
-    assert "MD5" in labels(code)
+    assert "MD5" in _pipeline_labels(tmp_path, code)
 
 
-def test_class_import_does_not_reach_a_nested_class_method():
+def test_class_import_does_not_reach_a_nested_class_method(tmp_path):
     code = ('class Outer:\n'
             '    import hashlib\n'
-            '    class Inner:\n'
-            '        def calculate(self, data):\n'
-            '            return hashlib.md5(data)\n')
-    assert "MD5" not in labels(code)
+            '    class Middle:\n'
+            '        class Inner:\n'
+            '            def calculate(self, data):\n'
+            '                return hashlib.md5(data)\n')
+    assert "MD5" not in _pipeline_labels(tmp_path, code)
 
 
-def test_class_body_statement_still_sees_its_own_import():
+def test_class_body_statement_still_sees_its_own_import(tmp_path):
     code = ('class Example:\n'
             '    import hashlib\n'
             '    digest = hashlib.md5(b"")\n')
-    assert "MD5" in labels(code)
+    assert "MD5" in _pipeline_labels(tmp_path, code)
