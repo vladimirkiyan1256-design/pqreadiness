@@ -202,3 +202,41 @@ def test_cffi_libcrypto_calls_are_detected():
 
 def test_cffi_non_crypto_symbols_are_ignored():
     assert labels("if ptr == _lib.NULL:\n    _lib.ERR_clear_error()\n") == set()
+
+
+def test_import_in_a_nested_function_does_not_leak_outward(tmp_path):
+    # A `def` inside a function opens its own import scope: the local sha1
+    # alias must not be resolved by the enclosing scope's sha256.
+    code = (
+        "def outer():\n"
+        "    from hashlib import sha256 as digest\n"
+        "    def inner():\n"
+        "        from hashlib import sha1 as digest\n"
+        "        return digest(b'data')\n"
+        "    return inner()\n"
+    )
+    assert {"SHA-1"} == labels(code)
+
+
+def test_import_in_a_def_inside_an_if_uses_its_own_scope(tmp_path):
+    code = (
+        "def outer():\n"
+        "    from hashlib import sha1 as digest\n"
+        "    if True:\n"
+        "        def inner():\n"
+        "            from hashlib import sha256 as digest\n"
+        "            return digest(b'data')\n"
+        "        return inner()\n"
+    )
+    assert {"SHA-256"} == labels(code)
+
+
+def test_nested_def_still_sees_the_enclosing_import(tmp_path):
+    code = (
+        "def outer():\n"
+        "    from hashlib import sha1 as digest\n"
+        "    def inner():\n"
+        "        return digest(b'data')\n"
+        "    return inner()\n"
+    )
+    assert {"SHA-1"} == labels(code)
