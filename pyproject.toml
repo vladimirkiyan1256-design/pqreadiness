@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -13,7 +13,7 @@ classifiers = ["License :: Other/Proprietary License"]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "jsonschema>=4", "cryptography>=42", "pyyaml>=6"]
+dev = ["pytest>=9.2", "jsonschema>=4", "cryptography>=51", "pyyaml>=6"]
 mempalace = ["mempalace>=3.12,<4"]
 corpus = ["docling>=2.158"]
 

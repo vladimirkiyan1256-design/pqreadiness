@@ -755,7 +755,8 @@ def _apply_run_fix(doc: dict, fix: dict) -> int:
             if len(run) != fix["count"]:
                 continue
             if fix.get("expect_sha1") and \
-                    hashlib.sha1("\n".join(block_text(b) for b in run).encode()) \
+                    hashlib.sha1("\n".join(block_text(b) for b in run).encode(),
+                                 usedforsecurity=False) \
                     .hexdigest() != fix["expect_sha1"]:
                 continue
             if not block_text(run[-1]).startswith(fix.get("expect_last") or ""):
