@@ -245,6 +245,11 @@ def test_text_fixes_already_applied():
             assert fix["text"] in text, f"{fix['doc']}: нет {fix['text'][:40]!r}"
             assert fix["text"] in blocks, f"{fix['doc']}: блок не в разделе"
             continue
+        if "replace" in fix:
+            pending = [pair[0] for pair in fix["replace"] if pair[0] != pair[1]
+                       and pair[0] in text]
+            assert pending == [], f"{fix['doc']}: правки не применены: {pending}"
+            continue
         for block in fix["blocks"]:
             assert block["text"] in text, f"{fix['doc']}: нет {block['text'][:40]!r}"
             assert block["text"] in blocks, f"{fix['doc']}: блок не в разделе"
