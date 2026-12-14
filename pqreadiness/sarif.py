@@ -7,6 +7,12 @@ from .registry import severity_rank
 LEVELS = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
 
 
+def _dependency_id(finding) -> str:
+    from .canonical import finding_id_for_dependency
+
+    return finding_id_for_dependency(finding)
+
+
 def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) -> dict:
     rules: dict[str, dict] = {}
     results = []
@@ -35,7 +41,9 @@ def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) ->
             "level": LEVELS.get(info.severity, "note"),
             "message": {"text": f"{info.label} on {asset.surface} surface: {asset.evidence or asset.location}"},
             "locations": [{"physicalLocation": physical_location}],
-            "properties": {"surface": asset.surface, "replacement": info.replacement,
+            "partialFingerprints": {"pqreadinessFinding": asset.id},
+            "properties": {"finding_id": asset.id,
+                           "surface": asset.surface, "replacement": info.replacement,
                            "severity": info.severity,
                            "reachability": getattr(asset, "reachability", ""),
                            "reach_entry": getattr(asset, "reach_entry", ""),
@@ -77,22 +85,25 @@ def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) ->
                            "kev": finding.kev, "url": finding.url,
                            "scope": getattr(finding, "scope", "runtime"),
                            "security-severity": f"{finding.cvss:g}" if finding.cvss else ""},
-            "partialFingerprints": {"pqreadinessDependency": f"{finding.ref_id}:{finding.label}"},
+            "partialFingerprints": {"pqreadinessDependency": _dependency_id(finding)},
         })
 
+    run: dict = {
+        "tool": {"driver": {
+            "name": "pqreadiness",
+            "version": __version__,
+            "informationUri": "https://github.com/pqreadiness/pqreadiness",
+            "rules": sorted(rules.values(), key=lambda rule: rule["id"]),
+        }},
+        "automationDetails": {"id": f"pqreadiness/{target}"},
+        "results": results,
+    }
+    if result.manifest:
+        run["properties"] = {"pqreadiness": result.manifest}
     return {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
-        "runs": [{
-            "tool": {"driver": {
-                "name": "pqreadiness",
-                "version": __version__,
-                "informationUri": "https://github.com/pqreadiness/pqreadiness",
-                "rules": sorted(rules.values(), key=lambda rule: rule["id"]),
-            }},
-            "automationDetails": {"id": f"pqreadiness/{target}"},
-            "results": results,
-        }],
+        "runs": [run],
     }
 
 

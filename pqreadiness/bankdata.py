@@ -329,7 +329,7 @@ class BankDataset:
     @classmethod
     def _cache_path(cls, root: Path, files: list[Path], pages_version: str = "") -> Path | None:
         try:
-            digest = hashlib.sha1()
+            digest = hashlib.sha1(usedforsecurity=False)
             digest.update(f"v{cls.VERSION}|{root}|pages:{pages_version}".encode())
             for item in files:
                 stat = item.stat()

@@ -228,3 +228,31 @@ def test_cli_reports_the_snapshot_source(tmp_path, monkeypatch, capsys):
 
     assert main(["scan", str(project), "--out", str(tmp_path / "out")]) == 0
     assert "offline snapshot: 1 crypto CVE ranges" in capsys.readouterr().out
+
+
+def test_generated_date_needs_only_the_head_of_the_file(tmp_path, monkeypatch):
+    built = tmp_path / "snapshot.json.gz"
+    snapshot.write(make_dataset(tmp_path / "ds", [RANGED]), built, generated="2026-12-04")
+
+    def no_full_parse(path=None):
+        raise AssertionError("the whole extract was parsed just to date the base")
+
+    monkeypatch.setattr(snapshot, "_document", no_full_parse)
+    assert snapshot.generated_date(built) == "2026-12-04"
+
+
+def test_describe_is_parsed_once_per_file(tmp_path, monkeypatch):
+    built = tmp_path / "snapshot.json.gz"
+    snapshot.write(make_dataset(tmp_path / "ds", [RANGED]), built, generated="2026-12-04")
+    calls = []
+    real = snapshot._document
+
+    def counted(path=None):
+        calls.append(path)
+        return real(path)
+
+    monkeypatch.setattr(snapshot, "_document", counted)
+    first = snapshot.describe(built)
+    second = snapshot.describe(built)
+    assert first == second and first["count"] == 1
+    assert len(calls) == 1

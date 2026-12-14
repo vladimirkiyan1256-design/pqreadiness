@@ -1,0 +1,13 @@
+{
+  "target": "tests/corpus/golden/src",
+  "note": "Expected findings of the golden corpus. Regenerate deliberately, never to make a red test green: a changed row here is a changed detection rule and needs a rule-pack version bump.",
+  "findings": [
+    {"file": "App.java", "algorithm": "AES", "severity": "info", "id": "PQ-70cd72d9e835bfe4"},
+    {"file": "App.java", "algorithm": "AES-ECB", "severity": "info", "id": "PQ-8207732641dfb527"},
+    {"file": "App.java", "algorithm": "AES in ECB mode", "severity": "high", "id": "PQ-08979a4622d12cb3"},
+    {"file": "keys.py", "algorithm": "MD5", "severity": "critical", "id": "PQ-903560d1ed708887"},
+    {"file": "legacy.c", "algorithm": "MD5", "severity": "critical", "id": "PQ-b96cd775157aadc8"},
+    {"file": "legacy.c", "algorithm": "DES", "severity": "critical", "id": "PQ-b6380d467ec6b2ae"},
+    {"file": "legacy.c", "algorithm": "DES", "severity": "critical", "id": "PQ-41dc5628a04b82af"}
+  ]
+}

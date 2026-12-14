@@ -168,3 +168,111 @@ def test_report_marks_verdicts_md_html_pdf():
     html = to_html(result, __import__("pqreadiness.score", fromlist=["score"]).score(result),
                    target="t", compliance=True, scope=scope)
     assert "вне охвата" in html
+
+
+# --- coverage, freshness and the report's filter bar ---------------------
+
+import datetime  # noqa: E402
+import json  # noqa: E402
+
+from pqreadiness import cli, freshness  # noqa: E402
+
+
+def _result(**kwargs):
+    from pqreadiness.models import ScanResult
+
+    result = ScanResult()
+    result.scanned_files = kwargs.get("scanned_files", 12)
+    result.excluded = kwargs.get("excluded", 3)
+    result.skipped_tests = kwargs.get("skipped_tests", 1)
+    result.errors = list(kwargs.get("errors", []))
+    return result
+
+
+def test_scope_summary_is_complete_and_names_the_limits(tmp_path):
+    today = datetime.date(2026, 12, 14)
+    summary = freshness.scope_and_freshness(_result(), snapshot=None, today=today)
+    assert summary["status"] == "complete"
+    assert summary["files"] == {"scanned": 12, "excluded": 3, "skipped_tests": 1,
+                                "endpoints": 0, "tls_in_scope": []}
+    assert summary["base"]["freshness"] == "unknown"
+    assert summary["limits"]["text_bytes"] > 0
+    assert summary["problems"] == []
+
+
+def test_skipped_file_downgrades_to_partial():
+    summary = freshness.scope_and_freshness(
+        _result(errors=["a.js: skipped, 3000000 bytes exceeds 2000000 byte limit"]))
+    assert summary["status"] == "partial"
+    assert summary["problems"]
+
+
+def test_stale_base_downgrades_to_degraded(tmp_path):
+    from pqreadiness import snapshot
+
+    path = tmp_path / "snapshot.json.gz"
+    snapshot.write(["examples/legacy-go"], path=path,
+                   generated="2025-01-01")
+    summary = freshness.scope_and_freshness(
+        _result(), snapshot=path, today=datetime.date(2026, 12, 14))
+    assert summary["base"]["date"] == "2025-01-01"
+    assert summary["base"]["age_days"] > 90
+    assert summary["base"]["freshness"] == "stale"
+    assert summary["status"] == "degraded"
+
+
+def test_dependencies_found_but_unchecked_is_degraded():
+    result = _result()
+    result.dependencies = ["requests 2.0"]
+    summary = freshness.scope_and_freshness(result, dependencies_checked=False)
+    assert summary["status"] == "degraded"
+    assert any("advisories" in problem for problem in summary["problems"])
+
+
+def test_summary_lines_state_the_status_and_the_base(tmp_path):
+    from pqreadiness import snapshot
+
+    path = tmp_path / "s.json.gz"
+    snapshot.write(["examples/legacy-go"], path=path, generated="2026-11-01")
+    summary = freshness.scope_and_freshness(
+        _result(), snapshot=path, today=datetime.date(2026, 12, 14))
+    text = "\n".join(freshness.summary_lines(summary))
+    assert "полный" in text
+    assert "Файлов просмотрено 12" in text
+    assert "2026-11-01" in text
+
+
+def test_prose_dependency_base_keeps_the_snapshot_date(tmp_path, monkeypatch):
+    from pqreadiness import snapshot
+
+    path = tmp_path / "s.json.gz"
+    recent = (datetime.date.today() - datetime.timedelta(days=5)).isoformat()
+    snapshot.write(["examples/legacy-go"], path=path, generated=recent)
+    monkeypatch.setattr(snapshot, "SNAPSHOT", path)
+
+    class _Scored:
+        dependency_base = "датасет CVE"
+        dependencies_checked = True
+
+    summary = freshness.for_report(_result(), _Scored())
+    assert summary["base"]["date"] == recent
+    assert summary["base"]["freshness"] == "fresh"
+    assert summary["base"]["source"] == "датасет CVE"
+
+
+def test_scan_json_and_markdown_carry_the_scope_section(tmp_path):
+    out = tmp_path / "out"
+    assert cli.main(["scan", "examples/legacy-go", "--out", str(out)]) == 0
+    scan = json.loads((out / "scan.json").read_text(encoding="utf-8"))
+    scope = scan["scope"]
+    assert scope["status"] in ("complete", "partial", "degraded")
+    assert "date" in scope["base"] and "age_days" in scope["base"]
+    markdown = (out / "report.md").read_text(encoding="utf-8")
+    assert "## Охват и свежесть" in markdown
+    assert "Статус проверки:" in markdown
+    page = (out / "report.html").read_text(encoding="utf-8")
+    assert "Охват и свежесть" in page
+    assert "Статус проверки" in page
+    assert 'class="filters"' in page
+    assert "id=\"findings-table\"" in page or "id='findings-table'" in page
+    assert "getElementById('findings-table')" in page

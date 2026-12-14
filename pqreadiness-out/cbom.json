@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:d2d786c4-2a8f-48bc-baf3-591a18f13b60",
+  "serialNumber": "urn:uuid:f64bf09e-a22b-4fe8-89a4-e05a68793279",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-13T23:51:57Z",
+    "timestamp": "2026-12-14T21:26:42Z",
     "tools": {
       "components": [
         {
@@ -36,7 +36,7 @@
           {
             "location": "pqreadiness/collect.py",
             "line": 211,
-            "additionalContext": "return self.root / (hashlib.sha1(url.encode()).hexdigest() + \".json\")"
+            "additionalContext": "return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + \".json\")"
           }
         ]
       }
@@ -57,7 +57,7 @@
           {
             "location": "pqreadiness/bankdata.py",
             "line": 332,
-            "additionalContext": "digest = hashlib.sha1()"
+            "additionalContext": "digest = hashlib.sha1(usedforsecurity=False)"
           }
         ]
       }
@@ -127,7 +127,70 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:6f78332d-df3c-5a51-b3f7-38df9b93feae",
+      "bom-ref": "urn:uuid:db02a2a8-1df0-5287-988b-956f33f502b7",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 128
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/rulepack.py",
+            "line": 34,
+            "additionalContext": "return hashlib.sha256(canonical_json(value).encode(\"utf-8\")).hexdigest()"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:9c8bcc6b-aa6b-5be2-b277-4e45bb16207f",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 128
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/identity.py",
+            "line": 31,
+            "additionalContext": "return \"PQ-\" + hashlib.sha256(payload.encode(\"utf-8\")).hexdigest()[:16]"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:26473444-198e-5729-9715-c53546809473",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 128
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/vex.py",
+            "line": 24,
+            "additionalContext": "digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:8b3ae5fe-7546-5d66-88be-c14c9a5da053",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -148,7 +211,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:d5f85779-cc66-547b-949a-3d867091c341",
+      "bom-ref": "urn:uuid:080430f0-de1d-5d0a-9dab-02817bde4bec",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -169,7 +232,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:9d161dea-26a4-5917-8c8a-3b31c749bcf5",
+      "bom-ref": "urn:uuid:da4b2c77-d82d-556f-ab7e-ac49e36e83b6",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -182,7 +245,7 @@
         "occurrences": [
           {
             "location": "scripts/collect_crypto_corpus.py",
-            "line": 403,
+            "line": 451,
             "additionalContext": "doc[\"sha256\"] = hashlib.sha256(doc[\"text\"].encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -190,7 +253,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:ebcab3b7-628d-59b3-a2c1-5d20f35e624b",
+      "bom-ref": "urn:uuid:420185f9-8b58-5dab-b9e3-9f5b38a28d34",
       "name": "SHA-1",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -204,14 +267,14 @@
           {
             "location": "scripts/build_crypto_corpus_v2.py",
             "line": 758,
-            "additionalContext": "hashlib.sha1(\"\\n\".join(block_text(b) for b in run).encode()) \\"
+            "additionalContext": "hashlib.sha1(\"\\n\".join(block_text(b) for b in run).encode(),"
           }
         ]
       }
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:c844c5ce-e171-5292-a1b9-f0decb7578d0",
+      "bom-ref": "urn:uuid:444111b3-eea2-5d63-9174-f79a2fd70045",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -224,7 +287,7 @@
         "occurrences": [
           {
             "location": "scripts/build_crypto_corpus_v2.py",
-            "line": 845,
+            "line": 875,
             "additionalContext": "\"sha256\": hashlib.sha256(text.encode(\"utf-8\")).hexdigest(),"
           }
         ]
@@ -232,7 +295,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:0dc970d6-e527-54c1-9c77-af2f9614d2f1",
+      "bom-ref": "urn:uuid:e410ab8c-5222-51cd-adcb-d74c74766929",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -245,7 +308,7 @@
         "occurrences": [
           {
             "location": "scripts/build_crypto_corpus_v2.py",
-            "line": 1035,
+            "line": 1113,
             "additionalContext": "doc[\"sha256\"] = hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -253,7 +316,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:fc555b59-a135-5730-99a1-21a4a7b73c3c",
+      "bom-ref": "urn:uuid:139e2a97-ef8f-5827-928c-87b99621c36d",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -276,8 +339,8 @@
       "type": "library",
       "bom-ref": "dependency-0",
       "name": "setuptools",
-      "version": "68",
-      "purl": "pkg:pip/setuptools@68",
+      "version": "84.1.0",
+      "purl": "pkg:pip/setuptools@84.1.0",
       "properties": [
         {
           "name": "pqreadiness:ecosystem",
@@ -290,6 +353,10 @@
         {
           "name": "pqreadiness:line",
           "value": "2"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "build"
         }
       ]
     },
@@ -297,8 +364,8 @@
       "type": "library",
       "bom-ref": "dependency-1",
       "name": "pytest",
-      "version": "8",
-      "purl": "pkg:pip/pytest@8",
+      "version": "9.2",
+      "purl": "pkg:pip/pytest@9.2",
       "properties": [
         {
           "name": "pqreadiness:ecosystem",
@@ -310,7 +377,11 @@
         },
         {
           "name": "pqreadiness:line",
-          "value": "15"
+          "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
         }
       ]
     },
@@ -331,7 +402,11 @@
         },
         {
           "name": "pqreadiness:line",
-          "value": "15"
+          "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
         }
       ]
     },
@@ -339,8 +414,8 @@
       "type": "library",
       "bom-ref": "dependency-3",
       "name": "cryptography",
-      "version": "42",
-      "purl": "pkg:pip/cryptography@42",
+      "version": "51",
+      "purl": "pkg:pip/cryptography@51",
       "properties": [
         {
           "name": "pqreadiness:ecosystem",
@@ -352,13 +427,42 @@
         },
         {
           "name": "pqreadiness:line",
-          "value": "15"
+          "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
         }
       ]
     },
     {
       "type": "library",
       "bom-ref": "dependency-4",
+      "name": "pyyaml",
+      "version": "6",
+      "purl": "pkg:pip/pyyaml@6",
+      "properties": [
+        {
+          "name": "pqreadiness:ecosystem",
+          "value": "pip"
+        },
+        {
+          "name": "pqreadiness:manifest",
+          "value": "pyproject.toml"
+        },
+        {
+          "name": "pqreadiness:line",
+          "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency-5",
       "name": "mempalace",
       "version": "3.12",
       "purl": "pkg:pip/mempalace@3.12",
@@ -373,13 +477,13 @@
         },
         {
           "name": "pqreadiness:line",
-          "value": "16"
+          "value": "17"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "dependency-5",
+      "bom-ref": "dependency-6",
       "name": "docling",
       "version": "2.158",
       "purl": "pkg:pip/docling@2.158",
@@ -394,7 +498,7 @@
         },
         {
           "name": "pqreadiness:line",
-          "value": "17"
+          "value": "18"
         }
       ]
     }
@@ -402,11 +506,11 @@
   "properties": [
     {
       "name": "pqreadiness:grade",
-      "value": "C"
+      "value": "A"
     },
     {
       "name": "pqreadiness:score",
-      "value": "56.2"
+      "value": "100.0"
     },
     {
       "name": "pqreadiness:pq_grade",
@@ -422,11 +526,43 @@
     },
     {
       "name": "pqreadiness:high",
-      "value": "3"
+      "value": "0"
     },
     {
       "name": "pqreadiness:quantum_vulnerable",
       "value": "0"
+    },
+    {
+      "name": "pqreadiness:scanner",
+      "value": "pqreadiness"
+    },
+    {
+      "name": "pqreadiness:scanner_version",
+      "value": "0.1.0"
+    },
+    {
+      "name": "pqreadiness:rule_pack",
+      "value": "2026.12.1"
+    },
+    {
+      "name": "pqreadiness:rule_pack_hash",
+      "value": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215"
+    },
+    {
+      "name": "pqreadiness:config_hash",
+      "value": "d2a1ddcee8f09a145d7611b68cfa327c0a422724e824377de970f633f32379ce"
+    },
+    {
+      "name": "pqreadiness:profile",
+      "value": "enterprise"
+    },
+    {
+      "name": "pqreadiness:project_commit",
+      "value": "f812892108e224e90c971d47430b5c8c8df9c5aa"
+    },
+    {
+      "name": "pqreadiness:fresh_as_of",
+      "value": "2026-12-14"
     }
   ]
 }

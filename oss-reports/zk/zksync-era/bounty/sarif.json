@@ -2632,7 +2632,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d408f41ab322e999"
+          },
           "properties": {
+            "finding_id": "PQ-d408f41ab322e999",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2659,7 +2663,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d408f41ab322e999"
+          },
           "properties": {
+            "finding_id": "PQ-d408f41ab322e999",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2686,7 +2694,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d1225327f5a1b8ba"
+          },
           "properties": {
+            "finding_id": "PQ-d1225327f5a1b8ba",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2713,7 +2725,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-83fa446366ef74bc"
+          },
           "properties": {
+            "finding_id": "PQ-83fa446366ef74bc",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2740,7 +2756,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f0a6468ac180bf92"
+          },
           "properties": {
+            "finding_id": "PQ-f0a6468ac180bf92",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2767,7 +2787,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ef478e2e1a32a284"
+          },
           "properties": {
+            "finding_id": "PQ-ef478e2e1a32a284",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2794,7 +2818,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-004a9def9f13e734"
+          },
           "properties": {
+            "finding_id": "PQ-004a9def9f13e734",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2821,7 +2849,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ddf4402261f159f1"
+          },
           "properties": {
+            "finding_id": "PQ-ddf4402261f159f1",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2848,7 +2880,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-45b2ae28d344c7b8"
+          },
           "properties": {
+            "finding_id": "PQ-45b2ae28d344c7b8",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -2875,7 +2911,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e6916548841cbb36"
+          },
           "properties": {
+            "finding_id": "PQ-e6916548841cbb36",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2902,7 +2942,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2a63ac5843035e6d"
+          },
           "properties": {
+            "finding_id": "PQ-2a63ac5843035e6d",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -2929,7 +2973,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-90fcd7aebfcffc14"
+          },
           "properties": {
+            "finding_id": "PQ-90fcd7aebfcffc14",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2956,7 +3004,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-73002c225d51c172"
+          },
           "properties": {
+            "finding_id": "PQ-73002c225d51c172",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -2983,7 +3035,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8909a6107496a4dd"
+          },
           "properties": {
+            "finding_id": "PQ-8909a6107496a4dd",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3010,7 +3066,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ffcc89c2eda93102"
+          },
           "properties": {
+            "finding_id": "PQ-ffcc89c2eda93102",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3037,7 +3097,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7eb9670fa90e854f"
+          },
           "properties": {
+            "finding_id": "PQ-7eb9670fa90e854f",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3064,7 +3128,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-694107e4c76a23e6"
+          },
           "properties": {
+            "finding_id": "PQ-694107e4c76a23e6",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3091,7 +3159,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-a9a7959b9fe05f13"
+          },
           "properties": {
+            "finding_id": "PQ-a9a7959b9fe05f13",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3118,7 +3190,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ab423d5cafed3c48"
+          },
           "properties": {
+            "finding_id": "PQ-ab423d5cafed3c48",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3145,7 +3221,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-09e77a2be942cd5a"
+          },
           "properties": {
+            "finding_id": "PQ-09e77a2be942cd5a",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3172,7 +3252,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-da987cb6499cf279"
+          },
           "properties": {
+            "finding_id": "PQ-da987cb6499cf279",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3199,7 +3283,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6c9a7945f2d9c670"
+          },
           "properties": {
+            "finding_id": "PQ-6c9a7945f2d9c670",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3226,7 +3314,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7ceba9b640fc7273"
+          },
           "properties": {
+            "finding_id": "PQ-7ceba9b640fc7273",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3253,7 +3345,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-589fe068717c397a"
+          },
           "properties": {
+            "finding_id": "PQ-589fe068717c397a",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3280,7 +3376,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-50219c1ff2c6e610"
+          },
           "properties": {
+            "finding_id": "PQ-50219c1ff2c6e610",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3307,7 +3407,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2640b80cac953cb7"
+          },
           "properties": {
+            "finding_id": "PQ-2640b80cac953cb7",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3334,7 +3438,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6b4129e3f25c701b"
+          },
           "properties": {
+            "finding_id": "PQ-6b4129e3f25c701b",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3361,7 +3469,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-de9a2038689e8438"
+          },
           "properties": {
+            "finding_id": "PQ-de9a2038689e8438",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3388,7 +3500,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-db3ae6b9561ea27d"
+          },
           "properties": {
+            "finding_id": "PQ-db3ae6b9561ea27d",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3415,7 +3531,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-06e5595e45eaf422"
+          },
           "properties": {
+            "finding_id": "PQ-06e5595e45eaf422",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -3442,7 +3562,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f4423edb04d87649"
+          },
           "properties": {
+            "finding_id": "PQ-f4423edb04d87649",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -3469,7 +3593,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ae983de10afe6a8e"
+          },
           "properties": {
+            "finding_id": "PQ-ae983de10afe6a8e",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -3496,7 +3624,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ae983de10afe6a8e"
+          },
           "properties": {
+            "finding_id": "PQ-ae983de10afe6a8e",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -3523,7 +3655,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e16a9eb7a6f80931"
+          },
           "properties": {
+            "finding_id": "PQ-e16a9eb7a6f80931",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -3550,7 +3686,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-766d396eb67813a7"
+          },
           "properties": {
+            "finding_id": "PQ-766d396eb67813a7",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3577,7 +3717,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-700745a722c61c92"
+          },
           "properties": {
+            "finding_id": "PQ-700745a722c61c92",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3604,7 +3748,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-cd546bba9db2bcd1"
+          },
           "properties": {
+            "finding_id": "PQ-cd546bba9db2bcd1",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3631,7 +3779,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3fecc77b062ecce2"
+          },
           "properties": {
+            "finding_id": "PQ-3fecc77b062ecce2",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3658,7 +3810,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2976c8e9e83d6221"
+          },
           "properties": {
+            "finding_id": "PQ-2976c8e9e83d6221",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3685,7 +3841,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-12b3245fc4e63cca"
+          },
           "properties": {
+            "finding_id": "PQ-12b3245fc4e63cca",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3712,7 +3872,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-90323d3fe0521c4c"
+          },
           "properties": {
+            "finding_id": "PQ-90323d3fe0521c4c",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3739,7 +3903,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-00df0d804e522773"
+          },
           "properties": {
+            "finding_id": "PQ-00df0d804e522773",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3766,7 +3934,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-77f2199200233ada"
+          },
           "properties": {
+            "finding_id": "PQ-77f2199200233ada",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3793,7 +3965,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-0882e8604a71340f"
+          },
           "properties": {
+            "finding_id": "PQ-0882e8604a71340f",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3820,7 +3996,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-a012907edea3adaa"
+          },
           "properties": {
+            "finding_id": "PQ-a012907edea3adaa",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3847,7 +4027,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-014e65583b6296ca"
+          },
           "properties": {
+            "finding_id": "PQ-014e65583b6296ca",
             "surface": "source",
             "replacement": "No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve",
             "severity": "high",
@@ -3874,7 +4058,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e1f06f6aceb23e8f"
+          },
           "properties": {
+            "finding_id": "PQ-e1f06f6aceb23e8f",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3901,7 +4089,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-a1b461a5f6e6b8c6"
+          },
           "properties": {
+            "finding_id": "PQ-a1b461a5f6e6b8c6",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3928,7 +4120,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-092fddc1c1e3ab43"
+          },
           "properties": {
+            "finding_id": "PQ-092fddc1c1e3ab43",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3955,7 +4151,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fb62c2ff627d58d6"
+          },
           "properties": {
+            "finding_id": "PQ-fb62c2ff627d58d6",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -3982,7 +4182,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fb62c2ff627d58d6"
+          },
           "properties": {
+            "finding_id": "PQ-fb62c2ff627d58d6",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4009,7 +4213,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fb62c2ff627d58d6"
+          },
           "properties": {
+            "finding_id": "PQ-fb62c2ff627d58d6",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4036,7 +4244,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-731c5d58fef57134"
+          },
           "properties": {
+            "finding_id": "PQ-731c5d58fef57134",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4063,7 +4275,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-731c5d58fef57134"
+          },
           "properties": {
+            "finding_id": "PQ-731c5d58fef57134",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4090,7 +4306,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-731c5d58fef57134"
+          },
           "properties": {
+            "finding_id": "PQ-731c5d58fef57134",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4117,7 +4337,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5be4c406396ecd77"
+          },
           "properties": {
+            "finding_id": "PQ-5be4c406396ecd77",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4144,7 +4368,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-33044318a4aad0a8"
+          },
           "properties": {
+            "finding_id": "PQ-33044318a4aad0a8",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4171,7 +4399,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-10a81338581a1354"
+          },
           "properties": {
+            "finding_id": "PQ-10a81338581a1354",
             "surface": "source",
             "replacement": "OpenZeppelin ECDSA.recover, which rejects s in the upper half of the curve order",
             "severity": "medium",
@@ -4198,7 +4430,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d2503691cbfb3034"
+          },
           "properties": {
+            "finding_id": "PQ-d2503691cbfb3034",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4225,7 +4461,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-1c61d8772cf45a62"
+          },
           "properties": {
+            "finding_id": "PQ-1c61d8772cf45a62",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4252,7 +4492,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-bef47b56338cf2eb"
+          },
           "properties": {
+            "finding_id": "PQ-bef47b56338cf2eb",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4279,7 +4523,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-0859325d252e2eaf"
+          },
           "properties": {
+            "finding_id": "PQ-0859325d252e2eaf",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4306,7 +4554,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-34809a6e683cb028"
+          },
           "properties": {
+            "finding_id": "PQ-34809a6e683cb028",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4333,7 +4585,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5ab13204fc93b302"
+          },
           "properties": {
+            "finding_id": "PQ-5ab13204fc93b302",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4360,7 +4616,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8f901f0dc3d99abb"
+          },
           "properties": {
+            "finding_id": "PQ-8f901f0dc3d99abb",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4387,7 +4647,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f3a95d813eb0d281"
+          },
           "properties": {
+            "finding_id": "PQ-f3a95d813eb0d281",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4414,7 +4678,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8c5d7c802b161c20"
+          },
           "properties": {
+            "finding_id": "PQ-8c5d7c802b161c20",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4441,7 +4709,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-9c940b7fe01b7c81"
+          },
           "properties": {
+            "finding_id": "PQ-9c940b7fe01b7c81",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4468,7 +4740,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-9e75dcfe6ab1f627"
+          },
           "properties": {
+            "finding_id": "PQ-9e75dcfe6ab1f627",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4495,7 +4771,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d0ddd38e3c132de3"
+          },
           "properties": {
+            "finding_id": "PQ-d0ddd38e3c132de3",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4522,7 +4802,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-518bcdc4c39eedb9"
+          },
           "properties": {
+            "finding_id": "PQ-518bcdc4c39eedb9",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4549,7 +4833,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5865bf846a68f42d"
+          },
           "properties": {
+            "finding_id": "PQ-5865bf846a68f42d",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4576,7 +4864,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-0258f8c51c64a55d"
+          },
           "properties": {
+            "finding_id": "PQ-0258f8c51c64a55d",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4603,7 +4895,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-6c6567d4a2e22588"
+          },
           "properties": {
+            "finding_id": "PQ-6c6567d4a2e22588",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4630,7 +4926,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fa0c6cf2fdd95265"
+          },
           "properties": {
+            "finding_id": "PQ-fa0c6cf2fdd95265",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4657,7 +4957,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3c957c7ed0d197f0"
+          },
           "properties": {
+            "finding_id": "PQ-3c957c7ed0d197f0",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4684,7 +4988,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e9d79ad3a2505a1d"
+          },
           "properties": {
+            "finding_id": "PQ-e9d79ad3a2505a1d",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -4711,7 +5019,11 @@
               }
             }
           ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-09951a48a06e2d9d"
+          },
           "properties": {
+            "finding_id": "PQ-09951a48a06e2d9d",
             "surface": "source",
             "replacement": "Hybrid ML-DSA-65 + ECDSA during migration",
             "severity": "high",
@@ -4749,7 +5061,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-145176:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-dc243d904c6b4a2b"
           }
         },
         {
@@ -4781,7 +5093,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-25800:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-c6067d142de87adf"
           }
         },
         {
@@ -4813,7 +5125,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0194:quick-xml 0.39.4"
+            "pqreadinessDependency": "PQ-8adcfec7ffd20a3a"
           }
         },
         {
@@ -4845,7 +5157,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0195:quick-xml 0.39.4"
+            "pqreadinessDependency": "PQ-10e94ded3e53d63a"
           }
         },
         {
@@ -4877,7 +5189,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0344:ruzstd 0.8.3"
+            "pqreadinessDependency": "PQ-aa70656a14ed9da6"
           }
         },
         {
@@ -4909,7 +5221,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-123613:rustls 0.23.40"
+            "pqreadinessDependency": "PQ-faf3e20e275579b0"
           }
         },
         {
@@ -4941,7 +5253,7 @@
             "security-severity": "4"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-123609:rustls 0.23.40"
+            "pqreadinessDependency": "PQ-ed63d365fcfc6b6f"
           }
         },
         {
@@ -4973,7 +5285,7 @@
             "security-severity": "3.7"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-123610:rustls 0.23.40"
+            "pqreadinessDependency": "PQ-b790499b63ff2d61"
           }
         },
         {
@@ -5005,7 +5317,7 @@
             "security-severity": "3.7"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-123611:rustls 0.23.40"
+            "pqreadinessDependency": "PQ-6a908545e4e1d3fc"
           }
         },
         {
@@ -5037,7 +5349,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-111943:rustls-webpki 0.103.13"
+            "pqreadinessDependency": "PQ-d1a550b12276ee1b"
           }
         },
         {
@@ -5069,7 +5381,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-145181:quinn-udp 0.5.14"
+            "pqreadinessDependency": "PQ-800f8fe6f595f9f6"
           }
         },
         {
@@ -5101,7 +5413,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0204:crossbeam-epoch 0.9.18"
+            "pqreadinessDependency": "PQ-d1dd6e52b97c332e"
           }
         },
         {
@@ -5133,7 +5445,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0220:ruint 1.18.0"
+            "pqreadinessDependency": "PQ-4e787fea69007710"
           }
         },
         {
@@ -5165,7 +5477,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0338:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-65978aa30dd6c15e"
           }
         },
         {
@@ -5197,7 +5509,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0339:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-88f2c723d4ca6828"
           }
         },
         {
@@ -5229,7 +5541,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0342:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-991c4bb12d396360"
           }
         },
         {
@@ -5261,7 +5573,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0387:crypto-bigint 0.5.5"
+            "pqreadinessDependency": "PQ-d4f18474b5aac079"
           }
         },
         {
@@ -5293,7 +5605,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0523:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-1e5088ca62c0907c"
           }
         },
         {
@@ -5325,7 +5637,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0524:quinn-proto 0.11.14"
+            "pqreadinessDependency": "PQ-6101e1e27c99d53c"
           }
         },
         {
@@ -5357,7 +5669,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0592:url 2.5.8"
+            "pqreadinessDependency": "PQ-b6df28a126347a6e"
           }
         },
         {
@@ -5389,7 +5701,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0649:serde_json 1.0.150"
+            "pqreadinessDependency": "PQ-4e0c885d57b8e677"
           }
         },
         {
@@ -5421,7 +5733,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0650:serde_json 1.0.150"
+            "pqreadinessDependency": "PQ-609973122b49bc4e"
           }
         },
         {
@@ -5453,7 +5765,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0659:serde_json 1.0.150"
+            "pqreadinessDependency": "PQ-4b1cbea228b257b5"
           }
         },
         {
@@ -5485,7 +5797,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:add_sub_lui_auipc_mop 0.1.0"
+            "pqreadinessDependency": "PQ-f143ec043356544c"
           }
         },
         {
@@ -5517,7 +5829,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:add_sub_lui_auipc_mop_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-e1aa27042f97cfeb"
           }
         },
         {
@@ -5549,7 +5861,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:bigint_with_control 0.1.0"
+            "pqreadinessDependency": "PQ-7af91bad2505f2c4"
           }
         },
         {
@@ -5581,7 +5893,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:bigint_with_control_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-ff44db6608d50f16"
           }
         },
         {
@@ -5613,7 +5925,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:blake2_with_compression 0.1.0"
+            "pqreadinessDependency": "PQ-f68b8b5e1cbf8fd1"
           }
         },
         {
@@ -5645,7 +5957,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:blake2_with_compression_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-0fc4f842b6f42a8b"
           }
         },
         {
@@ -5677,7 +5989,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:blake2s_u32 0.1.0"
+            "pqreadinessDependency": "PQ-194dde587b715de6"
           }
         },
         {
@@ -5709,7 +6021,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:cli 0.1.0"
+            "pqreadinessDependency": "PQ-cce4fee8a4f6593d"
           }
         },
         {
@@ -5741,7 +6053,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:common_constants 0.1.0"
+            "pqreadinessDependency": "PQ-96ec92d65f94ec8c"
           }
         },
         {
@@ -5773,7 +6085,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:cs 0.1.0"
+            "pqreadinessDependency": "PQ-c2e84ae87f63443c"
           }
         },
         {
@@ -5805,7 +6117,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:execution_utils 0.1.0"
+            "pqreadinessDependency": "PQ-438537c0fd9ff8a0"
           }
         },
         {
@@ -5837,7 +6149,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:fft 0.1.0"
+            "pqreadinessDependency": "PQ-f9f6ebe69ee1ca98"
           }
         },
         {
@@ -5869,7 +6181,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:field 0.1.0"
+            "pqreadinessDependency": "PQ-b0e1d34d1ac55365"
           }
         },
         {
@@ -5901,7 +6213,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:full_statement_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-07120f002307993f"
           }
         },
         {
@@ -5933,7 +6245,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:gpu_prover 0.1.0"
+            "pqreadinessDependency": "PQ-8c1c1f4cd2e62f4f"
           }
         },
         {
@@ -5965,7 +6277,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:inits_and_teardowns 0.1.0"
+            "pqreadinessDependency": "PQ-382b341b666fff8a"
           }
         },
         {
@@ -5997,7 +6309,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:inits_and_teardowns_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-bf0ee4f260a2d104"
           }
         },
         {
@@ -6029,7 +6341,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:jump_branch_slt 0.1.0"
+            "pqreadinessDependency": "PQ-0f9a82f1b82f49fa"
           }
         },
         {
@@ -6061,7 +6373,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:jump_branch_slt_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-3db067293e25a7dd"
           }
         },
         {
@@ -6093,7 +6405,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:keccak_special5 0.1.0"
+            "pqreadinessDependency": "PQ-6c3bb13626857e0d"
           }
         },
         {
@@ -6125,7 +6437,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:keccak_special5_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-de954266103949ab"
           }
         },
         {
@@ -6157,7 +6469,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:load_store_subword_only 0.1.0"
+            "pqreadinessDependency": "PQ-101ed5bfc30d28d0"
           }
         },
         {
@@ -6189,7 +6501,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:load_store_subword_only_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-b0c6ebe34211709c"
           }
         },
         {
@@ -6221,7 +6533,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:load_store_word_only 0.1.0"
+            "pqreadinessDependency": "PQ-0f6e41d12d9bf5ac"
           }
         },
         {
@@ -6253,7 +6565,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:load_store_word_only_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-0e675f278efbeff4"
           }
         },
         {
@@ -6285,7 +6597,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:mul_div 0.1.0"
+            "pqreadinessDependency": "PQ-a33087b770b6d189"
           }
         },
         {
@@ -6317,7 +6629,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:mul_div_unsigned 0.1.0"
+            "pqreadinessDependency": "PQ-5324c475e6ce80cd"
           }
         },
         {
@@ -6349,7 +6661,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:mul_div_unsigned_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-d87fe862d13aec6d"
           }
         },
         {
@@ -6381,7 +6693,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:mul_div_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-278f62af6c3ac0e7"
           }
         },
         {
@@ -6413,7 +6725,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:non_determinism_source 0.1.0"
+            "pqreadinessDependency": "PQ-b74d0a9eb8e9a420"
           }
         },
         {
@@ -6445,7 +6757,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:prover 0.1.0"
+            "pqreadinessDependency": "PQ-c9f68574f50d019a"
           }
         },
         {
@@ -6477,7 +6789,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:prover_examples 0.1.0"
+            "pqreadinessDependency": "PQ-1eac0635e8e1a911"
           }
         },
         {
@@ -6509,7 +6821,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:reduced_keccak 0.1.0"
+            "pqreadinessDependency": "PQ-0c6458d3903693cc"
           }
         },
         {
@@ -6541,7 +6853,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:riscv_common 0.1.0"
+            "pqreadinessDependency": "PQ-a746abc9cc15965c"
           }
         },
         {
@@ -6573,7 +6885,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:riscv_transpiler 0.1.0"
+            "pqreadinessDependency": "PQ-6e7f7cc214f68817"
           }
         },
         {
@@ -6605,7 +6917,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:setups 0.1.0"
+            "pqreadinessDependency": "PQ-1a8e807f3f9b29a9"
           }
         },
         {
@@ -6637,7 +6949,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:shift_binary_csr 0.1.0"
+            "pqreadinessDependency": "PQ-ade25b6c513f8f22"
           }
         },
         {
@@ -6669,7 +6981,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:shift_binary_csr_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-047b6fb3c7213d10"
           }
         },
         {
@@ -6701,7 +7013,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:trace_and_split 0.1.0"
+            "pqreadinessDependency": "PQ-b0a1a841e813ee20"
           }
         },
         {
@@ -6733,7 +7045,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:trace_holder 0.1.0"
+            "pqreadinessDependency": "PQ-fa3c059293a1ff33"
           }
         },
         {
@@ -6765,7 +7077,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:transcript 0.1.0"
+            "pqreadinessDependency": "PQ-ef3d4db24c5e7d32"
           }
         },
         {
@@ -6797,7 +7109,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:unified_reduced_machine 0.1.0"
+            "pqreadinessDependency": "PQ-a9e8e7eb18f2310b"
           }
         },
         {
@@ -6829,7 +7141,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:unified_reduced_machine_verifier 0.1.0"
+            "pqreadinessDependency": "PQ-8d677ee671ba0393"
           }
         },
         {
@@ -6861,7 +7173,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:verifier_common 0.1.0"
+            "pqreadinessDependency": "PQ-9a503c4509953e2b"
           }
         },
         {
@@ -6893,7 +7205,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:verifier_generator 0.1.0"
+            "pqreadinessDependency": "PQ-961a80b419e9e87c"
           }
         },
         {
@@ -6925,7 +7237,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@0decdcdb515e:worker 0.1.0"
+            "pqreadinessDependency": "PQ-67eea07f7d624cb4"
           }
         },
         {
@@ -6957,7 +7269,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:boojum 0.32.13"
+            "pqreadinessDependency": "PQ-47d155c7ce1c34c4"
           }
         },
         {
@@ -6989,7 +7301,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:boojum-cuda 0.156.7"
+            "pqreadinessDependency": "PQ-427a2aa3da526da4"
           }
         },
         {
@@ -7021,7 +7333,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:circuit_definitions 0.153.17"
+            "pqreadinessDependency": "PQ-1021e3a3201a0964"
           }
         },
         {
@@ -7053,7 +7365,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:circuit_encodings 0.153.17"
+            "pqreadinessDependency": "PQ-9f5cfc0ceed84a7e"
           }
         },
         {
@@ -7085,7 +7397,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:circuit_mersenne_field 0.1.0"
+            "pqreadinessDependency": "PQ-b9a722dd57f0bac3"
           }
         },
         {
@@ -7117,7 +7429,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:circuit_sequencer_api 0.153.17"
+            "pqreadinessDependency": "PQ-9d87f3b103547613"
           }
         },
         {
@@ -7149,7 +7461,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:eravm-prover-host 31.5.0"
+            "pqreadinessDependency": "PQ-a8d35b30e067429d"
           }
         },
         {
@@ -7181,7 +7493,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:fflonk 0.32.13"
+            "pqreadinessDependency": "PQ-23b2378eb2029dfc"
           }
         },
         {
@@ -7213,7 +7525,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:fflonk-cuda 0.156.7"
+            "pqreadinessDependency": "PQ-030fbbaab558d696"
           }
         },
         {
@@ -7245,7 +7557,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:franklin-crypto 0.32.13"
+            "pqreadinessDependency": "PQ-556c6ba1109879fc"
           }
         },
         {
@@ -7277,7 +7589,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:proof-compression 0.156.7"
+            "pqreadinessDependency": "PQ-89db19b4ceb1d201"
           }
         },
         {
@@ -7309,7 +7621,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:rescue_poseidon 0.32.13"
+            "pqreadinessDependency": "PQ-bf915b55176c2a1f"
           }
         },
         {
@@ -7341,7 +7653,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:shivini 0.156.7"
+            "pqreadinessDependency": "PQ-e7c5b19be60e12b6"
           }
         },
         {
@@ -7373,7 +7685,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:snark_wrapper 0.32.13"
+            "pqreadinessDependency": "PQ-cec8ea8ddf57b132"
           }
         },
         {
@@ -7405,7 +7717,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zk_evm 0.153.17"
+            "pqreadinessDependency": "PQ-0448ad1dc8a9a23a"
           }
         },
         {
@@ -7437,7 +7749,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zk_evm_abstractions 0.153.17"
+            "pqreadinessDependency": "PQ-c795f681c8721c40"
           }
         },
         {
@@ -7469,7 +7781,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zkevm_circuits 0.153.17"
+            "pqreadinessDependency": "PQ-9b47be6805d793d6"
           }
         },
         {
@@ -7501,7 +7813,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zkevm_opcode_defs 0.153.17"
+            "pqreadinessDependency": "PQ-cf5e7f84ff795f05"
           }
         },
         {
@@ -7533,7 +7845,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zkos-wrapper 0.1.0"
+            "pqreadinessDependency": "PQ-53b8067db6e21697"
           }
         },
         {
@@ -7565,7 +7877,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync-gpu-ffi 0.156.7"
+            "pqreadinessDependency": "PQ-8957a901eab620f9"
           }
         },
         {
@@ -7597,7 +7909,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync-gpu-prover 0.156.7"
+            "pqreadinessDependency": "PQ-d1dce3d0f7af0388"
           }
         },
         {
@@ -7629,7 +7941,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_airbender_verifier 31.5.0"
+            "pqreadinessDependency": "PQ-b47ede63dc9f312e"
           }
         },
         {
@@ -7661,7 +7973,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_basic_types 31.5.0"
+            "pqreadinessDependency": "PQ-48233124f32c771c"
           }
         },
         {
@@ -7693,7 +8005,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_bellman 0.32.13"
+            "pqreadinessDependency": "PQ-1a01ac47838d989a"
           }
         },
         {
@@ -7725,7 +8037,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_contracts 31.5.0"
+            "pqreadinessDependency": "PQ-7f448154bed42290"
           }
         },
         {
@@ -7757,7 +8069,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_crypto_primitives 31.5.0"
+            "pqreadinessDependency": "PQ-3ce6369d882e8b37"
           }
         },
         {
@@ -7789,7 +8101,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_cs_derive 0.32.13"
+            "pqreadinessDependency": "PQ-74f725316c964f3c"
           }
         },
         {
@@ -7821,7 +8133,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_ff 0.32.13"
+            "pqreadinessDependency": "PQ-3558c89a5820d3f9"
           }
         },
         {
@@ -7853,7 +8165,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_ff_derive 0.32.13"
+            "pqreadinessDependency": "PQ-10170fe32e9d5119"
           }
         },
         {
@@ -7885,7 +8197,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_merkle_tree 31.5.0"
+            "pqreadinessDependency": "PQ-828ee342091b144e"
           }
         },
         {
@@ -7917,7 +8229,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_mini_merkle_tree 31.5.0"
+            "pqreadinessDependency": "PQ-66412c76e3e3d168"
           }
         },
         {
@@ -7949,7 +8261,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_multivm 31.5.0"
+            "pqreadinessDependency": "PQ-dd025edc98fe304d"
           }
         },
         {
@@ -7981,7 +8293,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_pairing 0.32.13"
+            "pqreadinessDependency": "PQ-c321fc56732e4fab"
           }
         },
         {
@@ -8013,7 +8325,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_system_constants 31.5.0"
+            "pqreadinessDependency": "PQ-fa3bce34d8c54a9a"
           }
         },
         {
@@ -8045,7 +8357,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_types 31.5.0"
+            "pqreadinessDependency": "PQ-a465e3f0cef935a2"
           }
         },
         {
@@ -8077,7 +8389,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_vm2 0.7.0"
+            "pqreadinessDependency": "PQ-13ff50ec09426d8a"
           }
         },
         {
@@ -8109,7 +8421,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_vm2_interface 0.7.0"
+            "pqreadinessDependency": "PQ-dd5d6299641aeda9"
           }
         },
         {
@@ -8141,7 +8453,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_vm_interface 31.5.0"
+            "pqreadinessDependency": "PQ-8e9fa0d15be03961"
           }
         },
         {
@@ -8173,7 +8485,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@b6ce3dd1252b:airbender-codec 0.3.0"
+            "pqreadinessDependency": "PQ-d8fa2a1e52daaab8"
           }
         },
         {
@@ -8205,7 +8517,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@b6ce3dd1252b:airbender-core 0.3.0"
+            "pqreadinessDependency": "PQ-6ccecd7b5aefa784"
           }
         },
         {
@@ -8237,7 +8549,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@b6ce3dd1252b:airbender-crypto 0.3.0"
+            "pqreadinessDependency": "PQ-ae4ef43c0fe80aa1"
           }
         },
         {
@@ -8269,7 +8581,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@b6ce3dd1252b:airbender-host 0.3.0"
+            "pqreadinessDependency": "PQ-fb73ac617afa1978"
           }
         },
         {
@@ -8301,7 +8613,7 @@
             "security-severity": "9.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-115905:zip 2.4.2"
+            "pqreadinessDependency": "PQ-914edb74e7c4038e"
           }
         },
         {
@@ -8333,7 +8645,7 @@
             "security-severity": "9.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0369:zip 2.4.2"
+            "pqreadinessDependency": "PQ-a23eaf4940b599a7"
           }
         },
         {
@@ -8365,7 +8677,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-115909:zip 2.4.2"
+            "pqreadinessDependency": "PQ-15f2ac196a0a8300"
           }
         },
         {
@@ -8397,7 +8709,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-18140:aws-smithy-json 0.61.4"
+            "pqreadinessDependency": "PQ-83b5aeb8d16d539c"
           }
         },
         {
@@ -8429,7 +8741,7 @@
             "security-severity": "7.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0367:zip 2.4.2"
+            "pqreadinessDependency": "PQ-82569cb0efe9af70"
           }
         },
         {
@@ -8461,7 +8773,7 @@
             "security-severity": "6.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-115906:zip 2.4.2"
+            "pqreadinessDependency": "PQ-9bd0fb850ebf053e"
           }
         },
         {
@@ -8493,7 +8805,7 @@
             "security-severity": "5.9"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-49092:rsa 0.9.8"
+            "pqreadinessDependency": "PQ-1944e1ca08dd88da"
           }
         },
         {
@@ -8525,7 +8837,7 @@
             "security-severity": "5.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-25537:jsonwebtoken 9.3.1"
+            "pqreadinessDependency": "PQ-876328fbf11df0c9"
           }
         },
         {
@@ -8557,7 +8869,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-48504:opentelemetry_sdk 0.30.0"
+            "pqreadinessDependency": "PQ-1c6daec4ba5cf82d"
           }
         },
         {
@@ -8589,7 +8901,7 @@
             "security-severity": "4.8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0626:snow 0.9.6"
+            "pqreadinessDependency": "PQ-fedfcbb1279e140a"
           }
         },
         {
@@ -8621,7 +8933,7 @@
             "security-severity": "3.7"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-g59m-gf8j-gjf5:aws-sdk-kms 1.77.0"
+            "pqreadinessDependency": "PQ-273b343c51ebc868"
           }
         },
         {
@@ -8653,7 +8965,7 @@
             "security-severity": "3.7"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-g59m-gf8j-gjf5:aws-sdk-s3 1.96.0"
+            "pqreadinessDependency": "PQ-c45099ce4f329749"
           }
         },
         {
@@ -8685,7 +8997,7 @@
             "security-severity": "3.7"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-g59m-gf8j-gjf5:aws-sdk-sts 1.76.0"
+            "pqreadinessDependency": "PQ-5eafd99cb061b48b"
           }
         },
         {
@@ -8717,7 +9029,7 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-21895:rsa 0.9.8"
+            "pqreadinessDependency": "PQ-bda5ceea34e81a62"
           }
         },
         {
@@ -8749,7 +9061,7 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-g98v-hv3f-hcfr:atty 0.2.14"
+            "pqreadinessDependency": "PQ-e3240dd276120dba"
           }
         },
         {
@@ -8781,7 +9093,7 @@
             "security-severity": "3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-rhfx-m35p-ff5j:lru 0.12.5"
+            "pqreadinessDependency": "PQ-8204d0dff9b389f4"
           }
         },
         {
@@ -8813,7 +9125,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-119375:libsqlite3-sys 0.30.1"
+            "pqreadinessDependency": "PQ-a6558e39ed5adf59"
           }
         },
         {
@@ -8845,7 +9157,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-85091:libz-sys 1.1.31"
+            "pqreadinessDependency": "PQ-6c678faff2baa650"
           }
         },
         {
@@ -8877,7 +9189,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0001:rkyv 0.7.45"
+            "pqreadinessDependency": "PQ-39a123e2b6102c2e"
           }
         },
         {
@@ -8909,7 +9221,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0235:rkyv 0.7.45"
+            "pqreadinessDependency": "PQ-143fc00fb30e6131"
           }
         },
         {
@@ -8941,7 +9253,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0368:zip 2.4.2"
+            "pqreadinessDependency": "PQ-707992a3b76bcb31"
           }
         },
         {
@@ -8973,7 +9285,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0620:curve25519-dalek 4.1.3"
+            "pqreadinessDependency": "PQ-60682916cb9669c3"
           }
         },
         {
@@ -9005,7 +9317,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync-era-airbender-cycles-estimator 31.5.0"
+            "pqreadinessDependency": "PQ-302ae28a911df520"
           }
         },
         {
@@ -9037,7 +9349,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_kzg 0.153.17"
+            "pqreadinessDependency": "PQ-de7a06d673e88e4f"
           }
         },
         {
@@ -9069,7 +9381,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zksync_solidity_vk_codegen 0.32.13"
+            "pqreadinessDependency": "PQ-dcc43a035f281fc3"
           }
         },
         {
@@ -9101,7 +9413,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@7c69695e5c75:foundry-compilers 0.11.6"
+            "pqreadinessDependency": "PQ-402133d91c1bd38b"
           }
         },
         {
@@ -9133,7 +9445,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@7c69695e5c75:foundry-compilers-artifacts 0.11.6"
+            "pqreadinessDependency": "PQ-695da2a10250669a"
           }
         },
         {
@@ -9165,7 +9477,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@7c69695e5c75:foundry-compilers-artifacts-solc 0.11.6"
+            "pqreadinessDependency": "PQ-9fc74731055d9556"
           }
         },
         {
@@ -9197,7 +9509,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@7c69695e5c75:foundry-compilers-artifacts-vyper 0.11.6"
+            "pqreadinessDependency": "PQ-c789d3e9584d894a"
           }
         },
         {
@@ -9229,7 +9541,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@7c69695e5c75:foundry-compilers-artifacts-zksolc 0.11.6"
+            "pqreadinessDependency": "PQ-74c7078b97992cfc"
           }
         },
         {
@@ -9261,7 +9573,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@7c69695e5c75:foundry-compilers-core 0.11.6"
+            "pqreadinessDependency": "PQ-7f8b11a2bffa8cfc"
           }
         },
         {
@@ -9293,7 +9605,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@f4bf3674ecc2:sqlx-postgres 0.8.6"
+            "pqreadinessDependency": "PQ-b6b839405c3796a1"
           }
         },
         {
@@ -9322,7 +9634,7 @@
             "security-severity": "9.6"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2025-24964:vitest ≥ 1.0.0"
+            "pqreadinessDependency": "PQ-d9913f45f82361f5"
           }
         },
         {
@@ -9351,7 +9663,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-41907:uuid ≥ 9.0.0"
+            "pqreadinessDependency": "PQ-ad3d21bdaf0ea8fc"
           }
         },
         {
@@ -9380,7 +9692,7 @@
             "security-severity": "4.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-33532:yaml ≥ 2.4.2"
+            "pqreadinessDependency": "PQ-ed6db2ca03109ceb"
           }
         },
         {
@@ -9409,7 +9721,7 @@
             "security-severity": "8.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-44291:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-b0144973bd797589"
           }
         },
         {
@@ -9438,7 +9750,7 @@
             "security-severity": "8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-44293:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-de4f93273f463d83"
           }
         },
         {
@@ -9467,7 +9779,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-44289:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-c2958072e3c05edd"
           }
         },
         {
@@ -9496,7 +9808,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-44290:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-02704a942313ac3d"
           }
         },
         {
@@ -9525,7 +9837,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-48712:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-87dc7491e653fd7a"
           }
         },
         {
@@ -9554,7 +9866,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-44288:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-56cd783fec5dcd9d"
           }
         },
         {
@@ -9583,7 +9895,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-44292:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-200cd976443d3c84"
           }
         },
         {
@@ -9612,7 +9924,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-44294:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-5fa5415f878a4402"
           }
         },
         {
@@ -9641,7 +9953,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-45740:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-2f4c472454c8b8e6"
           }
         },
         {
@@ -9670,7 +9982,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-54269:protobufjs ≥ 7.2.5"
+            "pqreadinessDependency": "PQ-a41810b164cb3380"
           }
         },
         {
@@ -9699,7 +10011,7 @@
             "security-severity": "9.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-vjh7-7g9h-fjfh:elliptic ≥ 6.5.5"
+            "pqreadinessDependency": "PQ-bcc9ef17301c448f"
           }
         },
         {
@@ -9728,7 +10040,7 @@
             "security-severity": "8.8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-30542:@openzeppelin/contracts ≥ 4.8.0"
+            "pqreadinessDependency": "PQ-b2d127558d423f67"
           }
         },
         {
@@ -9757,7 +10069,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-84375:js-yaml ≥ 4.0.9"
+            "pqreadinessDependency": "PQ-719095a7fe25ab4d"
           }
         },
         {
@@ -9786,7 +10098,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-5p4m-2wfm-xmqj:js-yaml ≥ 4.0.9"
+            "pqreadinessDependency": "PQ-9e9677864d8de476"
           }
         },
         {
@@ -9815,7 +10127,7 @@
             "security-severity": "6.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-26488:@openzeppelin/contracts ≥ 4.8.0"
+            "pqreadinessDependency": "PQ-31f9e386c69ca100"
           }
         },
         {
@@ -9844,7 +10156,7 @@
             "security-severity": "6.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-27094:@openzeppelin/contracts ≥ 4.8.0"
+            "pqreadinessDependency": "PQ-e70cc0f6b2e88b4f"
           }
         },
         {
@@ -9873,7 +10185,7 @@
             "security-severity": "5.6"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2025-14505:elliptic ≥ 6.5.5"
+            "pqreadinessDependency": "PQ-0d2f0ffcaa598b10"
           }
         },
         {
@@ -9902,7 +10214,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-30541:@openzeppelin/contracts ≥ 4.8.0"
+            "pqreadinessDependency": "PQ-c05bb0852219f653"
           }
         },
         {
@@ -9931,7 +10243,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-34234:@openzeppelin/contracts ≥ 4.8.0"
+            "pqreadinessDependency": "PQ-12757c4e52ab5d09"
           }
         },
         {
@@ -9960,7 +10272,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-34459:@openzeppelin/contracts ≥ 4.8.0"
+            "pqreadinessDependency": "PQ-c47f6e9ec6766aaf"
           }
         },
         {
@@ -9989,7 +10301,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-40014:@openzeppelin/contracts ≥ 4.8.0"
+            "pqreadinessDependency": "PQ-3ed21a9e096ada00"
           }
         },
         {
@@ -10018,7 +10330,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-42459:elliptic ≥ 6.5.5"
+            "pqreadinessDependency": "PQ-d33a04f729aa81f4"
           }
         },
         {
@@ -10047,7 +10359,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-42460:elliptic ≥ 6.5.5"
+            "pqreadinessDependency": "PQ-aac0d6ad919ec2ed"
           }
         },
         {
@@ -10076,7 +10388,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-42461:elliptic ≥ 6.5.5"
+            "pqreadinessDependency": "PQ-4cd778f77c4e156d"
           }
         },
         {
@@ -10105,7 +10417,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-48949:elliptic ≥ 6.5.5"
+            "pqreadinessDependency": "PQ-898c89a7760b711e"
           }
         },
         {
@@ -10134,7 +10446,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2025-64718:js-yaml ≥ 4.0.9"
+            "pqreadinessDependency": "PQ-8961464214c5b8af"
           }
         },
         {
@@ -10163,7 +10475,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-53550:js-yaml ≥ 4.0.9"
+            "pqreadinessDependency": "PQ-282d76d3ae1f9185"
           }
         },
         {
@@ -10192,7 +10504,7 @@
             "security-severity": "4.8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-48948:elliptic ≥ 6.5.5"
+            "pqreadinessDependency": "PQ-28179cb31d599dda"
           }
         },
         {
@@ -10221,7 +10533,7 @@
             "security-severity": "8.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-84504:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-6818b7aaf1d439bf"
           }
         },
         {
@@ -10250,7 +10562,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2023-54404:zod ≥ 3.23.8"
+            "pqreadinessDependency": "PQ-2ae667699a26e45e"
           }
         },
         {
@@ -10279,7 +10591,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-25223:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-135a5bc74a727c80"
           }
         },
         {
@@ -10308,7 +10620,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-39356:drizzle-orm ≥ 0.36.0"
+            "pqreadinessDependency": "PQ-6874c3ae22c7c17a"
           }
         },
         {
@@ -10337,7 +10649,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-76169:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-b5b1378b571a575a"
           }
         },
         {
@@ -10366,7 +10678,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-84428:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-e22db119c5859a53"
           }
         },
         {
@@ -10395,7 +10707,7 @@
             "security-severity": "7.5"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-84469:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-5d5c99c05e9029b3"
           }
         },
         {
@@ -10424,7 +10736,7 @@
             "security-severity": "6.1"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-3635:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-e089bc2f7ea0cd40"
           }
         },
         {
@@ -10453,7 +10765,7 @@
             "security-severity": "5.9"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-84373:vitest ≥ 2.1.4"
+            "pqreadinessDependency": "PQ-757b6aa39cf0bc82"
           }
         },
         {
@@ -10482,7 +10794,7 @@
             "security-severity": "5.9"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-92081:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-8023100f0b891f4c"
           }
         },
         {
@@ -10511,7 +10823,7 @@
             "security-severity": "5.4"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-18504:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-d0d4b1c6d31fdd03"
           }
         },
         {
@@ -10540,7 +10852,7 @@
             "security-severity": "5.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "GHSA-67mh-4wv8-2f99:esbuild ≥ 0.24.0"
+            "pqreadinessDependency": "PQ-469ab223d54ab858"
           }
         },
         {
@@ -10569,7 +10881,7 @@
             "security-severity": "4.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2024-55565:nanoid ≥ 5.0.8"
+            "pqreadinessDependency": "PQ-53d08e41ec21cf05"
           }
         },
         {
@@ -10598,7 +10910,7 @@
             "security-severity": "4.3"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-33532:yaml ≥ 2.6.0"
+            "pqreadinessDependency": "PQ-1432db5d93cb6d4c"
           }
         },
         {
@@ -10627,7 +10939,7 @@
             "security-severity": "3.7"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "CVE-2026-25224:fastify ≥ 5.0.0"
+            "pqreadinessDependency": "PQ-6fbb1813275774d1"
           }
         },
         {
@@ -10659,7 +10971,7 @@
             "security-severity": "6.8"
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "RUSTSEC-2026-0600:kube-client 0.99.0"
+            "pqreadinessDependency": "PQ-aafe80401279bf03"
           }
         },
         {
@@ -10691,7 +11003,7 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zkevm-assembly 0.153.17"
+            "pqreadinessDependency": "PQ-df4017e1b91da247"
           }
         },
         {
@@ -10723,10 +11035,61 @@
             "security-severity": ""
           },
           "partialFingerprints": {
-            "pqreadinessDependency": "git@2a2ecb3bfccc:zkevm_test_harness 0.153.17"
+            "pqreadinessDependency": "PQ-bbf09227b841ce3c"
           }
         }
-      ]
+      ],
+      "properties": {
+        "pqreadiness": {
+          "scanner": "pqreadiness",
+          "scanner_version": "0.1.0",
+          "rule_pack": "2026.12.1",
+          "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
+          "config_hash": "31215ce2383380e725c023fbd7560787ae436812a2e9b91dd1b881db79f85ba8",
+          "profile": "bounty",
+          "project_commit": "438a5e2fda4e53b2c7fb3809e6a88b4b6aef86c8",
+          "fresh_as_of": "2026-12-14",
+          "config": {
+            "profile": "bounty",
+            "exclusions": [],
+            "default_exclusions": [
+              "**/benches/data",
+              "**/bogo/keys",
+              "**/fuzz/corpus*",
+              "**/test-data",
+              "**/test-vectors",
+              "**/test_data",
+              "**/test_vectors",
+              "**/testdata",
+              "**/tests/data",
+              "**/tests/fixtures",
+              "**/testvectors",
+              "**/vectors",
+              "benches",
+              "benchmarks",
+              "examples",
+              "test-ca",
+              "test-certs",
+              "test-data",
+              "test-keys",
+              "test-vectors",
+              "test_data",
+              "test_vectors",
+              "testdata",
+              "testvectors",
+              "vectors"
+            ],
+            "suppressions": {
+              "count": 0,
+              "hash": ""
+            },
+            "dataset_base": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
+            "fresh_as_of": "2026-12-14",
+            "scope": "",
+            "policy": {}
+          }
+        }
+      }
     }
   ]
 }

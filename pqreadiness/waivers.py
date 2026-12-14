@@ -51,11 +51,15 @@ def write_baseline(result: ScanResult, path: str | Path, created: str) -> Baseli
 def apply_baseline(result: ScanResult, baseline: Baseline) -> ScanResult:
     kept = []
     suppressed = 0
+    suppressed_fingerprints: list[str] = []
     for asset in result.assets:
-        if fingerprint(asset) in baseline.fingerprints:
+        mark = fingerprint(asset)
+        if mark in baseline.fingerprints:
             suppressed += 1
+            suppressed_fingerprints.append(mark)
             continue
         kept.append(asset)
     result.assets = kept
     result.suppressed = suppressed
+    result.suppressed_fingerprints = suppressed_fingerprints
     return result

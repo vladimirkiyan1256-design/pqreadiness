@@ -221,6 +221,32 @@ def test_pyproject_dev_groups_are_marked():
     assert deps["pytest"] == "dev"
 
 
+def test_pep621_optional_dependencies_groups_are_scoped():
+    text = ('[build-system]\nrequires = ["setuptools>=68"]\n\n'
+            '[project]\ndependencies = ["click>=8"]\n\n'
+            '[project.optional-dependencies]\n'
+            'dev = ["pytest>=8", "cryptography>=42"]\n'
+            'prod = ["gunicorn>=21"]\n')
+
+    deps = {dep.name: dep.scope for dep in parse("pyproject.toml", text, "pyproject.toml")}
+
+    assert deps == {"setuptools": "build", "click": "runtime",
+                    "pytest": "dev", "cryptography": "dev", "gunicorn": "runtime"}
+
+
+def test_pep621_multiline_group_keeps_its_scope():
+    text = ('[project]\ndependencies = ["click>=8"]\n\n'
+            '[project.optional-dependencies]\n'
+            'dev = [\n    "pytest>=8",\n    "cryptography>=42",\n]\n'
+            '[project]\nname = "x"\n')
+
+    deps = {dep.name: dep.scope for dep in parse("pyproject.toml", text, "pyproject.toml")}
+
+    assert deps["pytest"] == "dev"
+    assert deps["cryptography"] == "dev"
+    assert deps["click"] == "runtime"
+
+
 def test_requirements_dev_file_is_dev():
     deps = parse("requirements-dev.txt", "pytest==7.4.0\n", "requirements-dev.txt")
     assert deps[0].scope == "dev"

@@ -208,7 +208,7 @@ class PageCache:
         self.ttl_days = ttl_days
 
     def _path(self, url: str) -> Path:
-        return self.root / (hashlib.sha1(url.encode()).hexdigest() + ".json")
+        return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + ".json")
 
     def _index(self) -> Path:
         return self.root / "index.json"

@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-13 23:51 UTC",
+  "created": "2026-12-14 21:26 UTC",
   "target": ".",
-  "grade": "C",
-  "score": 56.2,
+  "grade": "A",
+  "score": 100.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -14,14 +14,14 @@
       "surface": "source",
       "location": "pqreadiness/collect.py",
       "line": 211,
-      "severity": "high"
+      "severity": "info"
     },
     "bb4e7e2b94aa5223209bf33e9fca2060#0": {
       "algorithm": "SHA-1",
       "surface": "source",
       "location": "pqreadiness/bankdata.py",
       "line": 332,
-      "severity": "high"
+      "severity": "info"
     },
     "f64b7ea1390761243bf7a987382a9992#0": {
       "algorithm": "SHA-256",
@@ -44,6 +44,27 @@
       "line": 20,
       "severity": "info"
     },
+    "e770e8428b99e729cb541b073a5c98a1#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/rulepack.py",
+      "line": 34,
+      "severity": "info"
+    },
+    "d5484ba6d2ba64aaeca046e81f14bc48#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/identity.py",
+      "line": 31,
+      "severity": "info"
+    },
+    "fc22b1e98211a87bd37496466e175c97#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/vex.py",
+      "line": 24,
+      "severity": "info"
+    },
     "ee1abf358bd0cc104880239ab30febde#0": {
       "algorithm": "SHA-256",
       "surface": "source",
@@ -62,7 +83,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "scripts/collect_crypto_corpus.py",
-      "line": 403,
+      "line": 451,
       "severity": "info"
     },
     "2f1629fed806e90b054e45a48b687b9c#0": {
@@ -70,20 +91,20 @@
       "surface": "source",
       "location": "scripts/build_crypto_corpus_v2.py",
       "line": 758,
-      "severity": "high"
+      "severity": "info"
     },
     "163df4d3ea36bd59e4546ade6e33d51a#0": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "scripts/build_crypto_corpus_v2.py",
-      "line": 845,
+      "line": 875,
       "severity": "info"
     },
     "163df4d3ea36bd59e4546ade6e33d51a#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "scripts/build_crypto_corpus_v2.py",
-      "line": 1035,
+      "line": 1113,
       "severity": "info"
     },
     "dd1ddc51bf96bc984102025e5e547d84#0": {
@@ -94,123 +115,5 @@
       "severity": "info"
     }
   },
-  "dependencies": {
-    "CVE-2024-6345|setuptools|68": {
-      "id": "CVE-2024-6345",
-      "package": "setuptools",
-      "version": "68",
-      "severity": "high",
-      "cvss": 8.8,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2025-47273|setuptools|68": {
-      "id": "CVE-2025-47273",
-      "package": "setuptools",
-      "version": "68",
-      "severity": "high",
-      "cvss": 8.0,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2026-26007|cryptography|42": {
-      "id": "CVE-2026-26007",
-      "package": "cryptography",
-      "version": "42",
-      "severity": "high",
-      "cvss": 8.0,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2026-69249|cryptography|42": {
-      "id": "CVE-2026-69249",
-      "package": "cryptography",
-      "version": "42",
-      "severity": "high",
-      "cvss": 8.0,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2024-26130|cryptography|42": {
-      "id": "CVE-2024-26130",
-      "package": "cryptography",
-      "version": "42",
-      "severity": "high",
-      "cvss": 7.5,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "GHSA-537c-gmf6-5ccf|cryptography|42": {
-      "id": "GHSA-537c-gmf6-5ccf",
-      "package": "cryptography",
-      "version": "42",
-      "severity": "high",
-      "cvss": 7.5,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2025-71176|pytest|8": {
-      "id": "CVE-2025-71176",
-      "package": "pytest",
-      "version": "8",
-      "severity": "medium",
-      "cvss": 6.8,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2026-59890|setuptools|68": {
-      "id": "CVE-2026-59890",
-      "package": "setuptools",
-      "version": "68",
-      "severity": "medium",
-      "cvss": 6.1,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2024-0727|cryptography|42": {
-      "id": "CVE-2024-0727",
-      "package": "cryptography",
-      "version": "42",
-      "severity": "medium",
-      "cvss": 5.5,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "GHSA-h4gh-qq45-vh27|cryptography|42": {
-      "id": "GHSA-h4gh-qq45-vh27",
-      "package": "cryptography",
-      "version": "42",
-      "severity": "medium",
-      "cvss": 5.5,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2026-34073|cryptography|42": {
-      "id": "CVE-2026-34073",
-      "package": "cryptography",
-      "version": "42",
-      "severity": "low",
-      "cvss": 5.3,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "CVE-2024-12797|cryptography|42": {
-      "id": "CVE-2024-12797",
-      "package": "cryptography",
-      "version": "42",
-      "severity": "low",
-      "cvss": 3.0,
-      "kev": false,
-      "location": "pyproject.toml"
-    },
-    "GHSA-xmj3-9gf7-h52w|setuptools|68": {
-      "id": "GHSA-xmj3-9gf7-h52w",
-      "package": "setuptools",
-      "version": "68",
-      "severity": "low",
-      "cvss": 3.0,
-      "kev": false,
-      "location": "pyproject.toml"
-    }
-  }
+  "dependencies": {}
 }

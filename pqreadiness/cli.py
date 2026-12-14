@@ -13,11 +13,15 @@ from . import excludes
 from . import manifests
 from . import profiles
 from .cbom import build_cbom
+from .canonical import canonical_scan
 from .detect import source as source_detect
 from .detect import tls
+from .git import head_commit
 from .models import ScanResult
 from .report import to_html, to_markdown
+from .rulepack import build_manifest
 from .sarif import build_sarif
+from .vex import to_json as to_vex_json
 from .score import score
 from .waivers import apply_baseline, load_baseline, write_baseline
 
@@ -33,11 +37,15 @@ def parse_endpoint(value: str) -> tuple[str, int]:
 
 def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
              baseline=None, exclude_tests: bool = True, exclude=(),
-             include_test_data: bool = False) -> ScanResult:
+             include_test_data: bool = False, policy=None) -> ScanResult:
     result = ScanResult()
     if include_test_data:
         exclude_tests = False
     patterns = list(exclude or ())
+    if policy is not None:
+        patterns.extend(item for item in policy.exclude if item not in patterns)
+        result.project_rules = list(policy.rules)
+        result.policy = policy
     defaults = [] if include_test_data else list(excludes.DEFAULT_PATTERNS)
     scan_patterns = [p for p in defaults if p not in patterns] + patterns
     result.exclude_patterns = patterns
@@ -53,6 +61,8 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
     result.dedupe()
     if baseline is not None:
         apply_baseline(result, baseline)
+    if policy is not None:
+        policy.suppress(result)
     return result
 
 
@@ -87,6 +97,41 @@ def cve_base_path(args) -> Path | None:
     return snapshot.SNAPSHOT
 
 
+def _manifest_target(result: ScanResult, target: str, *, profile: str,
+                     dataset_base: str = "", scope_name: str = "",
+                     fresh_as_of: str = "") -> dict:
+    """The scan manifest: rule pack, configuration and source commit."""
+    commit = ""
+    try:
+        head = head_commit(target)
+    except Exception:  # noqa: BLE001 - not a repository, or git is missing
+        head = None
+    if head is not None:
+        commit = head.sha
+    manifest = build_manifest(
+        profile=profile,
+        project_commit=commit,
+        exclusions=getattr(result, "exclude_patterns", ()) or (),
+        default_exclusions=getattr(result, "default_exclude", ()) or (),
+        suppressions=getattr(result, "suppressed_fingerprints", ()) or (),
+        dataset_base=dataset_base,
+        fresh_as_of=fresh_as_of,
+        scope_name=scope_name,
+        policy=result.policy.to_json() if getattr(result, "policy", None) else None,
+    )
+    return manifest.to_json()
+
+
+def build_vex_scan(result: ScanResult, report, *, target: str, dependency_findings=None) -> dict:
+    from .vex import build_vex, statements_for_suppressed
+
+    scan = canonical_scan(result, report, target=target,
+                          dependency_findings=dependency_findings)
+    vex = build_vex(scan)
+    vex["statements"] += statements_for_suppressed(scan, sorted(result.suppressed_fingerprints))
+    return vex
+
+
 def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool = False,
                   pdf_font: str | None = None, dataset: str | None = None,
                   compliance: bool = False, scope=None, dep_findings=None,
@@ -109,10 +154,14 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
         dependency_base = _deps.describe_base(check) if check is not None else ""
     report = score(result, dep_findings, dependencies_checked=dependencies_checked,
                    dependency_base=dependency_base, profile=profile)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    result.manifest = _manifest_target(result, target, profile=profile,
+                                       dataset_base=dependency_base,
+                                       scope_name=getattr(scope, "name", "") or "",
+                                       fresh_as_of=stamp[:10])
     context = build_context(result, dataset, dep_findings)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     current = _changes.build(result, report, dep_findings, created=stamp, target=target)
     current.write(out_dir / _changes.SNAPSHOT_NAME)
     written[_changes.SNAPSHOT_NAME] = out_dir / _changes.SNAPSHOT_NAME
@@ -122,6 +171,11 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
         "sarif.json": json.dumps(build_sarif(result, target=target,
                                              dependency_findings=dep_findings),
                                  indent=2, ensure_ascii=False),
+        "scan.json": json.dumps(canonical_scan(result, report, target=target,
+                                               dependency_findings=dep_findings),
+                                indent=2, ensure_ascii=False),
+        "vex.json": to_vex_json(build_vex_scan(result, report, target=target,
+                                               dependency_findings=dep_findings)),
         "report.md": to_markdown(result, report, target=target, context=context,
                                  compliance=compliance, scope=scope, changes=diff),
         "report.html": to_html(result, report, target=target, context=context,
@@ -269,7 +323,10 @@ def build_parser() -> argparse.ArgumentParser:
                            "since --compare")
     scan.add_argument("--baseline", metavar="FILE",
                       help="suppress findings recorded in a baseline file")
-    scan.add_argument("--profile", choices=profiles.keys(), default="enterprise",
+    scan.add_argument("--policy", metavar="FILE",
+                      help="policy file with profile, fail thresholds, exclusions, suppressions "
+                           "and project rules; defaults to .pqreadiness.yaml in the target")
+    scan.add_argument("--profile", choices=profiles.keys(), default=None,
                       help="scoring profile; enterprise-pqc weighs exposure and reports swap vs "
                            "redesign, web3 keeps ZK pairing curves out of the PQ axis")
     scan.add_argument("--verify-git-deps", action="store_true",
@@ -788,6 +845,30 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 2
 
+    from .policy import PolicyError, discover as discover_policy, load_policy
+
+    policy = None
+    policy_path = getattr(args, "policy", None)
+    if policy_path is None:
+        policy_path = discover_policy(args.paths[0])
+    if policy_path is not None:
+        try:
+            policy = load_policy(policy_path)
+        except PolicyError as exc:
+            print(f"error: policy: {exc}", file=sys.stderr)
+            return 2
+        for message in policy.warnings:
+            print(f"warning: policy: {message}", file=sys.stderr)
+        if args.profile and policy.profile and args.profile != policy.profile:
+            print(f"warning: policy: --profile {args.profile} overrides "
+                  f"the policy profile {policy.profile}", file=sys.stderr)
+        args.profile = args.profile or policy.profile or "enterprise"
+        args.fail_on = args.fail_on or policy.fail_on
+        args.fail_on_pq = args.fail_on_pq or policy.fail_on_pq
+        if args.fail_on_new is None and policy.fail_on_new:
+            args.fail_on_new = policy.fail_on_new
+    args.profile = args.profile or "enterprise"
+
     endpoints = [parse_endpoint(value) for value in args.tls]
     baseline = None
     if args.baseline:
@@ -800,7 +881,8 @@ def main(argv: list[str] | None = None) -> int:
         result = run_scan(args.paths, endpoints, args.timeout, baseline,
                           exclude_tests=getattr(args, "exclude_tests", True),
                           exclude=getattr(args, "exclude", []),
-                          include_test_data=getattr(args, "include_test_data", False))
+                          include_test_data=getattr(args, "include_test_data", False),
+                          policy=policy)
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

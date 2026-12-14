@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:3c54e88b-e970-4dac-8890-392992060f2d",
+  "serialNumber": "urn:uuid:a8d5a7eb-cc2f-4b7c-95ce-3dcce1284e1d",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-13T16:21:56Z",
+    "timestamp": "2026-12-14T19:58:21Z",
     "tools": {
       "components": [
         {
@@ -34967,11 +34967,11 @@
     },
     {
       "name": "pqreadiness:pq_grade",
-      "value": "D"
+      "value": "F"
     },
     {
       "name": "pqreadiness:pq_score",
-      "value": "43.9"
+      "value": "25.0"
     },
     {
       "name": "pqreadiness:critical",
@@ -34984,6 +34984,38 @@
     {
       "name": "pqreadiness:quantum_vulnerable",
       "value": "39"
+    },
+    {
+      "name": "pqreadiness:scanner",
+      "value": "pqreadiness"
+    },
+    {
+      "name": "pqreadiness:scanner_version",
+      "value": "0.1.0"
+    },
+    {
+      "name": "pqreadiness:rule_pack",
+      "value": "2026.12.1"
+    },
+    {
+      "name": "pqreadiness:rule_pack_hash",
+      "value": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215"
+    },
+    {
+      "name": "pqreadiness:config_hash",
+      "value": "31215ce2383380e725c023fbd7560787ae436812a2e9b91dd1b881db79f85ba8"
+    },
+    {
+      "name": "pqreadiness:profile",
+      "value": "bounty"
+    },
+    {
+      "name": "pqreadiness:project_commit",
+      "value": "438a5e2fda4e53b2c7fb3809e6a88b4b6aef86c8"
+    },
+    {
+      "name": "pqreadiness:fresh_as_of",
+      "value": "2026-12-14"
     }
   ]
 }

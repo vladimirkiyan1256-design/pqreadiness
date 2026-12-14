@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:cdb9a20e-995e-403b-b1a2-c9a99dda7a59",
+  "serialNumber": "urn:uuid:69764146-a52a-471f-a7a7-49a5095bc594",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-13T19:07:14Z",
+    "timestamp": "2026-12-14T19:54:35Z",
     "tools": {
       "components": [
         {
@@ -1156,28 +1156,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:f94573b3-783d-528a-9245-83def49aee01",
-      "name": "BN254",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/verifier/src/constants.rs",
-            "line": 3,
-            "additionalContext": "/// https://github.com/Consensys/gnark-crypto/blob/a7d721497f2a98b1f292886bb685fd3c5a90f930/ecc/bn254/marshal.go#L32-L42"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:6d10c147-ffce-511d-8493-78ad4bbb56d8",
+      "bom-ref": "urn:uuid:fa65978d-45b7-53f0-80a6-bdf99dbf5e05",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1198,7 +1177,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:b6a52678-29c8-534e-81b6-ed418937d9a6",
+      "bom-ref": "urn:uuid:7426020a-17de-5e62-9375-fdeb637dd179",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1219,28 +1198,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:3bba7841-50ea-5806-85c9-095a7e23f2c3",
-      "name": "BN254",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/verifier/src/plonk/converter.rs",
-            "line": 131,
-            "additionalContext": "/// See https://github.com/jtguibas/gnark/blob/26e3df73fc223292be8b7fc0b7451caa4059a649/backend/plonk/bn254/solidity.go"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:fcfad019-a84e-5cae-8b11-5dbb764782cf",
+      "bom-ref": "urn:uuid:01d3679b-b797-5890-a0e0-8e5f275696a5",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1261,7 +1219,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:bdf82d28-a104-5ff4-9a06-71ed4ad59114",
+      "bom-ref": "urn:uuid:fddc1b9f-8e99-56cf-a3f9-2255d9b8fcea",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1282,7 +1240,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:59fd7b71-b77f-5e71-9089-3d804b744aa9",
+      "bom-ref": "urn:uuid:47380cd9-3b41-5535-afd4-c696d2bbe202",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1303,7 +1261,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e9f22e6a-a52b-5668-b02c-0dda461aa6ac",
+      "bom-ref": "urn:uuid:a8dd8787-dea4-5464-b772-e35d2472ac4e",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1324,7 +1282,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:cdeec42c-5d33-5afd-9c0f-643f9962d814",
+      "bom-ref": "urn:uuid:2a67c76d-bb56-50f9-a5bc-0dddc026db70",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1345,7 +1303,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:5b6a6a99-09f2-539f-a9eb-7ea66348cb9b",
+      "bom-ref": "urn:uuid:00345e7a-36d5-5c79-a6a6-97b421a2dee9",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1366,7 +1324,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:a266d5b3-13c0-5eb1-acc5-d0b6a511f8a9",
+      "bom-ref": "urn:uuid:c89fbd28-3dc2-51ce-b141-e6e4e3f9ec9a",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1387,7 +1345,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:9205bc0f-7904-50e8-9ddc-3874c2b7f96b",
+      "bom-ref": "urn:uuid:a6693097-90bf-5867-b6d3-9efc729ddb98",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1408,7 +1366,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:2c428e2c-b2f7-52b7-aa6c-25d3ced9e931",
+      "bom-ref": "urn:uuid:ede917dc-75f8-564e-8496-7d86122476ea",
       "name": "BN254",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1429,70 +1387,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:402ed2c4-dc0a-5e40-839d-1caa99564325",
-      "name": "BN254",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/verifier/src/groth16/ark_converter.rs",
-            "line": 33,
-            "additionalContext": "/// Taken from https://github.com/anza-xyz/agave/blob/c54d840/curves/bn254/src/compression.rs#L176-L189"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:7ec37b99-fcd6-561f-95f6-d6efad36ae6d",
-      "name": "BN254",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/verifier/src/groth16/ark_converter.rs",
-            "line": 52,
-            "additionalContext": "/// Taken from https://github.com/anza-xyz/agave/blob/c54d840/curves/bn254/src/compression.rs#L219"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e8790c27-7980-5d8c-a896-ded57ec8a8de",
-      "name": "BN254",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/verifier/src/groth16/ark_converter.rs",
-            "line": 67,
-            "additionalContext": "/// Adapted from https://github.com/anza-xyz/agave/blob/c54d840/curves/bn254/src/compression.rs#L255"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:bd7ddc47-58a5-5762-875e-6dd8cfe6808e",
+      "bom-ref": "urn:uuid:be2701ab-3cfd-5189-8245-332c9e8413b9",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1513,7 +1408,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e2ec5348-bc7e-5a4e-8830-c2a2bc09015a",
+      "bom-ref": "urn:uuid:49fda983-c4e6-510b-953c-25810810a900",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1534,7 +1429,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:5b2a2595-abe3-5d32-8325-2f6efa8323c1",
+      "bom-ref": "urn:uuid:4486c164-3e17-5e1c-9910-e3a7b66da061",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1555,7 +1450,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:de991760-1066-578f-861e-6eb672a097e6",
+      "bom-ref": "urn:uuid:f87baeaa-8dc4-5952-be76-b1fce59cb62b",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1576,7 +1471,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e8388f70-15b5-5e96-97a5-56146ef61178",
+      "bom-ref": "urn:uuid:eef3ddb7-5eff-50f6-b65a-e165073bc731",
       "name": "BN254",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1597,7 +1492,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1617ef76-f6f1-59e8-91fb-bdb3652d0d1d",
+      "bom-ref": "urn:uuid:7df16c0e-bb51-5a57-82ca-4289da6d799b",
       "name": "BN254",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1618,49 +1513,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:0000b506-a3aa-5230-8497-d8da15addebb",
-      "name": "BN254",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/zkvm/lib/src/bn254.rs",
-            "line": 30,
-            "additionalContext": "/// https://github.com/ethereum/py_pairing/blob/5f609da/py_ecc/bn128/bn128_field_elements.py"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1b8afb46-4d62-551c-8d58-d8d6c8c09e2d",
-      "name": "BLS12-381",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/zkvm/lib/src/bls12381.rs",
-            "line": 44,
-            "additionalContext": "/// https://github.com/ethereum/py_ecc/blob/7b9e1b3/py_ecc/bls12_381/bls12_381_curve.py#L38-L45"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:6027f272-3894-508d-99c7-695488c5bdc4",
+      "bom-ref": "urn:uuid:7f33bd31-5558-536c-afac-6e3c0f76ecd2",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1681,7 +1534,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:64c41656-9c32-52ab-8959-14c86fb95d62",
+      "bom-ref": "urn:uuid:85d69f02-12cc-5ac0-a903-fdee9a2f567e",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1702,7 +1555,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:f9ab7093-e16a-535e-a1a3-05ac540acd47",
+      "bom-ref": "urn:uuid:528a2199-735f-573b-acea-989aa9a491b9",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1723,7 +1576,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:deaec126-b9e4-5f02-b1d9-8d74823aa92b",
+      "bom-ref": "urn:uuid:687a59f8-9b78-59d9-bbae-cb524ab52130",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1744,7 +1597,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:7f97550d-0b69-51e5-b823-29aea6bdb0ec",
+      "bom-ref": "urn:uuid:22cae0fa-e4d1-5358-a3e3-ac9c9f89395b",
       "name": "BLS12-381",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1765,7 +1618,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:cfd5027c-af14-50c4-a166-00c010b897fc",
+      "bom-ref": "urn:uuid:fa7d698a-b7ff-51b7-aa09-cf560f33ccbd",
       "name": "BN254",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1786,7 +1639,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:9950eda2-432c-55b1-b384-8d1ab46b485e",
+      "bom-ref": "urn:uuid:ce3a130d-07bf-552e-ba3c-32264815c166",
       "name": "Ed25519",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1807,91 +1660,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:70ee1b41-8d06-5cbc-879c-b09478a7fd28",
-      "name": "BLS12-381",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/curves/src/weierstrass/bls12_381.rs",
-            "line": 70,
-            "additionalContext": "// https://github.com/ethereum/py_ecc/blob/7b9e1b3/py_ecc/bls12_381/bls12_381_curve.py#L31"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:2ddd3499-e343-5955-8f0f-3949fe85ec56",
-      "name": "BLS12-381",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/curves/src/weierstrass/bls12_381.rs",
-            "line": 96,
-            "additionalContext": "// https://github.com/ethereum/py_ecc/blob/7b9e1b3/py_ecc/bls12_381/bls12_381_curve.py#L21-L23"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:b78056d4-2f4b-5482-bc96-6647368ac9ae",
-      "name": "BN254",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/curves/src/weierstrass/bn254.rs",
-            "line": 32,
-            "additionalContext": "// https://github.com/ethereum/py_pairing/blob/5f609da/py_ecc/bn128/bn128_field_elements.py#L10-L11"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:2537c237-2f45-5a9f-8e7d-485b4eb8f6ab",
-      "name": "BN254",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other",
-          "nistQuantumSecurityLevel": 0
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "crates/curves/src/weierstrass/bn254.rs",
-            "line": 59,
-            "additionalContext": "// https://github.com/ethereum/py_pairing/blob/5f609da/py_ecc/bn128/bn128_field_elements.py"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1bd5f4ac-c86f-5697-b8eb-27127387f4b2",
+      "bom-ref": "urn:uuid:c274a8aa-0ef9-50be-9ddb-5a04db052ccc",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1912,7 +1681,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e25129d7-5ca3-59f3-bd6c-ab47b45c9548",
+      "bom-ref": "urn:uuid:a11a4633-8d20-5429-8988-fac06f5e2625",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1933,7 +1702,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:68461c94-fc8d-5b9b-b3e8-432069be806a",
+      "bom-ref": "urn:uuid:fb21ad83-f321-5144-9c79-576e3e23175b",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1954,7 +1723,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:bbeeaed3-7b33-5750-a1ec-afe0a4162b13",
+      "bom-ref": "urn:uuid:03654f70-1697-51b6-b6d2-cc72cfd05b86",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1975,7 +1744,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:02891c0a-de56-58d9-9740-1828b41d9e13",
+      "bom-ref": "urn:uuid:1aeea0ec-cbb5-5799-94f4-2731cc839688",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1996,7 +1765,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:31ae9c73-7794-5f16-8a04-a45675107ecc",
+      "bom-ref": "urn:uuid:ef983f4b-a692-5d14-99ad-e9c9773cb26a",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -2017,7 +1786,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:efb14a22-9c98-526e-bbdb-56e3a0031401",
+      "bom-ref": "urn:uuid:9f2d3d76-0b44-5a12-aadc-ab2c8d2596ce",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -2038,7 +1807,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:2bdf91c0-57ed-5c64-9cf0-a0b9536d97aa",
+      "bom-ref": "urn:uuid:3422ef10-c729-5f87-b48d-0d3b5fc76490",
       "name": "ECDSA",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -2059,7 +1828,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:ff1031fa-56f7-5994-8bc0-266278fad222",
+      "bom-ref": "urn:uuid:af3df885-c577-5b9b-832e-f41460ce53cb",
       "name": "BN254",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -2080,7 +1849,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:0881e62c-6dd6-564e-84f7-81bf100a4c9b",
+      "bom-ref": "urn:uuid:21ef4050-46de-502d-9a2c-5055eda40635",
       "name": "BLS12-381",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -2101,7 +1870,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:879e9b20-57b4-5b7d-9ee8-3c0822721dd7",
+      "bom-ref": "urn:uuid:f2dbf0e5-08bf-5176-83b9-47e39c3b2bc2",
       "name": "BN254",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -23727,11 +23496,43 @@
     },
     {
       "name": "pqreadiness:high",
-      "value": "68"
+      "value": "57"
     },
     {
       "name": "pqreadiness:quantum_vulnerable",
-      "value": "68"
+      "value": "57"
+    },
+    {
+      "name": "pqreadiness:scanner",
+      "value": "pqreadiness"
+    },
+    {
+      "name": "pqreadiness:scanner_version",
+      "value": "0.1.0"
+    },
+    {
+      "name": "pqreadiness:rule_pack",
+      "value": "2026.12.1"
+    },
+    {
+      "name": "pqreadiness:rule_pack_hash",
+      "value": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215"
+    },
+    {
+      "name": "pqreadiness:config_hash",
+      "value": "31215ce2383380e725c023fbd7560787ae436812a2e9b91dd1b881db79f85ba8"
+    },
+    {
+      "name": "pqreadiness:profile",
+      "value": "bounty"
+    },
+    {
+      "name": "pqreadiness:project_commit",
+      "value": "f37456d2a5cc099935363d18c2717f7f7db65725"
+    },
+    {
+      "name": "pqreadiness:fresh_as_of",
+      "value": "2026-12-14"
     }
   ]
 }

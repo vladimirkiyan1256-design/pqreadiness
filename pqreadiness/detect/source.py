@@ -183,6 +183,16 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
     elif path.name in CONFIG_NAMES or config.looks_like_config(str(path), text):
         found = config.scan_config(location, text)
 
+    for rule in getattr(result, "project_rules", ()):
+        if rule.languages and extension not in rule.languages:
+            continue
+        info = registry.lookup(rule.algorithm)
+        if info is None:
+            continue
+        for match in rule.pattern.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            found.append((info, line, match.group(0)[:120]))
+
     for info, line, snippet in found:
         if info is None:
             continue

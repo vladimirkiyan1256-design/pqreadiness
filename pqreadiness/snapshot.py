@@ -136,9 +136,53 @@ def write(roots, path: Path | None = None, **kwargs) -> dict:
     return document
 
 
+_META_CACHE: dict[tuple[str, int, int], dict] = {}
+_META_BYTES = 1 << 18
+
+
 def describe(path: Path | None = None) -> dict:
-    document = _document(path)
-    return {key: value for key, value in document.items() if key != "records"}
+    """The snapshot's own provenance, without its record list.
+
+    Parsing the shipped full extract costs seconds and hundreds of megabytes,
+    and every report format asks for the same numbers, so the answer is kept
+    for as long as the file on disk is unchanged.
+    """
+    target = Path(path or SNAPSHOT)
+    try:
+        stat = target.stat()
+    except OSError:
+        return {"count": 0}
+    key = (str(target), stat.st_mtime_ns, stat.st_size)
+    cached = _META_CACHE.get(key)
+    if cached is None:
+        document = _document(target)
+        cached = {name: value for name, value in document.items() if name != "records"}
+        _META_CACHE[key] = cached
+    return dict(cached)
+
+
+def generated_date(path: Path | None = None) -> str:
+    """The date the snapshot was built, read from the head of the file.
+
+    ``write`` sorts the keys, so the metadata sits before the 400k records; a
+    report only needs this one field to date its base and must not parse the
+    whole extract to get it.
+    """
+    target = Path(path or SNAPSHOT)
+    if not target.is_file():
+        return ""
+    try:
+        with gzip.open(target, "rt", encoding="utf-8") as handle:
+            head = handle.read(_META_BYTES)
+    except (OSError, EOFError, UnicodeDecodeError):
+        return ""
+    cut = head.find('"records"')
+    if cut >= 0:
+        head = head[:cut]
+    found = re.search(r'"generated"\s*:\s*"([^"]*)"', head)
+    if found:
+        return found.group(1)
+    return str(describe(target).get("generated") or "")
 
 
 def load(path: Path | None = None) -> list[Ref]:
