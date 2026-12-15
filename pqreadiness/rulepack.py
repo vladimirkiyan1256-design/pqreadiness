@@ -87,7 +87,13 @@ def config_payload(*, profile: str, exclusions=(), default_exclusions=(),
                    suppressions=(), dataset_base: str = "",
                    fresh_as_of: str = "", scope_name: str = "",
                    policy: dict | None = None) -> dict:
-    """The inputs that change what a scan reports, canonicalised."""
+    """The inputs that change what a scan reports, canonicalised.
+
+    ``fresh_as_of`` — дата запуска, а не настройка: она попадает в манифест
+    (``ScanManifest.fresh_as_of``) и в отчёты, но не в ``config_hash`` — иначе
+    хеш меняется каждый день и закоммиченные отчёты расходятся с любым
+    прогоном, сделанным не в день сборки.
+    """
     suppressed = sorted(set(suppressions or ()))
     return {
         "profile": profile,
@@ -96,7 +102,6 @@ def config_payload(*, profile: str, exclusions=(), default_exclusions=(),
         "suppressions": {"count": len(suppressed),
                          "hash": canonical_hash(suppressed)[:32] if suppressed else ""},
         "dataset_base": dataset_base or "",
-        "fresh_as_of": fresh_as_of or "",
         "scope": scope_name or "",
         "policy": policy or {},
     }
@@ -134,7 +139,7 @@ def build_manifest(*, profile: str, project_commit: str = "", **config_kwargs) -
         rule_pack_hash=rule_pack_hash(),
         config_hash=canonical_hash(payload),
         project_commit=project_commit,
-        fresh_as_of=payload.get("fresh_as_of", ""),
+        fresh_as_of=config_kwargs.get("fresh_as_of", ""),
         profile=profile,
         config=payload,
     )

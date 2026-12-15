@@ -39,6 +39,15 @@ def test_config_hash_ignores_key_order_and_duplicates():
     assert one.config_hash != three.config_hash
 
 
+def test_config_hash_ignores_fresh_as_of():
+    """Дата запуска меняется каждый день: хеш от неё зависеть не должен."""
+    today = rulepack.build_manifest(profile="enterprise", fresh_as_of="2026-12-15")
+    tomorrow = rulepack.build_manifest(profile="enterprise", fresh_as_of="2026-12-16")
+    assert today.config_hash == tomorrow.config_hash
+    assert today.fresh_as_of == "2026-12-15"
+    assert tomorrow.fresh_as_of == "2026-12-16"
+
+
 def test_config_hash_moves_with_suppressions():
     empty = rulepack.build_manifest(profile="enterprise")
     with_suppressions = rulepack.build_manifest(

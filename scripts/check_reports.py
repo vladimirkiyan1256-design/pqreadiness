@@ -112,6 +112,10 @@ def normalize_scan(data: dict) -> dict:
     if isinstance(base, dict) and isinstance(base.get("path"), str):
         # Абсолютный путь к файлу базы зависит от машины и каталога клона.
         base["path"] = base["path"].replace("\\", "/").rsplit("/", 1)[-1]
+    if isinstance(base, dict):
+        # Возраст базы считается от дня запуска: закоммиченный отчёт собран
+        # вчера, свежий прогон — сегодня, и «6 против 7» ничего не значит.
+        base.pop("age_days", None)
     return data
 
 

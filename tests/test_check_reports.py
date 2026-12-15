@@ -555,6 +555,15 @@ def test_absolute_dataset_path_is_not_a_difference(check_reports):
     assert check_reports.normalize_scan(first) == check_reports.normalize_scan(second)
 
 
+def test_dataset_age_is_not_a_difference(check_reports):
+    """Возраст базы считается от дня запуска: вчера 6, сегодня 7 — это не расхождение."""
+    first = _scan_data(3, DATE)
+    second = _scan_data(3, DATE)
+    first["scope"] = {"base": {"date": "2026-12-08", "age_days": 6, "freshness": "fresh"}}
+    second["scope"] = {"base": {"date": "2026-12-08", "age_days": 7, "freshness": "fresh"}}
+    assert check_reports.normalize_scan(first) == check_reports.normalize_scan(second)
+
+
 def test_timestamp_change_alone_passes(check_reports, monkeypatch, tmp_path):
     status, _ = run_main(check_reports, monkeypatch, tmp_path,
                          committed_kw={"date": "2026-12-15"},
