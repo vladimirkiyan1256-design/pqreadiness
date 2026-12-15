@@ -1357,5 +1357,53 @@ def test_domain_rules_with_a_nosec_comment_are_skipped():
     assert "hash-domain-separation" not in keys(text, "py")
 
 
+def test_challenge_over_commitment_and_statement_is_left_alone():
+    text = ("def prove(secret, statement):\n"
+            "    commitment = g ** secret\n"
+            "    challenge = sha256(commitment + statement)\n"
+            "    return commitment, challenge\n")
+    assert "fs-challenge-missing-statement" not in keys(text, "py")
+
+
+def test_challenge_hashing_only_the_commitment_is_flagged():
+    text = ("def prove(secret, statement):\n"
+            "    commitment = g ** secret\n"
+            "    challenge = sha256(commitment)\n"
+            "    return commitment, challenge\n")
+    assert "fs-challenge-missing-statement" in keys(text, "py")
+
+
+def test_challenge_from_public_params_and_t_value_is_left_alone():
+    text = ("def prove(witness, pk):\n"
+            "    t = g ** witness\n"
+            "    c = sha256(t + pk)\n"
+            "    return t, c\n")
+    assert "fs-challenge-missing-statement" not in keys(text, "py")
+
+
+def test_challenge_hashing_a_constant_is_flagged():
+    text = ("def prove(witness, pk, params):\n"
+            "    t = g ** witness\n"
+            "    challenge = sha256(b\"challenge\")\n"
+            "    return t, challenge\n")
+    assert "fs-challenge-missing-statement" in keys(text, "py")
+
+
+def test_file_without_a_statement_is_never_flagged():
+    text = ("def download(url):\n"
+            "    challenge = sha256(url)\n"
+            "    return challenge\n")
+    assert "fs-challenge-missing-statement" not in keys(text, "py")
+
+
+def test_challenge_rule_with_a_nosec_comment_is_skipped():
+    text = ("def prove(secret, statement):\n"
+            "    # nosec: challenge is bound by the wrapper protocol\n"
+            "    challenge = sha256(b\"challenge\")\n"
+            "    return challenge\n")
+    assert "fs-challenge-missing-statement" not in keys(text, "py")
+
+
+
 
 

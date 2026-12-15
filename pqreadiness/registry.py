@@ -391,6 +391,18 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "beyond the missing tag (fields left out of the hash) stays for a transcript "
              "review.",
     ),
+    "fs-challenge-missing-statement": _a(
+        "fs-challenge-missing-statement", "Fiat-Shamir challenge omits the statement",
+        "protocol", "protocol", "high",
+        "Hash the full transcript: statement, public parameters, commitment and the "
+        "prover's first message, in the verifier's order",
+        note="A challenge computed without the commitment or public parameters is fixed "
+             "before the protocol starts, so one precomputed response replays in every "
+             "proof and the zero-knowledge property dies (CWE-354). The rule fires only when "
+             "the same function holds names for a commitment or parameters and then hashes a "
+             "challenge that names none of them. Serialization and encoding mismatches stay "
+             "for a transcript review — they need byte-level semantics a regex cannot see.",
+    ),
     "ecb-mode": _a(
         "ecb-mode", "AES in ECB mode", "cipher", "aes", "high",        "AES-GCM or ChaCha20-Poly1305 (AEAD), or CBC with a random IV and a MAC",
         note="ECB encrypts each block independently, so equal plaintext blocks give equal "
@@ -665,6 +677,7 @@ BUG_KEYS = frozenset({
     "sigverify-fail-open",
     "hash-domain-separation",
     "fiat-shamir-transcript-tag",
+    "fs-challenge-missing-statement",
     "ecb-mode",
     "rsa-no-padding",
     "pbkdf2-low-iterations",

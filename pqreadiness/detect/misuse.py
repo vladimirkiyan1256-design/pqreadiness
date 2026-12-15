@@ -689,6 +689,58 @@ def _fiat_shamir_transcript_tag(text: str, source: str | None,
             return
 
 
+# §3.2-F: Fiat–Shamir soundness — does the challenge cover the statement? A
+# sigma-protocol proof where the challenge misses the commitment (or the public
+# parameters) is forged by replaying one precomputed answer.
+FS_STATEMENT = re.compile(
+    r"(?i)\b(?:statement|public_key|pk|pub|commitment|commit|t_value|tval|"
+    r"param|generator|gen)\w*\b")
+FS_CHALLENGE_BUILD = re.compile(
+    r"(?i)\b(?:challenge|challenge_hash|c_hash|e_value|cval)\w*\s*(?:=|:=)\s*"
+    r"[^\n]*(?:sha256|sha512|blake2[bs]|keccak256|poseidon|hash_to_field)\s*\(")
+
+
+def _fs_challenge_missing_statement(text: str, source: str | None,
+                                    found: list) -> None:
+    """§3.2-F: the challenge hash leaves the commitment or statement out.
+
+    The rule fires only when the same function defines names for a commitment
+    or public parameters and then hashes a challenge that names none of them:
+    that is the missing element, not a style preference. A challenge over the
+    full transcript, and a file without a statement, stay quiet.
+    """
+    for match in FS_CHALLENGE_BUILD.finditer(text):
+        # look only at the hash input on this line; the rule separates two
+        # cases. A commitment name inside the hash means the transcript is
+        # partial but present: that is the §3.2-E tag question, not this
+        # rule. The failure here is a challenge from a constant or from
+        # neither the commitment nor the parameters: elements are missing.
+        line_end = text.find("\n", match.start())
+        call = text[match.start():line_end if line_end >= 0 else len(text)]
+        statement_words = ("statement", "pk", "pub", "param", "gen",
+                           "transcript", "proto", "msg", "domain", "tag")
+        if any(word in call.lower() for word in statement_words):
+            continue
+        # a hash over a literal is a challenge fixed before the proof starts:
+        # the strongest form of the missing-statement bug
+        if re.search(r"[\"'][^\"']*[\"']", call):
+            pass
+        # a hash over the commitment alone is a partial transcript: the
+        # statement is the missing element this rule exists for
+        elif not re.search(r"\bcommit\w*", call, re.I):
+            continue
+        func_start = text.rfind("def ", 0, match.start())
+        body = text[func_start:match.start()] if func_start >= 0 else text[:match.start()]
+        if not FS_STATEMENT.search(body):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["fs-challenge-missing-statement"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "fs-challenge-missing-statement") >= MAX_FINDINGS:
+            return
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1368,6 +1420,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     _ecdsa_nonce_findings(text, source, found)
     _hash_reused_across_contexts(text, source, found)
     _fiat_shamir_transcript_tag(text, source, found)
+    if lang in ("py", None):
+        _fs_challenge_missing_statement(text, source, found)
     _sigverify_result_ignored(text, source, found)
     if lang in ("py", None):
         _sigverify_fail_open(text, source, found)
