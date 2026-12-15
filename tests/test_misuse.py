@@ -1527,3 +1527,25 @@ def test_hmac_outside_a_verify_function_is_left_alone():
             "def audit_line(entry, key):\n"
             "    return hmac.new(key, entry, 'sha256').hexdigest()\n")
     assert "mac-verify-key-mismatch" not in keys(text, "py")
+def test_private_key_printed_is_flagged():
+    text = ("def dump(key):\n"
+            "    print(private_key)\n")
+    assert "secret-logged" in keys(text, "py")
+
+
+def test_secret_in_logger_call_is_flagged():
+    text = ("def audit(secret):\n"
+            "    logger.info('key material: %s', secret)\n")
+    assert "secret-logged" in keys(text, "py")
+
+
+def test_logging_a_key_fingerprint_is_left_alone():
+    text = ("def audit(key_id):\n"
+            "    logger.info('loaded key id %s', key_id)\n")
+    assert "secret-logged" not in keys(text, "py")
+
+
+def test_print_of_unrelated_value_is_left_alone():
+    text = ("def report(count):\n"
+            "    print(count)\n")
+    assert "secret-logged" not in keys(text, "py")

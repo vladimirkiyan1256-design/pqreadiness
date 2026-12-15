@@ -419,6 +419,17 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "verifies the token — path traversal or SQL injection into the trust "
              "boundary (CWE-22/CWE-347). A lookup in a fixed key map stays quiet.",
     ),
+    "secret-logged": _a(
+        "secret-logged", "Secret or private-key value written to logs", "secret",
+        "secret", "high",
+        "Log only key identifiers and fingerprints, never key material",
+        note="A variable naming key material (private_key, secret, token, api_key, "
+             "password, ...) or a PEM/DER blob on a log or print line leaks the "
+             "secret to every log consumer (CWE-532). The rule reports only the log "
+             "channel: neither Python nor JS can promise memory zeroization, so no "
+             "cleanup guarantee is claimed here. A fingerprint or key id is fine to "
+             "log.",
+    ),
     "mac-verify-key-mismatch": _a(
         "mac-verify-key-mismatch", "MAC verified with a key the signer does not use",
         "mac", "mac", "high",
@@ -729,6 +740,7 @@ BUG_KEYS = frozenset({
     "hash-domain-separation",
     "fiat-shamir-transcript-tag",
     "fs-challenge-missing-statement",
+    "secret-logged",
     "mac-verify-key-mismatch",
     "jwt-unverified-decode",
     "jwt-alg-from-token",

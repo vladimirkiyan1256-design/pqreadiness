@@ -895,6 +895,44 @@ def _mac_key_mismatch(text: str, source: str | None, found: list) -> None:
                 return
 
 
+_SECRET_VALUE = re.compile(
+    r"\b(?:private_key|privkey|secret(?:_key)?|api[_-]?key|token|password|passwd"
+    r"|signing_key|session_key|master_key)\w*", re.I)
+_LOG_CALL = re.compile(
+    r"\b(?:logging\.(?:debug|info|warning|error|critical)|logger\.(?:debug|info|warning|error|critical)"
+    r"|log\.(?:debug|info|warn|warning|error|critical|trace)"
+    r"|console\.(?:log|debug|info|warn|error)"
+    r"|fmt\.Print(?:ln|f)?\s*\(\"|log\.Printf?\s*\("
+    r"|\bprint\s*\()", re.I)
+_PEM_MATERIAL = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\b\w+\.(?:pem|der)\b|\.pem\b|\.der\b", re.I)
+
+
+def _secret_logged(text: str, source: str | None, found: list) -> None:
+    """§3.2-J: a secret or private-key value reaches a log call.
+
+    The token must name key material (`private_key`, `secret`, `token`, `api_key`,
+    `password`, ...) or a PEM/DER blob, and the line must be a log/print call;
+    variables named after their purpose (a logger object, `token_count`) stay
+    quiet because the word list is anchored at a word boundary and only fires on
+    the logged argument. Runtime limits are stated in the rule text, not claimed:
+    Python and JS cannot promise memory zeroization, so the rule only reports the
+    log channel.
+    """
+    for match in _LOG_CALL.finditer(text):
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.start())
+        line = text[line_start:line_end if line_end >= 0 else len(text)]
+        if not (_SECRET_VALUE.search(line) or _PEM_MATERIAL.search(line)):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["secret-logged"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "secret-logged") >= MAX_FINDINGS:
+            return
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1579,6 +1617,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     if lang in ("py", "go", None):
         _hkdf_missing_info(text, source, found)
     _jwt_token_rules(text, source, found)
+    _secret_logged(text, source, found)
     if lang in ("py", None):
         _mac_key_mismatch(text, source, found)
     _sigverify_result_ignored(text, source, found)
