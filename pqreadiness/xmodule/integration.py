@@ -1,0 +1,347 @@
+"""Generated integration tests (master specification §7.5).
+
+The §7.3 paths say which value is expected to travel from a source to a crypto
+call.  This module turns those paths into tests that *run* the component and
+check one concrete hypothesis about the interaction:
+
+* ``nonce-constant`` — the nonce/IV seen at the sink is the same in two
+  identical invocations, i.e. the value is static and reused;
+* ``reaches-sink`` — the call is executed at all, so the path is not a guess
+  about which function calls which.
+
+Each test runs through :mod:`pqreadiness.harness` (§6.4): a separate process,
+no network, CPU/memory/time limits, a temporary working directory, a fixed
+seed.  Arguments for the enclosing function are synthesised from parameter
+names; when the function rejects them the test reports ``error``, not a pass.
+
+Limits, stated:
+
+* only Python is executed.  A path in Go, Java, C, Rust or JavaScript is
+  reported as ``unsupported`` with the reason, never as a pass;
+* a function that needs an argument the synthesiser cannot guess fails at the
+  first call, and the result is ``error`` — the finding keeps its status;
+* ``nonce-constant`` compares two calls with the same arguments.  That proves
+  reuse for a static IV and never proves freshness for every input: the record
+  says "два одинаковых вызова", and a fresh nonce is only evidence for that
+  path, not a proof of safety;
+* the sink line is matched by file, line and function name from the graph.  A
+  file edited after the scan makes the test miss the line; it then reports
+  ``not-reached`` instead of a wrong verdict.
+
+The status a test can produce is assigned in :mod:`pqreadiness.verify`, the
+§6 entry point, never here: §7.9 forbids cross-module analysis from changing a
+finding's status by itself.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any, Iterable
+
+from .. import harness
+from ..verify import status_for
+
+MAX_TESTS = 25
+CALLS = 2
+
+_BYTES = re.compile(r"key|iv|nonce|salt|data|msg|message|payload|plain|blob|token"
+                    r"|secret|input|buf|text|cipher|ctx|value", re.IGNORECASE)
+_INT = re.compile(r"^(n|len|length|size|count|iterations|rounds|bits|block|width|"
+                  r"depth|num\w*|max\w*|min\w*)$", re.IGNORECASE)
+_IDENT = re.compile(r"[A-Za-z_]\w*")
+
+
+@dataclass
+class Test:
+    """One planned test, tied to the asset and the path it came from."""
+
+    id: str
+    kind: str
+    claim: str            # defect | reachability
+    hypothesis: str
+    file: str
+    line: int
+    function: str
+    language: str
+    names: list[str] = field(default_factory=list)
+    args: dict[str, Any] = field(default_factory=dict)
+    asset: Any = None
+    reason: str = ""
+
+    def plan_record(self) -> dict:
+        return {"id": self.id, "kind": self.kind, "hypothesis": self.hypothesis,
+                "file": self.file, "line": self.line, "function": self.function,
+                "language": self.language}
+
+
+def _suffix(path: str) -> str:
+    name = path.rsplit(".", 1)
+    return "." + name[1].lower() if len(name) == 2 else ""
+
+
+def _language(path: str) -> str:
+    suffix = _suffix(path)
+    return {".py": "python", ".go": "go", ".java": "java", ".kt": "kotlin",
+            ".rs": "rust", ".c": "c", ".h": "c", ".cpp": "c++", ".cc": "c++",
+            ".ts": "javascript", ".tsx": "javascript", ".js": "javascript",
+            ".jsx": "javascript"}.get(suffix, suffix.lstrip(".") or "unknown")
+
+
+def _arguments(function: dict) -> dict[str, Any]:
+    """Best-effort values for the parameters, by name only.
+
+    The graph stores parameter names, not types, so the guess is by name and a
+    wrong guess surfaces as ``error`` from the harness, never as a finding.
+    """
+    values: dict[str, Any] = {}
+    for name in function.get("params") or ():
+        if name in ("self", "cls") or not _IDENT.fullmatch(name):
+            continue
+        if _BYTES.search(name):
+            values[name] = b"\x00" * 16
+        elif _INT.match(name):
+            values[name] = 1
+        else:
+            values[name] = "pqreadiness"
+    return values
+
+
+def _names(path: dict) -> list[str]:
+    found = []
+    for step in path.get("steps") or ():
+        name = step.get("name") or ""
+        if _IDENT.fullmatch(name) and name not in found:
+            found.append(name)
+    sink = (path.get("sink") or {}).get("name") or ""
+    if _IDENT.fullmatch(sink) and sink not in found:
+        found.append(sink)
+    return found[:8]
+
+
+def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
+    """One test per asset that has a §7.3 path ending in a Python call.
+
+    A path the graph already calls ``unreachable`` is not turned into a test:
+    there is nothing to execute.  ``confirmed`` paths are preferred over
+    ``hypothetical`` ones, since a hypothetical hop is the one worth checking.
+    """
+    tests: list[Test] = []
+    for asset in assets:
+        paths = list(getattr(asset, "data_flow_paths", ()) or ())
+        if not paths:
+            continue
+        paths.sort(key=lambda item: ({"unreachable": 2, "confirmed": 0,
+                                      "hypothetical": 1}.get(item.get("status"), 3),))
+        path = next((item for item in paths if item.get("status") != "unreachable"), None)
+        if path is None:
+            continue
+        sink = path.get("sink") or {}
+        file = sink.get("file") or ""
+        function = sink.get("function") or ""
+        if not file or not function or not sink.get("line"):
+            continue
+        language = _language(file)
+        facts = graph.files.get(file)
+        info = None
+        if facts is not None:
+            info = next((item for item in facts.functions
+                         if item.get("name") == function), None)
+        identifier = hashlib.sha256(
+            f"{file}:{sink['line']}:{asset.asset_id}".encode("utf-8")).hexdigest()[:12]
+        if language != "python":
+            tests.append(Test(
+                id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
+                hypothesis="криптографический вызов достижим при исполнении компонента",
+                file=file, line=int(sink["line"]), function=function,
+                language=language, asset=asset,
+                reason=f"нет исполнения для языка {language}: тест не запускается"))
+            continue
+        if info is None:
+            tests.append(Test(
+                id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
+                hypothesis="криптографический вызов достижим при исполнении компонента",
+                file=file, line=int(sink["line"]), function=function,
+                language=language, asset=asset,
+                reason="в графе нет описания функции приёмника"))
+            continue
+        names = _names(path)
+        source = next(iter(path.get("steps") or ()), {})
+        # A nonce that arrives as a parameter is the same in two identical
+        # calls by construction, so comparing the calls would "confirm" a
+        # defect that does not exist.  Only a value that originates inside the
+        # component (local, global, field) can be shown to be static this way.
+        if (path.get("material") == "nonce" and sink.get("name")
+                and source.get("channel") != "param"):
+            tests.append(Test(
+                id=f"t-{identifier}", kind="nonce-constant", claim="defect",
+                hypothesis=("значение nonce/IV, попадающее в криптографический вызов, "
+                            "одинаково при двух одинаковых вызовах компонента"),
+                file=file, line=int(sink["line"]), function=function,
+                language=language, names=[sink["name"]], args=_arguments(info),
+                asset=asset))
+        else:
+            tests.append(Test(
+                id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
+                hypothesis="криптографический вызов достижим при исполнении компонента",
+                file=file, line=int(sink["line"]), function=function,
+                language=language, names=names, args=_arguments(info), asset=asset))
+    return tests[:MAX_TESTS]
+
+
+def probe(test: Test, root: str) -> str:
+    """The probe source: import the module, call the function twice, record
+    what the tracked variables held on the sink line — as digests, so a key
+    never lands in a report."""
+    target = f"{str(root).rstrip('/')}/{test.file}"
+    return f'''\
+import hashlib
+import importlib.util
+import sys
+
+TARGET = {json.dumps(target)}
+FUNCTION = {json.dumps(test.function)}
+SINK_LINE = {int(test.line)}
+NAMES = {json.dumps(test.names)}
+ARGS = {test.args!r}
+CALLS = {CALLS}
+
+spec = importlib.util.spec_from_file_location("pqr_target", TARGET)
+module = importlib.util.module_from_spec(spec)
+sys.modules["pqr_target"] = module
+try:
+    spec.loader.exec_module(module)
+except BaseException as exc:
+    finish("error", "import failed: " + type(exc).__name__ + ": " + str(exc)[:200])
+    raise SystemExit(0)
+
+def digest(value):
+    try:
+        raw = repr(value).encode("utf-8", "replace")
+    except BaseException:
+        return "unrepresentable"
+    return hashlib.sha256(raw).hexdigest()[:16]
+
+def resolve():
+    if hasattr(module, FUNCTION):
+        return getattr(module, FUNCTION), ""
+    for value in vars(module).values():
+        if isinstance(value, type) and hasattr(value, FUNCTION):
+            try:
+                return getattr(value(), FUNCTION), ""
+            except BaseException as exc:
+                return None, "cannot instantiate " + value.__name__ + ": " + type(exc).__name__
+    return None, "function " + FUNCTION + " is not defined in the module"
+
+function, why = resolve()
+if function is None:
+    finish("error", why)
+    raise SystemExit(0)
+
+calls = []
+state = {{"hits": 0}}
+
+def tracer(frame, event, arg):
+    if frame.f_code.co_name != FUNCTION:
+        return tracer
+    if event == "call":
+        calls.append([])
+    elif event == "line" and frame.f_lineno == SINK_LINE and calls:
+        state["hits"] += 1
+        for name in NAMES:
+            if name in frame.f_locals:
+                pair = [name, digest(frame.f_locals[name])]
+                if pair not in calls[-1]:
+                    calls[-1].append(pair)
+    return tracer
+
+error = ""
+previous = sys.gettrace()
+sys.settrace(tracer)
+try:
+    for _ in range(CALLS):
+        function(**ARGS)
+except BaseException as exc:
+    error = type(exc).__name__ + ": " + str(exc)[:200]
+finally:
+    sys.settrace(previous)
+
+payload = {{"reached": state["hits"] > 0, "calls": calls, "error": error}}
+if not state["hits"] and error:
+    finish("error", error, payload)
+elif not state["hits"]:
+    finish("not-reached", "", payload)
+else:
+    finish("ok", "", payload)
+'''
+
+
+def _digests(call: list) -> dict[str, str]:
+    return {str(name): str(value) for name, value in call}
+
+
+def evaluate(test: Test, run: harness.Run) -> dict:
+    """The test result as it lands in the finding's ``validation``."""
+    outcome = run.outcome
+    detail = run.detail
+    calls = list((run.result or {}).get("calls") or ())
+    if outcome == "ok":
+        if test.kind == "nonce-constant":
+            pairs = [_digests(call) for call in calls[:2]]
+            observed = [name for name in test.names
+                        if len(pairs) == 2 and name in pairs[0] and name in pairs[1]]
+            if len(pairs) < 2 or not observed:
+                outcome = "inconclusive"
+                detail = "переменная nonce не наблюдалась на строке приёмника"
+            elif any(pairs[0][name] == pairs[1][name] for name in observed):
+                outcome = "reproduced"
+                detail = "значение на строке приёмника совпало в двух вызовах"
+            else:
+                outcome = "not-reproduced"
+                detail = "значение изменилось между двумя одинаковыми вызовами"
+        else:
+            outcome = "reached" if (run.result or {}).get("reached") else "not-reached"
+            detail = "строка приёмника выполнена" if outcome == "reached" else \
+                "строка приёмника не выполнена с синтезированными аргументами"
+    record = test.plan_record()
+    record.update({"outcome": outcome, "status": status_for(test.claim, outcome),
+                   "detail": detail, "seconds": run.seconds,
+                   "limits": run.limits.to_dict()})
+    return record
+
+
+def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | None = None,
+        execute: bool = True) -> dict:
+    """Plan, execute and record tests for one graph; returns the mode summary.
+
+    ``execute=False`` only records the plan (the static-only mode of §7.5);
+    nothing is imported and no status moves.
+    """
+    tests = plan(graph, assets, root)
+    executed = unsupported = 0
+    for test in tests:
+        if test.reason:
+            record = test.plan_record()
+            record.update({"outcome": "unsupported", "status": "needs-manual-review",
+                           "detail": test.reason, "seconds": 0.0,
+                           "limits": (limits or harness.Limits()).to_dict()})
+        elif not execute:
+            record = test.plan_record()
+            record.update({"outcome": "not-run", "status": "not-verified",
+                           "detail": "режим static-only: тест только спланирован",
+                           "seconds": 0.0,
+                           "limits": (limits or harness.Limits()).to_dict()})
+        else:
+            result = harness.run(probe(test, root), root=root, limits=limits)
+            record = evaluate(test, result)
+            executed += 1
+        if record["outcome"] == "unsupported":
+            unsupported += 1
+        if test.asset is not None:
+            test.asset.validation = list(getattr(test.asset, "validation", ()) or ()) + [record]
+            if record["outcome"] == "reached" and not test.asset.reachability:
+                test.asset.reachability = "reachable"
+    return {"mode": "generated-tests" if execute else "static-only",
+            "planned": len(tests), "executed": executed,
+            "unsupported": unsupported}

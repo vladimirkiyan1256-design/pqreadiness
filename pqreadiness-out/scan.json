@@ -8,7 +8,7 @@
     "rule_pack_hash": "1da44a7156ec11b7302a159c978e4d7a439a4252bd06fa31297f88e9753831cb",
     "config_hash": "e801fcae18135745a8d169534068c95f96c62619b3f1f28e5b0909f007ec76a4",
     "profile": "enterprise",
-    "project_commit": "e65fec6c100b9d9ca4c64ca5eca76b75ba1fed8b",
+    "project_commit": "f68b3f3d069d57f8113d8b84c5aba074a10bdebc",
     "fresh_as_of": "2026-12-15",
     "config": {
       "profile": "enterprise",
@@ -113,20 +113,20 @@
       "high": 0,
       "medium": 0,
       "low": 0,
-      "info": 17
+      "info": 18
     },
     "by_surface": {
-      "source": 17
+      "source": 18
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 17,
+    "findings": 18,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 4,
     "duplicates": 0,
-    "scanned_files": 87,
+    "scanned_files": 90,
     "scanned_endpoints": 0,
     "excluded": 12,
     "errors": 0,
@@ -187,7 +187,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -244,7 +245,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -301,7 +303,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -358,7 +361,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -415,7 +419,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -472,7 +477,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -529,7 +535,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -586,7 +593,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -643,7 +651,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -700,7 +709,66 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
+      }
+    },
+    {
+      "id": "PQ-62a09a140e771a2d",
+      "asset_id": "source|pqreadiness/xmodule/integration.py|SHA-256|151",
+      "algorithm": "SHA-256",
+      "family": "hash",
+      "primitive": "hash",
+      "parameter": "",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/integration.py",
+      "line": 151,
+      "category": "weak_primitive",
+      "usage_context": "hash",
+      "risk": "No post-quantum exposure for this use today.",
+      "severity": "info",
+      "quantum_vulnerable": false,
+      "deprecated": false,
+      "redesign": false,
+      "replacement": "no change",
+      "vendored": false,
+      "reachability": "",
+      "reach_entry": "",
+      "tainted": false,
+      "snippet": "identifier = hashlib.sha256(",
+      "finding": {
+        "id": "PQ-62a09a140e771a2d",
+        "rule_id": "sha256",
+        "title": "SHA-256",
+        "category": "weak_primitive",
+        "algorithm": "SHA-256",
+        "surface": "source",
+        "language": "python",
+        "file": "pqreadiness/xmodule/integration.py",
+        "line_start": 151,
+        "line_end": 151,
+        "evidence": "identifier = hashlib.sha256(",
+        "related_locations": [],
+        "data_flow": {
+          "tainted": false,
+          "entry": "",
+          "targets": [],
+          "reachability": "unknown",
+          "unknown_reason": "",
+          "paths": [],
+          "complete": false
+        },
+        "attack_preconditions": [],
+        "impact": "No post-quantum exposure for this use today.",
+        "severity": "info",
+        "exploitability": "unknown",
+        "confidence": "high",
+        "verification_status": "not-verified",
+        "detection_method": "ast",
+        "references": [],
+        "remediation": "no change",
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -757,7 +825,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -814,7 +883,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -871,7 +941,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -928,7 +999,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -985,7 +1057,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -1042,7 +1115,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     },
     {
@@ -1099,7 +1173,8 @@
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
-        "validation": ""
+        "validation": "",
+        "tests": []
       }
     }
   ],
@@ -1109,9 +1184,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 87,
+      "scanned": 90,
       "excluded": 12,
-      "skipped_tests": 71,
+      "skipped_tests": 72,
       "endpoints": 0,
       "tls_in_scope": []
     },

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-15 14:04 UTC",
+  "created": "2026-12-15 15:02 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -77,6 +77,13 @@
       "surface": "source",
       "location": "pqreadiness/cloud_live.py",
       "line": 108,
+      "severity": "info"
+    },
+    "e63a5e4e8e7afbae3b6144b2e2eb404d#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/integration.py",
+      "line": 151,
       "severity": "info"
     },
     "4b2f80263cb18e080607e883d952f494#0": {

@@ -6,14 +6,16 @@ record is derived from ``CryptoAsset`` rather than kept beside it, so a scanner
 cannot report a finding that the canonical document then lacks.
 
 Fields the analyses have not produced yet (``related_locations``,
-``attack_preconditions``, ``references``, ``validation``) are present and
-empty: a later module fills them, and an empty list says "not computed"
-instead of inventing a value.
+``attack_preconditions``, ``references``) are present and empty: a later
+module fills them, and an empty list says "not computed" instead of inventing
+a value.  ``validation`` carries the §7.5 generated tests once they ran, and
+``verification_status`` is derived from them by :mod:`pqreadiness.verify`.
 """
 from __future__ import annotations
 
 from typing import Any
 
+from . import verify
 from .context import category, risk_text
 from .registry import BUG_KEYS
 
@@ -22,7 +24,7 @@ FIELDS = (
     "file", "line_start", "line_end", "evidence", "related_locations",
     "data_flow", "attack_preconditions", "impact", "severity", "exploitability",
     "confidence", "verification_status", "detection_method", "references",
-    "remediation", "validation",
+    "remediation", "validation", "tests",
 )
 
 CONFIG_SURFACES = frozenset(
@@ -156,9 +158,10 @@ def finding(asset) -> dict[str, Any]:
         "severity": info.severity,
         "exploitability": exploitability(asset),
         "confidence": confidence(asset, method),
-        "verification_status": "not-verified",
+        "verification_status": verify.status(getattr(asset, "validation", ())),
         "detection_method": method,
         "references": [],
         "remediation": info.replacement,
         "validation": "",
+        "tests": list(getattr(asset, "validation", ()) or ()),
     }

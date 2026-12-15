@@ -37,7 +37,8 @@ def parse_endpoint(value: str) -> tuple[str, int]:
 
 def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
              baseline=None, exclude_tests: bool = True, exclude=(),
-             include_test_data: bool = False, policy=None) -> ScanResult:
+             include_test_data: bool = False, policy=None,
+             integration: bool = False) -> ScanResult:
     result = ScanResult()
     if include_test_data:
         exclude_tests = False
@@ -70,6 +71,14 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
                 if source_assets:
                     data_flow.attach_graph(graph, source_assets)
                 sequence.add(graph, root, result)
+                if integration:
+                    from .xmodule import integration as generated
+
+                    summary = generated.run(graph, root, result.assets)
+                    result.integration["mode"] = summary["mode"]
+                    for key in ("planned", "executed", "unsupported"):
+                        result.integration[key] = \
+                            result.integration.get(key, 0) + summary[key]
         except OSError as exc:
             print(f"warning: cross-module analysis: {exc}", file=sys.stderr)
     if baseline is not None:
@@ -345,6 +354,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--verify-git-deps", action="store_true",
                       help="shallow-fetch the commit of each Cargo.lock git dependency and read "
                            "its Cargo.toml; needs network, never matched against the advisory base")
+    scan.add_argument("--integration-tests", action="store_true",
+                      help="generate and run §7.5 integration tests for the §7.3 paths; "
+                           "each test runs isolated, offline and under time and memory limits")
     scan.add_argument("--pdf", action="store_true", help="also write report.pdf")
     scan.add_argument("--pdf-font", metavar="TTF", help="TrueType font used for the PDF")
     scan.add_argument("--dataset", metavar="DIR",
@@ -928,7 +940,8 @@ def main(argv: list[str] | None = None) -> int:
                           exclude_tests=getattr(args, "exclude_tests", True),
                           exclude=getattr(args, "exclude", []),
                           include_test_data=getattr(args, "include_test_data", False),
-                          policy=policy)
+                          policy=policy,
+                          integration=getattr(args, "integration_tests", False))
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

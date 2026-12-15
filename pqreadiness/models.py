@@ -38,6 +38,8 @@ class CryptoAsset:
     reach_unknown_reason: str = ""
     # §7.3 paths that end in this call site, filled by xmodule.flow.
     data_flow_paths: list[dict] = field(default_factory=list)
+    # §7.5 generated tests and their outcomes, filled by xmodule.integration.
+    validation: list[dict] = field(default_factory=list)
 
     @property
     def asset_id(self) -> str:
@@ -71,6 +73,8 @@ class ScanResult:
     hybrid_covered: int = 0
     skipped_tests: int = 0
     excluded: int = 0
+    # §7.5 generated tests: mode and counts, empty when they did not run.
+    integration: dict = field(default_factory=dict)
     exclude_patterns: list = field(default_factory=list)
     default_exclude: list = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
