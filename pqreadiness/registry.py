@@ -419,6 +419,16 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "verifies the token — path traversal or SQL injection into the trust "
              "boundary (CWE-22/CWE-347). A lookup in a fixed key map stays quiet.",
     ),
+    "secret-in-exception": _a(
+        "secret-in-exception", "Secret value embedded in a raised exception",
+        "secret", "secret", "medium",
+        "Raise over static text; keep the value out of the message",
+        note="An f-string or concatenation that embeds a variable naming key material "
+             "(private_key, secret, token, api_key, password, ...) into a raised "
+             "exception hands the value to whoever catches it and to every diagnostic "
+             "and log that prints the message (CWE-209/CWE-532). A raise over static "
+             "text or a bare re-raise stays quiet.",
+    ),
     "secret-logged": _a(
         "secret-logged", "Secret or private-key value written to logs", "secret",
         "secret", "high",
@@ -740,6 +750,7 @@ BUG_KEYS = frozenset({
     "hash-domain-separation",
     "fiat-shamir-transcript-tag",
     "fs-challenge-missing-statement",
+    "secret-in-exception",
     "secret-logged",
     "mac-verify-key-mismatch",
     "jwt-unverified-decode",

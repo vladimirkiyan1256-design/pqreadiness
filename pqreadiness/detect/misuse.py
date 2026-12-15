@@ -933,6 +933,29 @@ def _secret_logged(text: str, source: str | None, found: list) -> None:
             return
 
 
+def _secret_in_exception(text: str, source: str | None, found: list) -> None:
+    """§3.2-J: a secret value travels to a caller through a raised exception.
+
+    An f-string or concatenation that embeds a variable naming key material into
+    a raised exception or its message hands the secret to whoever catches it and
+    logs it (CWE-209/CWE-532). A bare `raise ValueError(...)` over static text,
+    or re-raising without new message text, stays quiet — the failure is the
+    message that carries the value, not the exception itself.
+    """
+    for match in re.finditer(r"\braise\s+\w+\s*\(", text):
+        args_start, args_end = _call_span(text, text.find("(", match.start()))
+        msg = text[args_start:args_end]
+        if not (re.search(r"f[\"']|\.format\(|%\s*\w|\+\s*\w", msg) and
+                _SECRET_VALUE.search(msg)):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["secret-in-exception"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "secret-in-exception") >= MAX_FINDINGS:
+            return
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1618,6 +1641,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
         _hkdf_missing_info(text, source, found)
     _jwt_token_rules(text, source, found)
     _secret_logged(text, source, found)
+    _secret_in_exception(text, source, found)
     if lang in ("py", None):
         _mac_key_mismatch(text, source, found)
     _sigverify_result_ignored(text, source, found)

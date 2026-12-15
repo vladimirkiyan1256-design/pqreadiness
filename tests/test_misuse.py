@@ -1549,3 +1549,21 @@ def test_print_of_unrelated_value_is_left_alone():
     text = ("def report(count):\n"
             "    print(count)\n")
     assert "secret-logged" not in keys(text, "py")
+def test_secret_embedded_in_raised_exception_is_flagged():
+    text = ("def load(path, cfg):\n"
+            "    if not path:\n"
+            "        raise ValueError(f'bad key material: {private_key}')\n")
+    assert "secret-in-exception" in keys(text, "py")
+
+
+def test_raise_over_static_text_is_left_alone():
+    text = ("def load(path):\n"
+            "    if not path:\n"
+            "        raise ValueError('missing key path')\n")
+    assert "secret-in-exception" not in keys(text, "py")
+
+
+def test_exception_about_a_secret_without_its_value_is_left_alone():
+    text = ("def load(cfg):\n"
+            "    raise KeyError(f'section {name!r} missing from config')\n")
+    assert "secret-in-exception" not in keys(text, "py")
