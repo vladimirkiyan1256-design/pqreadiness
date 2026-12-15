@@ -266,12 +266,44 @@ BASE_AGE_IN_TEXT = re.compile(r"\b\d+(?=\s*дн\.)")
 # поэтому номера строк нормализуются так же, как в snapshot.json.
 MD_TABLE_LINE = re.compile(r"(?m)^(\|[^|\n]*\|[^|\n]*\|\s*)\d+(\s*\|)")
 HYPHEN_LIKE = re.compile(r"[\u00ad\u2011]")
+HTML_TABLE = re.compile(r"<table\b[^>]*>.*?</table>", re.IGNORECASE | re.DOTALL)
+HTML_TABLE_ROW = re.compile(r"<tr\b[^>]*>.*?</tr>", re.IGNORECASE | re.DOTALL)
+HTML_TABLE_CELL = re.compile(r"<t([hd])\b[^>]*>.*?</t\1>",
+                             re.IGNORECASE | re.DOTALL)
 HTML_TD_NUMBER = re.compile(r"(<td\b[^>]*>)\s*\d+\s*(</td>)", re.IGNORECASE)
 
 
 def normalize_html_markup(markup: str) -> str:
-    """Числовые ячейки таблиц — номера строк находок, а не данные отчёта."""
-    return HTML_TD_NUMBER.sub(r"\1<строка>\2", markup)
+    """Нормализуются только номера строк находок: числовая ячейка в столбце
+    «Строка» (по заголовку столбца). Числа в остальных столбцах — данные
+    отчёта и сравниваются как есть."""
+
+    def fix_table(table: re.Match[str]) -> str:
+        fragment = table.group(0)
+        line_col: int | None = None
+        out: list[str] = []
+        pos = 0
+        for row in HTML_TABLE_ROW.finditer(fragment):
+            cells = list(HTML_TABLE_CELL.finditer(row.group(0)))
+            if line_col is None:
+                for index, cell in enumerate(cells):
+                    text = re.sub(r"<[^>]+>", "", cell.group(0)).strip()
+                    if text == "Строка":
+                        line_col = index
+                        break
+            new_row = row.group(0)
+            if line_col is not None and line_col < len(cells):
+                cell = cells[line_col]
+                fixed = HTML_TD_NUMBER.sub(r"\1<строка>\2", cell.group(0))
+                if fixed != cell.group(0):
+                    start, end = cell.span()
+                    new_row = new_row[:start] + fixed + new_row[end:]
+            out.append(fragment[pos:row.start()] + new_row)
+            pos = row.end()
+        out.append(fragment[pos:])
+        return "".join(out)
+
+    return HTML_TABLE.sub(fix_table, markup)
 
 
 def html_text(markup: str) -> str:

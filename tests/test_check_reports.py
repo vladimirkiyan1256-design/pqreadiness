@@ -516,6 +516,43 @@ def test_removed_html_findings_table_is_reported(check_reports, monkeypatch, tmp
     assert "report.html" in capsys.readouterr().out
 
 
+def test_changed_html_number_outside_line_column_is_reported(
+        check_reports, monkeypatch, tmp_path, capsys):
+    """Число в столбце, кроме «Строка», — данные отчёта, а не номер строки."""
+    def mutate(base: Path) -> None:
+        path = base / "report.html"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("<td>код</td>", "<td>7</td>"),
+                        encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "report.html" in capsys.readouterr().out
+
+
+def test_changed_html_risk_number_is_reported(check_reports, monkeypatch, tmp_path,
+                                              capsys):
+    """Изменение числового значения в другом столбце HTML — ошибка проверки."""
+    def mutate(base: Path) -> None:
+        path = base / "report.html"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("(100.0 из 100)", "(99.0 из 100)"),
+                        encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "report.html" in capsys.readouterr().out
+
+
+def test_html_line_column_is_still_normalized(check_reports):
+    """Номер строки в столбце «Строка» по-прежнему не считается различием."""
+    assert check_reports.normalize_html_markup(
+        "<table><tr><th>Строка</th><th>Риск</th></tr>"
+        "<tr><td>3</td><td>4</td></tr></table>"
+    ) == ("<table><tr><th>Строка</th><th>Риск</th></tr>"
+          "<tr><td><строка></td><td>4</td></tr></table>")
+
+
 def test_corrupt_pdf_is_reported(check_reports, monkeypatch, tmp_path, capsys):
     def mutate(base: Path) -> None:
         (base / "report.pdf").write_bytes(b"%PDF-1.6 broken")
