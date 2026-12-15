@@ -1232,3 +1232,67 @@ def test_swallowed_error_with_a_nosec_comment_is_skipped():
     assert "sigverify-fail-open" not in keys(text, "py")
 
 
+def test_c_point_parsed_without_infinity_check():
+    text = ("if (blst_p1_uncompress(&sig, bytes, len) != BLST_SUCCESS) return -1;\n"
+            "return verify_aggregate(&sig);\n")
+    assert "bls-infinity-point" in keys(text, "c")
+
+
+def test_c_point_with_infinity_check_is_left_alone():
+    text = ("if (blst_p1_uncompress(&sig, bytes, len) != BLST_SUCCESS) return -1;\n"
+            "if (blst_p1_is_inf(&sig)) return -1;\n"
+            "return verify_aggregate(&sig);\n")
+    assert "bls-infinity-point" not in keys(text, "c")
+
+
+def test_go_parse_with_key_validation_but_no_infinity_check():
+    text = ("var pk blst.PublicKey\n"
+            "if err := pk.Uncompress(buf); err != nil {\n"
+            "\treturn false\n"
+            "}\n"
+            "return pk.KeyValidate()\n")
+    assert "bls-infinity-point" in keys(text, "go")
+    assert "bls-unchecked-point" not in keys(text, "go")
+
+
+def test_go_aggregate_verify_without_a_count_guard():
+    text = ("func check(pubs []*blst.PublicKey, msgs [][]byte, sig *blstSignature) bool {\n"
+            "\treturn bls.AggregateVerify(pubs, msgs, sig)\n"
+            "}\n")
+    assert "bls-empty-aggregate" in keys(text, "go")
+
+
+def test_go_aggregate_verify_with_a_count_guard_is_quiet():
+    text = ("func check(pubs []*blst.PublicKey, msgs [][]byte, sig *blstSignature) bool {\n"
+            "\tif len(pubs) == 0 || len(pubs) != len(msgs) {\n"
+            "\t\treturn false\n"
+            "\t}\n"
+            "\treturn bls.AggregateVerify(pubs, msgs, sig)\n"
+            "}\n")
+    assert "bls-empty-aggregate" not in keys(text, "go")
+
+
+def test_rust_multiple_aggregate_without_an_empty_guard():
+    text = ("pub fn check(pks: &[PublicKey], sigs: &[Signature]) -> bool {\n"
+            "    verify_multiple_aggregate_signatures(pks, sigs, &[], &[], &[], &[])\n"
+            "}\n")
+    assert "bls-empty-aggregate" in keys(text, "rs")
+
+
+def test_rust_multiple_aggregate_with_an_empty_guard_is_quiet():
+    text = ("pub fn check(pks: &[PublicKey], sigs: &[Signature]) -> bool {\n"
+            "    if pks.is_empty() {\n"
+            "        return false;\n"
+            "    }\n"
+            "    verify_multiple_aggregate_signatures(pks, sigs, &[], &[], &[], &[])\n"
+            "}\n")
+    assert "bls-empty-aggregate" not in keys(text, "rs")
+
+
+def test_aggregate_without_a_guard_and_a_nosec_comment_is_skipped():
+    text = ("// nosec: the caller rejects an empty batch before this helper\n"
+            "return bls.AggregateVerify(pubs, msgs, sig)\n")
+    assert "bls-empty-aggregate" not in keys(text, "go")
+
+
+

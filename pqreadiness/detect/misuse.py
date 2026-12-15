@@ -682,6 +682,64 @@ RUST_BATCH_CALL = re.compile(
     r"aggregate_verify|fast_aggregate_verify)\s*\(")
 
 
+BLS_INF_GUARD = re.compile(
+    r"\bblst_p[12]_is_inf\s*\(|\bis_?inf(?:inity)?\s*\(|\bis_identity\s*\(|"
+    r"\bIsInf(?:inity)?\s*\(")
+BLS_CONTEXT = re.compile(
+    r"\bblst|\bblstPublicKey\b|\bblstSignature\b|BLS12[_-]?381|bls_signatures|"
+    r"\bPublicKey\b|\bSignature\b|P1Affine|P2Affine|c-kzg")
+GO_POINT_METHOD = re.compile(
+    r"\b\w+\s*\.\s*(?:Uncompress|BatchUncompress|Deserialize)\s*\(")
+BLS_AGG_CALL = re.compile(
+    r"\b(?:AggregateVerify|FastAggregateVerify|VerifyMultipleAggregateSignatures|"
+    r"verify_multiple_aggregate_signatures|aggregate_verify|blst_aggregate_verify)\s*\(")
+BLS_EMPTY_GUARD = re.compile(
+    r"\blen\s*\([^)\n]*\)\s*(?:==|!=|<|>|<=|>=)|\.is_empty\s*\(|"
+    r"\.len\s*\(\s*\)\s*(?:==|!=|<|>)|Count\s*\(\s*\)\s*(?:==|!=|<|>)|"
+    r"\bif\s+not\s+\w+")
+
+
+def _bls_infinity_point(text: str, source: str | None) -> list[tuple]:
+    """§3.2-D: a deserialised BLS point with no infinity check anywhere.
+
+    An infinity signature or public key satisfies the pairing equation for the
+    empty aggregate, so accepting one turns a rejected batch into a valid one.
+    The guard is looked up across the file: a check on any point is evidence
+    that the code knows the case, and a per-variable lookup would need the
+    call graph the detector does not build.
+    """
+    if BLS_INF_GUARD.search(text) or not BLS_CONTEXT.search(text):
+        return []
+    for pattern in (POINT_PARSE, GO_POINT_PARSE, GO_POINT_METHOD, RUST_UNCOMPRESS):
+        for match in pattern.finditer(text):
+            if pattern is RUST_UNCOMPRESS and not RUST_BLS_CONTEXT.search(text):
+                break
+            # a trusted setup point never comes from the network
+            if _trusted_source(text, match) or _reviewed(source, text, match.start()):
+                continue
+            return [(registry.ALGORITHMS["bls-infinity-point"],
+                     _line_of(text, match.start()), _snippet(text, match.start()))]
+    return []
+
+
+def _bls_empty_aggregate(text: str, source: str | None) -> list[tuple]:
+    """§3.2-D: aggregate verification with no guard against an empty set.
+
+    Every BLS aggregate API answers `true` for an empty set of keys and
+    messages, so a caller that never checks the count accepts a batch it never
+    verified. A length check or `is_empty()` before the call is the guard.
+    """
+    for match in BLS_AGG_CALL.finditer(text):
+        window = text[max(0, match.start() - 600):match.start()]
+        if BLS_EMPTY_GUARD.search(window):
+            continue
+        if _reviewed(source, text, match.start()):
+            return []
+        return [(registry.ALGORITHMS["bls-empty-aggregate"],
+                 _line_of(text, match.start()), _snippet(text, match.start()))]
+    return []
+
+
 def _scalar_and_batch(text: str, batch: re.Pattern) -> list[tuple]:
     """A scalar from bytes needs an Fr check; a batch verify is a transcript review."""
     found = []
@@ -1032,7 +1090,7 @@ def _capped(found: list[tuple], key: str) -> int:
     return len([item for item in found if item[0].key == key])
 
 
-def _scan_go(text: str) -> list[tuple]:
+def _scan_go(text: str, source: str | None = None) -> list[tuple]:
     """Go blst wrappers: an uncompressed point needs KeyValidate on that point.
 
     Secret keys are left alone: blst's Deserialize rejects a non-canonical key
@@ -1065,10 +1123,11 @@ def _scan_go(text: str) -> list[tuple]:
                               _line_of(text, point.start()), text[
                                   text.rfind("\n", 0, point.start()) + 1:
                                   text.find("\n", point.start())].strip()[:160]))
-    return found + _scalar_and_batch(text, GO_BATCH_CALL)
+    return found + _scalar_and_batch(text, GO_BATCH_CALL) + \
+        _bls_infinity_point(text, source) + _bls_empty_aggregate(text, source)
 
 
-def _scan_rust(text: str) -> list[tuple]:
+def _scan_rust(text: str, source: str | None = None) -> list[tuple]:
     """Direct `uncompress` on a blst point is unchecked unless that key is validated.
 
     Lighthouse and the c-kzg Rust bindings only reach it through wrappers that
@@ -1077,7 +1136,7 @@ def _scan_rust(text: str) -> list[tuple]:
     another one deserialised in the same file.
     """
     found = []
-    if not RUST_BLS_CONTEXT.search(text):
+    if not (RUST_BLS_CONTEXT.search(text) or BLS_AGG_CALL.search(text)):
         return []
     for match in RUST_POINT_VAR.finditer(text):
         var = match.group(1)
@@ -1096,7 +1155,8 @@ def _scan_rust(text: str) -> list[tuple]:
                         text.find("\n", match.start())].strip()[:160]
             found.append((registry.ALGORITHMS["bls-unchecked-point"],
                           _line_of(text, match.start()), line))
-    return found + _scalar_and_batch(text, RUST_BATCH_CALL)
+    return found + _scalar_and_batch(text, RUST_BATCH_CALL) + \
+        _bls_infinity_point(text, source) + _bls_empty_aggregate(text, source)
 
 
 LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py", "sol": "sol",
@@ -1442,11 +1502,11 @@ def scan_file(location: str, text: str, extension: str,
         context = lexer.blank_comments(context, extension)
     lang = LANG_OF_EXT.get(extension)
     if lang == "go":
-        found = _scan_go(text)
+        found = _scan_go(text, source)
     elif lang == "rs":
-        found = _scan_rust(text)
+        found = _scan_rust(text, source)
     elif lang == "c":
-        found = _scan_c(text)
+        found = _scan_c(text, source)
     elif lang == "sol":
         found = _scan_sol(text, source)
     else:
@@ -1467,7 +1527,7 @@ def scan_file(location: str, text: str, extension: str,
     return found
 
 
-def _scan_c(text: str) -> list[tuple]:
+def _scan_c(text: str, source: str | None = None) -> list[tuple]:
     found: list[tuple] = []
 
     point = _first_unguarded(text, POINT_PARSE, POINT_GUARD)
@@ -1491,6 +1551,9 @@ def _scan_c(text: str) -> list[tuple]:
     if batch is not None:
         found.append((registry.ALGORITHMS["batch-verification"],
                       _line_of(text, batch.start()), _snippet(text, batch.start())))
+
+    found += _bls_infinity_point(text, source)
+    found += _bls_empty_aggregate(text, source)
 
     if CONSTANT_TIME.search(text):
         return found

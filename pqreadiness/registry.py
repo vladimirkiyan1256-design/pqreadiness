@@ -220,6 +220,27 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "the same value (malleability). byte-wise checks replay while the same proof "
              "verifies under two encodings; a strict Fr check closes it.",
     ),
+    "bls-infinity-point": _a(
+        "bls-infinity-point", "BLS12-381 point at infinity accepted", "signature",
+        "signature", "high",
+        "Reject the point at infinity after deserialisation (blst_p1_is_inf, IsInf, "
+        "is_identity) before the point is used as a key or a signature",
+        note="The point at infinity satisfies the pairing equation against an empty "
+             "aggregate, so an infinity signature or public key accepts a batch that never "
+             "verified anything. The check is file-level: the rule fires only when no "
+             "infinity check appears anywhere in the file, and a check on one point is taken "
+             "as evidence that the code knows the case.",
+    ),
+    "bls-empty-aggregate": _a(
+        "bls-empty-aggregate", "Aggregate verification without an empty-set guard",
+        "signature", "signature", "high",
+        "Reject an empty key or message set before the aggregate call "
+        "(len(keys) == 0, keys.is_empty())",
+        note="BLS aggregate verification answers true for an empty set of keys and messages: "
+             "a caller that never checks the count accepts a batch it never verified, and an "
+             "attacker who can empty the set (a filtered list, a failed parse) gets a pass. "
+             "The guard is looked for in the 600 characters before the call.",
+    ),
     "unchecked-allocation": _a(
         "unchecked-allocation", "Allocation without NULL check", "other", "other", "medium",
         "Check malloc/calloc for NULL before writing through the pointer",
@@ -605,6 +626,8 @@ def severity_rank(severity: str) -> int:
 BUG_KEYS = frozenset({
     "bls-unchecked-point",
     "bls-unchecked-scalar",
+    "bls-infinity-point",
+    "bls-empty-aggregate",
     "batch-verification",
     "constant-time-compare",
     "tls-verify-disabled",
