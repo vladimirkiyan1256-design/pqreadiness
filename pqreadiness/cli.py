@@ -391,6 +391,13 @@ def build_parser() -> argparse.ArgumentParser:
     history.add_argument("--json", action="store_true", help="print records as JSON")
     history.add_argument("--limit", type=int, default=50, help="maximum records to print")
 
+    graph = sub.add_parser(
+        "graph", help="build the cross-module dependency, call and interaction graph")
+    graph.add_argument("path", help="directory to analyse")
+    graph.add_argument("--out", default="graph.json", help="where to write the graph document")
+    graph.add_argument("--previous", metavar="FILE",
+                       help="graph.json of an earlier build; unchanged files are not re-parsed")
+
     agent = sub.add_parser("agent", help="run the agent pipeline over paths and endpoints")
     agent.add_argument("paths", nargs="+", help="files or directories to scan")
     agent.add_argument("--tls", action="append", default=[], metavar="HOST[:PORT]",
@@ -466,6 +473,29 @@ def build_parser() -> argparse.ArgumentParser:
                          help="write the offline CVE-range snapshot from this dataset "
                               "(default path: pqreadiness/data/cve-ranges.json.gz)")
     return parser
+
+
+def run_graph_command(args) -> int:
+    from .xmodule import graph as graphmod
+
+    previous = None
+    if args.previous:
+        try:
+            previous = graphmod.load(args.previous)
+        except (OSError, ValueError) as exc:
+            print(f"error: previous graph {args.previous}: {exc}", file=sys.stderr)
+            return 2
+    built = graphmod.build(args.path, previous=previous)
+    built.dump(args.out)
+    kinds: dict[str, int] = {}
+    for edge in built.edges:
+        kinds[edge.kind] = kinds.get(edge.kind, 0) + 1
+    unresolved = sum(1 for edge in built.edges if not edge.resolved)
+    print(f"{args.out}: {len(built.files)} files ({built.reused} reused), "
+          f"{len(built.nodes)} nodes, {len(built.edges)} edges "
+          f"({unresolved} unresolved: " +
+          ", ".join(f"{kind} {count}" for kind, count in sorted(kinds.items())) + ")")
+    return 0
 
 
 def run_agent_command(args) -> int:
@@ -840,6 +870,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "dataset":
         return run_dataset_command(args)
+
+    if args.command == "graph":
+        return run_graph_command(args)
 
     if args.command != "scan":
         parser.print_help()
