@@ -1240,6 +1240,7 @@ th,td {{ text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1p
 th:last-child,td:last-child {{ white-space:normal; overflow-wrap:anywhere; }}
 th {{ color:var(--muted); font-weight:600; }}
 code {{ font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }}
+li {{ overflow-wrap:anywhere; }}
 .sev-critical {{ color:var(--sev-critical); font-weight:600; }} .sev-high {{ color:var(--sev-high); font-weight:600; }}
 .sev-medium {{ color:var(--sev-medium); }} .sev-low {{ color:var(--muted); }}
 article {{ border-left:3px solid var(--line); padding:2px 0 2px 16px; margin:18px 0; }}
