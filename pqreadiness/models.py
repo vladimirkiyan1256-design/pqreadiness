@@ -36,6 +36,8 @@ class CryptoAsset:
     tainted: bool = False
     reach_targets: list[str] = field(default_factory=list)
     reach_unknown_reason: str = ""
+    # §7.3 paths that end in this call site, filled by xmodule.flow.
+    data_flow_paths: list[dict] = field(default_factory=list)
 
     @property
     def asset_id(self) -> str:

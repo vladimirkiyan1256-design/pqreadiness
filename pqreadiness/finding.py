@@ -99,16 +99,33 @@ def exploitability(asset) -> str:
 
 def data_flow(asset) -> dict[str, Any]:
     reach = (asset.reachability or "").lower()
+    paths = list(getattr(asset, "data_flow_paths", ()) or ())
     return {
         "tainted": bool(asset.tainted),
         "entry": asset.reach_entry or "",
         "targets": list(asset.reach_targets or []),
         "reachability": reach or "unknown",
         "unknown_reason": asset.reach_unknown_reason or "",
+        "paths": paths,
         # Only the C analyzer walks across functions; elsewhere the flow stops
         # at the call site, and the record says so rather than implying a path.
-        "complete": reach in ("reachable", "unreachable"),
+        "complete": bool(paths and all(item.get("status") == "confirmed"
+                                       for item in paths))
+        or reach in ("reachable", "unreachable"),
     }
+
+
+def related_locations(asset) -> list[dict[str, Any]]:
+    """Every site the §7.3 paths pass through, named as a location record."""
+    found: list[dict[str, Any]] = []
+    for path in getattr(asset, "data_flow_paths", ()) or ():
+        for step in path.get("steps", ()):
+            entry = {"file": step["file"], "line": step["line"],
+                     "function": step["function"], "channel": step["channel"],
+                     "role": "sink" if step["channel"] == "sink" else "flow"}
+            if entry not in found:
+                found.append(entry)
+    return found
 
 
 def finding(asset) -> dict[str, Any]:
@@ -132,7 +149,7 @@ def finding(asset) -> dict[str, Any]:
         "line_start": line,
         "line_end": line,
         "evidence": asset.evidence,
-        "related_locations": [],
+        "related_locations": related_locations(asset),
         "data_flow": data_flow(asset),
         "attack_preconditions": [],
         "impact": risk_text(asset),

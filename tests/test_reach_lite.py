@@ -66,3 +66,17 @@ def test_scan_path_annotates_non_c_misuse_findings(tmp_path):
     assert reach[2].tainted is True
     assert reach[6].reachability == "unknown"
     assert "not exported" in reach[6].reach_unknown_reason
+
+
+def test_python_return_annotation_and_multiline_signature_are_parsed(tmp_path):
+    _write(tmp_path, "m.py",
+           "def verify(tag: bytes, expected: bytes) -> bool:\n"
+           "    return tag == expected\n\n"
+           "def helper(\n"
+           "    tag: bytes,\n"
+           "    expected: bytes,\n"
+           ") -> bool:\n"
+           "    return tag == expected\n")
+    lite = reach_lite.analyze(tmp_path, ["m.py"])
+    assert lite.classify("m.py", 2) == ("reachable", "verify", True)
+    assert lite.classify("m.py", 8) == ("reachable", "helper", True)

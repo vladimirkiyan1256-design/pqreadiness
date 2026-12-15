@@ -59,6 +59,14 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
     if endpoints:
         tls.probe_endpoints(endpoints, result, timeout)
     result.dedupe()
+    if result.assets:
+        from .xmodule import flow as data_flow
+
+        try:
+            data_flow.attach(paths, result.assets, exclude=scan_patterns,
+                             exclude_tests=exclude_tests)
+        except OSError as exc:
+            print(f"warning: cross-module data flow: {exc}", file=sys.stderr)
     if baseline is not None:
         apply_baseline(result, baseline)
     if policy is not None:

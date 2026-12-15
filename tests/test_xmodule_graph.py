@@ -204,3 +204,70 @@ def test_scan_findings_and_the_graph_agree_on_files(tmp_path):
     assert result.assets
     for asset in result.assets:
         assert f"file:{asset.location}" in graph.nodes
+
+
+# --- §7.3 interprocedural and cross-module data flow -----------------------
+
+FLOW_KEYS = (
+    "import hashlib\n\n\n"
+    "def digest(key: bytes) -> bytes:\n"
+    "    return hashlib.md5(key).digest()\n"
+)
+FLOW_MAIN = (
+    "from pkg.keys import digest\n\n\n"
+    "def run(secret_key: bytes) -> bytes:\n"
+    "    return digest(secret_key)\n"
+)
+
+
+def _flow_tree(tmp_path):
+    _write(tmp_path, "app.py", FLOW_MAIN)
+    _write(tmp_path, "pkg/__init__.py", "")
+    _write(tmp_path, "pkg/keys.py", FLOW_KEYS)
+    return tmp_path
+
+
+def test_key_flows_from_caller_parameter_to_sink_in_another_module(tmp_path):
+    from pqreadiness.xmodule import flow
+
+    root = _flow_tree(tmp_path)
+    result = scan_path(root)
+    paths = flow.analyse(build(root), result.assets)
+
+    cross = [path for path in paths if path.source.file == "app.py"]
+    assert cross, "a caller's parameter must reach the sink in pkg/keys.py"
+    path = cross[0]
+    assert path.material == "key"
+    assert path.status == "confirmed"
+    assert (path.sink.file, path.sink.line) == ("pkg/keys.py", 5)
+    assert [step.line for step in path.steps] == [4, 4, 5]
+
+
+def test_scan_attaches_paths_and_the_finding_names_every_site(tmp_path):
+    from pqreadiness.cli import run_scan
+    from pqreadiness.finding import finding
+
+    root = _flow_tree(tmp_path)
+    result = run_scan([str(root)], [], 0.5)
+    asset = next(item for item in result.assets if item.evidence)
+    assert asset.data_flow_paths, "run_scan must populate data_flow_paths"
+
+    record = finding(asset)
+    roles = [(item["role"], item["file"]) for item in record["related_locations"]]
+    assert ("sink", "pkg/keys.py") in roles
+    assert record["data_flow"]["complete"] is True
+
+
+def test_a_sink_line_using_only_an_attribute_does_not_match(tmp_path):
+    from pqreadiness.xmodule import flow
+
+    _write(tmp_path, "m.py",
+           "import hashlib\n\n"
+           "class Box:\n"
+           "    def __init__(self, key: bytes) -> None:\n"
+           "        self.hmac_key = key\n\n"
+           "    def take(self, key: bytes) -> str:\n"
+           "        return hashlib.md5(self.hmac_key).hexdigest()\n")
+    result = scan_path(tmp_path)
+    assert result.assets, "the md5 call must still be detected"
+    assert flow.analyse(build(tmp_path), result.assets) == []

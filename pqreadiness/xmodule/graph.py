@@ -28,8 +28,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
+from .. import excludes
 from ..detect import reach, reach_lite
-from ..detect.source import _iter_files
+from ..detect.source import _iter_files, looks_like_test
 from ..finding import language_of
 
 GRAPH_SCHEMA = "pqreadiness-graph/1"
@@ -91,6 +92,7 @@ class FileFacts:
     imports: tuple[dict[str, Any], ...] = ()
     functions: tuple[dict[str, Any], ...] = ()
     services: tuple[str, ...] = ()
+    globals: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass
@@ -139,7 +141,8 @@ def load(path: str | Path) -> Graph:
             family=facts.get("family", ""), package=facts.get("package", ""),
             imports=tuple(facts.get("imports", ())),
             functions=tuple(facts.get("functions", ())),
-            services=tuple(facts.get("services", ())))
+            services=tuple(facts.get("services", ())),
+            globals=tuple(facts.get("globals", ())))
     for node in document.get("nodes", []):
         graph.nodes[node["id"]] = Node(**node)
     for edge in document.get("edges", []):
@@ -206,8 +209,31 @@ def _imports(relative: str, family: str, text: str) -> tuple[dict[str, Any], ...
     return tuple(found)
 
 
+_CALL_SITE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(([^()]*)\)")
+_ASSIGN = re.compile(r"(?m)^[ \t]*([A-Za-z_][\w.]*)[ \t]*=[^=]([^\n]*)$")
+
+
+def _identifiers(text: str) -> list[str]:
+    found = []
+    for raw in text.split(","):
+        name = raw.strip().split(".")[0].strip()
+        match = re.fullmatch(r"[A-Za-z_]\w*", name)
+        if match and name not in reach.KEYWORDS:
+            found.append(name)
+    return found
+
+
+def _target(text: str) -> str:
+    name = text.strip().split("(")[0].strip().split(".")[-1]
+    return name if re.fullmatch(r"[A-Za-z_]\w*", name) else ""
+
+
 def _functions(relative: str, family: str, text: str) -> tuple[dict[str, Any], ...]:
-    """Functions and the bare names they call, from the semantic engine's parsers."""
+    """Functions with the call sites and assignments a data flow can follow.
+
+    Parsed once, by the semantic engine's own parser; the call and assignment
+    facts are read off the body it returns so that §7.3 never re-parses.
+    """
     parser = reach_lite._PARSERS.get(family) if family else None
     if parser is None:
         return ()
@@ -218,14 +244,50 @@ def _functions(relative: str, family: str, text: str) -> tuple[dict[str, Any], .
         calls = {match.group(1) for match in reach.CALL_RE.finditer(body)}
         calls -= reach.KEYWORDS
         calls.discard(function.name)
+        sites = []
+        for match in _CALL_SITE.finditer(body):
+            callee = match.group(1)
+            if callee in reach.KEYWORDS:
+                continue
+            sites.append({
+                "callee": callee,
+                "line": function.first_line + body.count("\n", 0, match.start()),
+                "args": _identifiers(match.group(2)),
+            })
+        assigned = []
+        for match in _ASSIGN.finditer(body):
+            rhs = match.group(2)
+            line = function.first_line + body.count("\n", 0, match.start())
+            sources = _identifiers(rhs)
+            if not sources and "(" in rhs and ")" in rhs:
+                sources = _identifiers(rhs[rhs.find("(") + 1:rhs.rfind(")")])
+            assigned.append({
+                "target": _target(match.group(1)),
+                "line": line,
+                "sources": sources,
+                "calls": sorted({item["callee"] for item in sites if item["line"] == line}),
+            })
         functions.append({
             "name": function.name,
             "line": function.first_line,
             "end": function.last_line,
             "exported": bool(function.exported),
+            "params": sorted(function.params),
             "calls": sorted(calls),
+            "call_args": sites,
+            "assigned": [item for item in assigned if item["target"]],
         })
     return tuple(functions)
+
+
+def _globals(text: str) -> tuple[dict[str, Any], ...]:
+    """Names assigned at module level: the config and constant channels."""
+    found: list[dict[str, Any]] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        match = re.match(r"^([A-Za-z_]\w*)[ \t]*=[^=](.*)$", line)
+        if match:
+            found.append({"name": match.group(1), "line": number})
+    return tuple(found)
 
 
 def _facts(relative: str, text: str) -> FileFacts:
@@ -242,6 +304,7 @@ def _facts(relative: str, text: str) -> FileFacts:
         imports=_imports(relative, family, text),
         functions=_functions(relative, family, text),
         services=tuple(sorted(hosts)),
+        globals=_globals(text),
     )
 
 
@@ -373,18 +436,29 @@ def _package_node(graph: Graph, package: str, language: str) -> str:
 
 
 def build(root: str | Path, previous: Graph | None = None,
-          files: Iterable[str] | None = None) -> Graph:
+          files: Iterable[str] | None = None, *,
+          exclude: Iterable[str] = (), exclude_tests: bool = False) -> Graph:
     """Build the graph under ``root``, parsing only files that changed.
 
     ``previous`` is a graph from an earlier build of the same tree; a
     ``files`` argument restricts the build to those relative paths (tests).
+    ``exclude`` patterns and ``exclude_tests`` filter discovery the same way
+    a scan does, so the graph never reaches through files the scan skips.
     """
     base = Path(root)
     if files is None:
         discovered = [path for path in _iter_files(base)
                       if path.suffix.lower().lstrip(".") in reach_lite.LANGUAGES
                       or path.suffix.lower() in (".c", ".h", ".cc", ".cpp", ".hpp", ".cs")]
-        relatives = sorted(str(path.relative_to(base)) for path in discovered)
+        relatives = []
+        for path in discovered:
+            relative = str(path.relative_to(base))
+            if excludes.matches(relative, exclude):
+                continue
+            if exclude_tests and looks_like_test(relative):
+                continue
+            relatives.append(relative)
+        relatives.sort()
     else:
         relatives = sorted(files)
 
