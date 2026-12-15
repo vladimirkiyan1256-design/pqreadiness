@@ -21,7 +21,8 @@ from ..bankdata import KIND_RU
 from ..corpus import citation_for, format_citation
 from ..models import ScanResult
 from ..registry import BUG_KEYS
-from ..report import strengths_rows, _threat_model_md
+from ..report import strengths_rows, _threat_model_md, _validation_rows
+from ..report import VALIDATION_RU
 from ..planning import migration_steps
 from ..report import repo_origin
 from ..score import RISK_MEANING, ScoreReport, bug_findings, grade_for, top_findings
@@ -321,6 +322,30 @@ def _topics_pdf(doc: "Document", contexts, font: TtfFont, usable: float) -> None
                 doc._room(LINE)
                 doc.draw(_clip(font, ref.url, 7.0, usable - 26), 7.0, MARGIN + 16, color=GRAY)
                 doc.y -= 13.0
+
+
+def _validation_section(doc: "Document", result: ScanResult) -> None:
+    """§7.5 test results, one paragraph per test, so the PDF carries the same evidence
+    as the markdown and HTML reports."""
+    rows = _validation_rows(result)
+    if not rows:
+        return
+    usable = PAGE_SIZE[0] - 2 * MARGIN
+    doc.gap(16)
+    doc._room(120)
+    doc.text("Проверяющие тесты", 11.0)
+    doc.gap(2)
+    doc.text("Тесты §7.5 проверяют гипотезы §7.3: изолированное исполнение, без сети, "
+             "с ограничениями времени, памяти и процессора; аргументы синтезируются по "
+             f"именам параметров. Записано {len(rows)}.", 8.5, color=GRAY)
+    for _, record in rows:
+        outcome = VALIDATION_RU.get(record.get("outcome"), str(record.get("outcome", "")))
+        doc._room(LINE * 4)
+        doc.text(f"{record.get('id', '')} — {record.get('file')}:{record.get('line')}: "
+                 f"{record.get('hypothesis', '')} — {outcome}, статус {record.get('status', '')}.",
+                 8.5, width=usable, color=GRAY)
+        doc.gap(4)
+    doc.gap(16)
 
 
 def _passport_pdf(doc: "Document", result: ScanResult, report, target: str,
@@ -689,6 +714,8 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
                 doc._room(LINE * 3)
                 doc.text(f"• {item[2:]}", 8.5, x=MARGIN, width=usable, color=GRAY)
             doc.gap(16)
+
+        _validation_section(doc, result)
 
         doc.text("План миграции", 11.0)
         doc.gap(6)

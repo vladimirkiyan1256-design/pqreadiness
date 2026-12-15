@@ -25,7 +25,9 @@ def _asset(info: AlgorithmInfo, location: str = "src/a.py", **kwargs) -> CryptoA
 def test_every_documented_field_is_present_in_order():
     record = finding(_asset(lookup("md5")))
     assert tuple(record) == FIELDS
-    assert len(FIELDS) == 23
+    # §2.2 now documents 24 fields: the 23 analyzer fields plus ``tests``, the
+    # §7.5 generated tests, added when that module landed.
+    assert len(FIELDS) == 24
 
 
 def test_record_identifies_the_same_finding_as_the_asset():

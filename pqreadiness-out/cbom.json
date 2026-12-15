@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:1e12e8b6-3328-4bdc-ba98-075058c13b0c",
+  "serialNumber": "urn:uuid:21863ea4-ca27-48c2-85f6-451ef0863bf5",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-15T12:05:01Z",
+    "timestamp": "2026-12-15T15:02:05Z",
     "tools": {
       "components": [
         {
@@ -232,7 +232,70 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:da4b2c77-d82d-556f-ab7e-ac49e36e83b6",
+      "bom-ref": "urn:uuid:22f52138-bc1d-557a-812f-5a16c9ab6a3d",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 128
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/xmodule/integration.py",
+            "line": 151,
+            "additionalContext": "identifier = hashlib.sha256("
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:f718c582-9a1a-5cab-bc4e-90ce09345009",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 128
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/xmodule/graph.py",
+            "line": 300,
+            "additionalContext": "digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:03534e42-ef59-5af6-9539-dd99dfd81231",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 128
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/xmodule/graph.py",
+            "line": 469,
+            "additionalContext": "content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:158238d8-3a67-5168-98db-f4651c2ec6cd",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -253,7 +316,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:420185f9-8b58-5dab-b9e3-9f5b38a28d34",
+      "bom-ref": "urn:uuid:82cc0323-8dfb-5bf0-ac97-872ad1b77ecf",
       "name": "SHA-1",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -274,7 +337,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:444111b3-eea2-5d63-9174-f79a2fd70045",
+      "bom-ref": "urn:uuid:6acdafaa-2129-55fb-a8b4-5a330cdc4190",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -295,7 +358,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e410ab8c-5222-51cd-adcb-d74c74766929",
+      "bom-ref": "urn:uuid:af8057f9-510d-50fc-a6b2-ab768c305c15",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -316,7 +379,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:139e2a97-ef8f-5827-928c-87b99621c36d",
+      "bom-ref": "urn:uuid:78459d8c-7c3e-508a-9e42-f457b31edb91",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -571,7 +634,7 @@
     },
     {
       "name": "pqreadiness:rule_pack_hash",
-      "value": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215"
+      "value": "1da44a7156ec11b7302a159c978e4d7a439a4252bd06fa31297f88e9753831cb"
     },
     {
       "name": "pqreadiness:config_hash",
@@ -583,7 +646,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "4320ddc7a55987e03a0427cd307588cb236a4bb1"
+      "value": "f68b3f3d069d57f8113d8b84c5aba074a10bdebc"
     },
     {
       "name": "pqreadiness:fresh_as_of",
