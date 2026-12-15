@@ -805,6 +805,55 @@ def _hkdf_missing_info(text: str, source: str | None, found: list) -> None:
                 return
 
 
+_JWT_UNVERIFIED = re.compile(
+    r"(?:verify_signature\s*=\s*False"
+    r"|[\"']verify_signature[\"']\s*:\s*False"
+    r"|\bParseUnverified\s*\("
+    r"|\.parseClaimsJwt\s*\("
+    r"|algorithms\s*=\s*\[?\s*[\"']none[\"'])", re.I)
+_JWT_ALG_FROM_TOKEN = re.compile(
+    r"algorithms\s*=\s*\[?[^)\n]*(?:get_unverified_header|header\s*\["
+    r"|\[\s*[\"']alg[\"']\s*\]|\.alg\b)", re.I)
+_JWT_KID_LINE = re.compile(r"\bkid\b", re.I)
+_JWT_KID_SINK = re.compile(
+    r"(?:open\s*\(|readFileSync|readFile\s*\(|os\.path\.join|Path\s*\("
+    r"|requests\.get|http\.Get\s*\(|urlopen|SELECT\s|\.getObject\s*\()", re.I)
+
+
+def _jwt_token_rules(text: str, source: str | None, found: list) -> None:
+    """§3.2-H: token verification that trusts the token instead of the key.
+
+    Three failures are separate: a decode that skips the signature or accepts
+    `alg: none` (CWE-347), an algorithm list taken from the token header (the
+    attacker picks the verification algorithm), and a `kid` that reaches a file,
+    URL or query without a known-key lookup (CWE-22/CWE-347). Each fires on the
+    line that carries the call; a decode that only reads an unverified header
+    before a real verify is not this rule's business because the trust decision
+    is the verify call, not the read.
+    """
+    for rule, pattern in (("jwt-unverified-decode", _JWT_UNVERIFIED),
+                          ("jwt-alg-from-token", _JWT_ALG_FROM_TOKEN)):
+        for match in pattern.finditer(text):
+            if _reviewed(source, text, match.start()):
+                continue
+            found.append((registry.ALGORITHMS[rule], _line_of(text, match.start()),
+                          _snippet(text, match.start())))
+            if _capped(found, rule) >= MAX_FINDINGS:
+                break
+    for match in _JWT_KID_LINE.finditer(text):
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.start())
+        line = text[line_start:line_end if line_end >= 0 else len(text)]
+        if not _JWT_KID_SINK.search(line):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["jwt-kid-key-lookup"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "jwt-kid-key-lookup") >= MAX_FINDINGS:
+            break
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1488,6 +1537,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
         _fs_challenge_missing_statement(text, source, found)
     if lang in ("py", "go", None):
         _hkdf_missing_info(text, source, found)
+    _jwt_token_rules(text, source, found)
     _sigverify_result_ignored(text, source, found)
     if lang in ("py", None):
         _sigverify_fail_open(text, source, found)

@@ -1445,3 +1445,53 @@ def test_go_hkdf_with_info_is_left_alone():
             "\treturn encryptKey(okm[:16]), macKey(okm[16:])\n"
             "}\n")
     assert "hkdf-missing-info" not in keys(text, "go")
+def test_jwt_decode_without_signature_verification_is_flagged():
+    text = ("import jwt\n"
+            "def whoami(token):\n"
+            "    return jwt.decode(token, options={'verify_signature': False})\n")
+    assert "jwt-unverified-decode" in keys(text, "py")
+
+
+def test_go_parse_unverified_is_flagged():
+    text = ("func claims(raw string) jwt.MapClaims {\n"
+            "\ttok, _ := jwt.ParseUnverified(raw, jwt.MapClaims{})\n"
+            "\treturn tok.Claims.(jwt.MapClaims)\n"
+            "}\n")
+    assert "jwt-unverified-decode" in keys(text, "go")
+
+
+def test_jwt_alg_none_is_flagged():
+    text = ("import jwt\n"
+            "def read(token, key):\n"
+            "    return jwt.decode(token, key, algorithms=['none'])\n")
+    assert "jwt-unverified-decode" in keys(text, "py")
+
+
+def test_jwt_decode_with_fixed_algorithm_is_left_alone():
+    text = ("import jwt\n"
+            "def read(token, key):\n"
+            "    return jwt.decode(token, key, algorithms=['RS256'])\n")
+    assert "jwt-unverified-decode" not in keys(text, "py")
+
+
+def test_jwt_algorithm_list_from_the_token_header_is_flagged():
+    text = ("import jwt\n"
+            "def read(token, key):\n"
+            "    header = jwt.get_unverified_header(token)\n"
+            "    return jwt.decode(token, key, algorithms=[header['alg']])\n")
+    assert "jwt-alg-from-token" in keys(text, "py")
+
+
+def test_jwt_kid_used_as_a_file_path_is_flagged():
+    text = ("import json\n"
+            "def key_for(kid, keys_dir):\n"
+            "    with open(keys_dir + '/' + kid, 'rb') as f:\n"
+            "        return json.load(f)\n")
+    assert "jwt-kid-key-lookup" in keys(text, "py")
+
+
+def test_jwt_kid_lookup_in_a_fixed_map_is_left_alone():
+    text = ("KEYS = {'a': b'k1', 'b': b'k2'}\n"
+            "def key_for(kid):\n"
+            "    return KEYS[kid]\n")
+    assert "jwt-kid-key-lookup" not in keys(text, "py")

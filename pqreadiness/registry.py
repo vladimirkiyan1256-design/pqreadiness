@@ -391,6 +391,34 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "beyond the missing tag (fields left out of the hash) stays for a transcript "
              "review.",
     ),
+    "jwt-unverified-decode": _a(
+        "jwt-unverified-decode", "JWT decoded without a verified signature", "token",
+        "token", "high",
+        "Verify the signature before trusting the claims",
+        note="PyJWT with the verify_signature option set to false, the `none` "
+             "algorithm, Go `ParseUnverified`, JJWT `parseClaimsJwt` and the other "
+             "unsecured parsers accept a token the attacker wrote (CWE-347). The rule "
+             "does not flag reading an unverified header when the trust decision is a "
+             "later verify call.",
+    ),
+    "jwt-alg-from-token": _a(
+        "jwt-alg-from-token", "JWT algorithm taken from the token header", "token",
+        "token", "high",
+        "Pin the verification algorithm on the server side",
+        note="An `algorithms` list built from `get_unverified_header(...)`, the token "
+             "header or `.alg` lets the attacker choose the verification algorithm — "
+             "the RS256-to-HS256 confusion (CWE-347). The list must be a server-side "
+             "constant.",
+    ),
+    "jwt-kid-key-lookup": _a(
+        "jwt-kid-key-lookup", "JWT kid reaches a file, URL or query", "token",
+        "token", "high",
+        "Resolve kid against a fixed key map, never a path or query",
+        note="A `kid` that becomes a filesystem path, an HTTP fetch, a storage object "
+             "or a SQL fragment on the same line lets the attacker choose which key "
+             "verifies the token — path traversal or SQL injection into the trust "
+             "boundary (CWE-22/CWE-347). A lookup in a fixed key map stays quiet.",
+    ),
     "hkdf-missing-info": _a(
         "hkdf-missing-info", "HKDF without an info/context", "kdf", "kdf", "high",
         "Pass a distinct info/context to every HKDF derive",
@@ -689,6 +717,9 @@ BUG_KEYS = frozenset({
     "hash-domain-separation",
     "fiat-shamir-transcript-tag",
     "fs-challenge-missing-statement",
+    "jwt-unverified-decode",
+    "jwt-alg-from-token",
+    "jwt-kid-key-lookup",
     "hkdf-missing-info",
     "ecb-mode",
     "rsa-no-padding",
