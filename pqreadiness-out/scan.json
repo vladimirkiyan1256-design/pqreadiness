@@ -8,7 +8,7 @@
     "rule_pack_hash": "170c3ff00efdd8d81dedbdf1ba537d311fcdfb36a0f37d8352ef853ccf1fbac1",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "5b53568c899fbe334e11da0726689d82723f1cbc",
+    "project_commit": "9f131df9bb4acc305008335d305f6db90e8f5007",
     "fresh_as_of": "2026-12-15",
     "config": {
       "profile": "enterprise",
@@ -110,7 +110,7 @@
     }
   },
   "summary": {
-    "score": 100.0,
+    "score": 94.0,
     "grade": "A",
     "grade_cap": "",
     "grade_cap_reason": "",
@@ -119,22 +119,22 @@
     "counts": {
       "critical": 0,
       "high": 0,
-      "medium": 0,
+      "medium": 1,
       "low": 0,
-      "info": 15
+      "info": 16
     },
     "by_surface": {
-      "source": 15
+      "source": 17
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 15,
+    "findings": 17,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 88,
+    "scanned_files": 91,
     "scanned_endpoints": 0,
     "excluded": 12,
     "errors": 0,
@@ -382,6 +382,54 @@
       "snippet": "hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),"
     },
     {
+      "id": "PQ-7f5a6be79fff0c02",
+      "asset_id": "source|pqreadiness/llm/discovery.py|SHA-256|227",
+      "algorithm": "SHA-256",
+      "family": "hash",
+      "primitive": "hash",
+      "parameter": "",
+      "surface": "source",
+      "location": "pqreadiness/llm/discovery.py",
+      "line": 227,
+      "category": "weak_primitive",
+      "usage_context": "hash",
+      "risk": "No post-quantum exposure for this use today.",
+      "severity": "info",
+      "quantum_vulnerable": false,
+      "deprecated": false,
+      "redesign": false,
+      "replacement": "no change",
+      "vendored": false,
+      "reachability": "",
+      "reach_entry": "",
+      "tainted": false,
+      "snippet": "prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),"
+    },
+    {
+      "id": "PQ-662c9acd2d3648c4",
+      "asset_id": "source|pqreadiness/llm/discovery.py|Secret value embedded in a raised exception|185",
+      "algorithm": "Secret value embedded in a raised exception",
+      "family": "secret",
+      "primitive": "secret",
+      "parameter": "",
+      "surface": "source",
+      "location": "pqreadiness/llm/discovery.py",
+      "line": 185,
+      "category": "weak_primitive",
+      "usage_context": "unknown",
+      "risk": "An f-string or concatenation that embeds a variable naming key material (private_key, secret, token, api_key, password, ...) into a raised exception hands the value to whoever catches it and to every diagnostic and log that prints the message (CWE-209/CWE-532). A raise over static text or a bare re-raise stays quiet.",
+      "severity": "medium",
+      "quantum_vulnerable": false,
+      "deprecated": false,
+      "redesign": false,
+      "replacement": "Raise over static text; keep the value out of the message",
+      "vendored": false,
+      "reachability": "unknown",
+      "reach_entry": "",
+      "tainted": false,
+      "snippet": "raise LLMError(f\"LLM token budget exceeded ({tokens} > {budget.max_tokens})\")"
+    },
+    {
       "id": "PQ-854bdd4309bbf70d",
       "asset_id": "source|scripts/collect_crypto_corpus.py|SHA-256|451",
       "algorithm": "SHA-256",
@@ -508,9 +556,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 88,
+      "scanned": 91,
       "excluded": 12,
-      "skipped_tests": 74,
+      "skipped_tests": 75,
       "endpoints": 0,
       "tls_in_scope": []
     },

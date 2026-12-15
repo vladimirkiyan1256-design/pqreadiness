@@ -10,6 +10,28 @@
           "informationUri": "https://github.com/pqreadiness/pqreadiness",
           "rules": [
             {
+              "id": "PQ-SECRET-IN-EXCEPTION",
+              "name": "Secret value embedded in a raised exception",
+              "shortDescription": {
+                "text": "Secret value embedded in a raised exception (secret)"
+              },
+              "fullDescription": {
+                "text": "An f-string or concatenation that embeds a variable naming key material (private_key, secret, token, api_key, password, ...) into a raised exception hands the value to whoever catches it and to every diagnostic and log that prints the message (CWE-209/CWE-532). A raise over static text or a bare re-raise stays quiet."
+              },
+              "help": {
+                "text": "Recommended replacement: Raise over static text; keep the value out of the message",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "quantumVulnerable": false,
+                "deprecated": false
+              }
+            },
+            {
               "id": "PQ-SHA1",
               "name": "SHA-1",
               "shortDescription": {
@@ -374,6 +396,68 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
+            "text": "SHA-256 on source surface: prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/llm/discovery.py"
+                },
+                "region": {
+                  "startLine": 227
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7f5a6be79fff0c02"
+          },
+          "properties": {
+            "finding_id": "PQ-7f5a6be79fff0c02",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SECRET-IN-EXCEPTION",
+          "level": "warning",
+          "message": {
+            "text": "Secret value embedded in a raised exception on source surface: raise LLMError(f\"LLM token budget exceeded ({tokens} > {budget.max_tokens})\")"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/llm/discovery.py"
+                },
+                "region": {
+                  "startLine": 185
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-662c9acd2d3648c4"
+          },
+          "properties": {
+            "finding_id": "PQ-662c9acd2d3648c4",
+            "surface": "source",
+            "replacement": "Raise over static text; keep the value out of the message",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
             "text": "SHA-256 on source surface: doc[\"sha256\"] = hashlib.sha256(doc[\"text\"].encode(\"utf-8\")).hexdigest()"
           },
           "locations": [
@@ -534,7 +618,7 @@
           "rule_pack_hash": "170c3ff00efdd8d81dedbdf1ba537d311fcdfb36a0f37d8352ef853ccf1fbac1",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "5b53568c899fbe334e11da0726689d82723f1cbc",
+          "project_commit": "9f131df9bb4acc305008335d305f6db90e8f5007",
           "fresh_as_of": "2026-12-15",
           "config": {
             "profile": "enterprise",

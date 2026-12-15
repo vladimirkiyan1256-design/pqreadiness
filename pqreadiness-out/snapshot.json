@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-15 22:13 UTC",
+  "created": "2026-12-15 22:29 UTC",
   "target": ".",
   "grade": "A",
-  "score": 100.0,
+  "score": 94.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -78,6 +78,20 @@
       "location": "pqreadiness/cloud_live.py",
       "line": 108,
       "severity": "info"
+    },
+    "320ef0033e6520485d76fc94b84329c6#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/llm/discovery.py",
+      "line": 227,
+      "severity": "info"
+    },
+    "84a793a5f2276ef4b02eda5f308edeaf#0": {
+      "algorithm": "Secret value embedded in a raised exception",
+      "surface": "source",
+      "location": "pqreadiness/llm/discovery.py",
+      "line": 185,
+      "severity": "medium"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {
       "algorithm": "SHA-256",

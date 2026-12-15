@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-15T22:13:28Z",
+  "timestamp": "2026-12-15T22:29:58Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -158,6 +158,38 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-b54b8fdb1e1fca1b"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a278d5be-eca1-ec1e-73f4-62fb61f669ce",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-7f5a6be79fff0c02"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:ad50f971-be1c-e797-4a69-f000d487f1ad",
+      "vulnerability": {
+        "name": "Secret value embedded in a raised exception",
+        "@id": "PQ-662c9acd2d3648c4"
       },
       "products": [
         {
