@@ -259,6 +259,9 @@ TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC")
 COMMIT_IN_TEXT = re.compile(
     r"(версия:\s*`?)[0-9a-f]{7,40}(`?\s*\()\d{4}-\d{2}-\d{2}(\))")
 FRESH_IN_TEXT = re.compile(r"(Свежесть данных:\s*)\d{4}-\d{2}-\d{2}")
+# Возраст базы считается от дня запуска: «(6 дн.)» в PDF-паспорте завтра станет
+# «(7 дн.)», хотя данные и находки те же.
+BASE_AGE_IN_TEXT = re.compile(r"\b\d+(?=\s*дн\.)")
 # Строка находки — часть отчёта, но сдвиг кода выше не меняет сути находки,
 # поэтому номера строк нормализуются так же, как в snapshot.json.
 MD_TABLE_LINE = re.compile(r"(?m)^(\|[^|\n]*\|[^|\n]*\|\s*)\d+(\s*\|)")
@@ -310,6 +313,7 @@ def normalize_text(text: str) -> list[str]:
         line = HEADER_TIME.sub(r"\1<время>", line)
         line = COMMIT_IN_TEXT.sub(r"\1<commit>\2<дата>\3", line)
         line = FRESH_IN_TEXT.sub(r"\1<дата>", line)
+        line = BASE_AGE_IN_TEXT.sub("<возраст>", line)
         line = TIMESTAMP.sub("<время>", line)
         line = MD_TABLE_LINE.sub(r"\1<строка>\2", line)
         line = PATH_LINE_REF.sub(r"\1:<строка>", line)
@@ -377,6 +381,8 @@ PQ_MD = re.compile(r"Готовность к постквантовой мигр
 FINDINGS_MD = re.compile(
     r"Найдено активов:\s*(\d+)\s*\(критично (\d+), высоких (\d+), средних (\d+), низких (\d+)\)")
 DEPS_MD = re.compile(r"Зависимостей в манифестах:\s*(\d+)")
+# Строка печатается только когда уязвимые версии есть: её отсутствие — это ноль.
+VULN_DEPS_MD = re.compile(r"Уязвимых версий в манифестах:\s*(\d+)")
 PROFILE_MD = re.compile(r"профиль:\s*([\w-]+)")
 VERSION_MD = re.compile(r"версия:\s*`?([0-9a-f]{7,40})")
 FRESH_MD = re.compile(r"Свежесть данных:\s*(\d{4}-\d{2}-\d{2})")
@@ -385,6 +391,8 @@ CONFIG_MD = re.compile(r"Конфигурация:\s*хеш\s*`?([0-9a-f]{64})")
 PDF_SCORE = re.compile(r"Риск сегодня\s+([\d.]+) из 100 · PQ-готовность\s+([\d.]+) из 100")
 PDF_FINDINGS = re.compile(r"активов\s+(\d+):\s*критично\s+(\d+),\s*высоких\s+(\d+),\s*средних\s+(\d+)")
 PDF_DEPS = re.compile(r"зависимости:\s*(\d+) в манифестах")
+# В PDF уязвимые зависимости показаны как «зависимости: N CVE», иначе строки нет.
+PDF_VULN_DEPS = re.compile(r"зависимости:\s*(\d+)\s+CVE")
 
 
 def _first(pattern: re.Pattern, text: str, group: int = 1):
@@ -495,6 +503,8 @@ def _metrics_markdown(text: str) -> dict:
         "medium": int(findings.group(4)) if findings else None,
         "low": int(findings.group(5)) if findings else None,
         "dependencies": _maybe_int(_first(DEPS_MD, text)),
+        "vulnerable_dependencies": int(VULN_DEPS_MD.search(text).group(1))
+        if VULN_DEPS_MD.search(text) else 0,
         "profile": _first(PROFILE_MD, text),
         "project_commit": _first(VERSION_MD, text),
         "fresh_as_of": _first(FRESH_MD, text),
@@ -516,6 +526,8 @@ def _metrics_pdf(text: str) -> dict:
         "high": int(findings.group(3)) if findings else None,
         "medium": int(findings.group(4)) if findings else None,
         "dependencies": _maybe_int(_first(PDF_DEPS, text)),
+        "vulnerable_dependencies": int(PDF_VULN_DEPS.search(text).group(1))
+        if PDF_VULN_DEPS.search(text) else 0,
         "profile": _first(PROFILE_MD, text),
         "project_commit": _first(VERSION_MD, text),
         "fresh_as_of": _first(FRESH_MD, text),
@@ -545,6 +557,7 @@ CROSS_FIELDS = {
     "rule_pack_hash": ("scan", "cbom", "md", "html", "pdf"),
     "config_hash": ("scan", "cbom", "md", "html", "pdf"),
     "dependencies": ("cbom", "md", "html", "pdf"),
+    "vulnerable_dependencies": ("md", "html", "pdf"),
 }
 
 

@@ -471,6 +471,26 @@ def test_changed_vex_status_is_reported(check_reports, monkeypatch, tmp_path, ca
     assert "vex.json" in capsys.readouterr().out
 
 
+def test_vulnerable_dependency_count_is_cross_checked(check_reports, monkeypatch, tmp_path,
+                                                     capsys):
+    def mutate(base: Path) -> None:
+        path = base / "report.md"
+        text = path.read_text(encoding="utf-8") + "\n- Уязвимых версий в манифестах: 2\n"
+        path.write_text(text, encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    printed = capsys.readouterr().out
+    assert "vulnerable_dependencies" in printed
+
+
+def test_base_age_in_text_is_not_a_difference(check_reports):
+    """Возраст базы в паспорте считается от сегодняшнего дня."""
+    first = check_reports.normalize_text("охват: база advisories 2026-12-11 (6 дн.)")
+    second = check_reports.normalize_text("охват: база advisories 2026-12-11 (7 дн.)")
+    assert first == second
+
+
 def test_changed_markdown_grade_is_reported(check_reports, monkeypatch, tmp_path, capsys):
     def mutate(base: Path) -> None:
         path = base / "report.md"
