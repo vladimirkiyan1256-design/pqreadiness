@@ -86,6 +86,11 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Буква {score.grade_cap} ниже балла: {score.grade_cap_reason}. "
             f"Балл {score.score:g} сам по себе соответствует букве {grade_for(score.score)}.")
+    if score.quantum_vulnerable > 0 and score.grade == "A":
+        lines.append(
+            f"Буква «Риск сегодня» — {score.grade}: квантово-уязвимые, но исправные "
+            f"сегодня алгоритмы (например RSA, ECDSA) на эту букву не влияют; их учёт — "
+            f"в шкале PQ-готовности ниже.")
     if result.assets:
         by_category: dict[str, int] = {}
         by_context: dict[str, int] = {}
@@ -775,6 +780,11 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     if bounty:
         lines.append("")
 
+    topics, versions = _split_context(context)
+    threat = [] if bounty else _threat_model_md(result, score, versions)
+    if threat:
+        lines += ["", "## Модель угроз", ""] + threat
+
     strengths = strengths_rows(result)
     if strengths:
         lines += ["", "## Сильные стороны", "",
@@ -794,6 +804,11 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 lines.append("")
         else:
             lines.append("Миграция не требуется по текущим найденным активам.")
+        lines += ["", "Как проверить, что проблема устранена: после исправлений "
+                  "перезапустите скан по тому же пути — `pqreadiness scan <путь> --out <каталог> "
+                  "--pdf`; в CI ставьте гейт `--fail-on C --fail-on-new high`, чтобы сборка "
+                  "падала при появлении новых находок уровня critical/high. Совпадение "
+                  "находок до и после видно по стабильным ID в `scan.json`.", ""]
 
     lines += ["## Проблемные места", ""]
     groups, total_problems = merged_groups(result, keys=BUG_KEYS if bounty else None)
@@ -1046,6 +1061,48 @@ def _md_block_html(title: str, lines: list[str]) -> str:
     return f'<h2>{html.escape(title)}</h2><ul class="refs">{items}</ul>' if items else ""
 
 
+def _threat_model_md(result: ScanResult, score: ScoreReport, versions) -> list[str]:
+    assets = result.assets
+    surfaces = sorted({_surface(asset) for asset in assets})
+    qv = sum(1 for asset in assets if asset.algorithm.quantum_vulnerable)
+    bugs = sum(1 for asset in assets
+               if asset.algorithm.key in BUG_KEYS and asset.algorithm.severity != "info")
+    dep_hits = sum(ctx.total for ctx in versions)
+    lines = [
+        "- Защищаемые активы: криптографические материалы, видимые статическому анализу, — "
+        f"{len(assets)} актив(ов) на поверхностях: "
+        f"{', '.join(surfaces) if surfaces else 'не найдено'} (код, конфигурации, TLS-пробы эндпоинтов).",
+        "- Нарушитель не персонифицирован; рассматриваются три класса возможностей: пассивный "
+        "перехват записанного трафика, подделка подписи или MAC через баг реализации, "
+        "внедрение уязвимой зависимости в цепочке поставки.",
+    ]
+    if qv:
+        lines.append(
+            f"- «Собери сейчас, расшифруй потом» (HNDL): {qv} квантово-уязвимых актив(ов) — "
+            "трафик, записанный сегодня, может быть расшифрован после появления квантового компьютера.")
+    else:
+        lines.append("- HNDL: квантово-уязвимых активов в найденном инвентаре нет.")
+    if bugs:
+        lines.append(
+            f"- Подделка данных: {bugs} баг(ов) реализации криптографии — на уязвимом пути возможны "
+            "обход проверки подписи или MAC и утечка секрета.")
+    if dep_hits:
+        lines.append(
+            f"- Цепочка поставки: {dep_hits} запис(ей) об уязвимых версиях зависимостей — "
+            "эксплуатируется обновлением пакета, без правки своего кода.")
+    lines += [
+        "- Ограничения: вне области анализа остаются ключевой материал, HSM, прошивки и содержимое шифрованных "
+        "каналов; отсутствие находки не доказывает отсутствие проблемы.",
+        "- Это структурное описание угроз по данным сканирования, а не полноценный аудит "
+        "безопасности системы.",
+    ]
+    return lines
+
+
+def _threat_model_html(result: ScanResult, score: ScoreReport, versions) -> str:
+    return _md_block_html("Модель угроз", _threat_model_md(result, score, versions))
+
+
 def _scope_html(result: ScanResult, score: ScoreReport, target: str) -> str:
     return _md_block_html("Охват и свежесть", _scope_md(result, score, target))
 
@@ -1139,6 +1196,7 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             f"<p class='meta'>{strengths_note}</p>"
             f"<ul class='refs'>{items}</ul>"
         )
+    threat_html = "" if getattr(score, "profile", "") == "bounty" else _threat_model_html(result, score, _split_context(context)[1])
     waves_html = "".join(
         f"<section><h3>{html.escape(step.title)}</h3><p>{html.escape(step.rationale)}</p><ul>"
         + "".join(f"<li>{html.escape(action)}</li>" for action in step.actions)
@@ -1148,6 +1206,12 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
     migration_html = "" if bounty else (
         "<h2>План миграции</h2>"
         + (waves_html or "<p>Миграция не требуется по текущим найденным активам.</p>")
+        + "<p class='meta'>Как проверить, что проблема устранена: после исправлений "
+        "перезапустите скан по тому же пути — <code>pqreadiness scan &lt;путь&gt; "
+        "--out &lt;каталог&gt; --pdf</code>; в CI ставьте гейт "
+        "<code>--fail-on C --fail-on-new high</code>, чтобы сборка падала при появлении "
+        "новых находок уровня critical/high. Совпадение находок до и после видно по "
+        "стабильным ID в <code>scan.json</code>.</p>"
     )
     return f"""<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
@@ -1241,6 +1305,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {_external_html(context)}
 {_compliance_html(result, scope) if compliance else ''}
 {strengths_html}
+{threat_html}
 {migration_html}
 {_scope_html(result, score, target)}
 {_passport_html(result, score, target)}

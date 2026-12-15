@@ -155,6 +155,34 @@ def test_pdf_has_a_grades_page(result, font):
         assert encode_text(text, font).encode() in content
 
 
+def test_pdf_has_the_threat_model_section(result, font):
+    """Модель угроз есть в PDF и исчезает из отчёта bug-bounty профиля."""
+    import re
+    import zlib
+
+    def content_of(pdf: bytes) -> bytes:
+        text = b""
+        for chunk in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+            try:
+                text += zlib.decompress(chunk)
+            except zlib.error:
+                continue
+        return text
+
+    content = content_of(render(result, score(result), target="demo", font_path=None))
+    for text in ("Модель угроз", "Защищаемые активы", "Ограничения"):
+        assert encode_text(text, font).encode() in content
+
+    order = [content.find(encode_text(text, font).encode())
+             for text in ("Модель угроз", "План миграции", "Проблемные места")]
+    assert -1 not in order
+    assert order == sorted(order), "модель угроз идёт до плана миграции, как в md и html"
+
+    bounty = content_of(render(result, score(result, profile="bounty"), target="demo",
+                               font_path=None))
+    assert encode_text("Модель угроз", font).encode() not in bounty
+
+
 def test_pdf_prints_the_standard_citation(result, font):
     """Рядом с находкой в PDF стоит та же цитата, что в markdown и html."""
     from pqreadiness.corpus import citation_for

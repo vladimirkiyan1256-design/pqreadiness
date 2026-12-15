@@ -169,6 +169,10 @@ def scan_file(path: Path, root: Path, result: ScanResult) -> None:
     if extension == "py":
         try:
             found = python_ast.scan_python(location, text)
+            # Bug classes (ecb-mode, static-iv, …) live in the misuse scanner;
+            # the AST walker only knows algorithms. The textual fallback below
+            # already merges both, so the parsed path must not lose them.
+            found += misuse.scan_file(location, text, extension)
         except SyntaxError as exc:
             result.errors.append(f"{path}: python parse failed ({exc.msg}), used pattern fallback")
             found = patterns.scan_text(location, text, extension)

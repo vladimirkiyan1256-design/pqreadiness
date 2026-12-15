@@ -1,0 +1,17 @@
+# Самосканирование репозитория: эти находки — паттерны детектора в его же
+# исходниках (строки-образцы регэкспов и справочные таблицы), не реальное
+# использование криптографии. Каждое подавление — по правилу и пути, с причиной.
+version: 1
+suppressions:
+  - rule: tls-verify-disabled
+    path: pqreadiness/registry.py
+    reason: строка-образец регэкспа детектора (справочный текст замены), не код
+  - rule: rsa-no-padding
+    path: pqreadiness/llm/explain.py
+    reason: ключ в справочной таблице подсказок патчей, не шифрование
+  - rule: ecb-mode
+    path: pqreadiness/detect/python_ast.py
+    reason: сопоставление имени модуля в AST-обходчике, не шифрование
+  - rule: rsa-no-padding
+    path: pqreadiness/detect/misuse.py
+    reason: строка-образец регэкспа RSA_NO_PAD, не шифрование
