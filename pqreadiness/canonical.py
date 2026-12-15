@@ -12,6 +12,7 @@ from typing import Any
 
 from .models import ScanResult
 from .context import category, risk_text, usage_context
+from .finding import finding as finding_record
 
 SCAN_SCHEMA = "pqreadiness-scan/1"
 
@@ -41,6 +42,9 @@ def _asset(asset) -> dict:
         "reach_entry": asset.reach_entry,
         "tainted": asset.tainted,
         "snippet": asset.evidence.splitlines()[0][:120] if asset.evidence else "",
+        # The §2.2 record, kept whole so a consumer reads one model and not
+        # this presentation of it; the keys around it stay for compatibility.
+        "finding": finding_record(asset),
     }
 
 

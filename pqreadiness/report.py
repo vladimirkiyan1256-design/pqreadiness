@@ -794,6 +794,10 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
             lines.append(f"- **{label}** — «{citation.quote}» — {format_citation(citation)}")
         lines.append("")
 
+    validation = _validation_md(result)
+    if validation:
+        lines += ["", "## Проверяющие тесты", ""] + validation
+
     if not bounty:
         lines += ["", "## План миграции", ""]
         waves = migration_steps(result.assets)
@@ -1061,6 +1065,83 @@ def _md_block_html(title: str, lines: list[str]) -> str:
     return f'<h2>{html.escape(title)}</h2><ul class="refs">{items}</ul>' if items else ""
 
 
+VALIDATION_RU = {
+    "reproduced": "дефект воспроизведён",
+    "not-reproduced": "дефект не воспроизведён",
+    "reached": "криптографический вызов достигнут",
+    "not-reached": "вызов не достигнут",
+    "inconclusive": "неубедительно",
+    "error": "ошибка исполнения",
+    "timeout": "превышен лимит времени",
+    "unsupported": "не исполняется для этого языка",
+    "not-run": "только спланирован",
+}
+
+
+def _validation_rows(result: ScanResult) -> list[tuple[CryptoAsset, dict]]:
+    rows = []
+    for asset in result.assets:
+        for record in getattr(asset, "validation", ()) or ():
+            if isinstance(record, dict):
+                rows.append((asset, record))
+    return rows
+
+
+def _validation_md(result: ScanResult) -> list[str]:
+    rows = _validation_rows(result)
+    if not rows:
+        return []
+    summary = result.integration or {}
+    executed = sum(1 for _, record in rows if record.get("outcome") not in
+                   ("unsupported", "not-run"))
+    lines = [
+        ("Тесты §7.5 проверяют гипотезы §7.3 о взаимодействии компонентов: "
+         "каждый запускается изолированно, без сети, с ограничениями по времени, "
+         "памяти и процессору; аргументы функции синтезируются по именам параметров. "
+         f"Спланировано {len(rows)}, выполнено {executed}"
+         + (f", без исполнения {summary.get('unsupported', 0)}" if summary.get("unsupported") else "")
+         + "."),
+        "",
+        "| Тест | Где | Гипотеза | Итог | Статус |",
+        "|---|---|---|---|---|",
+    ]
+    for asset, record in rows:
+        where = f"{record.get('file')}:{record.get('line')} ({record.get('function')})"
+        lines.append("| {} | `{}` | {} | {} | {} |".format(
+            record.get("id", ""), where, record.get("hypothesis", ""),
+            VALIDATION_RU.get(record.get("outcome"), record.get("outcome", "")),
+            record.get("status", "")))
+    lines += ["",
+              "Ограничения: сравниваются два вызова с одинаковыми аргументами, поэтому "
+              "повтор nonce доказывается, а свежесть — только для этой пары входов. "
+              "Функция, которой нужен неподбираемый аргумент, даёт «ошибка исполнения», "
+              "а не вывод о безопасности; такой тест переводит находку в ручную проверку. "
+              "Статус назначает движок верификации §6, а не межмодульный анализ."]
+    return lines
+
+
+def _validation_html(result: ScanResult) -> str:
+    rows = _validation_rows(result)
+    if not rows:
+        return ""
+    items = "".join(
+        "<tr><td data-label='Тест'><code>{}</code></td>"
+        "<td data-label='Где'><code>{}:{}</code></td>"
+        "<td data-label='Гипотеза'>{}</td>"
+        "<td data-label='Итог'>{}</td><td data-label='Статус'>{}</td></tr>".format(
+            html.escape(str(record.get("id", ""))), html.escape(str(record.get("file", ""))),
+            html.escape(str(record.get("line", ""))), html.escape(record.get("hypothesis", "")),
+            html.escape(VALIDATION_RU.get(record.get("outcome"), str(record.get("outcome", "")))),
+            html.escape(str(record.get("status", ""))))
+        for _, record in rows)
+    return ("<h2>Проверяющие тесты</h2>"
+            "<p>Тесты §7.5 проверяют гипотезы §7.3: изолированное исполнение, без сети, "
+            "с ограничениями времени, памяти и процессора; аргументы синтезируются по "
+            f"именам параметров. Записано {len(rows)}.</p>"
+            "<table class='validation'><thead><tr><th>Тест</th><th>Где</th><th>Гипотеза</th>"
+            f"<th>Итог</th><th>Статус</th></tr></thead><tbody>{items}</tbody></table>")
+
+
 def _threat_model_md(result: ScanResult, score: ScoreReport, versions) -> list[str]:
     assets = result.assets
     surfaces = sorted({_surface(asset) for asset in assets})
@@ -1238,8 +1319,11 @@ ul {{ padding-left:20px; }} li {{ margin:4px 0; }}
 table {{ width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; display:block; overflow-x:auto; }}
 th,td {{ text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }}
 th:last-child,td:last-child {{ white-space:normal; overflow-wrap:anywhere; }}
+table.validation th:nth-child(3),table.validation td:nth-child(3) {{ white-space:normal; overflow-wrap:anywhere; }}
+table.validation th:last-child,table.validation td:last-child {{ white-space:nowrap; }}
 th {{ color:var(--muted); font-weight:600; }}
 code {{ font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }}
+li {{ overflow-wrap:anywhere; }}
 .sev-critical {{ color:var(--sev-critical); font-weight:600; }} .sev-high {{ color:var(--sev-high); font-weight:600; }}
 .sev-medium {{ color:var(--sev-medium); }} .sev-low {{ color:var(--muted); }}
 article {{ border-left:3px solid var(--line); padding:2px 0 2px 16px; margin:18px 0; }}
@@ -1305,6 +1389,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {_external_html(context)}
 {_compliance_html(result, scope) if compliance else ''}
 {strengths_html}
+{_validation_html(result)}
 {threat_html}
 {migration_html}
 {_scope_html(result, score, target)}

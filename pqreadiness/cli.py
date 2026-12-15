@@ -37,7 +37,8 @@ def parse_endpoint(value: str) -> tuple[str, int]:
 
 def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
              baseline=None, exclude_tests: bool = True, exclude=(),
-             include_test_data: bool = False, policy=None) -> ScanResult:
+             include_test_data: bool = False, policy=None,
+             integration: bool = False) -> ScanResult:
     result = ScanResult()
     if include_test_data:
         exclude_tests = False
@@ -59,6 +60,27 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
     if endpoints:
         tls.probe_endpoints(endpoints, result, timeout)
     result.dedupe()
+    if result.scanned_files:
+        from .xmodule import flow as data_flow, sequence
+
+        try:
+            source_assets = [asset for asset in result.assets
+                             if asset.line and asset.location]
+            for root, graph in data_flow.graphs(paths, exclude=scan_patterns,
+                                                exclude_tests=exclude_tests):
+                if source_assets:
+                    data_flow.attach_graph(graph, source_assets)
+                sequence.add(graph, root, result)
+                if integration:
+                    from .xmodule import integration as generated
+
+                    summary = generated.run(graph, root, result.assets)
+                    result.integration["mode"] = summary["mode"]
+                    for key in ("planned", "executed", "unsupported"):
+                        result.integration[key] = \
+                            result.integration.get(key, 0) + summary[key]
+        except OSError as exc:
+            print(f"warning: cross-module analysis: {exc}", file=sys.stderr)
     if baseline is not None:
         apply_baseline(result, baseline)
     if policy is not None:
@@ -332,6 +354,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--verify-git-deps", action="store_true",
                       help="shallow-fetch the commit of each Cargo.lock git dependency and read "
                            "its Cargo.toml; needs network, never matched against the advisory base")
+    scan.add_argument("--integration-tests", action="store_true",
+                      help="generate and run §7.5 integration tests for the §7.3 paths; "
+                           "each test runs isolated, offline and under time and memory limits")
     scan.add_argument("--pdf", action="store_true", help="also write report.pdf")
     scan.add_argument("--pdf-font", metavar="TTF", help="TrueType font used for the PDF")
     scan.add_argument("--dataset", metavar="DIR",
@@ -390,6 +415,13 @@ def build_parser() -> argparse.ArgumentParser:
     history.add_argument("--workdir", default="pqreadiness-panel", help="panel work directory")
     history.add_argument("--json", action="store_true", help="print records as JSON")
     history.add_argument("--limit", type=int, default=50, help="maximum records to print")
+
+    graph = sub.add_parser(
+        "graph", help="build the cross-module dependency, call and interaction graph")
+    graph.add_argument("path", help="directory to analyse")
+    graph.add_argument("--out", default="graph.json", help="where to write the graph document")
+    graph.add_argument("--previous", metavar="FILE",
+                       help="graph.json of an earlier build; unchanged files are not re-parsed")
 
     agent = sub.add_parser("agent", help="run the agent pipeline over paths and endpoints")
     agent.add_argument("paths", nargs="+", help="files or directories to scan")
@@ -466,6 +498,29 @@ def build_parser() -> argparse.ArgumentParser:
                          help="write the offline CVE-range snapshot from this dataset "
                               "(default path: pqreadiness/data/cve-ranges.json.gz)")
     return parser
+
+
+def run_graph_command(args) -> int:
+    from .xmodule import graph as graphmod
+
+    previous = None
+    if args.previous:
+        try:
+            previous = graphmod.load(args.previous)
+        except (OSError, ValueError) as exc:
+            print(f"error: previous graph {args.previous}: {exc}", file=sys.stderr)
+            return 2
+    built = graphmod.build(args.path, previous=previous)
+    built.dump(args.out)
+    kinds: dict[str, int] = {}
+    for edge in built.edges:
+        kinds[edge.kind] = kinds.get(edge.kind, 0) + 1
+    unresolved = sum(1 for edge in built.edges if not edge.resolved)
+    print(f"{args.out}: {len(built.files)} files ({built.reused} reused), "
+          f"{len(built.nodes)} nodes, {len(built.edges)} edges "
+          f"({unresolved} unresolved: " +
+          ", ".join(f"{kind} {count}" for kind, count in sorted(kinds.items())) + ")")
+    return 0
 
 
 def run_agent_command(args) -> int:
@@ -841,6 +896,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "dataset":
         return run_dataset_command(args)
 
+    if args.command == "graph":
+        return run_graph_command(args)
+
     if args.command != "scan":
         parser.print_help()
         return 2
@@ -882,7 +940,8 @@ def main(argv: list[str] | None = None) -> int:
                           exclude_tests=getattr(args, "exclude_tests", True),
                           exclude=getattr(args, "exclude", []),
                           include_test_data=getattr(args, "include_test_data", False),
-                          policy=policy)
+                          policy=policy,
+                          integration=getattr(args, "integration_tests", False))
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

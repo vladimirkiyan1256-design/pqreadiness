@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-15T22:29:58Z",
+  "timestamp": "2026-12-15T23:23:02Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -186,10 +186,58 @@
       "status": "under_investigation"
     },
     {
-      "@id": "urn:uuid:ad50f971-be1c-e797-4a69-f000d487f1ad",
+      "@id": "urn:uuid:c361ab13-f732-dced-c35e-d654a8966d41",
       "vulnerability": {
         "name": "Secret value embedded in a raised exception",
-        "@id": "PQ-662c9acd2d3648c4"
+        "@id": "PQ-445efa60896ea43e"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:65a1d61a-d5e9-086f-b1d4-8b28a7d75755",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-62a09a140e771a2d"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:08ce1c6f-44c7-7656-855a-4a32734c3daf",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-fab34beed4abcb7d"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d0a06dfc-aa70-d855-dace-4da762e76b6a",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-da9d5fc40ad038a4"
       },
       "products": [
         {

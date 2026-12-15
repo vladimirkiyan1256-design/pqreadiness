@@ -520,6 +520,42 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "permit nonce (SWC-117). The fix checks s <= n/2, or recovers through "
              "OpenZeppelin ECDSA, which does it.",
     ),
+    "decrypt-before-verify": _a(
+        "decrypt-before-verify", "Decryption before authentication", "cipher", "misuse", "high",
+        "Verify the MAC/signature first (encrypt-then-MAC), or use an AEAD mode",
+        note="Ciphertext is decrypted and only afterwards authenticated, so a forged message "
+             "still reaches the parser and any error, timing or length difference it produces "
+             "is an oracle (padding oracle, CVE-2016-2107 class). Only non-AEAD code is "
+             "reported: with GCM or ChaCha20-Poly1305 the check happens inside decrypt.",
+    ),
+    "key-reuse-across-primitives": _a(
+        "key-reuse-across-primitives", "One key used for both encryption and a MAC", "cipher",
+        "misuse", "medium",
+        "Derive a separate key per purpose (HKDF with distinct info) or use an AEAD",
+        note="One key driving a cipher and a MAC in the same function couples the two "
+             "constructions: Encrypt-and-MAC reveals message equality and a weakness in one "
+             "primitive feeds the other (CWE-323). Confirm the names are the same key and not a "
+             "hash of the plaintext, or a MAC over ciphertext with its own key.",
+    ),
+    "verify-error-swallowed": _a(
+        "verify-error-swallowed", "Verification error swallowed by an empty except", "mac",
+        "misuse", "medium",
+        "Return the failure: raise, return False/None, or let the exception propagate",
+        note="A verify() or decrypt() call inside try whose except does nothing (pass, "
+             "continue, return None) turns a failed authentication into a success path: the "
+             "caller goes on with unauthenticated plaintext (CWE-390). Confirm the handler is "
+             "not just cleanup that re-raises later.",
+    ),
+    "shared-cipher-state": _a(
+        "shared-cipher-state", "Mutable cipher or context reused across functions and threads",
+        "cipher", "misuse", "medium",
+        "Create the cipher/context per message (or per session) and keep its mutable state local",
+        note="A module-level cipher, SSL context or AEAD state object is shared by every "
+             "caller: two threads interleaving update() calls feed each other's data and the "
+             "IV/nonce counter advances for both (CWE-362). Static analysis cannot prove a "
+             "race — it can only show the shared mutable object and its users, so treat the "
+             "finding as a question about concurrency, not a proven defect.",
+    ),
     "pbkdf2-low-iterations": _a(
         "pbkdf2-low-iterations", "PBKDF2 with a low iteration count", "kdf", "kdf", "high",
         "600 000 iterations for PBKDF2-HMAC-SHA256 (OWASP 2023), or Argon2id",
@@ -763,4 +799,8 @@ BUG_KEYS = frozenset({
     "sol-unchecked-ecrecover",
     "sol-weak-randomness",
     "sol-ecrecover-malleable",
+    "decrypt-before-verify",
+    "key-reuse-across-primitives",
+    "verify-error-swallowed",
+    "shared-cipher-state",
 })

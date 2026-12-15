@@ -31,7 +31,10 @@ _JS = re.compile(
     r"(?m)^[ \t]*(export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*\{"
     r"|^[ \t]*(export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\s*)?\(([^)]*)\)\s*=>\s*\{"
 )
-_PY = re.compile(r"(?m)^([ \t]*)(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*:")
+_PY = re.compile(
+    r"(?m)^([ \t]*)(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([^)]*)\)"
+    r"(?:\s*->\s*[^:\n]+)?\s*:"
+)
 
 _KEYWORDS = {"if", "for", "while", "switch", "catch", "try", "synchronized", "return", "new", "else", "do"}
 
@@ -112,7 +115,7 @@ def _brace_body(text: str, open_index: int) -> int:
 
 def _python_body(text: str, match: re.Match[str]) -> int:
     indent = len(match.group(1).expandtabs())
-    start_line = text.count("\n", 0, match.start()) + 1
+    start_line = text.count("\n", 0, match.end()) + 1
     lines = text.splitlines()
     last = start_line
     for number in range(start_line, len(lines)):  # lines[number] is line number+1
