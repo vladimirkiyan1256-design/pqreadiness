@@ -1206,6 +1206,12 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
     migration_html = "" if bounty else (
         "<h2>План миграции</h2>"
         + (waves_html or "<p>Миграция не требуется по текущим найденным активам.</p>")
+        + "<p class='meta'>Как проверить, что проблема устранена: после исправлений "
+        "перезапустите скан по тому же пути — <code>pqreadiness scan &lt;путь&gt; "
+        "--out &lt;каталог&gt; --pdf</code>; в CI ставьте гейт "
+        "<code>--fail-on C --fail-on-new high</code>, чтобы сборка падала при появлении "
+        "новых находок уровня critical/high. Совпадение находок до и после видно по "
+        "стабильным ID в <code>scan.json</code>.</p>"
     )
     return f"""<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">

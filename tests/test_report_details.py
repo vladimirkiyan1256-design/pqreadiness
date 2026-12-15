@@ -398,3 +398,11 @@ def test_grade_explanation_absent_when_grade_below_a():
     text = to_markdown(scan, sc, target="demo")
     if sc.grade != "A":
         assert "на эту букву не влияют" not in text
+
+
+def test_html_migration_plan_says_how_to_verify():
+    scan = vulnerable()
+    page = to_html(scan, score(scan), target="demo")
+    assert "Как проверить, что проблема устранена" in page
+    assert "&lt;путь&gt;" in page
+    assert "--fail-on C --fail-on-new high" in page
