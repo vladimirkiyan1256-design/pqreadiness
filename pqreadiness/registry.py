@@ -327,6 +327,26 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "because the nonce depends on the message digest. A bare `sign()` call is never "
              "a finding by itself.",
     ),
+    "sigverify-result-ignored": _a(
+        "sigverify-result-ignored", "Signature verification result ignored", "signature",
+        "signature", "critical",
+        "Parse and check the result: `if not verify(…): reject`, or a library that raises "
+        "on a bad signature",
+        note="A verification API that returns a boolean is called as a statement: the false "
+             "answer is produced and then dropped, and the protected operation runs on data "
+             "nobody verified (CWE-347). APIs that raise on a bad signature are not flagged — "
+             "a bare call is their correct use. Verifying the wrong message or the wrong key, "
+             "and a check that does not gate the operation, need the §7.3 flow.",
+    ),
+    "sigverify-fail-open": _a(
+        "sigverify-fail-open", "Signature verification fails open", "signature",
+        "signature", "critical",
+        "Handle the failure: re-raise, return before the protected operation, or abort",
+        note="A verification exception is caught and swallowed (`except InvalidSignature: "
+             "pass`): a forged signature raises, the handler logs or passes, and the operation "
+             "after the `try` continues as if the signature had been valid (CWE-347, "
+             "CWE-390). The rule fires only when the handler neither raises nor returns.",
+    ),
     "ecb-mode": _a(
         "ecb-mode", "AES in ECB mode", "cipher", "aes", "high",        "AES-GCM or ChaCha20-Poly1305 (AEAD), or CBC with a random IV and a MAC",
         note="ECB encrypts each block independently, so equal plaintext blocks give equal "
@@ -595,6 +615,8 @@ BUG_KEYS = frozenset({
     "aead-nonce-reuse",
     "ecdsa-nonce-reuse",
     "ecdsa-nonce-weak",
+    "sigverify-result-ignored",
+    "sigverify-fail-open",
     "ecb-mode",
     "rsa-no-padding",
     "pbkdf2-low-iterations",

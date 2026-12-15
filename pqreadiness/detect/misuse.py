@@ -496,6 +496,115 @@ def _ecdsa_nonce_kind(text: str, match: re.Match, args: str) -> str | None:
     return None
 
 
+# §3.2-C: verification APIs that return a boolean instead of raising. With these a
+# bare call statement is the bug — a `false` is produced and then dropped. APIs that
+# raise on a bad signature (cryptography's `.verify`, JCA's SignatureException) are
+# deliberately absent: a bare call is their correct use.
+_SIGVERIFY_BOOL = re.compile(
+    r"\b(?:ECDSA_verify|RSA_verify|EVP_VerifyFinal|EVP_DigestVerifyFinal"
+    r"|secp256k1_ecdsa_verify|(?:ecdsa|ed25519)\.Verify|crypto\.(?:verify|Verify)"
+    r"|tweetnacl\.\w*[Vv]erify|signature\.verify|sig\.verify|verifier\.verify)\s*\(")
+
+# a try/except whose handler neither raises nor returns: the verification failed,
+# the handler logs or passes, and the protected operation runs anyway
+_SIGVERIFY_RAISES = re.compile(
+    r"\b(?:raise|return|sys\.exit|os\._exit|abort|panic)\b")
+_SIGVERIFY_IN_TRY = re.compile(r"\b\w*(?:key|vk|verif|signature|sig)\w*\.\s*verify\s*\(")
+
+
+def _close_paren(text: str, index: int) -> int:
+    depth = 0
+    for i in range(index, min(len(text), index + 2000)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def _sigverify_result_ignored(text: str, source: str | None,
+                              found: list) -> None:
+    """§3.2-C: a boolean verification call whose result nobody reads.
+
+    The call must open the statement and close it again, so `if not verify(…)`,
+    `ok = verify(…)`, `return verify(…)` and `if !verify(…)` all stay quiet. A
+    chained use on the same line (`verify(x) && guard()`) is left alone too: the
+    rule reports only a result that goes nowhere.
+    """
+    fired: set[int] = set()
+    for match in _SIGVERIFY_BOOL.finditer(text):
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        if text[line_start:match.start()].strip():
+            continue
+        close = _close_paren(text, match.end() - 1)
+        if close < 0:
+            continue
+        line_end = text.find("\n", close)
+        rest = text[close + 1:line_end if line_end >= 0 else len(text)].strip()
+        if rest and not re.fullmatch(r";|//.*|/\*.*\*/", rest):
+            continue
+        if any(p <= match.start() < p + 120 for p in fired):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        fired.add(match.start())
+        found.append((registry.ALGORITHMS["sigverify-result-ignored"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "sigverify-result-ignored") >= MAX_FINDINGS:
+            break
+
+
+def _sigverify_fail_open(text: str, source: str | None, found: list) -> None:
+    """§3.2-C: a verification exception swallowed by the `except` handler.
+
+    Python only: a handler that neither raises nor returns turns a forged
+    signature into a logged warning, and the protected operation after the
+    `try` runs anyway. A handler with `raise`, `return`, `sys.exit`, `abort`
+    or `panic` fails closed and is not reported.
+    """
+    lines = text.split("\n")
+    for index, line in enumerate(lines):
+        head = re.match(r"^([^\S\n]*)try\s*:\s*(?:#.*)?$", line)
+        if head is None:
+            continue
+        base = len(head.group(1))
+        cursor = index + 1
+        body: list[str] = []
+        while cursor < len(lines):
+            current = lines[cursor]
+            if current.strip() and len(current) - len(current.lstrip()) <= base:
+                break
+            body.append(current)
+            cursor += 1
+        call = next((item for item in body if _SIGVERIFY_IN_TRY.search(item)), None)
+        if call is None:
+            continue
+        handlers: list[str] = []
+        while cursor < len(lines) and re.match(
+                r"^" + re.escape(" " * base) + r"(?:except|else|finally)\b",
+                lines[cursor]):
+            handlers.append(lines[cursor])
+            cursor += 1
+            while cursor < len(lines):
+                current = lines[cursor]
+                if current.strip() and len(current) - len(current.lstrip()) <= base:
+                    break
+                handlers.append(current)
+                cursor += 1
+        if not handlers or _SIGVERIFY_RAISES.search("\n".join(handlers)):
+            continue
+        start = sum(len(item) + 1 for item in lines[:index])
+        position = text.find(call, start)
+        if position < 0 or _reviewed(source, text, position):
+            continue
+        found.append((registry.ALGORITHMS["sigverify-fail-open"],
+                      _line_of(text, position), _snippet(text, position)))
+        if _capped(found, "sigverify-fail-open") >= MAX_FINDINGS:
+            return
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1113,6 +1222,9 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     found: list[tuple] = []
     _aead_nonce_findings(text, source, found)
     _ecdsa_nonce_findings(text, source, found)
+    _sigverify_result_ignored(text, source, found)
+    if lang in ("py", None):
+        _sigverify_fail_open(text, source, found)
     tls = TLS_OFF.get(lang)
     if tls is not None:
         for match in tls.finditer(text):

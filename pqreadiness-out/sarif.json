@@ -531,10 +531,10 @@
           "scanner": "pqreadiness",
           "scanner_version": "0.1.0",
           "rule_pack": "2026.12.1",
-          "rule_pack_hash": "02363bf1f1369f76fe47222a42754ee31fed40c7fc123f5617381aa58f232fea",
+          "rule_pack_hash": "906382568ea89c8dd69078b2dc2cef59c4e506cc7e49e9dc838845b75f698852",
           "config_hash": "e801fcae18135745a8d169534068c95f96c62619b3f1f28e5b0909f007ec76a4",
           "profile": "enterprise",
-          "project_commit": "365581a7d32882df64a486de5827025f116ac0d3",
+          "project_commit": "402a7b61862810c65711ff904604f1c02003682b",
           "fresh_as_of": "2026-12-15",
           "config": {
             "profile": "enterprise",

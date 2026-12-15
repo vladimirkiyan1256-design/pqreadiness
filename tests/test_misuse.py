@@ -1149,3 +1149,86 @@ def test_ecdsa_nonce_with_a_nosec_comment_is_skipped():
             "sig = key.sign(msg, 1234567890)\n")
     assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
 
+
+def test_java_signature_verify_result_is_ignored():
+    text = ("Signature verifier = Signature.getInstance(\"SHA256withECDSA\");\n"
+            "signature.verify(sigBytes);\n"
+            "return true;\n")
+    assert "sigverify-result-ignored" in keys(text, "java")
+
+
+def test_go_ecdsa_verify_result_is_ignored():
+    text = ("func handle(pub *ecdsa.PublicKey, hash []byte, r, s *big.Int) bool {\n"
+            "\tecdsa.Verify(pub, hash, r, s)\n"
+            "\treturn true\n"
+            "}\n")
+    assert "sigverify-result-ignored" in keys(text, "go")
+
+
+def test_node_crypto_verify_result_is_ignored():
+    text = ("function accept(key, data, sig) {\n"
+            "  crypto.verify(\"sha256\", data, key, sig);\n"
+            "  return true;\n"
+            "}\n")
+    assert "sigverify-result-ignored" in keys(text, "js")
+
+
+def test_guarded_verify_is_not_reported():
+    text = ("if (!crypto.verify(\"sha256\", data, key, sig)) {\n"
+            "  throw new Error(\"bad signature\");\n"
+            "}\n")
+    assert "sigverify-result-ignored" not in keys(text, "js")
+
+
+def test_verify_result_kept_in_a_variable_is_not_reported():
+    text = ("ok = ecdsa.Verify(pub, hash, r, s)\n"
+            "if not ok:\n"
+            "    raise ValueError(\"bad signature\")\n")
+    assert "sigverify-result-ignored" not in keys(text, "py")
+
+
+def test_raising_verify_call_is_not_a_finding():
+    text = ("from cryptography.hazmat.primitives.asymmetric import ec\n"
+            "public_key.verify(signature, message, ec.ECDSA(hashes.SHA256()))\n")
+    assert "sigverify-result-ignored" not in keys(text, "py")
+
+
+def test_swallowed_signature_error_fails_open():
+    text = ("def accept(public_key, signature, message):\n"
+            "    try:\n"
+            "        public_key.verify(signature, message, ec.ECDSA(hashes.SHA256()))\n"
+            "    except InvalidSignature:\n"
+            "        log.warning(\"bad signature\")\n"
+            "    return process(message)\n")
+    assert "sigverify-fail-open" in keys(text, "py")
+
+
+def test_handler_that_reraises_fails_closed():
+    text = ("def accept(public_key, signature, message):\n"
+            "    try:\n"
+            "        public_key.verify(signature, message, ec.ECDSA(hashes.SHA256()))\n"
+            "    except InvalidSignature:\n"
+            "        raise\n"
+            "    return process(message)\n")
+    assert "sigverify-fail-open" not in keys(text, "py")
+
+
+def test_handler_that_returns_fails_closed():
+    text = ("def accept(public_key, signature, message):\n"
+            "    try:\n"
+            "        public_key.verify(signature, message, ec.ECDSA(hashes.SHA256()))\n"
+            "    except InvalidSignature:\n"
+            "        return False\n"
+            "    return process(message)\n")
+    assert "sigverify-fail-open" not in keys(text, "py")
+
+
+def test_swallowed_error_with_a_nosec_comment_is_skipped():
+    text = ("try:\n"
+            "    # nosec: the signature is checked by the transport layer above\n"
+            "    vk.verify(signature, message)\n"
+            "except InvalidSignature:\n"
+            "    pass\n")
+    assert "sigverify-fail-open" not in keys(text, "py")
+
+
