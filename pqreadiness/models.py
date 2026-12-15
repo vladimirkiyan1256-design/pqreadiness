@@ -40,6 +40,10 @@ class CryptoAsset:
     data_flow_paths: list[dict] = field(default_factory=list)
     # §7.5 generated tests and their outcomes, filled by xmodule.integration.
     validation: list[dict] = field(default_factory=list)
+    # §2.2 adapter inputs: stated by the analyzer, never inferred from its type.
+    confidence: str = ""
+    analysis_completeness: str = ""
+    exploitability: str = ""
 
     @property
     def asset_id(self) -> str:
@@ -57,7 +61,8 @@ class CryptoAsset:
             surface=self.surface,
             location=self.location,
             algorithm=self.algorithm.label,
-            parameter=self.algorithm.parameter or "",
+            parameter="" if self.algorithm.parameter is None
+            else str(self.algorithm.parameter),
             evidence=self.evidence,
             extra=self.reach_entry or "",
         )
@@ -86,11 +91,47 @@ class ScanResult:
     manifest: dict = field(default_factory=dict)
     project_rules: list = field(default_factory=list)
     policy: object | None = None
+    _findings: list = field(default_factory=list, init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        self._sync_findings()
+
+    def _sync_findings(self) -> None:
+        from .finding import from_crypto_asset
+
+        if len(self.assets) != len(self._findings) or any(
+                record.legacy_asset is not asset
+                for record, asset in zip(self._findings, self.assets)):
+            existing = {
+                id(record.legacy_asset): record for record in self._findings
+                if record.legacy_asset is not None
+            }
+            rebuilt = []
+            for asset in self.assets:
+                record = existing.get(id(asset))
+                if record is None:
+                    record = from_crypto_asset(asset)
+                else:
+                    record.refresh_from_crypto_asset(asset)
+                rebuilt.append(record)
+            self._findings = rebuilt
+            return
+        for record, asset in zip(self._findings, self.assets):
+            record.refresh_from_crypto_asset(asset)
+
+    @property
+    def findings(self) -> list:
+        """The unified §2.2 records; ``assets`` is the legacy view of them."""
+        self._sync_findings()
+        return self._findings
 
     def add(self, asset: CryptoAsset) -> None:
+        from .finding import from_crypto_asset
+
         if asset.evidence:
             asset.evidence = redact.mask_secrets(asset.evidence)
         self.assets.append(asset)
+        self._findings.append(from_crypto_asset(asset))
 
     def dedupe(self) -> None:
         seen: set[tuple] = set()

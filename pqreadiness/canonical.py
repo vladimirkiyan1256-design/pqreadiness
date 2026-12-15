@@ -17,8 +17,12 @@ from .finding import finding as finding_record
 SCAN_SCHEMA = "pqreadiness-scan/1"
 
 
-def _asset(asset) -> dict:
+def _asset(asset, record=None) -> dict:
     info = asset.algorithm
+    if record is None:
+        record = finding_record(asset)
+    elif hasattr(record, "to_dict"):
+        record = record.to_dict()
     return {
         "id": asset.id,
         "asset_id": asset.asset_id,
@@ -44,7 +48,7 @@ def _asset(asset) -> dict:
         "snippet": asset.evidence.splitlines()[0][:120] if asset.evidence else "",
         # The §2.2 record, kept whole so a consumer reads one model and not
         # this presentation of it; the keys around it stay for compatibility.
-        "finding": finding_record(asset),
+        "finding": record,
     }
 
 
@@ -123,7 +127,10 @@ def _scope(result: ScanResult, report) -> dict:
 
 def canonical_scan(result: ScanResult, report, *, target: str = "",
                    dependency_findings=None) -> dict[str, Any]:
-    findings = _unique([_asset(asset) for asset in result.assets])
+    findings = _unique([
+        _asset(asset, record)
+        for asset, record in zip(result.assets, result.findings)
+    ])
     deps = _unique([_dependency(finding) for finding in (dependency_findings or [])])
     return {
         "schema": SCAN_SCHEMA,

@@ -8,7 +8,7 @@
     "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "34225a7e14bea4f1270e45d98c5d666aaf717cf4",
+    "project_commit": "91b332350a8234e567abebaea6f173347c701b0c",
     "fresh_as_of": "2026-12-15",
     "config": {
       "profile": "enterprise",
@@ -190,13 +190,16 @@
         "impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -248,13 +251,16 @@
         "impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -306,13 +312,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -364,13 +373,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -422,13 +434,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -480,13 +495,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -538,13 +556,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -596,13 +617,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -654,13 +678,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -712,13 +739,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -770,13 +800,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -828,13 +861,16 @@
         "impact": "An f-string or concatenation that embeds a variable naming key material (private_key, secret, token, api_key, password, ...) into a raised exception hands the value to whoever catches it and to every diagnostic and log that prints the message (CWE-209/CWE-532). A raise over static text or a bare re-raise stays quiet.",
         "severity": "medium",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "misuse",
         "references": [],
         "remediation": "Raise over static text; keep the value out of the message",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -886,13 +922,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -944,13 +983,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1002,13 +1044,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1060,13 +1105,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1118,13 +1166,16 @@
         "impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1176,13 +1227,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1234,13 +1288,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1292,13 +1349,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     }
   ],

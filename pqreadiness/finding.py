@@ -1,22 +1,38 @@
 """The unified finding model (master specification §2.2).
 
-Every analyzer feeds the same record: the asset scanners, the misuse bug
-classes, the dependency advisories and, later, the cross-module engine.  The
-record is derived from ``CryptoAsset`` rather than kept beside it, so a scanner
-cannot report a finding that the canonical document then lacks.
+``Finding`` is the internal contract every analyzer is adapted into: the asset
+scanners, dependency advisories, verification records, the cross-module engine
+(§7.3 paths, §7.4 state checks, §7.5 integration tests) and LLM hypotheses
+that survived the verification engine.  Adapters live in this module and are
+the only place that knows the shape of an analyzer's own record.
 
-Fields the analyses have not produced yet (``related_locations``,
-``attack_preconditions``, ``references``) are present and empty: a later
-module fills them, and an empty list says "not computed" instead of inventing
-a value.  ``validation`` carries the §7.5 generated tests once they ran, and
-``verification_status`` is derived from them by :mod:`pqreadiness.verify`.
+The contract keeps six things apart instead of deriving one from another:
+
+* ``reachability`` — whether the call site can execute (reachability analysis);
+* ``data_flow_status`` — whether a source-to-sink path was found (data-flow
+  analysis);
+* ``analysis_completeness`` — how much of the program the analysis covered;
+* ``confidence`` — detector confidence, only ever stated by the analyzer;
+* ``exploitability`` — reachability plus taint, never a verification result;
+* ``verification_status`` — what executed evidence supports (§6.2).
+
+None of these is inferred from the analyzer type alone: a missing value stays
+``"unknown"`` (or ``"not_analyzed"`` for data-flow status), and
+``data_flow.complete`` is true only when actual confirmed paths exist — a
+reachable/unreachable verdict by itself does not prove that a data-flow
+analysis ran or was complete.
+
+Serialization is one-way (``to_dict`` produces the §2.2 record).  Deserializing
+a record back into ``Finding`` is not implemented, so no roundtrip is claimed.
 """
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import dataclass, field, replace
+from typing import Any, Iterable, Mapping
 
 from . import verify
 from .context import category, risk_text
+from .identity import finding_id
 from .registry import BUG_KEYS
 
 FIELDS = (
@@ -25,7 +41,17 @@ FIELDS = (
     "data_flow", "attack_preconditions", "impact", "severity", "exploitability",
     "confidence", "verification_status", "detection_method", "references",
     "remediation", "validation", "tests",
+    "reachability", "data_flow_status", "analysis_completeness",
 )
+
+REACHABILITY_VALUES = ("reachable", "unreachable", "unknown")
+DATA_FLOW_STATUSES = (
+    "confirmed_path", "hypothetical_path", "unreachable_path",
+    "no_path_found", "not_analyzed", "inconclusive",
+)
+COMPLETENESS_VALUES = ("complete", "partial", "unknown")
+CONFIDENCE_VALUES = ("high", "medium", "low", "unknown")
+EXPLOITABILITY_VALUES = ("likely", "possible", "unlikely", "unknown")
 
 CONFIG_SURFACES = frozenset(
     {"config", "tls", "endpoint", "cloud", "certificate"})
@@ -70,26 +96,39 @@ def detection_method(asset) -> str:
     return "pattern"
 
 
-def confidence(asset, method: str) -> str:
-    """How sure the detector is that the finding exists.
-
-    A parsed call site (AST) or a misuse class that matched a call is high; a
-    textual pattern can fire on a declaration or an unrelated call and is
-    medium; a configuration value read from a file is high because nothing
-    about the call site is inferred.
-    """
-    if method in ("ast", "misuse", "config", "manifest"):
-        return "high"
-    return "medium"
+def _checked(value: Any, allowed: tuple[str, ...], default: str, field_name: str) -> str:
+    raw = "" if value is None else str(value).strip().lower()
+    if not raw:
+        return default
+    if raw not in allowed:
+        raise ValueError(f"invalid {field_name}: {value!r}; expected one of {allowed}")
+    return raw
 
 
-def exploitability(asset) -> str:
-    """How realistic exploitation is, from the C-reachability analysis only.
+def _reachability(asset) -> str:
+    return _checked(getattr(asset, "reachability", ""), REACHABILITY_VALUES,
+                    "unknown", "reachability")
 
-    Reachable *and* tainted means attacker-controlled data reaches the call;
-    reachable alone means the call can run but the inputs are unknown.
-    """
-    reach = (asset.reachability or "").lower()
+
+def _data_flow_status(paths: list[dict]) -> str:
+    if not paths:
+        return "not_analyzed"
+    statuses = {(item.get("status") or "").lower() for item in paths}
+    if "confirmed" in statuses:
+        return "confirmed_path"
+    if "hypothetical" in statuses:
+        return "hypothetical_path"
+    if statuses and statuses <= {"unreachable"}:
+        return "unreachable_path"
+    return "inconclusive"
+
+
+def _exploitability(asset, reach: str, *, override: Any = None) -> str:
+    if override:
+        return _checked(override, EXPLOITABILITY_VALUES, "unknown", "exploitability")
+    stated = getattr(asset, "exploitability", "")
+    if stated:
+        return _checked(stated, EXPLOITABILITY_VALUES, "unknown", "exploitability")
     if reach == "reachable" and asset.tainted:
         return "likely"
     if reach == "reachable":
@@ -99,69 +138,435 @@ def exploitability(asset) -> str:
     return "unknown"
 
 
-def data_flow(asset) -> dict[str, Any]:
-    reach = (asset.reachability or "").lower()
-    paths = list(getattr(asset, "data_flow_paths", ()) or ())
-    return {
-        "tainted": bool(asset.tainted),
-        "entry": asset.reach_entry or "",
-        "targets": list(asset.reach_targets or []),
-        "reachability": reach or "unknown",
-        "unknown_reason": asset.reach_unknown_reason or "",
-        "paths": paths,
-        # Only the C analyzer walks across functions; elsewhere the flow stops
-        # at the call site, and the record says so rather than implying a path.
-        "complete": bool(paths and all(item.get("status") == "confirmed"
-                                       for item in paths))
-        or reach in ("reachable", "unreachable"),
-    }
+def exploitability(asset) -> str:
+    """How realistic exploitation is, from reachability plus taint only."""
+    return _exploitability(asset, _reachability(asset))
 
 
-def related_locations(asset) -> list[dict[str, Any]]:
-    """Every site the §7.3 paths pass through, named as a location record."""
-    found: list[dict[str, Any]] = []
-    for path in getattr(asset, "data_flow_paths", ()) or ():
+@dataclass(frozen=True)
+class Location:
+    """One site of a finding or of a data-flow path."""
+    file: str = ""
+    line: int | None = None
+    function: str = ""
+    channel: str = ""
+    role: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "file": self.file,
+            "line": self.line,
+            "function": self.function,
+            "channel": self.channel,
+            "role": self.role,
+        }
+
+
+@dataclass(frozen=True)
+class DataFlow:
+    """Data-flow facts of the call site (kept as a nested structure)."""
+    tainted: bool = False
+    entry: str = ""
+    targets: tuple[str, ...] = ()
+    reachability: str = "unknown"
+    unknown_reason: str = ""
+    paths: tuple[dict[str, Any], ...] = ()
+    complete: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "tainted": bool(self.tainted),
+            "entry": self.entry,
+            "targets": list(self.targets),
+            "reachability": self.reachability,
+            "unknown_reason": self.unknown_reason,
+            "paths": [dict(item) for item in self.paths],
+            "complete": bool(self.complete),
+        }
+
+
+def _related_locations(paths: Iterable[Mapping[str, Any]]) -> list[Location]:
+    found: list[Location] = []
+    for path in paths:
         for step in path.get("steps", ()):
-            entry = {"file": step["file"], "line": step["line"],
-                     "function": step["function"], "channel": step["channel"],
-                     "role": "sink" if step["channel"] == "sink" else "flow"}
-            if entry not in found:
-                found.append(entry)
+            location = Location(
+                file=str(step.get("file", "")),
+                line=step.get("line"),
+                function=str(step.get("function", "")),
+                channel=str(step.get("channel", "")),
+                role="sink" if step.get("channel") == "sink" else "flow",
+            )
+            if location not in found:
+                found.append(location)
     return found
+
+
+def _data_flow(asset, reach: str, paths: list[dict]) -> DataFlow:
+    # Complete only when actual confirmed paths exist.  A reachable/unreachable
+    # verdict says whether the call runs; it does not prove that a data-flow
+    # analysis traversed the program.
+    complete = bool(paths and all(
+        (item.get("status") or "").lower() == "confirmed" for item in paths))
+    return DataFlow(
+        tainted=bool(getattr(asset, "tainted", False)),
+        entry=getattr(asset, "reach_entry", "") or "",
+        targets=tuple(getattr(asset, "reach_targets", ()) or ()),
+        reachability=reach,
+        unknown_reason=getattr(asset, "reach_unknown_reason", "") or "",
+        paths=tuple(dict(item) for item in paths),
+        complete=complete,
+    )
+
+
+@dataclass
+class Finding:
+    """The internal finding contract of the master specification §2.2."""
+    id: str
+    rule_id: str
+    title: str
+    category: str
+    algorithm: str
+    surface: str
+    language: str
+    file: str
+    line_start: int | None
+    line_end: int | None
+    evidence: str
+    related_locations: list[Location]
+    data_flow: DataFlow
+    attack_preconditions: list[str]
+    impact: str
+    severity: str
+    exploitability: str
+    confidence: str
+    verification_status: str
+    detection_method: str
+    references: list[dict[str, Any]]
+    remediation: str
+    validation: str
+    tests: list[dict[str, Any]]
+    reachability: str
+    data_flow_status: str
+    analysis_completeness: str
+    # The legacy asset a record was adapted from; not part of the contract
+    # and never serialized.
+    legacy_asset: Any = field(default=None, compare=False, repr=False, init=False)
+
+    def __post_init__(self) -> None:
+        _checked(self.reachability, REACHABILITY_VALUES, "unknown", "reachability")
+        _checked(self.data_flow_status, DATA_FLOW_STATUSES, "not_analyzed",
+                 "data_flow_status")
+        _checked(self.analysis_completeness, COMPLETENESS_VALUES, "unknown",
+                 "analysis_completeness")
+        _checked(self.confidence, CONFIDENCE_VALUES, "unknown", "confidence")
+        _checked(self.exploitability, EXPLOITABILITY_VALUES, "unknown",
+                 "exploitability")
+        if not isinstance(self.data_flow, DataFlow):
+            raise TypeError("data_flow must be a DataFlow")
+        if not all(isinstance(item, Location) for item in self.related_locations):
+            raise TypeError("related_locations must hold Location records")
+
+    def to_dict(self) -> dict[str, Any]:
+        """The §2.2 record in documented field order (one-way serialization)."""
+        return {
+            "id": self.id,
+            "rule_id": self.rule_id,
+            "title": self.title,
+            "category": self.category,
+            "algorithm": self.algorithm,
+            "surface": self.surface,
+            "language": self.language,
+            "file": self.file,
+            "line_start": self.line_start,
+            "line_end": self.line_end,
+            "evidence": self.evidence,
+            "related_locations": [item.to_dict() for item in self.related_locations],
+            "data_flow": self.data_flow.to_dict(),
+            "attack_preconditions": list(self.attack_preconditions),
+            "impact": self.impact,
+            "severity": self.severity,
+            "exploitability": self.exploitability,
+            "confidence": self.confidence,
+            "verification_status": self.verification_status,
+            "detection_method": self.detection_method,
+            "references": [dict(item) for item in self.references],
+            "remediation": self.remediation,
+            "validation": self.validation,
+            "tests": [dict(item) for item in self.tests],
+            "reachability": self.reachability,
+            "data_flow_status": self.data_flow_status,
+            "analysis_completeness": self.analysis_completeness,
+        }
+
+    def refresh_from_crypto_asset(self, asset) -> "Finding":
+        """Re-read contract fields after a legacy stage mutated the asset."""
+        fresh = from_crypto_asset(asset)
+        for name in FIELDS:
+            setattr(self, name, getattr(fresh, name))
+        self.legacy_asset = asset
+        return self
+
+
+def from_crypto_asset(asset, *, confidence: Any = None,
+                      analysis_completeness: Any = None,
+                      exploitability: Any = None,
+                      verification: Iterable[Mapping[str, Any]] | None = None
+                      ) -> Finding:
+    """Adapter for the legacy ``CryptoAsset`` records of the detectors."""
+    info = asset.algorithm
+    method = detection_method(asset)
+    line = asset.line
+    paths = [dict(item) for item in (getattr(asset, "data_flow_paths", ()) or ())]
+    reach = _reachability(asset)
+    flow_status = _data_flow_status(paths)
+    conf_source = confidence if confidence not in (None, "") else \
+        getattr(asset, "confidence", "")
+    complete_source = analysis_completeness if analysis_completeness not in (None, "") \
+        else getattr(asset, "analysis_completeness", "")
+    records = list(verification) if verification is not None else \
+        list(getattr(asset, "validation", ()) or ())
+    problem = "implementation_bug" if info.key in BUG_KEYS else category(asset)
+    record = Finding(
+        id=asset.id,
+        rule_id=info.key,
+        title=info.label,
+        category=problem,
+        algorithm=info.label,
+        surface=asset.surface,
+        language=language_of(asset.location),
+        file=asset.location,
+        line_start=line,
+        line_end=line,
+        evidence=asset.evidence,
+        related_locations=_related_locations(paths),
+        data_flow=_data_flow(asset, reach, paths),
+        attack_preconditions=[],
+        impact=risk_text(asset),
+        severity=info.severity,
+        exploitability=_exploitability(asset, reach, override=exploitability),
+        confidence=_checked(conf_source, CONFIDENCE_VALUES, "unknown", "confidence"),
+        verification_status=verify.status(records),
+        detection_method=method,
+        references=[],
+        remediation=info.replacement,
+        validation="",
+        tests=[dict(item) for item in records if isinstance(item, Mapping)],
+        reachability=reach,
+        data_flow_status=flow_status,
+        analysis_completeness=_checked(complete_source, COMPLETENESS_VALUES,
+                                       "unknown", "analysis_completeness"),
+    )
+    record.legacy_asset = asset
+    return record
+
+
+def from_dependency(finding, *, confidence: Any = None,
+                    analysis_completeness: Any = None) -> Finding:
+    """Adapter for ``deps.VersionFinding`` (a version inside an advisory range)."""
+    location = finding.location or finding.dependency
+    exact = bool(getattr(finding, "exact", True))
+    conf = confidence if confidence not in (None, "") else ("medium" if exact else "low")
+    complete = analysis_completeness if analysis_completeness not in (None, "") \
+        else "unknown"
+    references = []
+    if finding.url:
+        references.append({"title": finding.ref_id, "url": finding.url})
+    remediation = f"Upgrade {finding.dependency} to {finding.fixed}" \
+        if finding.fixed else ""
+    return Finding(
+        id=finding_id(
+            surface="dependency",
+            location=location,
+            algorithm=finding.ref_id,
+            parameter=f"{finding.dependency}@{finding.version}",
+        ),
+        rule_id=finding.ref_id,
+        title=finding.title,
+        category="supply_chain",
+        algorithm="",
+        surface="dependency",
+        language="",
+        file=location,
+        line_start=finding.line,
+        line_end=finding.line,
+        evidence=finding.label,
+        related_locations=[],
+        data_flow=DataFlow(),
+        attack_preconditions=[],
+        impact=finding.title,
+        severity=finding.severity or "info",
+        exploitability="likely" if getattr(finding, "kev", False) else "unknown",
+        confidence=_checked(conf, CONFIDENCE_VALUES, "unknown", "confidence"),
+        verification_status=verify.status(()),
+        detection_method="manifest",
+        references=references,
+        remediation=remediation,
+        validation="",
+        tests=[],
+        reachability="unknown",
+        data_flow_status="not_analyzed",
+        analysis_completeness=_checked(complete, COMPLETENESS_VALUES,
+                                       "unknown", "analysis_completeness"),
+    )
+
+
+def apply_verification(finding: Finding,
+                       validation: Iterable[Mapping[str, Any]]) -> Finding:
+    """Adapter for the verification engine: only status and tests change."""
+    records = [dict(item) for item in validation if isinstance(item, Mapping)]
+    return replace(finding, verification_status=verify.status(records),
+                   tests=records)
+
+
+def from_verification(finding: Finding,
+                      validation: Iterable[Mapping[str, Any]]) -> Finding:
+    """The verification adapter under its explicit name."""
+    return apply_verification(finding, validation)
+
+
+def from_xmodule(path: Mapping[str, Any], *, id: str = "",
+                 rule_id: str = "xmodule-data-flow",
+                 title: str = "Cross-module data flow",
+                 category: str = "implementation_bug",
+                 algorithm: str = "", severity: str = "info",
+                 confidence: Any = None,
+                 analysis_completeness: Any = None,
+                 validation: Iterable[Mapping[str, Any]] = (),
+                 detection_method_name: str = "xmodule") -> Finding:
+    """Adapter for one §7.3 path record produced by ``xmodule.flow.record``."""
+    paths = [dict(path)]
+    sink = path.get("sink") or {}
+    status = (path.get("status") or "").lower()
+    if status == "confirmed":
+        flow_status = "confirmed_path"
+    elif status == "hypothetical":
+        flow_status = "hypothetical_path"
+    elif status == "unreachable":
+        flow_status = "unreachable_path"
+    else:
+        flow_status = "inconclusive"
+    reach = "unreachable" if status == "unreachable" else "unknown"
+    # Based on what the path record itself shows: one confirmed static path
+    # is partial coverage, anything else is unknown.
+    complete = analysis_completeness if analysis_completeness not in (None, "") \
+        else ("partial" if status == "confirmed" else "unknown")
+    if confidence in (None, ""):
+        conf = {"confirmed": "medium", "hypothetical": "low"}.get(status, "unknown")
+    else:
+        conf = confidence
+    material = str(path.get("material", ""))
+    location = str(sink.get("file", ""))
+    evidence = str(path.get("reason", "") or material)
+    line = sink.get("line")
+    record_id = id or finding_id(
+        surface="xmodule", location=location, algorithm=rule_id,
+        parameter=material, evidence=evidence,
+    )
+    records = [dict(item) for item in validation if isinstance(item, Mapping)]
+    return Finding(
+        id=record_id,
+        rule_id=rule_id,
+        title=title,
+        category=category,
+        algorithm=algorithm,
+        surface="source",
+        language=language_of(location),
+        file=location,
+        line_start=line,
+        line_end=line,
+        evidence=evidence,
+        related_locations=_related_locations(paths),
+        data_flow=DataFlow(
+            tainted=False, entry=str((path.get("source") or {}).get("function", "")),
+            targets=(), reachability=reach, unknown_reason=str(path.get("reason", "")),
+            paths=tuple(paths), complete=bool(status == "confirmed"),
+        ),
+        attack_preconditions=[],
+        impact="",
+        severity=severity,
+        exploitability="unknown",
+        confidence=_checked(conf, CONFIDENCE_VALUES, "unknown", "confidence"),
+        verification_status=verify.status(records),
+        detection_method=detection_method_name,
+        references=[],
+        remediation="",
+        validation="",
+        tests=records,
+        reachability=reach,
+        data_flow_status=flow_status,
+        analysis_completeness=_checked(complete, COMPLETENESS_VALUES,
+                                       "unknown", "analysis_completeness"),
+    )
+
+
+def from_hypothesis(hypothesis, *, validation: Iterable[Mapping[str, Any]] | None = None,
+                    id: str = "", confidence: Any = None,
+                    analysis_completeness: Any = None,
+                    severity: str = "info") -> Finding:
+    """Adapter for an LLM discovery hypothesis.
+
+    A hypothesis enters the finding contract only with verification evidence
+    from the verification engine: without records, with only ``not-run``
+    records, or with a refutation it raises ``ValueError``.  The hypothesis
+    status itself is never promoted to ``confirmed`` here.
+    """
+    records = [dict(item) for item in (validation or ()) if isinstance(item, Mapping)]
+    status = verify.status(records)
+    if not records or status in (verify.NOT_VERIFIED, verify.REJECTED):
+        raise ValueError(
+            "an LLM hypothesis becomes a finding only after verification "
+            f"evidence supports it (got {status})")
+    locations = list(getattr(hypothesis, "affected_locations", ()) or ())
+    first = locations[0] if locations else {}
+    related = [Location(
+        file=str(item.get("file", "")), line=item.get("line"),
+        function="", channel="", role="location",
+    ) for item in locations[1:]]
+    evidence_items = list(getattr(hypothesis, "evidence", ()) or ())
+    snippet = str(evidence_items[0].get("snippet", "")) if evidence_items else ""
+    location = str(first.get("file", ""))
+    line = first.get("line")
+    hyp_id = str(getattr(hypothesis, "hypothesis_id", "") or "")
+    record_id = id or finding_id(
+        surface="llm", location=location, algorithm=hyp_id,
+        parameter=str(getattr(hypothesis, "vulnerability_class", "")),
+        evidence=snippet,
+    )
+    references = [dict(item) for item in
+                  (getattr(hypothesis, "recommended_references", ()) or ())]
+    return Finding(
+        id=record_id,
+        rule_id=hyp_id,
+        title=str(getattr(hypothesis, "title", "")),
+        category=str(getattr(hypothesis, "vulnerability_class", "")),
+        algorithm="",
+        surface="source",
+        language=language_of(location),
+        file=location,
+        line_start=line,
+        line_end=line,
+        evidence=snippet,
+        related_locations=related,
+        data_flow=DataFlow(),
+        attack_preconditions=[str(item) for item in
+                              (getattr(hypothesis, "attack_preconditions", ()) or ())],
+        impact=str(getattr(hypothesis, "potential_impact", "")),
+        severity=severity,
+        exploitability="unknown",
+        confidence=_checked(confidence, CONFIDENCE_VALUES, "unknown", "confidence"),
+        verification_status=status,
+        detection_method="llm",
+        references=references,
+        remediation="",
+        validation="",
+        tests=records,
+        reachability="unknown",
+        data_flow_status="not_analyzed",
+        analysis_completeness=_checked(analysis_completeness, COMPLETENESS_VALUES,
+                                       "unknown", "analysis_completeness"),
+    )
 
 
 def finding(asset) -> dict[str, Any]:
     """One asset as a §2.2 record, in the documented field order."""
-    info = asset.algorithm
-    method = detection_method(asset)
-    line = asset.line
-    # `context.category` only calls a finding an implementation bug when the
-    # asset carries a `bug` flag, which no scanner sets: a matched misuse class
-    # is known here by its rule key, so the record names the class it belongs to.
-    problem = "implementation_bug" if info.key in BUG_KEYS else category(asset)
-    return {
-        "id": asset.id,
-        "rule_id": info.key,
-        "title": info.label,
-        "category": problem,
-        "algorithm": info.label,
-        "surface": asset.surface,
-        "language": language_of(asset.location),
-        "file": asset.location,
-        "line_start": line,
-        "line_end": line,
-        "evidence": asset.evidence,
-        "related_locations": related_locations(asset),
-        "data_flow": data_flow(asset),
-        "attack_preconditions": [],
-        "impact": risk_text(asset),
-        "severity": info.severity,
-        "exploitability": exploitability(asset),
-        "confidence": confidence(asset, method),
-        "verification_status": verify.status(getattr(asset, "validation", ())),
-        "detection_method": method,
-        "references": [],
-        "remediation": info.replacement,
-        "validation": "",
-        "tests": list(getattr(asset, "validation", ()) or ()),
-    }
+    return from_crypto_asset(asset).to_dict()
