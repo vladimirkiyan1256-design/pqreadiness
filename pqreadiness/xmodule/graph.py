@@ -466,9 +466,9 @@ def build(root: str | Path, previous: Graph | None = None,
     reused = 0
     for relative in relatives:
         text = _read_text(base / relative)
-        digest = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
+        content_hash = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
         old = previous.files.get(relative) if previous else None
-        if old is not None and old.digest == digest:
+        if old is not None and old.digest == content_hash:
             graph.files[relative] = old
             reused += 1
         else:

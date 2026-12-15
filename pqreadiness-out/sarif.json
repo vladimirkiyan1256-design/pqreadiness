@@ -374,6 +374,68 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
+            "text": "SHA-256 on source surface: digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/graph.py"
+                },
+                "region": {
+                  "startLine": 300
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fab34beed4abcb7d"
+          },
+          "properties": {
+            "finding_id": "PQ-fab34beed4abcb7d",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/graph.py"
+                },
+                "region": {
+                  "startLine": 469
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-da9d5fc40ad038a4"
+          },
+          "properties": {
+            "finding_id": "PQ-da9d5fc40ad038a4",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
             "text": "SHA-256 on source surface: doc[\"sha256\"] = hashlib.sha256(doc[\"text\"].encode(\"utf-8\")).hexdigest()"
           },
           "locations": [
@@ -534,7 +596,7 @@
           "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
           "config_hash": "e801fcae18135745a8d169534068c95f96c62619b3f1f28e5b0909f007ec76a4",
           "profile": "enterprise",
-          "project_commit": "4320ddc7a55987e03a0427cd307588cb236a4bb1",
+          "project_commit": "abf7980d59d29a2276c1a310cf255bea31e4b3ea",
           "fresh_as_of": "2026-12-15",
           "config": {
             "profile": "enterprise",
