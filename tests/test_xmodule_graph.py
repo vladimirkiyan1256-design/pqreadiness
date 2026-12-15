@@ -271,3 +271,139 @@ def test_a_sink_line_using_only_an_attribute_does_not_match(tmp_path):
     result = scan_path(tmp_path)
     assert result.assets, "the md5 call must still be detected"
     assert flow.analyse(build(tmp_path), result.assets) == []
+
+
+# --- §7.4 operation order, session state, key reuse, error handling --------
+
+def _seq_tree(tmp_path, files):
+    for name, text in files.items():
+        _write(tmp_path, name, text)
+    return tmp_path
+
+
+DECRYPT_THEN_VERIFY = (
+    "import hmac\n"
+    "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n\n"
+    "def handle(key, ct, tag):\n"
+    "    cipher = Cipher(algorithms.AES(key), modes.CBC(b'0' * 16)).decryptor()\n"
+    "    plain = cipher.update(ct)\n"
+    "    if not hmac.compare_digest(hmac.new(key, ct).digest(), tag):\n"
+    "        raise ValueError('bad tag')\n"
+    "    return plain\n"
+)
+
+
+def _keys(paths):
+    return sorted({key for key, _location, _line, _snippet in paths})
+
+
+def test_decryption_before_authentication_is_reported(tmp_path):
+    from pqreadiness.xmodule import sequence
+
+    root = _seq_tree(tmp_path, {"v.py": DECRYPT_THEN_VERIFY})
+    found = sequence.scan_graph(build(root), root)
+    assert "decrypt-before-verify" in _keys(found)
+    line = next(item[2] for item in found if item[0] == "decrypt-before-verify")
+    assert line == 5
+
+
+def test_aead_code_is_not_reported_as_decrypt_before_verify(tmp_path):
+    from pqreadiness.xmodule import sequence
+
+    root = _seq_tree(tmp_path, {"v.py": (
+        "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n\n"
+        "def handle(key, nonce, ct):\n"
+        "    data = AESGCM(key).decrypt(nonce, ct, None)\n"
+        "    return data.verify if hasattr(data, 'verify') else data\n"
+    )})
+    found = sequence.scan_graph(build(root), root)
+    assert "decrypt-before-verify" not in _keys(found)
+
+
+def test_one_key_driving_both_a_cipher_and_a_mac_is_reported(tmp_path):
+    from pqreadiness.xmodule import sequence
+
+    root = _seq_tree(tmp_path, {"k.py": (
+        "import hmac\n"
+        "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n\n"
+        "def encrypt(key, data):\n"
+        "    box = Cipher(algorithms.AES(key), modes.CBC(b'0' * 16)).encryptor()\n"
+        "    mac = hmac.new(key, data).digest()\n"
+        "    return box.update(data), mac\n"
+    )})
+    found = sequence.scan_graph(build(root), root)
+    assert "key-reuse-across-primitives" in _keys(found)
+
+
+def test_separate_encryption_and_mac_keys_are_not_reported(tmp_path):
+    from pqreadiness.xmodule import sequence
+
+    root = _seq_tree(tmp_path, {"k.py": (
+        "import hmac\n"
+        "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n\n"
+        "def encrypt(enc_key, mac_key, data):\n"
+        "    box = Cipher(algorithms.AES(enc_key), modes.CBC(b'0' * 16)).encryptor()\n"
+        "    tag = hmac.new(mac_key, data).digest()\n"
+        "    return box.update(data), tag\n"
+    )})
+    assert sequence.scan_graph(build(root), root) == []
+
+
+def test_a_verification_error_swallowed_by_an_empty_except_is_reported(tmp_path):
+    from pqreadiness.xmodule import sequence
+
+    swallowing = _seq_tree(tmp_path / "bad", {"e.py": (
+        "import hmac\n\n"
+        "def check(key, tag, data):\n"
+        "    try:\n"
+        "        hmac.compare_digest(hmac.new(key, data).digest(), tag)\n"
+        "    except Exception:\n"
+        "        pass\n"
+        "    return data\n"
+    )})
+    raising = _seq_tree(tmp_path / "good", {"e.py": (
+        "import hmac\n\n"
+        "def check(key, tag, data):\n"
+        "    try:\n"
+        "        return hmac.compare_digest(hmac.new(key, data).digest(), tag)\n"
+        "    except Exception:\n"
+        "        raise\n"
+    )})
+    assert "verify-error-swallowed" in _keys(sequence.scan_graph(build(swallowing), swallowing))
+    assert sequence.scan_graph(build(raising), raising) == []
+
+
+def test_a_cipher_object_shared_between_functions_is_reported(tmp_path):
+    from pqreadiness.xmodule import sequence
+
+    shared = _seq_tree(tmp_path / "shared", {"s.py": (
+        "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n"
+        "cipher = Cipher(algorithms.AES(b'k' * 16), modes.CBC(b'i' * 16))\n\n"
+        "def one():\n"
+        "    return cipher\n\n"
+        "def two():\n"
+        "    return cipher\n"
+    )})
+    local = _seq_tree(tmp_path / "local", {"s.py": (
+        "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n\n"
+        "def one(key):\n"
+        "    return Cipher(algorithms.AES(key), modes.CBC(b'i' * 16))\n\n"
+        "def two(key):\n"
+        "    return Cipher(algorithms.AES(key), modes.CBC(b'i' * 16))\n"
+    )})
+    assert "shared-cipher-state" in _keys(sequence.scan_graph(build(shared), shared))
+    assert sequence.scan_graph(build(local), local) == []
+
+
+def test_scan_reports_sequence_defects_through_the_unified_finding_model(tmp_path):
+    from pqreadiness.cli import run_scan
+    from pqreadiness.finding import finding
+
+    root = _seq_tree(tmp_path, {"v.py": DECRYPT_THEN_VERIFY})
+    result = run_scan([str(root)], [], 0.5)
+    record = next(finding(asset) for asset in result.assets
+                  if asset.algorithm.key == "decrypt-before-verify")
+    assert record["category"] == "implementation_bug"
+    assert record["severity"] == "high"
+    assert record["file"] == "v.py" and record["line_start"] == 5
+    assert "padding oracle" in record["impact"]

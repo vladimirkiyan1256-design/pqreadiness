@@ -59,14 +59,19 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
     if endpoints:
         tls.probe_endpoints(endpoints, result, timeout)
     result.dedupe()
-    if result.assets:
-        from .xmodule import flow as data_flow
+    if result.scanned_files:
+        from .xmodule import flow as data_flow, sequence
 
         try:
-            data_flow.attach(paths, result.assets, exclude=scan_patterns,
-                             exclude_tests=exclude_tests)
+            source_assets = [asset for asset in result.assets
+                             if asset.line and asset.location]
+            for root, graph in data_flow.graphs(paths, exclude=scan_patterns,
+                                                exclude_tests=exclude_tests):
+                if source_assets:
+                    data_flow.attach_graph(graph, source_assets)
+                sequence.add(graph, root, result)
         except OSError as exc:
-            print(f"warning: cross-module data flow: {exc}", file=sys.stderr)
+            print(f"warning: cross-module analysis: {exc}", file=sys.stderr)
     if baseline is not None:
         apply_baseline(result, baseline)
     if policy is not None:

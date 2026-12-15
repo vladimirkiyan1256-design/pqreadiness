@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path as FsPath
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 from .graph import CONSUMER_PRIMITIVES, Graph, build
 
@@ -257,15 +257,27 @@ def attach(roots: Iterable[str | FsPath], assets: Iterable[Any], *,
     if not assets:
         return 0
     touched = 0
+    for _base, graph in graphs(roots, exclude=exclude, exclude_tests=exclude_tests):
+        touched += attach_graph(graph, assets)
+    return touched
 
+
+def graphs(roots: Iterable[str | FsPath], *, exclude: Iterable[str] = (),
+           exclude_tests: bool = True) -> Iterator[tuple[FsPath, Graph]]:
+    """One graph per existing scan root, with the scan's own exclusions."""
     for root in roots:
         base = FsPath(root)
         if not base.exists():
             continue
         graph = build(base, exclude=exclude, exclude_tests=exclude_tests)
-        if not graph.files:
-            continue
-        paths = analyse(graph, assets)
-        if paths:
-            touched += apply(assets, paths)
-    return touched
+        if graph.files:
+            yield base, graph
+
+
+def attach_graph(graph: Graph, assets: Iterable[Any]) -> int:
+    """Attach §7.3 paths for one already-built graph to the assets."""
+    assets = [asset for asset in assets if asset.line and asset.location]
+    if not assets:
+        return 0
+    paths = analyse(graph, assets)
+    return apply(assets, paths) if paths else 0
