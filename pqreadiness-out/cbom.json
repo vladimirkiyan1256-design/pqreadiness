@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:1e12e8b6-3328-4bdc-ba98-075058c13b0c",
+  "serialNumber": "urn:uuid:9e920b70-dc27-4961-8881-28b12fed6567",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-15T12:05:01Z",
+    "timestamp": "2026-12-15T16:41:18Z",
     "tools": {
       "components": [
         {
@@ -571,7 +571,7 @@
     },
     {
       "name": "pqreadiness:rule_pack_hash",
-      "value": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215"
+      "value": "5740eb94837f42cd699796ebd0bbfb3a8a90b19afc34238b5ab28c2d69f742d3"
     },
     {
       "name": "pqreadiness:config_hash",
@@ -583,7 +583,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "4320ddc7a55987e03a0427cd307588cb236a4bb1"
+      "value": "49633f8a879384337abcc40682b173998ece16b1"
     },
     {
       "name": "pqreadiness:fresh_as_of",

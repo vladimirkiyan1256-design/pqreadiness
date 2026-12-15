@@ -316,6 +316,79 @@ def _in_string_literal(text: str, index: int) -> bool:
 _HKDF_CALL = re.compile(    r"\b(?:hkdf|HKDF|Hkdf)\w*(?:\.\w+)?\s*\(|\bhkdf_(?:extract|expand)\s*\(")
 
 
+# AEAD constructors and seal/open calls: with AES-GCM or ChaCha20-Poly1305 a
+# repeated nonce under one key is not a strength question but a break (CWE-323).
+_AEAD_CALL = re.compile(
+    r"\bnew\s*GCM\s*\(|\bNewGCM\s*\(|\bnew_GCM\s*\("
+    r"|\bAESGCM\s*\("
+    r"|\bChaCha20\S*Poly1305\s*\("
+    r"|\bchacha20poly1305\s*:\s*New\("
+    r"|\bSeal\s*\(|\bOpen\s*\(|\b(?:aead_)?seal\s*\(|\baes_gcm_\w+\s*\(|\bEVP_EncryptInit_ex\s*\("
+    r"|\bChaCha20Poly1305_(?:Init|Seal|Open)"
+    r"|\bAesGcm\w*\s*\(|\bcreateCipheriv\s*\(")
+
+
+# a nonce written as a literal or a zero buffer at an AEAD call site: every
+# message under the key then shares the keystream, so the reuse is proven from
+# the code alone (the same literal each call)
+_AEAD_CONST_NONCE = re.compile(
+    r"[\"'][0-9a-fA-F]{16,}[\"']|\[\s*\d+\s*(?:,\s*\d+){7,}\s*\]"
+    r"|\[\s*0(?:u8)?\s*;\s*12\s*\]|make\s*\(\s*\[\]byte\s*,\s*12\s*\)")
+
+
+# the variable at the AEAD call comes from a predictable source: every value it
+# can take is a repeat under the key. Runtime-dependent reuse (a loop counter
+# shared by two messages, state kept between sessions) stays unflagged here:
+# the §7.3 flow can prove it, this rule only sees one line's evidence
+_AEAD_WEAK_NONCE = re.compile(
+    r"\btime\.Now|\bDate\.now|\bgetTime|\bSystem\.currentTimeMillis"
+    r"|\btime\s*\(\s*\)|\bgettime\b|\bunix\(\)"
+    r"|\bblock\.timestamp\b|\bblockhash\b"
+    r"|\bcounter\b\s*(?:\+\+|\+=|:?=)")
+
+
+def _aead_nonce_findings(text: str, source: str | None,
+                         found: list) -> None:
+    """`aead-nonce-reuse` fires on an AEAD call site whose nonce argument is
+    either a constant (proven reuse: the same bytes every call) or drawn from a
+    predictable source (weak generation). A bare variable named `nonce` is
+    never enough: without its origin the evidence is insufficient and the
+    finding is left to the §7.3 flow."""
+    fired: set[int] = set()
+    for match in _AEAD_CALL.finditer(text):
+        # one finding per statement: NewGCM(..).Seal(..) is one call site
+        if any(p <= match.start() < p + 120 for p in fired):
+            continue
+        window = text[match.end():match.end() + 240]
+        if _reviewed(source, text, match.start()):
+            continue
+        kind = None
+        if _AEAD_CONST_NONCE.search(window):
+            kind = "constant"
+        else:
+            # the nonce argument of the AEAD call and its own assignment before it
+            args = re.findall(r"(\w+)\s*[,)\]]|(?:\(|,)\s*(\w+)\s*\.", window)
+            name = next((a or b for a, b in args
+                         if (a or b) and re.match(r"(?:nonce|iv)", a or b, re.I)),
+                        None)
+            if name:
+                head = text[max(0, match.start() - 400):match.start()]
+                assign = re.search(
+                    rf"(?:^|;|\n)[^\S\n]*(?:const|let|var|val)?[^\S\n]*"
+                    rf"{re.escape(name)}\s*=\s*([^\n]+)", head)
+                if assign and _AEAD_WEAK_NONCE.search(assign.group(1)):
+                    kind = "weak"
+        if kind is None:
+            continue
+        # one finding per statement: NewGCM(..).Seal(..) is a single call site
+        fired.add(match.start())
+        found.append((registry.ALGORITHMS["aead-nonce-reuse"],
+                      _line_of(text, match.start()),
+                      _snippet(text, match.start())))
+        if _capped(found, "aead-nonce-reuse") >= MAX_FINDINGS:
+            break
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -931,6 +1004,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     on a keyword, and `//nolint:gosec` / `# nosec` on the line or just above suppresses it.
     """
     found: list[tuple] = []
+    _aead_nonce_findings(text, source, found)
     tls = TLS_OFF.get(lang)
     if tls is not None:
         for match in tls.finditer(text):

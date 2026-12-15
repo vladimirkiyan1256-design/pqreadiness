@@ -293,9 +293,20 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "from one nonce reuse (CWE-329). Confirm the value is an IV, not a test vector or "
              "a format constant.",
     ),
+    "aead-nonce-reuse": _a(
+        "aead-nonce-reuse", "AEAD nonce reuse or a predictable nonce", "cipher",
+        "aead", "critical",
+        "A random nonce per message (os.urandom(12), crypto/rand) or a strictly "
+        "monotonic counter kept in durable state",
+        note="With AES-GCM or ChaCha20-Poly1305 a nonce must never repeat under one key: two "
+             "messages sharing a nonce leak the XOR of their plaintexts and, in GCM, the "
+             "authentication subkey, so forgeries become possible (CWE-323). A nonce from a "
+             "clock or a block field is predictable, and a nonce literal at the call site is "
+             "the same bytes every call. Confirm the value is the AEAD nonce: a fixed HKDF "
+             "salt or an IV for a non-AEAD cipher is a different rule.",
+    ),
     "ecb-mode": _a(
-        "ecb-mode", "AES in ECB mode", "cipher", "aes", "high",
-        "AES-GCM or ChaCha20-Poly1305 (AEAD), or CBC with a random IV and a MAC",
+        "ecb-mode", "AES in ECB mode", "cipher", "aes", "high",        "AES-GCM or ChaCha20-Poly1305 (AEAD), or CBC with a random IV and a MAC",
         note="ECB encrypts each block independently, so equal plaintext blocks give equal "
              "ciphertext blocks and the structure of the data survives encryption (the ECB "
              "penguin, CWE-327). Confirm the mode carries data rather than a single key block.",
@@ -559,6 +570,7 @@ BUG_KEYS = frozenset({
     "weak-random-key",
     "mac-compare-non-constant",
     "static-iv",
+    "aead-nonce-reuse",
     "ecb-mode",
     "rsa-no-padding",
     "pbkdf2-low-iterations",

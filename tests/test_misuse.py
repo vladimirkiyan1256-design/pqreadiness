@@ -1014,3 +1014,58 @@ def test_python_parse_path_keeps_bug_classes(tmp_path: Path):
     got = [asset.algorithm.key for asset in result.assets]
     assert "ecb-mode" in got
     assert "static-iv" in got
+
+
+def test_aead_nonce_literal_is_reuse():
+    text = ("from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            'AESGCM(key).encrypt(b"00112233445566778899aabb", msg, aad)\n')
+    assert "aead-nonce-reuse" in keys(text, "py")
+
+
+def test_aead_zero_nonce_is_reuse_once_per_statement():
+    text = ("package c\nfunc f() { g, _ := cipher.NewGCM(block); "
+            "g.Seal(nil, make([]byte, 12), msg, nil) }\n")
+    assert keys(text, "go").count("aead-nonce-reuse") == 1
+
+
+def test_aead_nonce_from_a_clock_is_weak():
+    text = ("import time\n"
+            "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            "nonce = int(time.time())\n"
+            'AESGCM(key).encrypt(nonce.to_bytes(12, "big"), msg, aad)\n')
+    assert "aead-nonce-reuse" in keys(text, "py")
+
+
+def test_aead_nonce_from_date_now_is_weak():
+    text = "const nonce = Date.now();\nseal(key, nonce, msg);\n"
+    assert "aead-nonce-reuse" in keys(text, "js")
+
+
+def test_aead_nonce_from_os_urandom_is_left_alone():
+    text = ("from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            "nonce = os.urandom(12)\nAESGCM(key).encrypt(nonce, msg, aad)\n")
+    assert "aead-nonce-reuse" not in keys(text, "py")
+
+
+def test_aead_bare_nonce_variable_is_not_a_finding():
+    text = ("from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            "AESGCM(key).encrypt(nonce, msg, aad)\n")
+    assert "aead-nonce-reuse" not in keys(text, "py")
+
+
+def test_aead_nonce_from_kms_is_left_alone():
+    text = ("package c\nfunc f() { g, _ := cipher.NewGCM(block); "
+            "g.Seal(nil, nonceFromKMS(), msg, nil) }\n")
+    assert "aead-nonce-reuse" not in keys(text, "go")
+
+
+def test_aead_const_nonce_with_a_review_note_is_left_alone():
+    text = ("from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            "# nosec: nonce for the self-test vector only\n"
+            'AESGCM(key).encrypt(b"00112233445566778899aabb", msg, aad)\n')
+    assert "aead-nonce-reuse" not in keys(text, "py")
+
+
+def test_cbc_iv_is_not_an_aead_nonce():
+    text = "iv = os.urandom(16)\nCipher(AES(key), CBC(iv))\n"
+    assert "aead-nonce-reuse" not in keys(text, "py")
