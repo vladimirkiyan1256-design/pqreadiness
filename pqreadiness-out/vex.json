@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-15T18:38:03Z",
+  "timestamp": "2026-12-15T19:05:44Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -254,6 +254,21 @@
       "vulnerability": {
         "name": "01cfd18966cec0aa472ad6e07df95687",
         "@id": "01cfd18966cec0aa472ad6e07df95687"
+      },
+      "products": [
+        {
+          "@id": "."
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "suppressed by the scan baseline"
+    },
+    {
+      "@id": "urn:uuid:40c52c0f-ebef-5d1c-6b99-c818b5e3be75",
+      "vulnerability": {
+        "name": "073f340aa32bb7899dace037218331a5",
+        "@id": "073f340aa32bb7899dace037218331a5"
       },
       "products": [
         {

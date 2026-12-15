@@ -368,6 +368,29 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "after the `try` continues as if the signature had been valid (CWE-347, "
              "CWE-390). The rule fires only when the handler neither raises nor returns.",
     ),
+    "hash-domain-separation": _a(
+        "hash-domain-separation", "Hash reused across contexts without a domain tag",
+        "protocol", "protocol", "medium",
+        "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), "
+        "hash_to_field(msg, DST), HKDF with an info argument",
+        note="Two hash calls in one file, neither carrying a prefix, label or context "
+             "argument, share one input space: a challenge from one protocol can be replayed "
+             "as a commitment in another. A bare sha256 without a prefix is NOT a "
+             "vulnerability by itself — the rule fires only when two untagged hashes coexist "
+             "in the same file, and one hash call alone is never reported.",
+    ),
+    "fiat-shamir-transcript-tag": _a(
+        "fiat-shamir-transcript-tag", "Fiat-Shamir challenge without a domain tag",
+        "protocol", "protocol", "high",
+        "Fold a protocol label into the challenge: sha256(b\"sigma-protocol/v1\" + "
+        "transcript), hash_to_field(transcript, DST)",
+        note="A challenge hash built from the raw statement and commitment, with no protocol "
+             "label inside, lets a proof from one protocol verify in another that hashes the "
+             "same way (CWE-354). The rule fires only on calls named challenge, transcript or "
+             "proof; a tagged challenge is the fix it looks for. Weak Fiat-Shamir soundness "
+             "beyond the missing tag (fields left out of the hash) stays for a transcript "
+             "review.",
+    ),
     "ecb-mode": _a(
         "ecb-mode", "AES in ECB mode", "cipher", "aes", "high",        "AES-GCM or ChaCha20-Poly1305 (AEAD), or CBC with a random IV and a MAC",
         note="ECB encrypts each block independently, so equal plaintext blocks give equal "
@@ -640,6 +663,8 @@ BUG_KEYS = frozenset({
     "ecdsa-nonce-weak",
     "sigverify-result-ignored",
     "sigverify-fail-open",
+    "hash-domain-separation",
+    "fiat-shamir-transcript-tag",
     "ecb-mode",
     "rsa-no-padding",
     "pbkdf2-low-iterations",

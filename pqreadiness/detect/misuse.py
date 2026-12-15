@@ -605,6 +605,90 @@ def _sigverify_fail_open(text: str, source: str | None, found: list) -> None:
             return
 
 
+# §3.2-E: domain separation. A hash used for two different purposes without a
+# prefix, and a transcript hash built without any context tag at all.
+DOMAIN_TAG = re.compile(
+    r"(?i)[\"'][a-z0-9_/-]{4,}[\"']|\b(?:domain|context|prefix|protocol|purpose|label"
+    r"|personalization|dst|dst_sigma|suite)\w*\s*(?:=|:|:=)\s*[^\n,;)\]]+"
+    r"|\bhash_to\b|\bdomain_separate\w*\s*\(|(?<!\w)\bcreateHash\s*\(")
+FIAT_SHAMIR_HASH = re.compile(
+    r"(?i)\b(?:challenge|transcript|fiat|shamir|fs_|proof|commitment"
+    r"|commit|nonce_hash|state_hash)\w*\s*(?:=|:|:=)\s*"
+    r"[^\n]*(?:sha256|sha512|blake2|keccak|shake|poseidon|hash_to_field|"
+    r"Hash_to_field)\s*\(|(?:sha256|blake2s|poseidon)\s*\(\s*(?:transcript|challenge)")
+_HASH_CALL = re.compile(
+    r"\b(?:sha256|sha512|blake2[bs]|keccak256|poseidon)\s*\("
+    r"|\bhashlib\.(?:sha256|sha512|blake2[bs])\s*\("
+    r"|\bsha256\.(?:Sum|New)\s*\(|\bcrypto\.createHash\s*\("
+    r"|\bhash_to_field\s*\(|\bSum256\s*\(|\bsha256\s*\(\s*b[\"']"
+    r"|\.createHash\s*\(")
+
+
+def _hash_reused_across_contexts(text: str, source: str | None,
+                                 found: list) -> None:
+    """§3.2-E: one hash function over two protocols with no domain tag.
+
+    Two hash calls in a file, neither carrying a prefix, label or context
+    argument, share one input space: a signature challenge and a transcript
+    commitment can be swapped. A single hash call is left alone — a file that
+    hashes one thing cannot collide with itself.
+    """
+    calls = list(_HASH_CALL.finditer(text))
+    if len(calls) < 2:
+        return
+    # a string naming the hash algorithm ("sha256" in createHash) is not a
+    # domain tag: it says what is hashed, not for which purpose
+    alg_string = re.compile(
+        r"(?i)[\"'](?:sha(?:-?(?:256|512|1)|3(?:-?(?:256|512))?|KE)|md5|blake2[bs]?|keccak-?256)[\"']")
+    for match in calls:
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.start())
+        line = text[line_start:line_end if line_end >= 0 else len(text)]
+        window = text[max(0, match.start() - 200):match.start()]
+        def tagged(segment: str) -> bool:
+            for hit in DOMAIN_TAG.finditer(segment):
+                if hit.group().startswith("createHash"):
+                    continue
+                if alg_string.search(hit.group()) is None:
+                    return True
+            return False
+        if tagged(line) or tagged(window):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["hash-domain-separation"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "hash-domain-separation") >= MAX_FINDINGS:
+            return
+
+
+def _fiat_shamir_transcript_tag(text: str, source: str | None,
+                                found: list) -> None:
+    """§3.2-E: a challenge hash built from the raw statement, no tag inside.
+
+    The call must name a challenge or transcript, so an ordinary content hash
+    never fires. The same statement as in `_hash_reused_across_contexts`
+    applies: a domain tag on the line or just above is the fix the rule wants
+    to see, and its absence is the finding.
+    """
+    for match in FIAT_SHAMIR_HASH.finditer(text):
+        # hash_to_field takes the domain as its DST argument by contract
+        if "hash_to_field" in text[match.start():match.end() + 40]:
+            continue
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.start())
+        line = text[line_start:line_end if line_end >= 0 else len(text)]
+        window = text[max(0, match.start() - 200):match.start()]
+        if DOMAIN_TAG.search(line) or DOMAIN_TAG.search(window):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["fiat-shamir-transcript-tag"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "fiat-shamir-transcript-tag") >= MAX_FINDINGS:
+            return
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1282,6 +1366,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     found: list[tuple] = []
     _aead_nonce_findings(text, source, found)
     _ecdsa_nonce_findings(text, source, found)
+    _hash_reused_across_contexts(text, source, found)
+    _fiat_shamir_transcript_tag(text, source, found)
     _sigverify_result_ignored(text, source, found)
     if lang in ("py", None):
         _sigverify_fail_open(text, source, found)

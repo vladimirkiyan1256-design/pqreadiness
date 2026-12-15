@@ -1295,4 +1295,67 @@ def test_aggregate_without_a_guard_and_a_nosec_comment_is_skipped():
     assert "bls-empty-aggregate" not in keys(text, "go")
 
 
+def test_two_untagged_hash_calls_share_one_domain():
+    text = ("sig_challenge = sha256(message)\n"
+            "commitment = sha256(state)\n")
+    assert "hash-domain-separation" in keys(text, "py")
+
+
+def test_tagged_hash_calls_are_left_alone():
+    text = ("sig_challenge = sha256(b\"sig-challenge\" + message)\n"
+            "commitment = sha256(b\"commitment\" + state)\n")
+    assert "hash-domain-separation" not in keys(text, "py")
+
+
+def test_a_single_hash_call_is_never_reported():
+    text = "digest = sha256(message)\n"
+    assert "hash-domain-separation" not in keys(text, "py")
+
+
+def test_hashlib_calls_without_a_label_are_caught():
+    text = ("a = hashlib.sha256(payload).digest()\n"
+            "b = hashlib.sha256(state).digest()\n")
+    assert "hash-domain-separation" in keys(text, "py")
+
+
+def test_go_and_js_hash_calls_without_a_label_are_caught():
+    go = ("a := sha256.Sum256(payload)\n"
+          "b := sha256.Sum256(state)\n")
+    js = ("const a = crypto.createHash(\"sha256\").update(payload).digest();\n"
+          "const b = crypto.createHash(\"sha256\").update(state).digest();\n")
+    assert "hash-domain-separation" in keys(go, "go")
+    assert "hash-domain-separation" in keys(js, "js")
+
+
+def test_challenge_hash_without_a_protocol_label():
+    text = ("challenge = sha256(commitment + statement)\n"
+            "return challenge\n")
+    assert "fiat-shamir-transcript-tag" in keys(text, "py")
+
+
+def test_challenge_hash_with_a_label_is_left_alone():
+    text = ("challenge = sha256(b\"sigma-protocol/v1\" + commitment + statement)\n"
+            "return challenge\n")
+    assert "fiat-shamir-transcript-tag" not in keys(text, "py")
+
+
+def test_transcript_hash_with_a_dst_argument_is_left_alone():
+    text = ("challenge = hash_to_field(transcript, DST_SIGMA)\n"
+            "return challenge\n")
+    assert "fiat-shamir-transcript-tag" not in keys(text, "py")
+
+
+def test_ordinary_content_hash_is_not_a_fiat_shamir_finding():
+    text = "file_digest = sha256(content)\n"
+    assert "fiat-shamir-transcript-tag" not in keys(text, "py")
+
+
+def test_domain_rules_with_a_nosec_comment_are_skipped():
+    text = ("# nosec: both hashes carry the protocol tag in the caller above\n"
+            "a = sha256(payload)\n"
+            "b = sha256(state)\n")
+    assert "hash-domain-separation" not in keys(text, "py")
+
+
+
 

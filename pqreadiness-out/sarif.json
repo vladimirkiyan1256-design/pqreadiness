@@ -531,10 +531,10 @@
           "scanner": "pqreadiness",
           "scanner_version": "0.1.0",
           "rule_pack": "2026.12.1",
-          "rule_pack_hash": "9392e803d923c41af1086cd427f58c810d1c1f36bf7336f4d405abf7dfa0fd82",
-          "config_hash": "e801fcae18135745a8d169534068c95f96c62619b3f1f28e5b0909f007ec76a4",
+          "rule_pack_hash": "b302751f4bef05def6bab9defb044526e24184636df38ead8c5d478910e25081",
+          "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "584c34a004b267ee13f1107cab23d1197283f451",
+          "project_commit": "afa724c1c0de8291425335612b57aab7de0fcf1e",
           "fresh_as_of": "2026-12-15",
           "config": {
             "profile": "enterprise",
@@ -567,14 +567,14 @@
               "vectors"
             ],
             "suppressions": {
-              "count": 4,
-              "hash": "a132832a30f329b2da9eddf04d2ba10c"
+              "count": 5,
+              "hash": "7fb06d9fea06bd8853423aace7c43e00"
             },
             "dataset_base": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
             "scope": "",
             "policy": {
               "path": ".pqreadiness.yaml",
-              "hash": "75d5311b3266cd042a1d890772259853e7d1ae6c1bb2a578e92785b23dc88dbf",
+              "hash": "c3e5ad135b0a9de1ad87be261d13286612a62cf8b596a9b5e517928ce5a85c34",
               "version": 1,
               "profile": "",
               "fail_on": "",
@@ -582,8 +582,8 @@
               "fail_on_new": "",
               "exclude": [],
               "suppressions": {
-                "total": 4,
-                "active": 4,
+                "total": 5,
+                "active": 5,
                 "expired": 0,
                 "incomplete": 0,
                 "entries": [
@@ -614,6 +614,13 @@
                     "active": true,
                     "rule": "rsa-no-padding",
                     "path": "pqreadiness/detect/misuse.py"
+                  },
+                  {
+                    "reason": "домены заданы протоколом AWS SigV4 — хеш payload и хеш canonical request входят в string_to_sign как отдельные поля, второй хеш не может подменить первый",
+                    "expires": "",
+                    "active": true,
+                    "rule": "hash-domain-separation",
+                    "path": "pqreadiness/cloud_live.py"
                   }
                 ]
               },
@@ -622,7 +629,8 @@
                 "suppressions[0]: no expiry date; a suppression without one never expires",
                 "suppressions[1]: no expiry date; a suppression without one never expires",
                 "suppressions[2]: no expiry date; a suppression without one never expires",
-                "suppressions[3]: no expiry date; a suppression without one never expires"
+                "suppressions[3]: no expiry date; a suppression without one never expires",
+                "suppressions[4]: no expiry date; a suppression without one never expires"
               ]
             }
           }
