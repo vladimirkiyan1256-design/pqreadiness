@@ -1407,3 +1407,41 @@ def test_challenge_rule_with_a_nosec_comment_is_skipped():
 
 
 
+def test_hkdf_split_into_encrypt_and_mac_without_info_is_flagged():
+    text = ("from cryptography.hazmat.primitives.kdf.hkdf import HKDF\n"
+            "def derive_keys(secret, salt):\n"
+            "    okm = HKDF(hashes.SHA256(), 64, salt, None).derive(secret)\n"
+            "    return encrypt(okm[:32]), mac(okm[32:])\n")
+    assert "hkdf-missing-info" in keys(text, "py")
+
+
+def test_hkdf_with_distinct_info_per_purpose_is_left_alone():
+    text = ("from cryptography.hazmat.primitives.kdf.hkdf import HKDF\n"
+            "def derive_keys(secret, salt):\n"
+            "    enc = HKDF(hashes.SHA256(), 32, salt, info=b'enc').derive(secret)\n"
+            "    mac = HKDF(hashes.SHA256(), 32, salt, info=b'mac').derive(secret)\n"
+            "    return encrypt(enc), mac_secret(mac)\n")
+    assert "hkdf-missing-info" not in keys(text, "py")
+
+
+def test_hkdf_single_purpose_without_info_is_left_alone():
+    text = ("from cryptography.hazmat.primitives.kdf.hkdf import HKDF\n"
+            "def wrap_key(secret, salt):\n"
+            "    return HKDF(hashes.SHA256(), 32, salt, None).derive(secret)\n")
+    assert "hkdf-missing-info" not in keys(text, "py")
+
+
+def test_go_hkdf_new_with_nil_info_is_flagged():
+    text = ("func deriveKeys(secret, salt []byte) ([]byte, []byte) {\n"
+            "\tokm := hkdf.New(sha256.New, secret, salt, nil)\n"
+            "\treturn encryptKey(okm[:16]), macKey(okm[16:])\n"
+            "}\n")
+    assert "hkdf-missing-info" in keys(text, "go")
+
+
+def test_go_hkdf_with_info_is_left_alone():
+    text = ("func deriveKeys(secret, salt []byte) ([]byte, []byte) {\n"
+            "\tokm := hkdf.New(sha256.New, secret, salt, []byte(\"keys\"))\n"
+            "\treturn encryptKey(okm[:16]), macKey(okm[16:])\n"
+            "}\n")
+    assert "hkdf-missing-info" not in keys(text, "go")

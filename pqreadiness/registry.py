@@ -391,6 +391,17 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "beyond the missing tag (fields left out of the hash) stays for a transcript "
              "review.",
     ),
+    "hkdf-missing-info": _a(
+        "hkdf-missing-info", "HKDF without an info/context", "kdf", "kdf", "high",
+        "Pass a distinct info/context to every HKDF derive",
+        note="HKDF without `info` binds every derived key to the same context, so one "
+             "expansion sliced into an encryption key and a MAC key hands both purposes "
+             "bytes of the same value — a key-separation failure (CWE-330). The rule "
+             "fires only when the same function derives HKDF output and names at least "
+             "two distinct purposes (encrypt, mac, sign, nonce, ...). A single-purpose "
+             "derive without `info` stays quiet, and a fixed HKDF salt is a domain "
+             "separator that need not be random.",
+    ),
     "fs-challenge-missing-statement": _a(
         "fs-challenge-missing-statement", "Fiat-Shamir challenge omits the statement",
         "protocol", "protocol", "high",
@@ -678,6 +689,7 @@ BUG_KEYS = frozenset({
     "hash-domain-separation",
     "fiat-shamir-transcript-tag",
     "fs-challenge-missing-statement",
+    "hkdf-missing-info",
     "ecb-mode",
     "rsa-no-padding",
     "pbkdf2-low-iterations",

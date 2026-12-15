@@ -741,6 +741,70 @@ def _fs_challenge_missing_statement(text: str, source: str | None,
             return
 
 
+_HKDF_PY = re.compile(r"\bHKDF\s*\(")
+_HKDF_GO = re.compile(r"\bhkdf\.(?:Expand|New)\s*\(")
+_HKDF_PURPOSE = ("encrypt", "decrypt", "mac", "sign", "nonce", "iv",
+                 "aead", "seal", "enc", "dec")
+
+
+def _call_span(text: str, start: int) -> tuple[int, int]:
+    """(after the open paren, matching close paren) for a call opening at `start`."""
+    depth = 0
+    i = start
+    while i < len(text):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return start + 1, i
+        i += 1
+    return start + 1, len(text)
+
+
+def _hkdf_missing_info(text: str, source: str | None, found: list) -> None:
+    """§3.2-G: one HKDF derivation without an info/context feeds several purposes.
+
+    Without `info` every key comes out of the same bytes, so the code slices one
+    expansion into an encryption key and a MAC key: a key-separation failure. The
+    rule fires only when the same function names at least two distinct purposes;
+    a single-purpose derive without `info` stays quiet, and a fixed HKDF salt is
+    a domain separator that need not be random (`_hkdf_salt` already says so).
+    """
+    for pattern in (_HKDF_PY, _HKDF_GO):
+        for match in pattern.finditer(text):
+            args_start, args_end = _call_span(text, match.start())
+            args = text[args_start:args_end]
+            if pattern is _HKDF_PY:
+                if re.search(r"\binfo\s*=", args) and not re.search(r"\binfo\s*=\s*None", args):
+                    continue
+                if not re.search(r"\binfo\s*=", args):
+                    tail = args.rsplit(",", 1)[-1].strip()
+                    if args.count(",") >= 3 and tail != "None":
+                        continue  # info supplied positionally
+            else:
+                last = args.rsplit(",", 1)[-1].strip() if "," in args else ""
+                if last and last not in ("nil", '""', '[]byte("")'):
+                    continue
+            func_start = max(text.rfind("\ndef ", 0, match.start()),
+                             text.rfind("\nfunc ", 0, match.start())) + 1
+            nxt = text.find("\ndef ", args_end), text.find("\nfunc ", args_end)
+            bounds = [b for b in nxt if b >= 0]
+            body_end = min(bounds) if bounds else len(text)
+            body = text[func_start:body_end]
+            purposes = {w for w in _HKDF_PURPOSE
+                        if re.search(r"\b\w*" + w + r"\w*\b", body, re.I)}
+            if len(purposes) < 2:
+                continue
+            if _reviewed(source, text, match.start()):
+                continue
+            found.append((registry.ALGORITHMS["hkdf-missing-info"],
+                          _line_of(text, match.start()),
+                          _snippet(text, match.start())))
+            if _capped(found, "hkdf-missing-info") >= MAX_FINDINGS:
+                return
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1422,6 +1486,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     _fiat_shamir_transcript_tag(text, source, found)
     if lang in ("py", None):
         _fs_challenge_missing_statement(text, source, found)
+    if lang in ("py", "go", None):
+        _hkdf_missing_info(text, source, found)
     _sigverify_result_ignored(text, source, found)
     if lang in ("py", None):
         _sigverify_fail_open(text, source, found)
