@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:0d6b56ee-43ed-4124-aed1-f8d69017178b",
+  "serialNumber": "urn:uuid:44e9023e-d2fc-4c0a-84bf-411a9390beb3",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-14T22:08:34Z",
+    "timestamp": "2026-12-15T08:34:02Z",
     "tools": {
       "components": [
         {
@@ -463,6 +463,31 @@
     {
       "type": "library",
       "bom-ref": "dependency-5",
+      "name": "pymupdf",
+      "version": "1.24",
+      "purl": "pkg:pip/pymupdf@1.24",
+      "properties": [
+        {
+          "name": "pqreadiness:ecosystem",
+          "value": "pip"
+        },
+        {
+          "name": "pqreadiness:manifest",
+          "value": "pyproject.toml"
+        },
+        {
+          "name": "pqreadiness:line",
+          "value": "16"
+        },
+        {
+          "name": "pqreadiness:scope",
+          "value": "dev"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency-6",
       "name": "mempalace",
       "version": "3.12",
       "purl": "pkg:pip/mempalace@3.12",
@@ -483,7 +508,7 @@
     },
     {
       "type": "library",
-      "bom-ref": "dependency-6",
+      "bom-ref": "dependency-7",
       "name": "docling",
       "version": "2.158",
       "purl": "pkg:pip/docling@2.158",
@@ -550,7 +575,7 @@
     },
     {
       "name": "pqreadiness:config_hash",
-      "value": "d2a1ddcee8f09a145d7611b68cfa327c0a422724e824377de970f633f32379ce"
+      "value": "4a1741616dc8ba03e61efb56f1c2ca65294283b313966b1bfb1794fc8f29fd47"
     },
     {
       "name": "pqreadiness:profile",
@@ -558,11 +583,11 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "5bddb72a6e88d310c273401ff1db87f90c7316ff"
+      "value": "d19d74b668840403d2c8adc123d0bb623851711c"
     },
     {
       "name": "pqreadiness:fresh_as_of",
-      "value": "2026-12-14"
+      "value": "2026-12-15"
     }
   ]
 }

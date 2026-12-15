@@ -2,11 +2,19 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import shutil
 from pathlib import Path
 
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_reports.py"
+
+COMMIT = "abc1234def56"
+DATE = "2026-12-14"
+RULE_PACK = "2026.12.1"
+RULE_HASH = "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215"
+CONFIG_HASH = "d2a1ddcee8f09a145d7611b68cfa327c0a422724e824377de970f633f32379ce"
 
 
 @pytest.fixture(scope="module")
@@ -77,3 +85,599 @@ def test_missing_snapshot_is_an_error(check_reports, tmp_path, monkeypatch):
     monkeypatch.setattr(check_reports, "REPORT_DIR", tmp_path / "empty")
     with pytest.raises(SystemExit):
         check_reports.main([])
+
+
+# --------------------------------------------------------------------------
+# Полный набор из восьми файлов
+# --------------------------------------------------------------------------
+
+def _finding(line: int) -> dict:
+    return {
+        "algorithm": "SHA-1",
+        "surface": "source",
+        "location": "a.py",
+        "line": line,
+        "column": 1,
+        "severity": "info",
+        "id": f"PQ-{line:04d}",
+        "asset_id": f"source|a.py|SHA-1|{line}",
+        "snippet": "import hashlib",
+        "category": "hash",
+    }
+
+
+def _snapshot_data(line: int, date: str) -> dict:
+    return {
+        "version": 1,
+        "created": f"{date} 21:00 UTC",
+        "target": ".",
+        "grade": "A",
+        "score": 100.0,
+        "pq_grade": "A",
+        "pq_score": 100.0,
+        "profile": "enterprise",
+        "zk_curve_count": 0,
+        "findings": {
+            "abc#0": {"algorithm": "SHA-1", "surface": "source",
+                      "location": "a.py", "line": line, "severity": "info"},
+        },
+        "dependencies": {},
+    }
+
+
+def _scan_data(line: int, date: str) -> dict:
+    return {
+        "schema": "pqreadiness-scan/1",
+        "target": ".",
+        "manifest": {
+            "scanner": "pqreadiness",
+            "scanner_version": "0.1.0",
+            "rule_pack": RULE_PACK,
+            "rule_pack_hash": RULE_HASH,
+            "config_hash": CONFIG_HASH,
+            "project_commit": COMMIT,
+            "fresh_as_of": date,
+            "profile": "enterprise",
+            "config": {"profile": "enterprise", "fresh_as_of": date},
+        },
+        "summary": {
+            "score": 100.0,
+            "grade": "A",
+            "grade_cap": "",
+            "grade_cap_reason": "",
+            "pq_score": 100.0,
+            "pq_grade": "A",
+            "counts": {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 1},
+            "dependencies": 0,
+            "errors": 0,
+            "warnings": 0,
+        },
+        "findings": [_finding(line)],
+        "dependencies": [],
+        "scope": {},
+        "advisories": [],
+        "errors": [],
+        "warnings": [],
+    }
+
+
+def _sarif_data(line: int, date: str) -> dict:
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {
+                "name": "pqreadiness",
+                "version": "0.1.0",
+                "rules": [{"id": "PQ-SHA1", "name": "SHA-1"}],
+            }},
+            "results": [{
+                "ruleId": "PQ-SHA1",
+                "level": "note",
+                "message": {"text": f"SHA-1 в a.py:{line}"},
+                "locations": [{"physicalLocation": {
+                    "artifactLocation": {"uri": "a.py"},
+                    "region": {"startLine": line, "startColumn": 1,
+                               "endLine": line, "endColumn": 16},
+                }}],
+                "partialFingerprints": {"pqreadinessFinding/v1": f"abc#0-{line}"},
+                "properties": {"finding_id": f"PQ-{line:04d}", "severity": "info",
+                               "surface": "source", "location": "a.py",
+                               "algorithm": "SHA-1"},
+            }],
+            "properties": {"pqreadiness": {
+                "project_commit": COMMIT,
+                "fresh_as_of": date,
+                "config": {"fresh_as_of": date},
+            }},
+        }],
+    }
+
+
+def _cbom_data(line: int, date: str) -> dict:
+    return {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "serialNumber": "urn:uuid:00000000-0000-0000-0000-000000000001",
+        "version": 1,
+        "metadata": {"timestamp": f"{date}T21:00:00Z",
+                     "component": {"type": "application", "name": "."}},
+        "properties": [
+            {"name": "pqreadiness:grade", "value": "A"},
+            {"name": "pqreadiness:score", "value": "100.0"},
+            {"name": "pqreadiness:pq_grade", "value": "A"},
+            {"name": "pqreadiness:pq_score", "value": "100.0"},
+            {"name": "pqreadiness:critical", "value": "0"},
+            {"name": "pqreadiness:high", "value": "0"},
+            {"name": "pqreadiness:profile", "value": "enterprise"},
+            {"name": "pqreadiness:project_commit", "value": COMMIT},
+            {"name": "pqreadiness:fresh_as_of", "value": date},
+            {"name": "pqreadiness:rule_pack", "value": RULE_PACK},
+            {"name": "pqreadiness:rule_pack_hash", "value": RULE_HASH},
+            {"name": "pqreadiness:config_hash", "value": CONFIG_HASH},
+        ],
+        "components": [
+            {"type": "cryptographic-asset", "bom-ref": f"urn:uuid:asset-{line}",
+             "name": "SHA-1",
+             "cryptoProperties": {"assetType": "algorithm"},
+             "evidence": {"occurrences": [{"location": "a.py", "line": line,
+                                            "additionalContext": "import hashlib"}]}},
+            {"type": "library", "bom-ref": "urn:uuid:lib-setuptools",
+             "name": "setuptools", "version": "84.1.0"},
+        ],
+    }
+
+
+def _vex_data(line: int, date: str) -> dict:
+    return {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "version": 1,
+        "timestamp": f"{date}T21:00:00Z",
+        "statements": [{
+            "@id": f"urn:uuid:stmt-{line}",
+            "vulnerability": {"@id": f"PQ-{line:04d}", "name": "SHA-1"},
+            "products": [{"@id": "."}],
+            "status": "under_investigation",
+        }],
+    }
+
+
+def _markdown_text(line: int, date: str) -> str:
+    return "\n".join([
+        "# Отчёт о готовности к постквантовой миграции: текущий каталог",
+        "",
+        f"Дата: {date} 21:00 UTC. Инструмент: pqreadiness.",
+        "",
+        "## Сводка",
+        "",
+        "- Риск сегодня: A (100.0 из 100) — сломанной криптографии не найдено",
+        "- Готовность к постквантовой миграции: A (100.0 из 100) — квантово-уязвимые",
+        "- Найдено активов: 1 (критично 0, высоких 0, средних 0, низких 0)",
+        "- Зависимостей в манифестах: 1",
+        f"- Проект: `текущий каталог`; версия: {COMMIT} ({date}).",
+        f"- Набор правил: rule pack {RULE_PACK}, хеш правил `{RULE_HASH}`.",
+        f"- Конфигурация: хеш `{CONFIG_HASH}` (профиль, исключения).",
+        f"- Свежесть данных: {date}.",
+        "- Сканер: pqreadiness 0.1.0; профиль: enterprise.",
+        "",
+        "## Полный список активов",
+        "",
+        "| Поверхность | Расположение | Строка | Алгоритм | Риск |",
+        "|---|---|---|---|---|",
+        f"| код | a.py | {line} | SHA-1 | информационно |",
+        "",
+    ])
+
+
+def _html_markup(line: int, date: str) -> str:
+    return "\n".join([
+        "<!doctype html><html><head><title>Отчёт</title>",
+        "<style>body{color:#111}</style><script>console.log('x')</script></head><body>",
+        "<nav>Сводка · Активы</nav>",
+        f"<p>Дата: {date} 21:00 UTC. Инструмент: pqreadiness.</p>",
+        "<h2>Сводка</h2>",
+        "<p>- Риск сегодня: A (100.0 из 100) — сломанной криптографии не найдено</p>",
+        "<p>- Готовность к постквантовой миграции: A (100.0 из 100) — квантово-уязвимые</p>",
+        "<p>- Найдено активов: 1 (критично 0, высоких 0, средних 0, низких 0)</p>",
+        "<p>- Зависимостей в манифестах: 1</p>",
+        f"<p>- Проект: текущий каталог; версия: {COMMIT} ({date}).</p>",
+        f"<p>- Набор правил: rule pack {RULE_PACK}, хеш правил {RULE_HASH}.</p>",
+        f"<p>- Конфигурация: хеш {CONFIG_HASH} (профиль, исключения).</p>",
+        f"<p>- Свежесть данных: {date}.</p>",
+        "<p>- Сканер: pqreadiness 0.1.0; профиль: enterprise.</p>",
+        '<table id="findings"><thead><tr><th>Поверхность</th><th>Расположение</th>'
+        "<th>Строка</th><th>Алгоритм</th><th>Риск</th></tr></thead><tbody><tr>",
+        f"<td>код</td><td>a.py</td><td>{line}</td><td>SHA-1</td><td>информационно</td>",
+        "</tr></tbody></table>",
+        "</body></html>",
+    ])
+
+
+def _pdf_lines(line: int, date: str) -> list[str]:
+    return [
+        "Готовность к постквантовой миграции",
+        "Риск сегодня 100.0 из 100 · PQ-готовность 100.0 из 100",
+        "активов 1: критично 0, высоких 0, средних 0",
+        "зависимости: 1 в манифестах",
+        "Сканер: pqreadiness 0.1.0; профиль: enterprise.",
+        f"Проект: текущий каталог; версия: {COMMIT} ({date}).",
+        f"Набор правил: rule pack {RULE_PACK}, хеш правил {RULE_HASH}.",
+        f"Конфигурация: хеш {CONFIG_HASH} (профиль, исключения).",
+        f"Свежесть данных: {date}.",
+        "код",
+        f"a.py:{line}",
+        "SHA-1",
+        "инфо",
+    ]
+
+
+def _write_pdf(path: Path, lines: list[str]) -> None:
+    import pymupdf
+
+    from pqreadiness.pdf import find_default_font
+
+    font = find_default_font()
+    doc = pymupdf.open()
+    page = doc.new_page()
+    if font is not None:
+        page.insert_font(fontname="fixture", fontfile=str(font))
+    name = "fixture" if font is not None else "helv"
+    y = 72
+    for line in lines:
+        page.insert_text((72, y), line, fontsize=10, fontname=name)
+        y += 16
+    doc.save(str(path))
+    doc.close()
+
+
+def write_reports(base: Path, *, line: int = 3, date: str = DATE,
+                  commit: str = COMMIT) -> None:
+    """Все восемь артефактов одного согласованного прогона."""
+    base.mkdir(parents=True, exist_ok=True)
+    documents = {
+        "snapshot.json": _snapshot_data(line, date),
+        "scan.json": _scan_data(line, date),
+        "sarif.json": _sarif_data(line, date),
+        "cbom.json": _cbom_data(line, date),
+        "vex.json": _vex_data(line, date),
+    }
+    for name, data in documents.items():
+        (base / name).write_text(json.dumps(data, ensure_ascii=False, indent=1),
+                                 encoding="utf-8")
+    if commit != COMMIT:
+        for name in documents:
+            raw = (base / name).read_text(encoding="utf-8")
+            (base / name).write_text(raw.replace(COMMIT, commit), encoding="utf-8")
+    markdown = _markdown_text(line, date).replace(COMMIT, commit)
+    markup = _html_markup(line, date).replace(COMMIT, commit)
+    (base / "report.md").write_text(markdown, encoding="utf-8")
+    (base / "report.html").write_text(markup, encoding="utf-8")
+    _write_pdf(base / "report.pdf",
+               [line_text.replace(COMMIT, commit) for line_text in _pdf_lines(line, date)])
+
+
+def _read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _write_json(path: Path, data: dict) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def run_main(check_reports, monkeypatch, tmp_path, *, mutate=None,
+             fresh_kw=None, committed_kw=None):
+    """main() на временном наборе файлов; генератор подменён копией fresh."""
+    fresh = tmp_path / "fresh"
+    committed = tmp_path / "committed"
+    write_reports(fresh, **(fresh_kw or {}))
+    write_reports(committed, **(committed_kw or {}))
+    if mutate is not None:
+        mutate(committed)
+    monkeypatch.setattr(check_reports, "REPORT_DIR", committed)
+
+    def fake_generate(out: Path) -> None:
+        out = Path(out)
+        out.mkdir(parents=True, exist_ok=True)
+        for name in check_reports.REQUIRED:
+            shutil.copy2(fresh / name, out / name)
+
+    monkeypatch.setattr(check_reports, "generate", fake_generate)
+    return check_reports.main([]), committed
+
+
+def test_up_to_date_reports_pass(check_reports, monkeypatch, tmp_path, capsys):
+    status, _ = run_main(check_reports, monkeypatch, tmp_path)
+    assert status == 0
+    assert "8 файлов" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["snapshot.json", "scan.json", "sarif.json",
+                                  "cbom.json", "vex.json", "report.md",
+                                  "report.html", "report.pdf"])
+def test_every_missing_file_is_an_error(check_reports, monkeypatch, tmp_path, name):
+    with pytest.raises(SystemExit) as error:
+        run_main(check_reports, monkeypatch, tmp_path,
+                 mutate=lambda base: (base / name).unlink())
+    assert name in str(error.value)
+
+
+def test_corrupt_scan_json_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        (base / "scan.json").write_text("{не json", encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "scan.json: не читается как JSON" in capsys.readouterr().out
+
+
+def test_changed_scan_grade_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        data = _read_json(base / "scan.json")
+        data["summary"]["grade"] = "C"
+        _write_json(base / "scan.json", data)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    output = capsys.readouterr().out
+    assert "scan.json" in output and "grade" in output
+
+
+def test_removed_sarif_result_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        data = _read_json(base / "sarif.json")
+        data["runs"][0]["results"] = []
+        _write_json(base / "sarif.json", data)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    output = capsys.readouterr().out
+    assert "sarif.json" in output and "0" in output
+
+
+def test_sarif_severity_change_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        data = _read_json(base / "sarif.json")
+        result = data["runs"][0]["results"][0]
+        result["level"] = "error"
+        result["properties"]["severity"] = "high"
+        _write_json(base / "sarif.json", data)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "sarif.json" in capsys.readouterr().out
+
+
+def test_removed_cbom_component_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        data = _read_json(base / "cbom.json")
+        data["components"] = [item for item in data["components"]
+                              if item["type"] != "cryptographic-asset"]
+        _write_json(base / "cbom.json", data)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "cbom.json" in capsys.readouterr().out
+
+
+def test_changed_vex_status_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        data = _read_json(base / "vex.json")
+        data["statements"][0]["status"] = "affected"
+        _write_json(base / "vex.json", data)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "vex.json" in capsys.readouterr().out
+
+
+def test_vulnerable_dependency_count_is_cross_checked(check_reports, monkeypatch, tmp_path,
+                                                     capsys):
+    def mutate(base: Path) -> None:
+        path = base / "report.md"
+        text = path.read_text(encoding="utf-8") + "\n- Уязвимых версий в манифестах: 2\n"
+        path.write_text(text, encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    printed = capsys.readouterr().out
+    assert "vulnerable_dependencies" in printed
+
+
+def test_base_age_in_text_is_not_a_difference(check_reports):
+    """Возраст базы в паспорте считается от сегодняшнего дня."""
+    first = check_reports.normalize_text("охват: база advisories 2026-12-11 (6 дн.)")
+    second = check_reports.normalize_text("охват: база advisories 2026-12-11 (7 дн.)")
+    assert first == second
+
+
+def test_changed_markdown_grade_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        path = base / "report.md"
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "Риск сегодня: A (100.0", "Риск сегодня: C (55.0"), encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "report.md" in capsys.readouterr().out
+
+
+def test_removed_html_findings_table_is_reported(check_reports, monkeypatch, tmp_path,
+                                                capsys):
+    def mutate(base: Path) -> None:
+        path = base / "report.html"
+        text = path.read_text(encoding="utf-8")
+        start = text.index('<table id="findings">')
+        end = text.index("</table>", start) + len("</table>")
+        path.write_text(text[:start] + text[end:], encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "report.html" in capsys.readouterr().out
+
+
+def test_changed_html_number_outside_line_column_is_reported(
+        check_reports, monkeypatch, tmp_path, capsys):
+    """Число в столбце, кроме «Строка», — данные отчёта, а не номер строки."""
+    def mutate(base: Path) -> None:
+        path = base / "report.html"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("<td>код</td>", "<td>7</td>"),
+                        encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "report.html" in capsys.readouterr().out
+
+
+def test_changed_html_risk_number_is_reported(check_reports, monkeypatch, tmp_path,
+                                              capsys):
+    """Изменение числового значения в другом столбце HTML — ошибка проверки."""
+    def mutate(base: Path) -> None:
+        path = base / "report.html"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("(100.0 из 100)", "(99.0 из 100)"),
+                        encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "report.html" in capsys.readouterr().out
+
+
+def test_html_line_column_is_still_normalized(check_reports):
+    """Номер строки в столбце «Строка» по-прежнему не считается различием."""
+    assert check_reports.normalize_html_markup(
+        "<table><tr><th>Строка</th><th>Риск</th></tr>"
+        "<tr><td>3</td><td>4</td></tr></table>"
+    ) == ("<table><tr><th>Строка</th><th>Риск</th></tr>"
+          "<tr><td><строка></td><td>4</td></tr></table>")
+
+
+def test_corrupt_pdf_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        (base / "report.pdf").write_bytes(b"%PDF-1.6 broken")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "report.pdf" in capsys.readouterr().out
+
+
+def test_pdf_with_other_score_is_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        lines = [line.replace("100.0 из 100", "80.0 из 100")
+                 for line in _pdf_lines(3, DATE)]
+        _write_pdf(base / "report.pdf", lines)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "report.pdf" in capsys.readouterr().out
+
+
+def test_pdf_word_order_is_not_a_difference(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        lines = [line.replace("Риск сегодня 100.0 из 100 · PQ-готовность 100.0 из 100",
+                              "PQ-готовность 100.0 из 100 · Риск сегодня 100.0 из 100")
+                 for line in _pdf_lines(3, DATE)]
+        _write_pdf(base / "report.pdf", lines)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 0
+    assert "report.pdf" not in capsys.readouterr().out
+
+
+def test_pdf_missing_words_are_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        lines = [line for line in _pdf_lines(3, DATE) if line != "зависимости: 1 в манифестах"]
+        _write_pdf(base / "report.pdf", lines)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    printed = capsys.readouterr().out
+    assert "report.pdf" in printed and "нет слов" in printed
+
+
+def test_finding_order_is_not_a_difference(check_reports):
+    scan = _scan_data(3, DATE)
+    second = dict(scan["findings"][0], location="b.py", snippet="md5(data)")
+    scan["findings"] = [scan["findings"][0], second]
+    reordered = dict(scan, findings=list(reversed(scan["findings"])))
+    assert check_reports.normalize_scan(scan) == check_reports.normalize_scan(reordered)
+
+
+def test_absolute_dataset_path_is_not_a_difference(check_reports):
+    first = _scan_data(3, DATE)
+    second = _scan_data(3, DATE)
+    first["scope"] = {"base": {"path": "/vercel/sandbox/repo/pqreadiness/data/cve.json.gz"}}
+    second["scope"] = {"base": {"path": "/home/runner/work/pq/pqreadiness/data/cve.json.gz"}}
+    assert check_reports.normalize_scan(first) == check_reports.normalize_scan(second)
+
+
+def test_dataset_age_is_not_a_difference(check_reports):
+    """Возраст базы считается от дня запуска: вчера 6, сегодня 7 — это не расхождение."""
+    first = _scan_data(3, DATE)
+    second = _scan_data(3, DATE)
+    first["scope"] = {"base": {"date": "2026-12-08", "age_days": 6, "freshness": "fresh"}}
+    second["scope"] = {"base": {"date": "2026-12-08", "age_days": 7, "freshness": "fresh"}}
+    assert check_reports.normalize_scan(first) == check_reports.normalize_scan(second)
+
+
+def test_timestamp_change_alone_passes(check_reports, monkeypatch, tmp_path):
+    status, _ = run_main(check_reports, monkeypatch, tmp_path,
+                         committed_kw={"date": "2026-12-15"},
+                         fresh_kw={"date": "2026-12-16"})
+    assert status == 0
+
+
+def test_line_shift_alone_passes(check_reports, monkeypatch, tmp_path):
+    status, _ = run_main(check_reports, monkeypatch, tmp_path,
+                         committed_kw={"line": 3}, fresh_kw={"line": 42})
+    assert status == 0
+
+
+def test_commit_sha_is_cross_checked_between_formats(check_reports, monkeypatch,
+                                                     tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        path = base / "report.md"
+        path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, "fff9876fedcb"),
+                        encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    output = capsys.readouterr().out
+    assert "рассинхронизация project_commit" in output
+
+
+def test_one_format_with_other_findings_count_is_reported(check_reports, monkeypatch,
+                                                          tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        data = _read_json(base / "vex.json")
+        data["statements"] = []
+        _write_json(base / "vex.json", data)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    assert "рассинхронизация findings" in capsys.readouterr().out
+
+
+def test_full_and_short_commit_are_the_same_snapshot(check_reports, monkeypatch,
+                                                    tmp_path):
+    def mutate(base: Path) -> None:
+        full = COMMIT + "0" * 28
+        for name in ("scan.json", "sarif.json", "cbom.json"):
+            path = base / name
+            path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, full),
+                            encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 0
+
+
+def test_generation_does_not_touch_committed_reports(check_reports, monkeypatch,
+                                                     tmp_path):
+    status, committed = run_main(check_reports, monkeypatch, tmp_path)
+    assert status == 0
+    before = {path.name: path.read_bytes() for path in committed.iterdir()}
+    status = check_reports.main([])
+    assert status == 0
+    after = {path.name: path.read_bytes() for path in committed.iterdir()}
+    assert before == after

@@ -6,10 +6,10 @@
     "scanner_version": "0.1.0",
     "rule_pack": "2026.12.1",
     "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
-    "config_hash": "c02f0510baee06ebd68be59bcb8a9acca4a9d57b178dd8e46f41ceed5fb3a68d",
+    "config_hash": "62bf37db25f6bb2d1fc74030261a30d48252911b867898fbc63a7d15aff5e1a9",
     "profile": "enterprise-pqc",
     "project_commit": "f37456d2a5cc099935363d18c2717f7f7db65725",
-    "fresh_as_of": "2026-12-14",
+    "fresh_as_of": "2026-12-15",
     "config": {
       "profile": "enterprise-pqc",
       "exclusions": [],
@@ -45,7 +45,6 @@
         "hash": ""
       },
       "dataset_base": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
-      "fresh_as_of": "2026-12-14",
       "scope": "",
       "policy": {}
     }
@@ -3286,7 +3285,7 @@
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
       "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
-      "age_days": 6,
+      "age_days": 7,
       "freshness": "fresh"
     },
     "limits": {
