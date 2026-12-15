@@ -305,6 +305,28 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "the same bytes every call. Confirm the value is the AEAD nonce: a fixed HKDF "
              "salt or an IV for a non-AEAD cipher is a different rule.",
     ),
+    "ecdsa-nonce-reuse": _a(
+        "ecdsa-nonce-reuse", "ECDSA nonce reused between signatures", "signature",
+        "ecdsa", "critical",
+        "A fresh nonce from a CSPRNG per signature (os.urandom, crypto/rand) or RFC 6979 "
+        "deterministic generation, with no constant or shared k",
+        note="One nonce k for two messages gives up the private key from the two signatures "
+             "alone (CWE-323). This rule fires only when the same k is visible in the code: a "
+             "literal, a module-level constant, or a nonce function that returns one. Reuse "
+             "that depends on runtime state — a counter or a field shared between calls — is "
+             "reported by the §7.3 data-flow analysis, not here.",
+    ),
+    "ecdsa-nonce-weak": _a(
+        "ecdsa-nonce-weak", "ECDSA nonce from a predictable source", "signature",
+        "ecdsa", "critical",
+        "A nonce from a CSPRNG per signature (os.urandom, crypto/rand) or RFC 6979 "
+        "deterministic generation keyed by the digest",
+        note="A nonce from a clock, Math.random, a seeded PRNG or a hash of the private key "
+             "alone is predictable, and an attacker who learns k recovers the key from one "
+             "signature (CWE-338). RFC 6979 is the deterministic option that stays safe "
+             "because the nonce depends on the message digest. A bare `sign()` call is never "
+             "a finding by itself.",
+    ),
     "ecb-mode": _a(
         "ecb-mode", "AES in ECB mode", "cipher", "aes", "high",        "AES-GCM or ChaCha20-Poly1305 (AEAD), or CBC with a random IV and a MAC",
         note="ECB encrypts each block independently, so equal plaintext blocks give equal "
@@ -571,6 +593,8 @@ BUG_KEYS = frozenset({
     "mac-compare-non-constant",
     "static-iv",
     "aead-nonce-reuse",
+    "ecdsa-nonce-reuse",
+    "ecdsa-nonce-weak",
     "ecb-mode",
     "rsa-no-padding",
     "pbkdf2-low-iterations",

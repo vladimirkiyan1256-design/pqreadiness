@@ -389,6 +389,113 @@ def _aead_nonce_findings(text: str, source: str | None,
             break
 
 
+# ECDSA signing entry points across the libraries in scope (§3.2-B). A bare
+# `sign()` call is never a finding: the rule fires only on the nonce the call
+# is handed, so a library that derives its own nonce (RFC 6979, crypto/ecdsa's
+# Sign, JCA's SHA256withECDSA) stays quiet.
+_ECDSA_SIGN = re.compile(
+    r"\.sign\s*\(|\becdsa\.Sign\s*\(|\bECDSA_sign\s*\("
+    r"|\bsecp256k1_ecdsa_sign\s*\(|\bsign_prehash\s*\(|\bsign_recoverable\s*\(")
+
+# the names ECDSA code gives its nonce
+_ECDSA_NONCE_ARG = re.compile(r"\b(nonce\w*|random_k|seck|k)\b")
+
+# a nonce written as a literal: the same k for every signature the key makes
+# (statically proven reuse, CWE-323)
+_ECDSA_CONST_NONCE = re.compile(r"[0-9]|[\"'][0-9a-fA-F]{16,}[\"']")
+
+# a nonce from a clock, a non-cryptographic or seeded PRNG, or a hash of the
+# private key alone: predictable, so k follows from data an attacker can get
+# (weak generation, CWE-338). RFC 6979 stays safe because it mixes the digest.
+_ECDSA_WEAK_NONCE = re.compile(
+    r"\btime\.time\s*\(|\btime\.Now\s*\(|\bDate\.now|\bMath\.random"
+    r"|\brandom\.(?:random|randint|getrandbits|choice|seed)\s*\("
+    r"|\brand\.(?:Int|Uint)\w*\s*\(|\brand\.NewSource\s*\(|\bnew\s+Random\s*\("
+    r"|\bSystem\.currentTimeMillis\s*\(|\bgetTime\s*\("
+    r"|\bhashlib\.(?:md5|sha1|sha256|sha512)\s*\(\s*(?:priv|secret|sk|d)\w*\s*\)"
+    r"|\bblock\.timestamp\b|\bblockhash\b")
+
+
+def _ecdsa_nonce_findings(text: str, source: str | None,
+                          found: list) -> None:
+    """§3.2-B: an ECDSA signature whose nonce is constant or predictable.
+
+    The four verdicts of the spec are kept apart. A literal or module-level
+    constant nonce is proven reuse (`ecdsa-nonce-reuse`, CWE-323): the same k
+    signs every message, and two signatures give up the private key. A nonce
+    from a clock, a seedable PRNG or the key alone is weak generation
+    (`ecdsa-nonce-weak`, CWE-338). Reuse that depends on runtime state — a
+    counter, a field shared between calls — is only potential and stays for
+    the §7.3 flow. A bare `nonce` argument with no origin nearby is
+    insufficient evidence and is never reported.
+    """
+    fired: set[int] = set()
+    for match in _ECDSA_SIGN.finditer(text):
+        if any(p <= match.start() < p + 120 for p in fired):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        kind = _ecdsa_nonce_kind(text, match, text[match.end():match.end() + 240])
+        if kind is None:
+            continue
+        fired.add(match.start())
+        key = "ecdsa-nonce-reuse" if kind == "reuse" else "ecdsa-nonce-weak"
+        found.append((registry.ALGORITHMS[key], _line_of(text, match.start()),
+                      _snippet(text, match.start())))
+        if _capped(found, key) >= MAX_FINDINGS:
+            break
+
+
+def _ecdsa_nonce_kind(text: str, match: re.Match, args: str) -> str | None:
+    """`reuse`, `weak` or None for one signing call site."""
+    # crypto/ecdsa and ECDSA_do_sign take the randomness as the first argument,
+    # so a seeded or clock PRNG there is the nonce source itself
+    first = args.lstrip().split(",", 1)[0]
+    if re.match(r"(?:rand\.New|random\.|new\s+Random|Math\.random|time\.)", first):
+        return "weak"
+    if re.fullmatch(r"\w+", first.strip()):
+        head = text[max(0, match.start() - 400):match.start()]
+        source = re.search(
+            r"(?m)^[^\S\n]*(?:var\s+)?" + re.escape(first.strip())
+            + r"\s*(?:=|:=)\s*([^\n;]+)", head)
+        if source is not None and _ECDSA_WEAK_NONCE.search(source.group(1)):
+            return "weak"
+    inline = re.search(r"\bk\s*[=:]\s*([^,)\]\n]+)", args)
+    if inline is not None:
+        value = inline.group(1).strip()
+        if _ECDSA_CONST_NONCE.match(value):
+            return "reuse"
+        if _ECDSA_WEAK_NONCE.search(value):
+            return "weak"
+    names = _ECDSA_NONCE_ARG.findall(args)
+    if not names:
+        return None
+    head = text[max(0, match.start() - 600):match.start()]
+    for name in dict.fromkeys(names):
+        assign = None
+        for assign in re.finditer(
+                r"(?m)^[^\S\n]*(?:(?:const|let|var|val|static|final)\s+)?"
+                r"(?:self\.|this\.)?" + re.escape(name) + r"\s*(?:=|:=)\s*([^\n;]+)",
+                head):
+            pass
+        if assign is None:
+            # a nonce held in module or package state is one value for every
+            # signature; with no origin at all the evidence is insufficient
+            module = re.search(
+                r"(?m)^(?:var\s+|const\s+|let\s+|static\s+|final\s+)?"
+                + re.escape(name) + r"\s*(?:=|:=)\s*([^\n;]+)", text)
+            if module is not None and \
+                    _ECDSA_CONST_NONCE.match(module.group(1).strip()):
+                return "reuse"
+            continue
+        value = assign.group(1).strip()
+        if _ECDSA_CONST_NONCE.match(value):
+            return "reuse"
+        if _ECDSA_WEAK_NONCE.search(value):
+            return "weak"
+    return None
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1005,6 +1112,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     """
     found: list[tuple] = []
     _aead_nonce_findings(text, source, found)
+    _ecdsa_nonce_findings(text, source, found)
     tls = TLS_OFF.get(lang)
     if tls is not None:
         for match in tls.finditer(text):

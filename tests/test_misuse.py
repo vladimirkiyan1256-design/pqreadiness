@@ -1069,3 +1069,83 @@ def test_aead_const_nonce_with_a_review_note_is_left_alone():
 def test_cbc_iv_is_not_an_aead_nonce():
     text = "iv = os.urandom(16)\nCipher(AES(key), CBC(iv))\n"
     assert "aead-nonce-reuse" not in keys(text, "py")
+
+
+def test_ecdsa_literal_nonce_passed_at_the_call_is_reuse():
+    text = ("from ecdsa import SigningKey\n"
+            "sig = sk.sign(b\"msg\", k=1234567890123456789)\n")
+    assert "ecdsa-nonce-reuse" in keys(text, "py")
+
+
+def test_ecdsa_literal_nonce_argument_is_reuse():
+    text = ("k = 0x1234567890abcdef1234567890abcdef\n"
+            "sig = key.sign(msg, k)\n")
+    assert "ecdsa-nonce-reuse" in keys(text, "py")
+
+
+def test_ecdsa_module_level_nonce_is_proven_reuse():
+    text = ("nonce = 1\n"
+            "def sign(msg):\n"
+            "    return key.sign(msg, nonce)\n")
+    assert "ecdsa-nonce-reuse" in keys(text, "py")
+
+
+def test_ecdsa_nonce_from_the_clock_is_weak():
+    text = ("nonce = int(time.time())\n"
+            "sig = key.sign(msg, nonce)\n")
+    assert "ecdsa-nonce-weak" in keys(text, "py")
+
+
+def test_ecdsa_nonce_hashed_from_the_key_alone_is_weak():
+    text = ("nonce = hashlib.sha256(priv).digest()\n"
+            "sig = key.sign(msg, nonce)\n")
+    assert "ecdsa-nonce-weak" in keys(text, "py")
+
+
+def test_go_ecdsa_with_a_seeded_reader_is_weak():
+    text = ("r := rand.New(rand.NewSource(1))\n"
+            "r2, s, err := ecdsa.Sign(r, priv, hash)\n")
+    assert "ecdsa-nonce-weak" in keys(text, "go")
+
+
+def test_js_ecdsa_literal_k_option_is_reuse():
+    text = "const sig = ec.sign(msgHash, priv, {k: 1234567890});\n"
+    assert "ecdsa-nonce-reuse" in keys(text, "js")
+
+
+def test_ecdsa_nonce_from_a_csprng_is_left_alone():
+    text = ("nonce = os.urandom(32)\n"
+            "sig = key.sign(msg, nonce)\n")
+    assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
+
+
+def test_go_ecdsa_with_crypto_rand_is_left_alone():
+    text = "r, s, err := ecdsa.Sign(rand.Reader, priv, hash)\n"
+    assert "ecdsa-nonce-weak" not in keys(text, "go")
+
+
+def test_library_derived_nonce_needs_no_finding():
+    text = ("from cryptography.hazmat.primitives.asymmetric import ec\n"
+            "sig = private_key.sign(data, ec.ECDSA(hashes.SHA256()))\n")
+    assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
+
+
+def test_ecdsa_nonce_without_an_origin_is_insufficient_evidence():
+    text = ("def sign(msg, nonce):\n"
+            "    return key.sign(msg, nonce)\n")
+    assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
+
+
+def test_ecdsa_reuse_and_weakness_are_separate_keys():
+    reuse = "k = 7\nsig = key.sign(msg, k)\n"
+    weak = "k = int(time.time())\nsig = key.sign(msg, k)\n"
+    assert keys(reuse, "py").count("ecdsa-nonce-reuse") == 1
+    assert keys(weak, "py").count("ecdsa-nonce-weak") == 1
+    assert "ecdsa-nonce-weak" not in keys(reuse, "py")
+
+
+def test_ecdsa_nonce_with_a_nosec_comment_is_skipped():
+    text = ("# nosec: test vector from the RFC, nonce is fixed on purpose\n"
+            "sig = key.sign(msg, 1234567890)\n")
+    assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
+
