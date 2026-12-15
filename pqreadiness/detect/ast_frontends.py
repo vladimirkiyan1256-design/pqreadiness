@@ -27,6 +27,7 @@ CAPABILITIES = (
     "library_calls",
     "wrappers",
     "callbacks",
+    "call_graph",
 )
 
 
@@ -49,7 +50,7 @@ FRONTENDS: tuple[Frontend, ...] = (
         supported=(
             "imports", "aliases", "functions", "methods", "locals", "arguments",
             "assignments", "returns", "branches", "loops", "exceptions",
-            "library_calls", "wrappers", "callbacks",
+            "library_calls", "wrappers", "callbacks", "call_graph",
         ),
         limits=(
             "`from x import *` is not resolved: the names stay unbound.",
@@ -65,7 +66,7 @@ FRONTENDS: tuple[Frontend, ...] = (
         parser="brace parser and call graph (detect/reach.py)",
         extensions=("c", "h", "cc", "cpp", "hpp"),
         supported=("functions", "locals", "arguments", "assignments", "returns",
-                   "branches", "loops", "wrappers", "callbacks"),
+                   "branches", "loops", "wrappers", "callbacks", "call_graph"),
         limits=(
             "Not a full C AST: declarations are found with regular expressions over brace-balanced bodies.",
             "The preprocessor is not run, so macro-generated calls and conditional compilation are invisible.",

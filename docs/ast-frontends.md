@@ -11,7 +11,7 @@
 
 Разбор: stdlib ast (detect/python_ast.py).
 
-Поддерживается: `imports`, `aliases`, `functions`, `methods`, `locals`, `arguments`, `assignments`, `returns`, `branches`, `loops`, `exceptions`, `library_calls`, `wrappers`, `callbacks`.
+Поддерживается: `imports`, `aliases`, `functions`, `methods`, `locals`, `arguments`, `assignments`, `returns`, `branches`, `loops`, `exceptions`, `library_calls`, `wrappers`, `callbacks`, `call_graph`.
 
 Ограничения:
 - `from x import *` is not resolved: the names stay unbound.
@@ -24,7 +24,7 @@
 
 Разбор: brace parser and call graph (detect/reach.py).
 
-Поддерживается: `functions`, `locals`, `arguments`, `assignments`, `returns`, `branches`, `loops`, `wrappers`, `callbacks`.
+Поддерживается: `functions`, `locals`, `arguments`, `assignments`, `returns`, `branches`, `loops`, `wrappers`, `callbacks`, `call_graph`.
 
 Ограничения:
 - Not a full C AST: declarations are found with regular expressions over brace-balanced bodies.
