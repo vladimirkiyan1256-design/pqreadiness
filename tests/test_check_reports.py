@@ -516,12 +516,43 @@ def test_pdf_with_other_score_is_reported(check_reports, monkeypatch, tmp_path, 
     assert "report.pdf" in capsys.readouterr().out
 
 
+def test_pdf_word_order_is_not_a_difference(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        lines = [line.replace("Риск сегодня 100.0 из 100 · PQ-готовность 100.0 из 100",
+                              "PQ-готовность 100.0 из 100 · Риск сегодня 100.0 из 100")
+                 for line in _pdf_lines(3, DATE)]
+        _write_pdf(base / "report.pdf", lines)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 0
+    assert "report.pdf" not in capsys.readouterr().out
+
+
+def test_pdf_missing_words_are_reported(check_reports, monkeypatch, tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        lines = [line for line in _pdf_lines(3, DATE) if line != "зависимости: 1 в манифестах"]
+        _write_pdf(base / "report.pdf", lines)
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    printed = capsys.readouterr().out
+    assert "report.pdf" in printed and "нет слов" in printed
+
+
 def test_finding_order_is_not_a_difference(check_reports):
     scan = _scan_data(3, DATE)
     second = dict(scan["findings"][0], location="b.py", snippet="md5(data)")
     scan["findings"] = [scan["findings"][0], second]
     reordered = dict(scan, findings=list(reversed(scan["findings"])))
     assert check_reports.normalize_scan(scan) == check_reports.normalize_scan(reordered)
+
+
+def test_absolute_dataset_path_is_not_a_difference(check_reports):
+    first = _scan_data(3, DATE)
+    second = _scan_data(3, DATE)
+    first["scope"] = {"base": {"path": "/vercel/sandbox/repo/pqreadiness/data/cve.json.gz"}}
+    second["scope"] = {"base": {"path": "/home/runner/work/pq/pqreadiness/data/cve.json.gz"}}
+    assert check_reports.normalize_scan(first) == check_reports.normalize_scan(second)
 
 
 def test_timestamp_change_alone_passes(check_reports, monkeypatch, tmp_path):

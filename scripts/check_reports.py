@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import argparse
+import collections
 import copy
 import difflib
 import html as html_module
@@ -106,6 +107,11 @@ def normalize_scan(data: dict) -> dict:
             finding.pop(key, None)
     if isinstance(data.get("findings"), list):
         data["findings"] = _sort_items(data["findings"])
+    scope = data.get("scope")
+    base = scope.get("base") if isinstance(scope, dict) else None
+    if isinstance(base, dict) and isinstance(base.get("path"), str):
+        # Абсолютный путь к файлу базы зависит от машины и каталога клона.
+        base["path"] = base["path"].replace("\\", "/").rsplit("/", 1)[-1]
     return data
 
 
@@ -314,19 +320,33 @@ def plain_text(text: str) -> str:
     return HYPHEN_LIKE.sub("-", text.replace("\u00a0", " "))
 
 
-def word_differences(name: str, committed: list[str], fresh: list[str]) -> list[str]:
-    """Расхождения текста PDF по словам: перенос строк зависит от шрифта раннера."""
+def _words(counts: collections.Counter[str], order: list[str]) -> str:
+    """Слова из счётчика в порядке появления: сообщение остаётся читаемым."""
+    left = dict(counts)
     out: list[str] = []
-    matcher = difflib.SequenceMatcher(None, committed, fresh, autojunk=False)
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag == "equal":
-            continue
-        if i2 > i1:
-            extra = " ".join(committed[i1:i2])
-            out.append(f"{name}: в закоммиченном отчёте лишние слова: {_brief(extra, 200)}")
-        if j2 > j1:
-            missing = " ".join(fresh[j1:j2])
-            out.append(f"{name}: в закоммиченном отчёте нет слов: {_brief(missing, 200)}")
+    for word in order:
+        if left.get(word, 0) > 0:
+            out.append(word)
+            left[word] -= 1
+    return " ".join(out)
+
+
+def word_differences(name: str, committed: list[str], fresh: list[str]) -> list[str]:
+    """Расхождения текста PDF по словам.
+
+    Ни переносы строк, ни порядок слов в PDF сравнивать нельзя: и то и другое
+    зависит от шрифта и раскладки раннера — заголовки таблиц меняются местами
+    между машинами. Сравнивается состав слов: лишние и недостающие.
+    """
+    out: list[str] = []
+    extra = collections.Counter(committed) - collections.Counter(fresh)
+    missing = collections.Counter(fresh) - collections.Counter(committed)
+    if extra:
+        out.append(f"{name}: в закоммиченном отчёте лишние слова: "
+                   f"{_brief(_words(extra, committed), 200)}")
+    if missing:
+        out.append(f"{name}: в закоммиченном отчёте нет слов: "
+                   f"{_brief(_words(missing, fresh), 200)}")
     return out
 
 
