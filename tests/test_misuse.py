@@ -994,3 +994,23 @@ def test_write_after_the_check_on_an_expression_destination():
             "if (!blst_scalar_fr_check(&x->scalar)) return 0;\n"
             "x->scalar = attacker_value;\n")
     assert "bls-unchecked-scalar" in keys(text)
+
+
+def test_python_parse_path_keeps_bug_classes(tmp_path: Path):
+    # The AST branch of scan_path must not drop misuse classes: ecb-mode and
+    # static-iv are found by misuse.scan_file, the walker only knows algorithms.
+    (tmp_path / "bad.py").write_text(
+        "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n"
+        "IV = b'\\x00' * 16\n"
+        "def enc(key, plaintext):\n"
+        "    c = Cipher(algorithms.AES(key), modes.ECB())\n"
+        "    e = c.encryptor()\n"
+        "    return e.update(plaintext)\n",
+        encoding="utf-8")
+    result = ScanResult()
+
+    scan_path(tmp_path, result)
+
+    got = [asset.algorithm.key for asset in result.assets]
+    assert "ecb-mode" in got
+    assert "static-iv" in got

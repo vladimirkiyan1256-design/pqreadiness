@@ -373,3 +373,28 @@ def test_bounty_report_hides_the_threat_model():
     report = score(result, profile="bounty")
     assert "Модель угроз" not in to_markdown(result, report, target="demo")
     assert "Модель угроз" not in to_html(result, report, target="demo")
+
+
+def test_migration_plan_says_how_to_verify():
+    scan = vulnerable()
+    text = to_markdown(scan, score(scan), target="demo")
+    assert "Как проверить, что проблема устранена" in text
+    assert "--fail-on" in text
+
+
+def test_grade_a_with_quantum_vulnerable_findings_is_explained():
+    scan = ScanResult(scanned_files=1)
+    scan.add(CryptoAsset(registry.parameterized("rsa", 4096, "RSA-4096"), "source",
+                         "app/keys.py", 3, "key = RSA.generate(4096)"))
+    sc = score(scan)
+    assert sc.quantum_vulnerable > 0
+    text = to_markdown(scan, sc, target="demo")
+    assert "на эту букву не влияют" in text
+
+
+def test_grade_explanation_absent_when_grade_below_a():
+    scan = vulnerable()
+    sc = score(scan)
+    text = to_markdown(scan, sc, target="demo")
+    if sc.grade != "A":
+        assert "на эту букву не влияют" not in text

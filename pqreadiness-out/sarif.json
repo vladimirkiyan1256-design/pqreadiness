@@ -532,9 +532,9 @@
           "scanner_version": "0.1.0",
           "rule_pack": "2026.12.1",
           "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
-          "config_hash": "4a1741616dc8ba03e61efb56f1c2ca65294283b313966b1bfb1794fc8f29fd47",
+          "config_hash": "e801fcae18135745a8d169534068c95f96c62619b3f1f28e5b0909f007ec76a4",
           "profile": "enterprise",
-          "project_commit": "6091a4819b10c8148ce5dfa3ef95046cd8fba8bf",
+          "project_commit": "677517f9c9994cb27fd897d8f1c8548f51f8a51c",
           "fresh_as_of": "2026-12-15",
           "config": {
             "profile": "enterprise",
@@ -567,12 +567,64 @@
               "vectors"
             ],
             "suppressions": {
-              "count": 0,
-              "hash": ""
+              "count": 4,
+              "hash": "a132832a30f329b2da9eddf04d2ba10c"
             },
             "dataset_base": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
             "scope": "",
-            "policy": {}
+            "policy": {
+              "path": ".pqreadiness.yaml",
+              "hash": "75d5311b3266cd042a1d890772259853e7d1ae6c1bb2a578e92785b23dc88dbf",
+              "version": 1,
+              "profile": "",
+              "fail_on": "",
+              "fail_on_pq": "",
+              "fail_on_new": "",
+              "exclude": [],
+              "suppressions": {
+                "total": 4,
+                "active": 4,
+                "expired": 0,
+                "incomplete": 0,
+                "entries": [
+                  {
+                    "reason": "строка-образец регэкспа детектора (справочный текст замены), не код",
+                    "expires": "",
+                    "active": true,
+                    "rule": "tls-verify-disabled",
+                    "path": "pqreadiness/registry.py"
+                  },
+                  {
+                    "reason": "ключ в справочной таблице подсказок патчей, не шифрование",
+                    "expires": "",
+                    "active": true,
+                    "rule": "rsa-no-padding",
+                    "path": "pqreadiness/llm/explain.py"
+                  },
+                  {
+                    "reason": "сопоставление имени модуля в AST-обходчике, не шифрование",
+                    "expires": "",
+                    "active": true,
+                    "rule": "ecb-mode",
+                    "path": "pqreadiness/detect/python_ast.py"
+                  },
+                  {
+                    "reason": "строка-образец регэкспа RSA_NO_PAD, не шифрование",
+                    "expires": "",
+                    "active": true,
+                    "rule": "rsa-no-padding",
+                    "path": "pqreadiness/detect/misuse.py"
+                  }
+                ]
+              },
+              "rules": [],
+              "warnings": [
+                "suppressions[0]: no expiry date; a suppression without one never expires",
+                "suppressions[1]: no expiry date; a suppression without one never expires",
+                "suppressions[2]: no expiry date; a suppression without one never expires",
+                "suppressions[3]: no expiry date; a suppression without one never expires"
+              ]
+            }
           }
         }
       }

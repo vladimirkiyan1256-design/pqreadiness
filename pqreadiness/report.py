@@ -86,6 +86,11 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Буква {score.grade_cap} ниже балла: {score.grade_cap_reason}. "
             f"Балл {score.score:g} сам по себе соответствует букве {grade_for(score.score)}.")
+    if score.quantum_vulnerable > 0 and score.grade == "A":
+        lines.append(
+            f"Буква «Риск сегодня» — {score.grade}: квантово-уязвимые, но исправные "
+            f"сегодня алгоритмы (например RSA, ECDSA) на эту букву не влияют; их учёт — "
+            f"в шкале PQ-готовности ниже.")
     if result.assets:
         by_category: dict[str, int] = {}
         by_context: dict[str, int] = {}
@@ -799,6 +804,11 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 lines.append("")
         else:
             lines.append("Миграция не требуется по текущим найденным активам.")
+        lines += ["", "Как проверить, что проблема устранена: после исправлений "
+                  "перезапустите скан по тому же пути — `pqreadiness scan <путь> --out <каталог> "
+                  "--pdf`; в CI ставьте гейт `--fail-on C --fail-on-new high`, чтобы сборка "
+                  "падала при появлении новых находок уровня critical/high. Совпадение "
+                  "находок до и после видно по стабильным ID в `scan.json`.", ""]
 
     lines += ["## Проблемные места", ""]
     groups, total_problems = merged_groups(result, keys=BUG_KEYS if bounty else None)
