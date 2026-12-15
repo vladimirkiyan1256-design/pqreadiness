@@ -11045,10 +11045,10 @@
           "scanner_version": "0.1.0",
           "rule_pack": "2026.12.1",
           "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
-          "config_hash": "01312ca335dd35477d84df959ba19bee18dff6d614c71656897e57f38a15e15e",
+          "config_hash": "a6c6d1bb1e2d3cabb28f8ff501cd47766c1b6b54b26b9529d3362e458315ed80",
           "profile": "web3",
           "project_commit": "438a5e2fda4e53b2c7fb3809e6a88b4b6aef86c8",
-          "fresh_as_of": "2026-12-14",
+          "fresh_as_of": "2026-12-15",
           "config": {
             "profile": "web3",
             "exclusions": [],
@@ -11084,7 +11084,6 @@
               "hash": ""
             },
             "dataset_base": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
-            "fresh_as_of": "2026-12-14",
             "scope": "",
             "policy": {}
           }
