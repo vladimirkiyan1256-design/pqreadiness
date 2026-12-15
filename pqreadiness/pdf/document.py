@@ -21,7 +21,7 @@ from ..bankdata import KIND_RU
 from ..corpus import citation_for, format_citation
 from ..models import ScanResult
 from ..registry import BUG_KEYS
-from ..report import strengths_rows
+from ..report import strengths_rows, _threat_model_md
 from ..planning import migration_steps
 from ..report import repo_origin
 from ..score import RISK_MEANING, ScoreReport, bug_findings, grade_for, top_findings
@@ -676,6 +676,16 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         doc.gap(16)
 
     if not bounty:
+        threat = _threat_model_md(result, report, _split_context(context)[1])
+        if threat:
+            doc._room(160)
+            doc.text("Модель угроз", 11.0)
+            doc.gap(2)
+            for item in threat:
+                doc._room(LINE * 3)
+                doc.text(f"• {item[2:]}", 8.5, x=MARGIN, width=usable, color=GRAY)
+            doc.gap(16)
+
         doc.text("План миграции", 11.0)
         doc.gap(6)
         steps = migration_steps(result.assets)

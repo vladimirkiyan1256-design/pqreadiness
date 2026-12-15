@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: /tmp/repos/zkevm-circuits
 
-Дата: 2026-12-15 09:12 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-15 10:24 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/scroll-tech/zkevm-circuits
 
@@ -35,6 +35,15 @@
 | BN254 | aggregator/src/aggregation/decoder/seq_exec.rs:1046 | высокий | не определён | No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve |
 | BN254 | aggregator/src/aggregation/decoder/tables/bitstring.rs:4 | высокий | не определён | No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve |
 | BN254 | aggregator/src/aggregation/decoder/tables/fixed.rs:5 | высокий | не определён | No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve |
+
+## Модель угроз
+
+- Защищаемые активы: криптографические материалы, видимые статическому анализу, — 185 актив(ов) на поверхностях: код (код, конфигурации, TLS-пробы эндпоинтов).
+- Нарушитель не персонифицирован; рассматриваются три класса возможностей: пассивный перехват записанного трафика, подделка подписи или MAC через баг реализации, внедрение уязвимой зависимости в цепочке поставки.
+- «Собери сейчас, расшифруй потом» (HNDL): 152 квантово-уязвимых актив(ов) — трафик, записанный сегодня, может быть расшифрован после появления квантового компьютера.
+- Цепочка поставки: 127 запис(ей) об уязвимых версиях зависимостей — эксплуатируется обновлением пакета, без правки своего кода.
+- Ограничения: вне области анализа остаются ключевой материал, HSM, прошивки и содержимое шифрованных каналов; отсутствие находки не доказывает отсутствие проблемы.
+- Это структурное описание угроз по данным сканирования, а не полноценный аудит безопасности системы.
 
 ## Сильные стороны
 

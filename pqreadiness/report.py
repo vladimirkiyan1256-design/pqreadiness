@@ -775,6 +775,11 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
     if bounty:
         lines.append("")
 
+    topics, versions = _split_context(context)
+    threat = [] if bounty else _threat_model_md(result, score, versions)
+    if threat:
+        lines += ["", "## Модель угроз", ""] + threat
+
     strengths = strengths_rows(result)
     if strengths:
         lines += ["", "## Сильные стороны", "",
@@ -1046,6 +1051,48 @@ def _md_block_html(title: str, lines: list[str]) -> str:
     return f'<h2>{html.escape(title)}</h2><ul class="refs">{items}</ul>' if items else ""
 
 
+def _threat_model_md(result: ScanResult, score: ScoreReport, versions) -> list[str]:
+    assets = result.assets
+    surfaces = sorted({_surface(asset) for asset in assets})
+    qv = sum(1 for asset in assets if asset.algorithm.quantum_vulnerable)
+    bugs = sum(1 for asset in assets
+               if asset.algorithm.key in BUG_KEYS and asset.algorithm.severity != "info")
+    dep_hits = sum(ctx.total for ctx in versions)
+    lines = [
+        "- Защищаемые активы: криптографические материалы, видимые статическому анализу, — "
+        f"{len(assets)} актив(ов) на поверхностях: "
+        f"{', '.join(surfaces) if surfaces else 'не найдено'} (код, конфигурации, TLS-пробы эндпоинтов).",
+        "- Нарушитель не персонифицирован; рассматриваются три класса возможностей: пассивный "
+        "перехват записанного трафика, подделка подписи или MAC через баг реализации, "
+        "внедрение уязвимой зависимости в цепочке поставки.",
+    ]
+    if qv:
+        lines.append(
+            f"- «Собери сейчас, расшифруй потом» (HNDL): {qv} квантово-уязвимых актив(ов) — "
+            "трафик, записанный сегодня, может быть расшифрован после появления квантового компьютера.")
+    else:
+        lines.append("- HNDL: квантово-уязвимых активов в найденном инвентаре нет.")
+    if bugs:
+        lines.append(
+            f"- Подделка данных: {bugs} баг(ов) реализации криптографии — на уязвимом пути возможны "
+            "обход проверки подписи или MAC и утечка секрета.")
+    if dep_hits:
+        lines.append(
+            f"- Цепочка поставки: {dep_hits} запис(ей) об уязвимых версиях зависимостей — "
+            "эксплуатируется обновлением пакета, без правки своего кода.")
+    lines += [
+        "- Ограничения: вне области анализа остаются ключевой материал, HSM, прошивки и содержимое шифрованных "
+        "каналов; отсутствие находки не доказывает отсутствие проблемы.",
+        "- Это структурное описание угроз по данным сканирования, а не полноценный аудит "
+        "безопасности системы.",
+    ]
+    return lines
+
+
+def _threat_model_html(result: ScanResult, score: ScoreReport, versions) -> str:
+    return _md_block_html("Модель угроз", _threat_model_md(result, score, versions))
+
+
 def _scope_html(result: ScanResult, score: ScoreReport, target: str) -> str:
     return _md_block_html("Охват и свежесть", _scope_md(result, score, target))
 
@@ -1139,6 +1186,7 @@ def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             f"<p class='meta'>{strengths_note}</p>"
             f"<ul class='refs'>{items}</ul>"
         )
+    threat_html = "" if getattr(score, "profile", "") == "bounty" else _threat_model_html(result, score, _split_context(context)[1])
     waves_html = "".join(
         f"<section><h3>{html.escape(step.title)}</h3><p>{html.escape(step.rationale)}</p><ul>"
         + "".join(f"<li>{html.escape(action)}</li>" for action in step.actions)
@@ -1241,6 +1289,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {_external_html(context)}
 {_compliance_html(result, scope) if compliance else ''}
 {strengths_html}
+{threat_html}
 {migration_html}
 {_scope_html(result, score, target)}
 {_passport_html(result, score, target)}

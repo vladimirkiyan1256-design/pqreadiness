@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: /tmp/repos/zksync-era
 
-Дата: 2026-12-15 09:13 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-15 10:24 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/matter-labs/zksync-era
 
@@ -35,6 +35,16 @@
 | BN254 | core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs:190 | высокий | не определён | No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve |
 | BN254 | core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs:191 | высокий | не определён | No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve |
 | BN254 | core/lib/l1_contract_interface/src/i_executor/methods/prove_batches.rs:194 | высокий | не определён | No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve |
+
+## Модель угроз
+
+- Защищаемые активы: криптографические материалы, видимые статическому анализу, — 78 актив(ов) на поверхностях: код (код, конфигурации, TLS-пробы эндпоинтов).
+- Нарушитель не персонифицирован; рассматриваются три класса возможностей: пассивный перехват записанного трафика, подделка подписи или MAC через баг реализации, внедрение уязвимой зависимости в цепочке поставки.
+- «Собери сейчас, расшифруй потом» (HNDL): 39 квантово-уязвимых актив(ов) — трафик, записанный сегодня, может быть расшифрован после появления квантового компьютера.
+- Подделка данных: 1 баг(ов) реализации криптографии — на уязвимом пути возможны обход проверки подписи или MAC и утечка секрета.
+- Цепочка поставки: 192 запис(ей) об уязвимых версиях зависимостей — эксплуатируется обновлением пакета, без правки своего кода.
+- Ограничения: вне области анализа остаются ключевой материал, HSM, прошивки и содержимое шифрованных каналов; отсутствие находки не доказывает отсутствие проблемы.
+- Это структурное описание угроз по данным сканирования, а не полноценный аудит безопасности системы.
 
 ## Сильные стороны
 

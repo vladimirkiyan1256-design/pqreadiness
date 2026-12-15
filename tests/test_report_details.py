@@ -325,3 +325,51 @@ def test_pdf_passport_carries_the_counting_rules():
     assert "Достижимость" in joined
     assert "неизвестна" in joined
     assert "Тестовые файлы по умолчанию пропускаются" in joined
+
+
+def test_threat_model_names_assets_attacker_and_limits():
+    result = vulnerable()
+    report = score(result)
+    qv = sum(1 for asset in result.assets if asset.algorithm.quantum_vulnerable)
+    md = to_markdown(result, report, target="demo")
+    page = to_html(result, report, target="demo")
+    for text in (md, page):
+        assert "Модель угроз" in text
+        assert "Защищаемые активы" in text
+        assert f"{len(result.assets)} актив(ов)" in text
+        assert "Нарушитель не персонифицирован" in text
+        assert f"HNDL): {qv} квантово-уязвимых" in text
+        assert "Ограничения: вне области анализа" in text
+        assert "не полноценный аудит" in text
+
+
+def test_threat_model_reports_supply_chain_only_with_dependency_hits():
+    from pqreadiness.report import _threat_model_md
+
+    class Ctx:
+        def __init__(self, total):
+            self.total = total
+
+    result = vulnerable()
+    plain = "\n".join(_threat_model_md(result, score(result), []))
+    assert "Цепочка поставки" not in plain
+
+    hit = "\n".join(_threat_model_md(result, score(result), [Ctx(2), Ctx(1)]))
+    assert "Цепочка поставки: 3 запис(ей)" in hit
+
+
+def test_threat_model_reports_implementation_bugs_as_forgery_risk():
+    from pqreadiness.report import _threat_model_md
+
+    result = vulnerable()
+    result.add(CryptoAsset(registry.lookup("bls-unchecked-point"), "source", "verify.c", 3,
+                           "group.Check()"))
+    text = "\n".join(_threat_model_md(result, score(result), []))
+    assert "Подделка данных: 1 баг(ов)" in text
+
+
+def test_bounty_report_hides_the_threat_model():
+    result = vulnerable()
+    report = score(result, profile="bounty")
+    assert "Модель угроз" not in to_markdown(result, report, target="demo")
+    assert "Модель угроз" not in to_html(result, report, target="demo")

@@ -534,7 +534,7 @@
           "rule_pack_hash": "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215",
           "config_hash": "4a1741616dc8ba03e61efb56f1c2ca65294283b313966b1bfb1794fc8f29fd47",
           "profile": "enterprise",
-          "project_commit": "d19d74b668840403d2c8adc123d0bb623851711c",
+          "project_commit": "6091a4819b10c8148ce5dfa3ef95046cd8fba8bf",
           "fresh_as_of": "2026-12-15",
           "config": {
             "profile": "enterprise",

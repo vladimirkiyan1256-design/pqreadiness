@@ -1,6 +1,6 @@
 # Баги криптографии: bug-bounty — /tmp/repos/zksync-era
 
-Дата: 2026-12-15 09:12 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-15 10:22 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/matter-labs/zksync-era
 

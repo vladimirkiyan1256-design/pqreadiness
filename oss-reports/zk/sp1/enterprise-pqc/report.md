@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: /tmp/repos/sp1
 
-Дата: 2026-12-15 09:11 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-15 10:23 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/succinctlabs/sp1
 
@@ -35,6 +35,15 @@
 | BLS12-381 | crates/core/executor/src/minimal/ecall.rs:28 | высокий | не определён | No drop-in PQ replacement: a pairing curve lives inside the scheme, so the scheme is what changes (hash-based or lattice commitments, PQ signatures for BLS-signature uses). ML-DSA is a signature scheme and does not replace a pairing curve |
 | BN254 | crates/core/executor/src/minimal/ecall.rs:29 | высокий | не определён | No drop-in PQ replacement: a pairing curve lives inside the proof system, so the proof system is what changes (hash-based or lattice commitments). ML-DSA is a signature scheme and does not replace a pairing curve |
 | ECDSA | crates/core/executor/src/minimal/secp256k1_bench.rs:7 | высокий | подпись | Hybrid ML-DSA-65 + ECDSA during migration |
+
+## Модель угроз
+
+- Защищаемые активы: криптографические материалы, видимые статическому анализу, — 89 актив(ов) на поверхностях: код (код, конфигурации, TLS-пробы эндпоинтов).
+- Нарушитель не персонифицирован; рассматриваются три класса возможностей: пассивный перехват записанного трафика, подделка подписи или MAC через баг реализации, внедрение уязвимой зависимости в цепочке поставки.
+- «Собери сейчас, расшифруй потом» (HNDL): 57 квантово-уязвимых актив(ов) — трафик, записанный сегодня, может быть расшифрован после появления квантового компьютера.
+- Цепочка поставки: 56 запис(ей) об уязвимых версиях зависимостей — эксплуатируется обновлением пакета, без правки своего кода.
+- Ограничения: вне области анализа остаются ключевой материал, HSM, прошивки и содержимое шифрованных каналов; отсутствие находки не доказывает отсутствие проблемы.
+- Это структурное описание угроз по данным сканирования, а не полноценный аудит безопасности системы.
 
 ## План миграции
 
