@@ -35,7 +35,7 @@ class _Imports:
     """
 
     def __init__(self, parent: "_Imports | None" = None, is_class: bool = False) -> None:
-        self.aliases: dict[str, str] = {}
+        self.aliases: dict[str, str | None] = {}
         self.parent = parent
         self.is_class = is_class
 
@@ -86,15 +86,62 @@ class _Imports:
 
 def _scope_imports(body: list[ast.stmt], parent: "_Imports | None",
                    is_class: bool = False) -> "_Imports":
-    """Imports declared directly in this scope, ignoring nested defs and classes."""
+    """Imports and simple name aliases declared directly in this scope.
+
+    `digest = hashlib.md5` binds `digest` for the rest of the scope just like an
+    import does. A name is only treated as an alias when every assignment to it
+    in the scope resolves to the same library target; a reassignment or a
+    computed value blocks it, so a call through a variable is never guessed.
+    """
     imports = _Imports(parent, is_class)
-    stack = list(body)
+    nodes: list[ast.AST] = []
+    stack = list(reversed(body))
     while stack:
         node = stack.pop()
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
             continue
+        nodes.append(node)
+        stack.extend(reversed(list(ast.iter_child_nodes(node))))
+    for node in nodes:
         imports.visit(node)
-        stack.extend(ast.iter_child_nodes(node))
+    assigned: dict[str, list[ast.expr | None]] = {}
+    for node in nodes:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        elif isinstance(node, (ast.AugAssign, ast.NamedExpr)):
+            if isinstance(node.target, ast.Name):
+                assigned.setdefault(node.target.id, []).append(None)
+            continue
+        else:
+            continue
+        for target in targets:
+            if isinstance(target, ast.Name):
+                assigned.setdefault(target.id, []).append(value)
+            else:
+                for inner in ast.walk(target):
+                    if isinstance(inner, ast.Name):
+                        assigned.setdefault(inner.id, []).append(None)
+    pending = {name: values for name, values in assigned.items()
+               if name not in imports.aliases}
+    changed = True
+    while changed:
+        changed = False
+        for name in list(pending):
+            values = pending[name]
+            if not values or any(value is None for value in values):
+                del pending[name]
+                continue
+            resolved = {imports.resolve(value) for value in values}
+            if len(resolved) == 1:
+                target = next(iter(resolved))
+                if target is not None:
+                    imports.aliases[name] = target
+                    del pending[name]
+                    changed = True
+                else:
+                    del pending[name]
     return imports
 
 
@@ -121,7 +168,14 @@ def _walk_imports(tree: ast.Module, handle) -> None:
             for extra in (*node.decorator_list, node.args, node.returns):
                 if extra is not None:
                     _walk_scope(extra, scope, handle, visit)
-            inner = _scope_imports(node.body, scope)
+            params = _Imports(scope)
+            for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
+                params.aliases[arg.arg] = None
+            if node.args.vararg:
+                params.aliases[node.args.vararg.arg] = None
+            if node.args.kwarg:
+                params.aliases[node.args.kwarg.arg] = None
+            inner = _scope_imports(node.body, params)
             for statement in node.body:
                 visit_statement(statement, inner)
             return
