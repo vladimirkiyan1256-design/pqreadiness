@@ -73,6 +73,11 @@ def test_plain_memcmp_is_not_a_secret_comparison():
     assert "constant-time-compare" not in keys(text)
 
 
+def test_go_aggregate_verify_asks_for_a_transcript_review():
+    text = "AggregateVerify(sig, msgs, pks)\n"
+    assert "batch-verification" in keys(text, "go")
+
+
 def test_go_point_without_a_guard_is_flagged():
     text = "p := new(blstPublicKey).Uncompress(pubKey)\n"
     assert "bls-unchecked-point" in keys(text, "go")
