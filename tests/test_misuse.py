@@ -1495,3 +1495,35 @@ def test_jwt_kid_lookup_in_a_fixed_map_is_left_alone():
             "def key_for(kid):\n"
             "    return KEYS[kid]\n")
     assert "jwt-kid-key-lookup" not in keys(text, "py")
+def test_mac_verified_with_a_literal_key_is_flagged():
+    text = ("import hmac\n"
+            "def sign(msg, key):\n"
+            "    return hmac.new(key, msg, 'sha256').digest()\n"
+            "def verify(msg, tag):\n"
+            "    return hmac.compare_digest(hmac.new(b'hardcoded', msg, 'sha256').digest(), tag)\n")
+    assert "mac-verify-key-mismatch" in keys(text, "py")
+
+
+def test_mac_verified_with_a_key_the_signer_never_gets_is_flagged():
+    text = ("import hmac\n"
+            "def sign(msg, mac_key):\n"
+            "    return hmac.new(mac_key, msg, 'sha256').digest()\n"
+            "def verify(msg, tag, verify_key):\n"
+            "    return hmac.compare_digest(hmac.new(verify_key, msg, 'sha256').digest(), tag)\n")
+    assert "mac-verify-key-mismatch" in keys(text, "py")
+
+
+def test_mac_verified_with_the_signing_key_is_left_alone():
+    text = ("import hmac\n"
+            "def sign(msg, mac_key):\n"
+            "    return hmac.new(mac_key, msg, 'sha256').digest()\n"
+            "def verify(msg, tag, mac_key):\n"
+            "    return hmac.compare_digest(hmac.new(mac_key, msg, 'sha256').digest(), tag)\n")
+    assert "mac-verify-key-mismatch" not in keys(text, "py")
+
+
+def test_hmac_outside_a_verify_function_is_left_alone():
+    text = ("import hmac\n"
+            "def audit_line(entry, key):\n"
+            "    return hmac.new(key, entry, 'sha256').hexdigest()\n")
+    assert "mac-verify-key-mismatch" not in keys(text, "py")

@@ -419,6 +419,18 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "verifies the token — path traversal or SQL injection into the trust "
              "boundary (CWE-22/CWE-347). A lookup in a fixed key map stays quiet.",
     ),
+    "mac-verify-key-mismatch": _a(
+        "mac-verify-key-mismatch", "MAC verified with a key the signer does not use",
+        "mac", "mac", "high",
+        "Derive both MAC keys from one shared secret with an explicit context",
+        note="The verification function builds its own HMAC with a literal key or a "
+             "variable the signing function never receives, so the two sides compute "
+             "over different key material: honest tags fail, and a tag over a "
+             "different message can validate (CWE-347). The rule judges a verify "
+             "function that constructs the MAC itself; comparing tags without a "
+             "constant-time guard or ignoring the verify result are the other "
+             "authentication rules' business.",
+    ),
     "hkdf-missing-info": _a(
         "hkdf-missing-info", "HKDF without an info/context", "kdf", "kdf", "high",
         "Pass a distinct info/context to every HKDF derive",
@@ -717,6 +729,7 @@ BUG_KEYS = frozenset({
     "hash-domain-separation",
     "fiat-shamir-transcript-tag",
     "fs-challenge-missing-statement",
+    "mac-verify-key-mismatch",
     "jwt-unverified-decode",
     "jwt-alg-from-token",
     "jwt-kid-key-lookup",

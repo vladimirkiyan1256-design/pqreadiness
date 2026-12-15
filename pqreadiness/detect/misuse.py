@@ -854,6 +854,47 @@ def _jwt_token_rules(text: str, source: str | None, found: list) -> None:
             break
 
 
+_MAC_CALL = re.compile(r"\b(?:hmac\.new|hmac\.createHmac|hmac\.New|HMAC\s*\()")
+
+
+def _mac_key_mismatch(text: str, source: str | None, found: list) -> None:
+    """§3.2-I: the tag is created with one key and verified with another.
+
+    A MAC generated inside `def sign(...)` and checked inside `def verify(...)`
+    must come from the same key material; if the verifying function builds its
+    own HMAC with a key that is not the signing key — a literal or a variable
+    the signing function never sees — every honest tag fails or, worse, a tag
+    over a different message validates (CWE-347). Only a verify function that
+    builds an HMAC itself is judged: comparing tags without a guard or ignoring
+    the verify result are the other rules' business.
+    """
+    sign_keys: set[str] = set()
+    for m in re.finditer(r"\bdef\s+sign\w*", text):
+        args_start, args_end = _call_span(text, text.find("(", m.start()))
+        for a in text[args_start:args_end].split(","):
+            name = a.strip().lstrip("*").split("=")[0].split(":")[0].strip()
+            if name:
+                sign_keys.add(name)
+    for m in _MAC_CALL.finditer(text):
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        if "verify" not in text[line_start:m.start()].lower() and \
+           "verify" not in text[max(0, text.rfind("\ndef ", 0, line_start)):line_start].lower():
+            continue
+        args_start, args_end = _call_span(text, text.find("(", m.start()))
+        first = text[args_start:args_end].split(",")[0].strip()
+        if first.startswith(('"', "'", "b'", 'b"')):
+            key_kind, key_name = "literal", first
+        else:
+            key_kind, key_name = "name", first.lstrip("*").split("=")[0].split(":")[0].strip()
+        if key_kind == "literal" or (key_name and sign_keys and key_name not in sign_keys):
+            if _reviewed(source, text, m.start()):
+                continue
+            found.append((registry.ALGORITHMS["mac-verify-key-mismatch"],
+                          _line_of(text, m.start()), _snippet(text, m.start())))
+            if _capped(found, "mac-verify-key-mismatch") >= MAX_FINDINGS:
+                return
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -1538,6 +1579,8 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     if lang in ("py", "go", None):
         _hkdf_missing_info(text, source, found)
     _jwt_token_rules(text, source, found)
+    if lang in ("py", None):
+        _mac_key_mismatch(text, source, found)
     _sigverify_result_ignored(text, source, found)
     if lang in ("py", None):
         _sigverify_fail_open(text, source, found)
