@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-15T08:34:02Z",
+  "timestamp": "2026-12-15T12:05:01Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -248,6 +248,66 @@
         }
       ],
       "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:60d5fef0-dbd7-4a5f-7610-0e34dee8d957",
+      "vulnerability": {
+        "name": "01cfd18966cec0aa472ad6e07df95687",
+        "@id": "01cfd18966cec0aa472ad6e07df95687"
+      },
+      "products": [
+        {
+          "@id": "."
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "suppressed by the scan baseline"
+    },
+    {
+      "@id": "urn:uuid:690423e1-6ff7-2bd8-cae6-c6b3b16701fc",
+      "vulnerability": {
+        "name": "276d68eb645636c5e3d478881d8ff774",
+        "@id": "276d68eb645636c5e3d478881d8ff774"
+      },
+      "products": [
+        {
+          "@id": "."
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "suppressed by the scan baseline"
+    },
+    {
+      "@id": "urn:uuid:0116ab54-3ac8-9778-ca76-aebc957dd6b1",
+      "vulnerability": {
+        "name": "28fdf1b45bc75729c29ae2701eeb8341",
+        "@id": "28fdf1b45bc75729c29ae2701eeb8341"
+      },
+      "products": [
+        {
+          "@id": "."
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "suppressed by the scan baseline"
+    },
+    {
+      "@id": "urn:uuid:462d105c-fe82-b0ea-149b-0d9ba24ea611",
+      "vulnerability": {
+        "name": "f455e9c8ffede8132de101759ab4f543",
+        "@id": "f455e9c8ffede8132de101759ab4f543"
+      },
+      "products": [
+        {
+          "@id": "."
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "suppressed by the scan baseline"
     }
   ]
 }

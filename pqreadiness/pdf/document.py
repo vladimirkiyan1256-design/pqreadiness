@@ -21,7 +21,7 @@ from ..bankdata import KIND_RU
 from ..corpus import citation_for, format_citation
 from ..models import ScanResult
 from ..registry import BUG_KEYS
-from ..report import strengths_rows
+from ..report import strengths_rows, _threat_model_md
 from ..planning import migration_steps
 from ..report import repo_origin
 from ..score import RISK_MEANING, ScoreReport, bug_findings, grade_for, top_findings
@@ -397,6 +397,10 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
     else:
         doc.text(f"В этом отчёте: риск сегодня {report.grade} ({report.score} из 100), "
                  f"PQ-готовность {report.pq_grade} ({report.pq_score} из 100).", 9.0)
+    if report.quantum_vulnerable > 0 and report.grade == "A":
+        doc.text("Буква «Риск сегодня» — A: квантово-уязвимые, но исправные сегодня "
+                 "алгоритмы (например RSA, ECDSA) на эту букву не влияют; их учёт — "
+                 "в шкале PQ-готовности ниже.", 8.5, color=GRAY)
     if report.bug_grade:
         doc.text(
             f"Профиль Bounty: ось — баги криптографии в собственном коде ({report.bug_grade}, "
@@ -676,6 +680,16 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         doc.gap(16)
 
     if not bounty:
+        threat = _threat_model_md(result, report, _split_context(context)[1])
+        if threat:
+            doc._room(160)
+            doc.text("Модель угроз", 11.0)
+            doc.gap(2)
+            for item in threat:
+                doc._room(LINE * 3)
+                doc.text(f"• {item[2:]}", 8.5, x=MARGIN, width=usable, color=GRAY)
+            doc.gap(16)
+
         doc.text("План миграции", 11.0)
         doc.gap(6)
         steps = migration_steps(result.assets)
@@ -693,6 +707,14 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
                 doc.draw("—", 8.5, MARGIN, color=GRAY)
                 doc.text(action, 8.5, x=MARGIN + 12, width=usable - 12)
             doc.gap(8)
+        doc.gap(4)
+        doc._room(LINE * 4)
+        doc.text("Как проверить, что проблема устранена: после исправлений "
+                 "перезапустите скан по тому же пути — pqreadiness scan <путь> "
+                 "--out <каталог> --pdf; в CI ставьте гейт --fail-on C "
+                 "--fail-on-new high, чтобы сборка падала при появлении новых "
+                 "находок уровня critical/high. Совпадение находок до и после "
+                 "видно по стабильным ID в scan.json.", 8.5, color=GRAY)
 
     strengths = strengths_rows(result)
     if strengths:
