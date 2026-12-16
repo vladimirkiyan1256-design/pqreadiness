@@ -2,7 +2,12 @@ import hashlib
 import hmac
 import random
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 from pkg.keys import digest
+
+
+STATIC_NONCE = b"\x01" * 12
 
 
 def handle(payload: bytes) -> str:
@@ -18,17 +23,9 @@ def make_key() -> bytes:
     return random.randbytes(32)
 
 
-STATIC_NONCE = b"\x01" * 16
+def seal(key: bytes, plaintext: bytes, aad: bytes = b"") -> bytes:
+    return AESGCM(key).encrypt(STATIC_NONCE, plaintext, aad)
 
 
-def seal_nonce(key: bytes, data: bytes) -> bytes:
-    nonce = STATIC_NONCE
-    return hashlib.sha256(key + nonce + data).digest()
-
-
-IV = b"\x00" * 16
-
-
-def seal_iv(key: bytes, data: bytes) -> bytes:
-    iv = IV
-    return hmac.new(key, data + iv, hashlib.sha256).digest()
+def authenticate(key: bytes, message: bytes) -> bytes:
+    return hmac.new(key, message, hashlib.sha256).digest()

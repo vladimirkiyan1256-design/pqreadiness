@@ -23,60 +23,60 @@ DATE = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:Z| UTC)?")
 HYPOTHESES = [
     {
         "hypothesis_id": "H-1",
-        "title": "Static nonce reused in SHA-256 input",
-        "vulnerability_class": "cwe-329",
-        "description": "seal_nonce() mixes `hashlib.sha256` with a constant nonce.",
-        "affected_locations": [{"file": "app.py", "line": 25}],
-        "related_functions": ["seal_nonce"],
-        "evidence": [{"file": "app.py", "line": 25,
-                      "snippet": "    nonce = STATIC_NONCE"}],
-        "missing_security_invariant": "the nonce must be unique per message",
-        "attack_preconditions": ["two messages are produced with the same nonce"],
-        "potential_impact": "identical outputs for identical inputs expose the fixed nonce",
-        "verification_plan": ["call seal_nonce twice with the same arguments"],
+        "title": "AES-GCM reuses a static nonce across encryptions",
+        "vulnerability_class": "cwe-323",
+        "description": "seal() encrypts with `AESGCM` using the module constant STATIC_NONCE.",
+        "affected_locations": [{"file": "app.py", "line": 27}],
+        "related_functions": ["seal"],
+        "evidence": [{"file": "app.py", "line": 27,
+                      "snippet": "    return AESGCM(key).encrypt(STATIC_NONCE, plaintext, aad)"}],
+        "missing_security_invariant": "AES-GCM nonces must never repeat under the same key",
+        "attack_preconditions": ["two plaintexts are encrypted with the same key and nonce"],
+        "potential_impact": "keystream reuse lets an attacker XOR ciphertexts to recover plaintext differences",
+        "verification_plan": ["encrypt two distinct plaintexts with seal() and compare ciphertext XOR with plaintext XOR"],
         "recommended_references": [
             {"title": "NIST SP 800-38D", "source": "https://example.com/nonce"},
             {"title": "static-iv", "source": "rule:static-iv"},
         ],
-        "confidence_rationale": "constant nonce visible at the cited line",
+        "confidence_rationale": "constant nonce passed directly to AESGCM.encrypt",
     },
     {
         "hypothesis_id": "H-2",
-        "title": "IV constant in HMAC input",
+        "title": "Fixed IV in legacy Go helper needs caller context",
         "vulnerability_class": "cwe-329",
-        "description": "seal_iv() uses a constant `IV` value.",
-        "affected_locations": [{"file": "app.py", "line": 33}],
-        "related_functions": ["seal_iv"],
-        "evidence": [{"file": "app.py", "line": 33,
-                      "snippet": "    iv = IV"}],
-        "missing_security_invariant": "the IV must be unpredictable",
-        "attack_preconditions": ["an attacker observes two outputs"],
-        "potential_impact": "static input weakens the construction",
-        "verification_plan": ["inspect the IV constant"],
+        "description": "legacy/legacy.go mixes a package-level constant string iv into MD5 input; whether this is a defect depends on callers outside the fixture, so no vulnerability is asserted.",
+        "affected_locations": [{"file": "legacy/legacy.go", "line": 8}],
+        "related_functions": ["LegacyHash"],
+        "evidence": [{"file": "legacy/legacy.go", "line": 8,
+                      "snippet": "const iv = \"fixed-fixed-fixed-fixed\""}],
+        "missing_security_invariant": "context-dependent; no confirmed invariant violation",
+        "attack_preconditions": ["not established without caller context"],
+        "potential_impact": "not asserted without caller context",
+        "verification_plan": ["requires caller analysis outside this fixture"],
         "recommended_references": [
             {"title": "NIST SP 800-38D", "source": "https://example.com/iv"},
             {"title": "static-iv", "source": "rule:static-iv"},
         ],
-        "confidence_rationale": "constant IV visible in the module",
+        "confidence_rationale": "routing example for the unsupported status; no defect asserted",
     },
     {
         "hypothesis_id": "H-3",
         "title": "Weak hash algorithm SHA-1 on input",
         "vulnerability_class": "cwe-328",
-        "description": "handle() hashes input with `hashlib.sha1`, which is not collision resistant.",
-        "affected_locations": [{"file": "app.py", "line": 9}],
+        "description": "handle() calls `hashlib.sha1`. SHA-1 is weak for collision resistance, but exploitability is not established without usage context.",
+        "affected_locations": [{"file": "app.py", "line": 14}],
         "related_functions": ["handle"],
-        "evidence": [{"file": "app.py", "line": 9,
+        "evidence": [{"file": "app.py", "line": 14,
                       "snippet": "    return hashlib.sha1(payload).hexdigest()"}],
         "missing_security_invariant": "digests that need collision resistance must use a strong hash",
-        "attack_preconditions": ["an attacker can supply inputs whose SHA-1 digests must stay distinct"],
-        "potential_impact": "SHA-1 collisions make the digest non-binding for attacker-supplied data",
-        "verification_plan": ["inspect handle() and the hash algorithm it calls"],
+        "attack_preconditions": ["context-dependent; the digest is not shown to protect anything"],
+        "potential_impact": "weak-algorithm finding only; no exploitable defect confirmed",
+        "verification_plan": ["detect the weak primitive; exploitability needs usage context"],
         "recommended_references": [
             {"title": "RFC 6194", "source": "https://example.com/sha1"},
             {"title": "sha1", "source": "rule:sha1"},
         ],
-        "confidence_rationale": "direct weak-hash call",
+        "confidence_rationale": "direct weak-hash call; finding stays separate from a confirmed vulnerability",
     },
 ]
 
@@ -201,13 +201,14 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     assert state and state[0].file == "app.py"
     assert result.semantic["components"]["state"]["findings"] == len(state)
 
-    # unsupported never becomes a confirmed check; a reproduced test does.
+    # Generated integration tests stay separate from confirmed findings:
+    # reachability probes mark the sink line reached (under-analysis), and an
+    # unsupported language stays needs-manual-review.
     outcomes = {v.get("outcome"): v.get("status")
                 for a in result.assets for v in a.validation}
-    assert outcomes.get("reproduced") == "confirmed"
+    assert outcomes.get("reached") == "under-analysis"
     assert outcomes.get("unsupported") == "needs-manual-review"
-    assert "unsupported" not in {f.verification_status for f in result.findings
-                                 if f.verification_status == "confirmed"}
+    assert "confirmed" not in outcomes.values()
 
     # 3. Correlation/dedup: duplicates merged, distinct findings preserved.
     report = score.score(result)
@@ -245,22 +246,31 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     assert static_ver["counts"].get("confirmed", 0) == 0
     assert (out1 / "scan.json").read_text(encoding="utf-8") == scan_before_verify
 
-    # H-1 runs a real invariant check against the fixture: seal_nonce() must
-    # return the same bytes for two identical calls only because its nonce is
-    # a module constant. H-2 and H-3 only pin verifier status routing.
+    # H-1 runs a real invariant check against the fixture: encrypting two
+    # distinct plaintexts with AES-GCM under the same key and the fixture's
+    # constant nonce reuses the keystream, so ciphertext XOR equals plaintext
+    # XOR. H-2 only pins the unsupported status path without claiming a defect;
+    # H-3 only pins that a weak-primitive detection stays rejected until
+    # usage context is available.
     probes = tmp_path / "probes.json"
     probes.write_text(json.dumps({
         "H-1": (
             "import app\n"
-            "first = app.seal_nonce(b'key', b'message')\n"
-            "second = app.seal_nonce(b'key', b'message')\n"
-            "if first == second:\n"
-            "    finish('reproduced', 'seal_nonce output is identical for identical inputs')\n"
+            "key = b'K' * 16\n"
+            "first = b'alpha-payload-0000000000000000000000001'\n"
+            "second = b'omega-payload-0000000000000000000000002'\n"
+            "c1 = app.seal(key, first)\n"
+            "c2 = app.seal(key, second)\n"
+            "body1, body2 = c1[:-16], c2[:-16]\n"
+            "cipher_xor = bytes(a ^ b for a, b in zip(body1, body2))\n"
+            "plain_xor = bytes(a ^ b for a, b in zip(first, second))\n"
+            "if c1 != c2 and cipher_xor == plain_xor:\n"
+            "    finish('reproduced', 'AES-GCM reused keystream: ciphertext XOR equals plaintext XOR')\n"
             "else:\n"
-            "    finish('not-reproduced', 'seal_nonce outputs differ')\n"
+            "    finish('not-reproduced', 'no keystream reuse observed')\n"
         ),
-        "H-2": "finish('unsupported', 'no runner for this platform')",
-        "H-3": "finish('not-reproduced', 'digest differs for distinct inputs')",
+        "H-2": "finish('unsupported', 'caller context is outside this fixture')",
+        "H-3": "finish('not-reproduced', 'weak primitive detected; no exploit reproduced without usage context')",
     }), encoding="utf-8")
     assisted_out = tmp_path / "verification-assisted.json"
     assert cli.main(["verify", str(hyp_path), "--root", str(ROOT),
@@ -273,9 +283,12 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     promoted = assisted["findings"][0]
     assert promoted["rule_id"] == "H-1"
     assert promoted["verification_status"] == "confirmed"
-    assert promoted["file"] == "app.py" and promoted["line_start"] == 25
+    assert promoted["file"] == "app.py" and promoted["line_start"] == 27
     statuses = {r["hypothesis_id"]: r["status"] for r in assisted["hypotheses"]}
     assert statuses == {"H-1": "confirmed", "H-2": "needs-manual-review", "H-3": "rejected"}
+    assert any(f.algorithm == "SHA-1" for f in result.findings)
+    promoted_ids = {f["rule_id"] for f in assisted["findings"]}
+    assert promoted_ids == {"H-1"}
     assert (out1 / "scan.json").read_text(encoding="utf-8") == scan_before_verify
 
     # 5. Risk Today and PQ-readiness stay independent of analysis records.
