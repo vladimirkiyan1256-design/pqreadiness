@@ -8,7 +8,7 @@
     "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "e032efbffe5eefaef42f3b79580dfe029c2f2204",
+    "project_commit": "c79d9220ffa90c9100a6a7eac8036b28ea0dd609",
     "fresh_as_of": "2026-12-16",
     "config": {
       "profile": "enterprise",
@@ -134,7 +134,7 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 101,
+    "scanned_files": 105,
     "scanned_endpoints": 0,
     "excluded": 12,
     "errors": 0,
@@ -1422,10 +1422,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1185,
-        "edges": 1882,
+        "functions": 1201,
+        "edges": 1901,
         "crypto_calls": 23,
-        "unresolved": 4578,
+        "unresolved": 4638,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -1467,7 +1467,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 4578 вызовов не разрешено статически"
+      "call-graph: 4638 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -1477,9 +1477,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 101,
+      "scanned": 105,
       "excluded": 12,
-      "skipped_tests": 80,
+      "skipped_tests": 81,
       "endpoints": 0,
       "tls_in_scope": []
     },
