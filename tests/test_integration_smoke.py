@@ -26,13 +26,13 @@ HYPOTHESES = [
         "title": "Static nonce reused in SHA-256 input",
         "vulnerability_class": "cwe-329",
         "description": "seal_nonce() mixes `hashlib.sha256` with a constant nonce.",
-        "affected_locations": [{"file": "app.py", "line": 26}],
+        "affected_locations": [{"file": "app.py", "line": 25}],
         "related_functions": ["seal_nonce"],
-        "evidence": [{"file": "app.py", "line": 26,
-                      "snippet": "return hashlib.sha256(key + nonce + data).digest()"}],
+        "evidence": [{"file": "app.py", "line": 25,
+                      "snippet": "    nonce = STATIC_NONCE"}],
         "missing_security_invariant": "the nonce must be unique per message",
         "attack_preconditions": ["two messages are produced with the same nonce"],
-        "potential_impact": "repeated input to the hash exposes message relations",
+        "potential_impact": "identical outputs for identical inputs expose the fixed nonce",
         "verification_plan": ["call seal_nonce twice with the same arguments"],
         "recommended_references": [
             {"title": "NIST SP 800-38D", "source": "https://example.com/nonce"},
@@ -45,10 +45,10 @@ HYPOTHESES = [
         "title": "IV constant in HMAC input",
         "vulnerability_class": "cwe-329",
         "description": "seal_iv() uses a constant `IV` value.",
-        "affected_locations": [{"file": "app.py", "line": 26}],
+        "affected_locations": [{"file": "app.py", "line": 33}],
         "related_functions": ["seal_iv"],
-        "evidence": [{"file": "app.py", "line": 26,
-                      "snippet": "return hashlib.sha256(key + nonce + data).digest()"}],
+        "evidence": [{"file": "app.py", "line": 33,
+                      "snippet": "    iv = IV"}],
         "missing_security_invariant": "the IV must be unpredictable",
         "attack_preconditions": ["an attacker observes two outputs"],
         "potential_impact": "static input weakens the construction",
@@ -61,17 +61,17 @@ HYPOTHESES = [
     },
     {
         "hypothesis_id": "H-3",
-        "title": "Weak hash used for integrity",
+        "title": "Weak hash algorithm SHA-1 on input",
         "vulnerability_class": "cwe-328",
-        "description": "handle() hashes untrusted input with `hashlib.sha1`.",
-        "affected_locations": [{"file": "app.py", "line": 26}],
+        "description": "handle() hashes input with `hashlib.sha1`, which is not collision resistant.",
+        "affected_locations": [{"file": "app.py", "line": 9}],
         "related_functions": ["handle"],
-        "evidence": [{"file": "app.py", "line": 26,
-                      "snippet": "return hashlib.sha256(key + nonce + data).digest()"}],
-        "missing_security_invariant": "integrity checks need collision resistance",
-        "attack_preconditions": ["the digest is used to compare messages"],
-        "potential_impact": "collisions can bypass the integrity check",
-        "verification_plan": ["compare digests for two distinct inputs"],
+        "evidence": [{"file": "app.py", "line": 9,
+                      "snippet": "    return hashlib.sha1(payload).hexdigest()"}],
+        "missing_security_invariant": "digests that need collision resistance must use a strong hash",
+        "attack_preconditions": ["an attacker can supply inputs whose SHA-1 digests must stay distinct"],
+        "potential_impact": "SHA-1 collisions make the digest non-binding for attacker-supplied data",
+        "verification_plan": ["inspect handle() and the hash algorithm it calls"],
         "recommended_references": [
             {"title": "RFC 6194", "source": "https://example.com/sha1"},
             {"title": "sha1", "source": "rule:sha1"},
@@ -245,9 +245,20 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     assert static_ver["counts"].get("confirmed", 0) == 0
     assert (out1 / "scan.json").read_text(encoding="utf-8") == scan_before_verify
 
+    # H-1 runs a real invariant check against the fixture: seal_nonce() must
+    # return the same bytes for two identical calls only because its nonce is
+    # a module constant. H-2 and H-3 only pin verifier status routing.
     probes = tmp_path / "probes.json"
     probes.write_text(json.dumps({
-        "H-1": "finish('reproduced', 'nonce is static')",
+        "H-1": (
+            "import app\n"
+            "first = app.seal_nonce(b'key', b'message')\n"
+            "second = app.seal_nonce(b'key', b'message')\n"
+            "if first == second:\n"
+            "    finish('reproduced', 'seal_nonce output is identical for identical inputs')\n"
+            "else:\n"
+            "    finish('not-reproduced', 'seal_nonce outputs differ')\n"
+        ),
         "H-2": "finish('unsupported', 'no runner for this platform')",
         "H-3": "finish('not-reproduced', 'digest differs for distinct inputs')",
     }), encoding="utf-8")
@@ -262,7 +273,7 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     promoted = assisted["findings"][0]
     assert promoted["rule_id"] == "H-1"
     assert promoted["verification_status"] == "confirmed"
-    assert promoted["file"] == "app.py" and promoted["line_start"] == 26
+    assert promoted["file"] == "app.py" and promoted["line_start"] == 25
     statuses = {r["hypothesis_id"]: r["status"] for r in assisted["hypotheses"]}
     assert statuses == {"H-1": "confirmed", "H-2": "needs-manual-review", "H-3": "rejected"}
     assert (out1 / "scan.json").read_text(encoding="utf-8") == scan_before_verify
