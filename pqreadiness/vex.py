@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 from . import timestamps
 
@@ -32,19 +33,67 @@ JUSTIFICATIONS = (
     "inline_mitigations_already_exist",
 )
 
-_JUSTIFICATION_KEYWORDS = (
-    ("component_not_present", ("component not present", "package not installed",
-                               "компонент отсутств", "пакет не установлен")),
-    ("vulnerable_code_not_present", ("not present", "absent", "removed", "not used",
-                                     "отсутств", "удалён", "удален", "не используется")),
+_FUTURE_MARKER = re.compile(
+    r"(?:\b(?:plan(?:ned|ning)?|will|would|should|future|todo|tbd|later|upcoming|"
+    r"scheduled|pending|proposed|intended|eventually)\b|"
+    r"планир|будет|позже|в будущем|предполаг|в дальнейшем)"
+)
+
+_NEGATION_MARKER = re.compile(
+    r"(?:\b(?:not|no|never|none|without|nor|neither|isn't|aren't|wasn't|weren't|"
+    r"hasn't|haven't|don't|doesn't|didn't|cannot|can't|unmitigated|inactive|"
+    r"disabled|missing|failed)\b|(?<!\w)не(?!\w)|(?<!\w)нет(?!\w))"
+)
+
+_JUSTIFICATION_PATTERNS = (
+    ("component_not_present", (
+        re.compile(r"\bcomponent (?:is )?not present\b"),
+        re.compile(r"\bpackage (?:is )?not installed\b"),
+        re.compile(r"\bdependency (?:is )?not (?:present|installed)\b"),
+        re.compile(r"компонент отсутств"),
+        re.compile(r"пакет не установлен"),
+    )),
+    ("vulnerable_code_not_present", (
+        re.compile(r"\bnot present\b"),
+        re.compile(r"\babsent\b"),
+        re.compile(r"\bremoved\b"),
+        re.compile(r"\bdeleted\b"),
+        re.compile(r"\bnot used\b"),
+        re.compile(r"\bnot (?:in use|referenced|called|invoked)\b"),
+        re.compile(r"отсутств"),
+        re.compile(r"удал[её]н"),
+        re.compile(r"не используется"),
+    )),
     ("vulnerable_code_not_in_execute_path", (
-        "not in execute path", "not reachable", "unreachable", "dead code",
-        "недостиж", "не в пути исполнения", "мёртвый код", "мертвый код")),
+        re.compile(r"\bnot in (?:the )?execute path\b"),
+        re.compile(r"\bnot reachable\b"),
+        re.compile(r"\bunreachable\b"),
+        re.compile(r"\bdead code\b"),
+        re.compile(r"недостиж"),
+        re.compile(r"не в пути исполнения"),
+        re.compile(r"мёртвый код|мертвый код"),
+    )),
     ("vulnerable_code_cannot_be_controlled_by_adversary", (
-        "cannot be controlled", "not attacker", "не контролируется",
-        "недоступно злоумышленнику")),
+        re.compile(r"\bcannot be controlled\b"),
+        re.compile(r"\bnot (?:attacker[- ])?controllable\b"),
+        re.compile(r"\bnot attacker[- ]controlled\b"),
+        re.compile(r"не контролируется"),
+        re.compile(r"недоступно злоумышленнику"),
+    )),
     ("inline_mitigations_already_exist", (
-        "mitigat", "waf", "guard", "компенсир", "фильтр", "защита уже")),
+        re.compile(r"\balready mitigated\b"),
+        re.compile(r"\bmitigated (?:by|with|via|through)\b"),
+        re.compile(r"\bmitigation(?:s)? (?:is|are) (?:in place|deployed|enforced|"
+                   r"active|applied|present|implemented|effective)\b"),
+        re.compile(r"\b(?:in place|deployed|enforced) mitigation\b"),
+        re.compile(r"\bcompensat(?:ing|ed) (?:control|by|with)\b"),
+        re.compile(r"\bprotected by (?:a |the )?(?:waf|guard|filter)\b"),
+        re.compile(r"\bwaf (?:is )?(?:in place|deployed|enforced|active)\b"),
+        re.compile(r"защита уже (?:действует|включена|применена)"),
+        re.compile(r"компенсир"),
+        re.compile(r"смягчен[оа]|уже смягч"),
+        re.compile(r"блокируется waf"),
+    )),
 )
 
 
@@ -88,12 +137,15 @@ def build_vex(scan: dict, *, timestamp: str | None = None) -> dict:
 def _justification(record: dict) -> str:
     if str(record.get("reachability") or "").strip().lower() == "unreachable":
         return "vulnerable_code_not_in_execute_path"
-    reason = str(record.get("reason") or "").strip().lower()
-    if not reason:
+    reason = re.sub(r"\s+", " ", str(record.get("reason") or "").strip().lower())
+    if not reason or _FUTURE_MARKER.search(reason):
         return ""
-    for name, keywords in _JUSTIFICATION_KEYWORDS:
-        if any(keyword in reason for keyword in keywords):
-            return name
+    for name, patterns in _JUSTIFICATION_PATTERNS:
+        if not any(pattern.search(reason) for pattern in patterns):
+            continue
+        if name == "inline_mitigations_already_exist" and _NEGATION_MARKER.search(reason):
+            continue
+        return name
     return ""
 
 

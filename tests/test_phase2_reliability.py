@@ -84,6 +84,33 @@ def test_suppressed_vex_uses_waiver_reason_or_evidence():
     assert statements["f-dead"]["justification"] == "vulnerable_code_not_in_execute_path"
 
 
+def test_negated_and_planned_vex_reasons_stay_under_investigation():
+    scan = {"target": "demo"}
+    reasons = {
+        "f-not-mitigated": "not mitigated",
+        "f-waf-not-deployed": "WAF is not deployed",
+        "f-mitigation-planned": "mitigation is planned",
+        "f-no-mitigation": "no mitigation exists",
+        "f-will-be-mitigated": "will be mitigated by WAF",
+        "f-not-mitigated-ru": "не смягчено",
+    }
+    records = [
+        {"fingerprint": key, "source": "policy", "reason": reason,
+         "asset_id": f"MD5@{key}.py:1"}
+        for key, reason in reasons.items()
+    ]
+    statements = {
+        item["vulnerability"]["@id"]: item
+        for item in statements_for_suppressed(scan, list(reasons), records)
+    }
+    for key in reasons:
+        statement = statements[key]
+        assert statement["status"] == "under_investigation", key
+        assert "justification" not in statement, key
+        assert "impact_statement" not in statement, key
+        assert statement["status_notes"], key
+
+
 def test_bls12_381_and_bn254_are_detected_and_classified(tmp_path):
     (tmp_path / "prover.py").write_text(
         "from py_ecc.bls import G2ProofOfPossession\n"
@@ -176,6 +203,8 @@ def test_pdf_font_error_fallback_keeps_fixed_timestamp(tmp_path, monkeypatch):
     assert "2026-12-16 12:00 UTC" in (out / "report.md").read_text(encoding="utf-8")
     vex = json.loads((out / "vex.json").read_text(encoding="utf-8"))
     assert vex["timestamp"] == "2026-12-16T12:00:00Z"
+    snapshot = json.loads((out / "snapshot.json").read_text(encoding="utf-8"))
+    assert snapshot["created"] == "2026-12-16 12:00 UTC"
 
 
 def test_dataset_fixture_reports_cves_packages_evidence_and_pdf(tmp_path, monkeypatch):
