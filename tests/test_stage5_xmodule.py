@@ -1,0 +1,182 @@
+"""Stage 5 — §7.6-7.10: fuzzing, properties, attack paths, modes."""
+from __future__ import annotations
+
+import copy
+import json
+
+import pytest
+
+from pqreadiness import cli, verify
+from pqreadiness.xmodule import attack_paths, fuzzing, graph as graphmod, modes, properties
+
+
+def _project(tmp_path, files: dict[str, str]) -> object:
+    for name, text in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+FILE_API = '''\
+def seal(key, data):
+    return key + data
+
+
+def use():
+    return seal(b"k", b"d")
+'''
+
+FILE_CALLER = '''\
+from api import seal
+
+
+def handler():
+    return seal(b"k", b"d")
+'''
+
+FILE_CRYPTO = '''\
+def encrypt(key, data):
+    return data + key
+
+
+def decrypt(key, data):
+    return data[:-len(key)]
+
+
+def wrap(key, data):
+    return data + b"x"
+
+
+def unwrap(key, data):
+    return data + b"x"
+
+
+def seal(key, data):
+    return key + data
+'''
+
+
+def test_modes_gate_execution_and_unknown_mode_is_refused():
+    assert modes.mode_config("static-only")["execute"] is False
+    assert modes.mode_config("test-assisted")["execute"] is True
+    assert modes.mode_config("deep-testing")["iterations"] > 1
+    with pytest.raises(ValueError):
+        modes.mode_config("magic")
+
+
+def test_levels_claim_only_what_is_present(tmp_path):
+    root = _project(tmp_path, {"api.py": "class Vault:\n    pass\n"})
+    graph = graphmod.build(root)
+    levels = modes.detected_levels(graph, str(root))
+    assert "module" in levels
+    assert "protocol" not in levels
+
+
+def test_fuzz_plan_is_deterministic_and_static_only_does_not_execute(tmp_path):
+    root = _project(tmp_path, {"api.py": FILE_API, "caller.py": FILE_CALLER})
+    graph = graphmod.build(root)
+    first = fuzzing.plan(graph, str(root))
+    second = fuzzing.plan(graph, str(root))
+    assert [case.case_id for case in first] == [case.case_id for case in second]
+    assert first and any(case.weak_param == "key" for case in first)
+    corpus = tmp_path / "corpus"
+    payload = fuzzing.run(graph, str(root), mode="static-only", corpus_dir=corpus)
+    assert payload["executed"] == 0
+    assert payload["planned"] == len(first)
+    assert all(record["outcome"] == "not-run"
+               for item in payload["results"] for record in item["records"]
+               if record["method"] == "fuzzing")
+    lines = (corpus / "fuzz-corpus.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == len(first)
+    assert json.loads(lines[0])["case_id"] == first[0].case_id
+
+
+def test_fuzz_executes_in_harness_and_weak_key_is_reproduced(tmp_path):
+    root = _project(tmp_path, {"api.py": FILE_API, "caller.py": FILE_CALLER})
+    graph = graphmod.build(root)
+    payload = fuzzing.run(graph, str(root), mode="generated-tests")
+    assert payload["executed"] == payload["planned"]
+    assert payload["results"]
+    statuses = {item["status"] for item in payload["results"]}
+    assert verify.CONFIRMED in statuses
+    confirmed = [item for item in payload["results"] if item["status"] == verify.CONFIRMED]
+    assert confirmed[0]["finding"] is not None
+    assert confirmed[0]["records"][-1]["method"] == "fuzzing"
+
+
+def test_deep_testing_repeats_corpus(tmp_path):
+    root = _project(tmp_path, {"api.py": FILE_API, "caller.py": FILE_CALLER})
+    graph = graphmod.build(root)
+    base = fuzzing.plan(graph, str(root), mode="test-assisted")
+    deep = fuzzing.plan(graph, str(root), mode="deep-testing")
+    assert len(deep) >= 3 * len(base)
+
+
+def test_round_trip_property_and_nonce_uniqueness(tmp_path):
+    root = _project(tmp_path, {"crypto.py": FILE_CRYPTO, "caller.py": "import crypto\n"})
+    graph = graphmod.build(root)
+    payload = properties.run(graph, str(root), mode="generated-tests")
+    kinds = {item["kind"] for item in payload["results"]}
+    assert {"round-trip", "nonce-uniqueness"} <= kinds
+    by_kind = {}
+    for item in payload["results"]:
+        by_kind.setdefault(item["kind"], set()).add(item["status"])
+    assert by_kind["round-trip"] == {verify.CONFIRMED, verify.REJECTED}
+    assert verify.CONFIRMED in by_kind["nonce-uniqueness"]
+    assert all(item["records"][-1]["method"] == "property-based-test"
+               for item in payload["results"])
+
+
+def test_properties_static_only_never_executes(tmp_path):
+    root = _project(tmp_path, {"crypto.py": FILE_CRYPTO, "caller.py": "import crypto\n"})
+    graph = graphmod.build(root)
+    payload = properties.run(graph, str(root), mode="static-only")
+    assert payload["executed"] == 0
+    assert all(item["status"] != verify.CONFIRMED for item in payload["results"])
+
+
+def _finding(fid, title, file, line=1, severity="low"):
+    return {
+        "id": fid, "title": title, "severity": severity,
+        "location": {"file": file, "line": line},
+        "finding": {"rule_id": fid, "title": title},
+    }
+
+
+def test_attack_path_chains_raise_severity_and_leave_findings_alone(tmp_path):
+    root = _project(tmp_path, {"api.py": FILE_API})
+    findings = [
+        _finding("F-1", "fixed IV nonce reuse", "api.py", 1),
+        _finding("F-2", "key reuse across sessions", "api.py", 2),
+        _finding("F-3", "swallowed error", "api.py", 3),
+    ]
+    original = copy.deepcopy(findings)
+    payload = attack_paths.discover(findings, root=str(root))
+    assert findings == original
+    assert payload["section"] == "attack-paths"
+    chains = payload["chains"]
+    assert chains
+    combined = [chain for chain in chains if len(chain["finding_ids"]) == 3]
+    assert combined
+    assert combined[0]["severity"] in ("medium", "high", "critical")
+    assert combined[0]["verification_status"] != verify.CONFIRMED
+    assert all(chain["verification_status"] == item["verification"]["status"]
+               for chain, item in zip(chains, chains))
+    section = attack_paths.report_section(payload)
+    assert "Пути атаки" in section
+    assert "F-1" in section or "F-2" in section
+
+
+def test_cli_xmodule_static_only_writes_document(tmp_path):
+    root = _project(tmp_path, {"api.py": FILE_API, "caller.py": FILE_CALLER})
+    out = tmp_path / "xmodule.json"
+    corpus = tmp_path / "corpus"
+    code = cli.main(["xmodule", str(root), "--out", str(out),
+                     "--corpus", str(corpus)])
+    assert code == 0
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["mode"] == "static-only"
+    assert payload["fuzzing"]["executed"] == 0
+    assert (corpus / "fuzz-corpus.jsonl").is_file()
+    assert payload["levels"]
