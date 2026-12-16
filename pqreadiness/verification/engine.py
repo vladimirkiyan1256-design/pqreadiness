@@ -41,12 +41,22 @@ PROMOTED_STATUSES = frozenset({
 
 
 def _as_hypothesis(item: Hypothesis | Mapping[str, Any]) -> Hypothesis:
+    import dataclasses
+
     if isinstance(item, Hypothesis):
         return item
     data = dict(item)
-    allowed = set(Hypothesis.__dataclass_fields__)
-    return Hypothesis(**{key: value for key, value in data.items()
-                         if key in allowed})
+    values: dict[str, Any] = {}
+    for field in dataclasses.fields(Hypothesis):
+        if field.name in data:
+            values[field.name] = data[field.name]
+        elif field.default is not dataclasses.MISSING:
+            continue
+        elif field.default_factory is not dataclasses.MISSING:  # type: ignore[misc]
+            values[field.name] = field.default_factory()  # type: ignore[misc]
+        else:
+            values[field.name] = ""
+    return Hypothesis(**values)
 
 
 def _as_mapping(hypothesis: Hypothesis) -> dict[str, Any]:

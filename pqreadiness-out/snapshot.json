@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-16 12:38 UTC",
+  "created": "2026-12-16 13:04 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -105,6 +105,34 @@
       "surface": "source",
       "location": "pqreadiness/xmodule/graph.py",
       "line": 469,
+      "severity": "info"
+    },
+    "1aac1bb34215a50fa6baaa01be159e2d#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/properties.py",
+      "line": 116,
+      "severity": "info"
+    },
+    "1aac1bb34215a50fa6baaa01be159e2d#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/properties.py",
+      "line": 131,
+      "severity": "info"
+    },
+    "5ecb2afa8eb131c7cbea22d10099a0b8#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/attack_paths.py",
+      "line": 140,
+      "severity": "info"
+    },
+    "c9dd844a8ddab00f3d48b50f14a6b5e6#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/fuzzing.py",
+      "line": 152,
       "severity": "info"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {

@@ -439,6 +439,17 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--previous", metavar="FILE",
                        help="graph.json of an earlier build; unchanged files are not re-parsed")
 
+    xmodule_parser = sub.add_parser(
+        "xmodule", help="§7 cross-module fuzzing, property tests and attack paths")
+    xmodule_parser.add_argument("path", help="project directory to analyse")
+    xmodule_parser.add_argument("--out", default="xmodule.json",
+                                help="where to write the stage 5 document")
+    xmodule_parser.add_argument("--mode", default="static-only",
+                                choices=("static-only", "test-assisted",
+                                         "generated-tests", "deep-testing"))
+    xmodule_parser.add_argument("--corpus", help="directory for fuzz-corpus.jsonl")
+    xmodule_parser.add_argument("--findings", help="scan.json for attack path discovery")
+
     verify_parser = sub.add_parser(
         "verify",
         help="§6 verification engine: verify hypotheses.json and promote only "
@@ -551,6 +562,43 @@ def run_graph_command(args) -> int:
           f"{len(built.nodes)} nodes, {len(built.edges)} edges "
           f"({unresolved} unresolved: " +
           ", ".join(f"{kind} {count}" for kind, count in sorted(kinds.items())) + ")")
+    return 0
+
+
+def run_xmodule_command(args) -> int:
+    from .xmodule import attack_paths, fuzzing, graph as graphmod, modes, properties
+
+    try:
+        config_mode = modes.mode_config(args.mode)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    root = Path(args.path).resolve()
+    graph = graphmod.build(root)
+    findings = []
+    if args.findings:
+        try:
+            scan = json.loads(Path(args.findings).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"error: findings {args.findings}: {exc}", file=sys.stderr)
+            return 2
+        findings = list(scan.get("findings") or [])
+    payload = {
+        "schema": "pqreadiness-xmodule-stage5/1",
+        "root": str(root),
+        "mode": args.mode,
+        "mode_config": config_mode,
+        "levels": modes.detected_levels(graph, str(root)),
+        "fuzzing": fuzzing.run(graph, str(root), mode=args.mode,
+                               corpus_dir=args.corpus),
+        "properties": properties.run(graph, str(root), mode=args.mode),
+        "attack_paths": attack_paths.discover(findings, root=str(root)),
+    }
+    Path(args.out).write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+                              encoding="utf-8")
+    print(f"{args.out}: mode {args.mode}, fuzz planned {payload['fuzzing']['planned']}, "
+          f"properties {payload['properties']['planned']}, "
+          f"attack paths {len(payload['attack_paths']['chains'])}")
     return 0
 
 
@@ -970,6 +1018,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "verify":
         return run_verify_command(args)
+
+    if args.command == "xmodule":
+        return run_xmodule_command(args)
 
     if args.command != "scan":
         parser.print_help()
