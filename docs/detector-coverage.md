@@ -9,8 +9,9 @@
 
 1. Список правил взят из `registry.BUG_KEYS` (36 ключей), реализация — в
    `pqreadiness/detect/misuse.py`.
-2. Прогнан полный набор `pytest -q` (1209 passed), включая
-   `tests/test_misuse.py` (183 теста верхнего уровня). Добавлен тест
+2. Прогнан полный набор `pytest -q` на baseline (1209 passed), включая
+   `tests/test_misuse.py` (на baseline 182 теста; после добавления — 183).
+   Добавлен тест
    `test_go_aggregate_verify_is_flagged_as_batch_verification`, закрывающий
    отсутствие прямого assertion на `batch-verification` в Go (перенесено из
    устаревшего PR #17).
