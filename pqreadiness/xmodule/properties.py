@@ -208,7 +208,8 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
             "evidence": [{"file": case.file, "line": case.line,
                           "snippet": f"def {case.function}"}],
             "missing_security_invariant": (
-                "decrypt(encrypt(message)) must restore message" if case.kind == "round-trip"
+                "шифрование с последующей расшифровкой должно возвращать исходное сообщение"
+                if case.kind == "round-trip"
                 else "nonce/IV must be unique per encryption call"),
             "attack_preconditions": ["two encryptions under the same key"],
             "potential_impact": ("ciphertexts are equal, nonce/IV reused"
