@@ -38,7 +38,7 @@ def parse_endpoint(value: str) -> tuple[str, int]:
 def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
              baseline=None, exclude_tests: bool = True, exclude=(),
              include_test_data: bool = False, policy=None,
-             integration: bool = False) -> ScanResult:
+             integration: bool = False, semantic: bool = True) -> ScanResult:
     result = ScanResult()
     if include_test_data:
         exclude_tests = False
@@ -81,6 +81,15 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
                             result.integration.get(key, 0) + summary[key]
         except OSError as exc:
             print(f"warning: cross-module analysis: {exc}", file=sys.stderr)
+    if result.scanned_files or not semantic:
+        from .detect import semantic as semantic_pass
+
+        summary = semantic_pass.attach(paths, result,
+                                       exclude_tests=exclude_tests,
+                                       enabled=semantic)
+        for warning in summary.get("warnings", ()):
+            print(f"warning: semantic analysis: {warning}", file=sys.stderr)
+        result.dedupe()
     if baseline is not None:
         apply_baseline(result, baseline)
     if policy is not None:

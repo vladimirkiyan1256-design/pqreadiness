@@ -1,32 +1,34 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-16 09:32 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-16 10:00 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
 ## Сводка
 
-- Риск сегодня: A (94.0 из 100) — сломанной криптографии не найдено
+- Риск сегодня: A (85.0 из 100) — сломанной криптографии не найдено
 - Готовность к постквантовой миграции: A (100.0 из 100) — квантово-уязвимые, но рабочие сегодня алгоритмы
-- Найдено активов: 20 (критично 0, высоких 0, средних 1, низких 0)
+- Найдено активов: 22 (критично 0, высоких 0, средних 3, низких 0)
 - Квантово-уязвимых: 0; устаревших: 3
-- Просканировано файлов: 99; эндпоинтов: 0
-- По категориям: weak_primitive 20
-- По контексту использования: хеширование 19, не определён 1
+- Просканировано файлов: 100; эндпоинтов: 0
+- По категориям: implementation_bug 2, weak_primitive 20
+- По контексту использования: хеширование 19, не определён 3
 - Зависимостей в манифестах: 8 — уязвимых версий не найдено (сверено по: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей)
 - Подавлено по базе исключений: 5
-- Пропущено тестовых файлов (юнит-тесты, по умолчанию): 78
+- Пропущено тестовых файлов (юнит-тесты, по умолчанию): 79
 - Исключено по умолчанию: 12 файлов (тестовые корпуса, примеры и бенчмарки по умолчанию)
 
 ## Что делать в первую очередь
 
 | Актив | Где | Риск | Контекст | Замена |
 |---|---|---|---|---|
+| Untrusted input reaches a cryptographic sink | pqreadiness/detect/ctypes.py:638 | средний | не определён |  |
+| Untrusted input reaches a cryptographic sink | pqreadiness/detect/ctypes.py:770 | средний | не определён |  |
 | Secret value embedded in a raised exception | pqreadiness/llm/discovery.py:185 | средний | не определён | Raise over static text; keep the value out of the message |
 
 ## Модель угроз
 
-- Защищаемые активы: криптографические материалы, видимые статическому анализу, — 20 актив(ов) на поверхностях: код (код, конфигурации, TLS-пробы эндпоинтов).
+- Защищаемые активы: криптографические материалы, видимые статическому анализу, — 22 актив(ов) на поверхностях: код (код, конфигурации, TLS-пробы эндпоинтов).
 - Нарушитель не персонифицирован; рассматриваются три класса возможностей: пассивный перехват записанного трафика, подделка подписи или MAC через баг реализации, внедрение уязвимой зависимости в цепочке поставки.
 - HNDL: квантово-уязвимых активов в найденном инвентаре нет.
 - Подделка данных: 1 баг(ов) реализации криптографии — на уязвимом пути возможны обход проверки подписи или MAC и утечка секрета.
@@ -37,9 +39,9 @@
 
 ### Волна 2 — код и конфигурация, 1–6 месяцев
 
-Замены локальные и проверяются обычными тестами: Secret value embedded in a raised exception.
+Замены локальные и проверяются обычными тестами: Secret value embedded in a raised exception и Untrusted input reaches a cryptographic sink.
 
-- Разобрать найденное в коде и конфигурациях: Secret value embedded in a raised exception
+- Разобрать найденное в коде и конфигурациях: Secret value embedded in a raised exception и Untrusted input reaches a cryptographic sink
 
 
 Как проверить, что проблема устранена: после исправлений перезапустите скан по тому же пути — `pqreadiness scan <путь> --out <каталог> --pdf`; в CI ставьте гейт `--fail-on C --fail-on-new high`, чтобы сборка падала при появлении новых находок уровня critical/high. Совпадение находок до и после видно по стабильным ID в `scan.json`.
@@ -47,6 +49,36 @@
 ## Проблемные места
 
 Показаны находки с риском выше информационного: файл, строка, фрагмент кода и замена. Дальше по убыванию риска.
+
+### pqreadiness/detect/ctypes.py
+
+**код · строка 638 · Untrusted input reaches a cryptographic sink · средний**
+
+Причина: Алгоритм ослаблен: параметры или режим не соответствуют текущим требованиям.
+
+Замена: 
+
+Достижимость: Достижимость не определена: место вне распознанных функций. Выполняется `body`.
+
+Первоисточник: «It identifies existing quantum-vulnerable cryptographic standards and the quantum-resistant standards to which information technology products and services will need to transition.» — NIST IR 8547, § Abstract — https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf
+
+```
+analyse_body -> analyse_body: body
+```
+
+**код · строка 770 · Untrusted input reaches a cryptographic sink · средний**
+
+Причина: Алгоритм ослаблен: параметры или режим не соответствуют текущим требованиям.
+
+Замена: 
+
+Достижимость: Достижимость не определена: место вне распознанных функций. Выполняется `body`.
+
+Первоисточник: «It identifies existing quantum-vulnerable cryptographic standards and the quantum-resistant standards to which information technology products and services will need to transition.» — NIST IR 8547, § Abstract — https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf
+
+```
+reach_assignments -> reach_assignments: body
+```
 
 ### pqreadiness/llm/discovery.py
 
@@ -74,6 +106,8 @@ raise LLMError(f"LLM token budget exceeded ({tokens} > {budget.max_tokens})")
 | код | pqreadiness/cloud_live.py | 82 | SHA-256 | информационно |
 | код | pqreadiness/cloud_live.py | 108 | SHA-256 | информационно |
 | код | pqreadiness/collect.py | 211 | SHA-1 | информационно |
+| код | pqreadiness/detect/ctypes.py | 638 | Untrusted input reaches a cryptographic sink | средний |
+| код | pqreadiness/detect/ctypes.py | 770 | Untrusted input reaches a cryptographic sink | средний |
 | код | pqreadiness/identity.py | 31 | SHA-256 | информационно |
 | код | pqreadiness/llm/discovery.py | 185 | Secret value embedded in a raised exception | средний |
 | код | pqreadiness/llm/discovery.py | 227 | SHA-256 | информационно |
@@ -92,15 +126,15 @@ raise LLMError(f"LLM token budget exceeded ({tokens} > {budget.max_tokens})")
 | код | scripts/collect_crypto_corpus.py | 451 | SHA-256 | информационно |
 ## Охват и свежесть
 
-- Статус проверки: полный. Файлов просмотрено 99, исключено 12, тестовых пропущено 78.
+- Статус проверки: полный. Файлов просмотрено 100, исключено 12, тестовых пропущено 79.
 - База: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей, 2026-12-08 (свежая).
-- Учтено в оценке: 20 активов на поверхности source; TLS-эндпоинтов проверено 0.
+- Учтено в оценке: 22 активов на поверхности source; TLS-эндпоинтов проверено 0.
 - Подавлено настройкой: 5 активов; причины и сроки — в политике проекта.
 
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: 49b72f4c70c5 (2026-12-15).
+- Проект: `текущий каталог`; версия: 29dc177e9ca7 (2026-12-16).
 - Набор правил: rule pack 2026.12.1, хеш правил `6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555`.
 - Конфигурация: хеш `1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6` (профиль, исключения, подавления, база данных).
 - Свежесть данных: 2026-12-16.
