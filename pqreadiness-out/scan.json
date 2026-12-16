@@ -8,7 +8,7 @@
     "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "1ed8e7b5aed6bc0e595ad629f87f697a34305fab",
+    "project_commit": "afeff2e9918e2f89b8d9e1ca4135a844062bebf2",
     "fresh_as_of": "2026-12-16",
     "config": {
       "profile": "enterprise",
@@ -631,14 +631,14 @@
     },
     {
       "id": "PQ-a9b8f8e021b2510a",
-      "asset_id": "source|pqreadiness/vex.py|SHA-256|52",
+      "asset_id": "source|pqreadiness/vex.py|SHA-256|101",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/vex.py",
-      "line": 52,
+      "line": 101,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -661,8 +661,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/vex.py",
-        "line_start": 52,
-        "line_end": 52,
+        "line_start": 101,
+        "line_end": 101,
         "evidence": "digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()",
         "related_locations": [],
         "data_flow": {
@@ -1792,7 +1792,7 @@
         "functions": 1262,
         "edges": 1959,
         "crypto_calls": 29,
-        "unresolved": 4919,
+        "unresolved": 4922,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -1834,7 +1834,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 4919 вызовов не разрешено статически"
+      "call-graph: 4922 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
