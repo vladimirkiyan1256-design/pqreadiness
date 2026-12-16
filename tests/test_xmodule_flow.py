@@ -118,13 +118,38 @@ def test_attribute_of_a_tracked_variable_does_not_reach_the_sink(tmp_path):
     assert paths == []
 
 
-def test_assignment_to_a_field_still_carries_the_flow(tmp_path):
+def test_assignment_to_a_field_and_reading_that_field_is_a_field_path(tmp_path):
+    paths = _paths(tmp_path,
+        "import hashlib\n"
+        "\n"
+        "def enc(key):\n"
+        "    self.material = key\n"
+        "    return hashlib.sha256(self.material).digest()\n")
+    assert paths
+    field_steps = [step for path in paths for step in path["steps"]
+                   if step["channel"] == "field"]
+    assert field_steps
+    assert all(step["name"] == "self.material" for step in field_steps)
+    assert not any(step["channel"] == "local"
+                   for path in paths for step in path["steps"])
+    assert all(path["status"] == "hypothetical" for path in paths)
+
+
+def test_field_assignment_alone_does_not_flow_to_a_bare_local(tmp_path):
     paths = _paths(tmp_path,
         "import hashlib\n"
         "\n"
         "def enc(key):\n"
         "    self.material = key\n"
         "    return hashlib.sha256(material).digest()\n")
-    assert paths
-    assert any(step["name"] == "material" and step["channel"] == "local"
-               for path in paths for step in path["steps"])
+    assert paths == []
+
+
+def test_reading_another_field_does_not_match_the_tracked_field(tmp_path):
+    paths = _paths(tmp_path,
+        "import hashlib\n"
+        "\n"
+        "def enc(key):\n"
+        "    self.material = key\n"
+        "    return hashlib.sha256(self.other).digest()\n")
+    assert paths == []

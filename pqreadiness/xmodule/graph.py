@@ -224,8 +224,9 @@ def _identifiers(text: str) -> list[str]:
 
 
 def _target(text: str) -> str:
-    name = text.strip().split("(")[0].strip().split(".")[-1]
-    return name if re.fullmatch(r"[A-Za-z_]\w*", name) else ""
+    """Assigned name; an attribute is kept dotted so a field stays a field."""
+    name = text.strip().split("(")[0].strip()
+    return name if re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", name) else ""
 
 
 def _functions(relative: str, family: str, text: str) -> tuple[dict[str, Any], ...]:
