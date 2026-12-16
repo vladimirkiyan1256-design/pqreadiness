@@ -8,8 +8,8 @@
     "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "34225a7e14bea4f1270e45d98c5d666aaf717cf4",
-    "fresh_as_of": "2026-12-15",
+    "project_commit": "49b72f4c70c59487410f36871e0d813df668fdc7",
+    "fresh_as_of": "2026-12-16",
     "config": {
       "profile": "enterprise",
       "exclusions": [],
@@ -160,7 +160,7 @@
       "redesign": false,
       "replacement": "SHA-256 or SHA-3",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + \".json\")",
@@ -190,13 +190,16 @@
         "impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -218,7 +221,7 @@
       "redesign": false,
       "replacement": "SHA-256 or SHA-3",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "digest = hashlib.sha1(usedforsecurity=False)",
@@ -248,13 +251,16 @@
         "impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -276,7 +282,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]",
@@ -306,13 +312,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -334,7 +343,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "return hashlib.sha256(value.encode(\"utf-8\")).hexdigest()[:16]",
@@ -364,13 +373,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -392,7 +404,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]",
@@ -422,13 +434,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -450,7 +465,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "return hashlib.sha256(canonical_json(value).encode(\"utf-8\")).hexdigest()",
@@ -480,13 +495,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -508,7 +526,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "return \"PQ-\" + hashlib.sha256(payload.encode(\"utf-8\")).hexdigest()[:16]",
@@ -538,13 +556,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -566,7 +587,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()",
@@ -596,13 +617,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -624,7 +648,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "payload_hash = hashlib.sha256(body).hexdigest()",
@@ -654,13 +678,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -682,7 +709,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),",
@@ -712,13 +739,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -740,7 +770,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),",
@@ -770,13 +800,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -789,7 +822,7 @@
       "surface": "source",
       "location": "pqreadiness/llm/discovery.py",
       "line": 185,
-      "category": "weak_primitive",
+      "category": "implementation_bug",
       "usage_context": "unknown",
       "risk": "An f-string or concatenation that embeds a variable naming key material (private_key, secret, token, api_key, password, ...) into a raised exception hands the value to whoever catches it and to every diagnostic and log that prints the message (CWE-209/CWE-532). A raise over static text or a bare re-raise stays quiet.",
       "severity": "medium",
@@ -828,13 +861,16 @@
         "impact": "An f-string or concatenation that embeds a variable naming key material (private_key, secret, token, api_key, password, ...) into a raised exception hands the value to whoever catches it and to every diagnostic and log that prints the message (CWE-209/CWE-532). A raise over static text or a bare re-raise stays quiet.",
         "severity": "medium",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "misuse",
         "references": [],
         "remediation": "Raise over static text; keep the value out of the message",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -856,7 +892,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "identifier = hashlib.sha256(",
@@ -886,13 +922,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -914,7 +953,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),",
@@ -944,13 +983,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -972,7 +1014,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()",
@@ -1002,13 +1044,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1030,7 +1075,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "doc[\"sha256\"] = hashlib.sha256(doc[\"text\"].encode(\"utf-8\")).hexdigest()",
@@ -1060,13 +1105,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1088,7 +1136,7 @@
       "redesign": false,
       "replacement": "SHA-256 or SHA-3",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "hashlib.sha1(\"\\n\".join(block_text(b) for b in run).encode(),",
@@ -1118,13 +1166,16 @@
         "impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "SHA-256 or SHA-3",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1146,7 +1197,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "\"sha256\": hashlib.sha256(text.encode(\"utf-8\")).hexdigest(),",
@@ -1176,13 +1227,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1204,7 +1258,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "doc[\"sha256\"] = hashlib.sha256(text.encode(\"utf-8\")).hexdigest()",
@@ -1234,13 +1288,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     },
     {
@@ -1262,7 +1319,7 @@
       "redesign": false,
       "replacement": "no change",
       "vendored": false,
-      "reachability": "",
+      "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
       "snippet": "digest = hashlib.sha256(corpus_path.read_bytes()).hexdigest()[:16]",
@@ -1292,13 +1349,16 @@
         "impact": "No post-quantum exposure for this use today.",
         "severity": "info",
         "exploitability": "unknown",
-        "confidence": "high",
+        "confidence": "unknown",
         "verification_status": "not-verified",
         "detection_method": "ast",
         "references": [],
         "remediation": "no change",
         "validation": "",
-        "tests": []
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
       }
     }
   ],
@@ -1352,7 +1412,7 @@
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
       "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
-      "age_days": 7,
+      "age_days": 8,
       "freshness": "fresh"
     },
     "limits": {
