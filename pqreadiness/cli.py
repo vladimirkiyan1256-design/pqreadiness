@@ -450,6 +450,22 @@ def build_parser() -> argparse.ArgumentParser:
     xmodule_parser.add_argument("--corpus", help="directory for fuzz-corpus.jsonl")
     xmodule_parser.add_argument("--findings", help="scan.json for attack path discovery")
 
+    research_parser = sub.add_parser(
+        "research", help="§8 crypto research intelligence: sources, extraction, "
+                         "rule candidates and human review gate")
+    research_parser.add_argument("action",
+                                 choices=("ingest", "extract", "candidate",
+                                          "review", "export", "status"))
+    research_parser.add_argument("--db", required=True, help="research database JSON")
+    research_parser.add_argument("--input", help="input JSON for ingest/extract")
+    research_parser.add_argument("--output", help="output file for export")
+    research_parser.add_argument("--kind", help="candidate kind")
+    research_parser.add_argument("--id", help="candidate id for review")
+    research_parser.add_argument("--stage", help="next review stage")
+    research_parser.add_argument("--reviewer", help="human reviewer name")
+    research_parser.add_argument("--note", help="review note")
+    research_parser.add_argument("--evidence", help="JSON evidence for benchmark/regression")
+
     verify_parser = sub.add_parser(
         "verify",
         help="§6 verification engine: verify hypotheses.json and promote only "
@@ -599,6 +615,79 @@ def run_xmodule_command(args) -> int:
     print(f"{args.out}: mode {args.mode}, fuzz planned {payload['fuzzing']['planned']}, "
           f"properties {payload['properties']['planned']}, "
           f"attack paths {len(payload['attack_paths']['chains'])}")
+    return 0
+
+
+def run_research_command(args) -> int:
+    from .research import candidates as rcand, extract as rextract, gate, sources as rsrc
+
+    action = args.action
+    try:
+        db = gate.load(args.db) if Path(args.db).exists() else gate.empty_db()
+    except (OSError, ValueError) as exc:
+        print(f"error: research db {args.db}: {exc}", file=sys.stderr)
+        return 2
+    try:
+        if action == "ingest":
+            if not args.input:
+                print("error: research ingest needs --input JSON", file=sys.stderr)
+                return 2
+            records = json.loads(Path(args.input).read_text(encoding="utf-8"))
+            if isinstance(records, dict):
+                records = records.get("sources") or records.get("records") or []
+            ingested = rsrc.ingest(records)
+            known = {item["source_id"] for item in db["sources"]}
+            for item in ingested["sources"]:
+                if item["source_id"] not in known:
+                    db["sources"].append(item)
+        elif action == "extract":
+            if not args.input:
+                print("error: research extract needs --input proposals JSON", file=sys.stderr)
+                return 2
+            proposals = json.loads(Path(args.input).read_text(encoding="utf-8"))
+            if isinstance(proposals, dict):
+                proposals = proposals.get("proposals") or proposals.get("knowledge") or []
+            result = rextract.extract_all(db["sources"], proposals)
+            known = {item["knowledge_id"] for item in db["knowledge"]}
+            for item in result["knowledge"]:
+                if item["knowledge_id"] not in known:
+                    db["knowledge"].append(item)
+            if result["refused"]:
+                print(f"refused ungrounded extractions: {len(result['refused'])}")
+        elif action == "candidate":
+            kind = args.kind or "pattern-based"
+            built = rcand.generate(db["knowledge"], kind=kind)
+            for candidate in built["candidates"]:
+                gate.add_candidate(db, candidate)
+            if built["skipped"]:
+                print(f"skipped incomplete candidates: {len(built['skipped'])}")
+        elif action == "review":
+            if not (args.id and args.stage and args.reviewer and args.note):
+                print("error: research review needs --id --stage --reviewer --note",
+                      file=sys.stderr)
+                return 2
+            evidence = json.loads(args.evidence) if args.evidence else {}
+            gate.advance(db, args.id, args.stage, reviewer=args.reviewer,
+                         note=args.note, evidence=evidence)
+        elif action == "export":
+            payload = gate.export_rule_pack(db)
+            if args.output:
+                Path(args.output).write_text(
+                    json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8")
+                print(f"{args.output}: approved {len(payload['approved'])}, "
+                      f"withheld {payload['withheld']}")
+            else:
+                print(json.dumps(payload, indent=2, ensure_ascii=False))
+        elif action == "status":
+            print(f"sources {len(db['sources'])}, knowledge {len(db['knowledge'])}, "
+                  f"candidates {len(db['candidates'])}")
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"error: research {action}: {exc}", file=sys.stderr)
+        return 2
+    if action != "export" or not args.output:
+        gate.save(args.db, db)
+    print(f"research {action}: ok")
     return 0
 
 
@@ -1018,6 +1107,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "verify":
         return run_verify_command(args)
+
+    if args.command == "research":
+        return run_research_command(args)
 
     if args.command == "xmodule":
         return run_xmodule_command(args)
