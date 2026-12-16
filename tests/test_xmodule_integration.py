@@ -87,7 +87,7 @@ def test_a_non_python_path_is_unsupported_and_runs_nothing(tmp_path):
     integration.run(graph, str(tmp_path), [asset])
     record = asset.validation[0]
     assert record["outcome"] == "unsupported"
-    assert "нет исполнения для языка go" in record["detail"]
+    assert "unsupported: для языка go" in record["detail"]
     assert record["status"] == "needs-manual-review"
 
 
@@ -282,3 +282,70 @@ def test_the_probe_runs_with_the_fixed_hash_seed(tmp_path):
                       root=tmp_path)
     assert run.ok
     assert run.result["detail"] == "0"
+
+
+def test_return_value_through_a_call_is_tracked_and_hypothetical(tmp_path):
+    """The plan requires return-value propagation, downgraded from confirmed."""
+    from pqreadiness.cli import run_scan
+
+    (tmp_path / "crypto.py").write_text(
+        "import hashlib\n"
+        "\n"
+        "def kdf(secret):\n"
+        "    return hashlib.sha256(secret).digest()\n"
+        "\n"
+        "def enc(secret):\n"
+        "    key = kdf(secret)\n"
+        "    return hashlib.sha256(key).digest()\n",
+        encoding="utf-8")
+    result = run_scan([str(tmp_path)], [], 0.5, integration=False)
+    paths = [path for asset in result.assets for path in asset.data_flow_paths
+             if any(step["channel"] == "return" for step in path["steps"])]
+    assert paths, "return-value hop is expected on the kdf->enc path"
+    assert all(path["status"] != "confirmed" for path in paths)
+
+
+def test_reassignment_to_an_unrelated_value_downgrades_the_path(tmp_path):
+    """Path-sensitive: a later overwrite of the tracked name is not the same value."""
+    from pqreadiness.cli import run_scan
+
+    (tmp_path / "crypto.py").write_text(
+        "import hashlib\n"
+        "\n"
+        "def enc(key):\n"
+        "    material = key\n"
+        "    material = b'static-static-st'\n"
+        "    return hashlib.sha256(material).digest()\n",
+        encoding="utf-8")
+    result = run_scan([str(tmp_path)], [], 0.5, integration=False)
+    paths = [path for asset in result.assets for path in asset.data_flow_paths]
+    assert paths
+    assert all(path["status"] == "hypothetical" for path in paths)
+
+
+def test_reassignment_inside_the_flow_keeps_the_path_confirmed(tmp_path):
+    """The assignment that carries the material itself is not an overwrite."""
+    from pqreadiness.cli import run_scan
+
+    (tmp_path / "crypto.py").write_text(
+        "import hashlib\n"
+        "\n"
+        "NONCE = b'\\x07' * 16\n"
+        "\n"
+        "def enc(key):\n"
+        "    material = key\n"
+        "    return hashlib.sha256(material + NONCE).digest()\n",
+        encoding="utf-8")
+    result = run_scan([str(tmp_path)], [], 0.5, integration=False)
+    paths = [path for asset in result.assets for path in asset.data_flow_paths]
+    assert paths
+    assert any(path["status"] == "confirmed" for path in paths)
+
+
+def test_python_runner_is_registered_and_other_languages_are_not(tmp_path):
+    from pqreadiness.xmodule import runners
+
+    assert runners.supports("python")
+    assert runners.runner_for("python").sandboxed is False
+    assert not runners.supports("go")
+    assert runners.runner_for("cobol") is None
