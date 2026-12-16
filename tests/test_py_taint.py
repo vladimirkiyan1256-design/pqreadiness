@@ -96,3 +96,90 @@ def test_plain_code_produces_no_paths(tmp_path):
         "    return hashlib.sha256(data).hexdigest()\n"
     ))
     assert not paths(tmp_path, "secrets")
+
+
+def test_parsing_function_names_are_not_crypto_sinks(tmp_path):
+    # `reach_assignments` contains "sign"; `body` is a parser parameter.
+    # Neither is a crypto sink or a taint flow.
+    write(tmp_path, "ctypes.py", (
+        "import re\n"
+        "\n"
+        "ASSIGN = re.compile(r'=')\n"
+        "\n"
+        "def reach_assignments(body):\n"
+        "    return ASSIGN.finditer(body)\n"
+        "\n"
+        "def parse_body(body):\n"
+        "    return reach_assignments(body)\n"
+    ))
+    assert not paths(tmp_path)
+
+
+def test_imported_crypto_alias_and_attribute_sinks_are_detected(tmp_path):
+    write(tmp_path, "svc.py", (
+        "from hashlib import md5 as m\n"
+        "import hmac\n"
+        "import hashlib\n"
+        "\n"
+        "def handle(payload, secret):\n"
+        "    a = m(payload)\n"
+        "    b = hmac.new(secret, payload)\n"
+        "    c = hashlib.sha1(payload)\n"
+        "    return a, b, c\n"
+    ))
+    found = [p for p in paths(tmp_path) if p.sink.status == "confirmed"]
+    names = {p.sink.line for p in found}
+    assert len(names) >= 2, found
+
+
+def test_non_crypto_sign_and_verify_methods_are_not_confirmed_sinks(tmp_path):
+    write(tmp_path, "doc.py", (
+        "import contract\n"
+        "\n"
+        "def handle(payload):\n"
+        "    contract.sign(payload)\n"
+        "    doc = {}\n"
+        "    doc.verify(payload)\n"
+    ))
+    found = paths(tmp_path)
+    assert not [p for p in found if p.sink.status == "confirmed"]
+
+
+def test_validation_after_the_sink_does_not_suppress_it(tmp_path):
+    write(tmp_path, "late.py", (
+        "import hashlib\n"
+        "\n"
+        "def handle(payload):\n"
+        "    digest = hashlib.md5(payload).hexdigest()\n"
+        "    if payload == 'ok':\n"
+        "        return digest\n"
+        "    return digest\n"
+    ))
+    assert [p for p in paths(tmp_path) if p.sink.name == "payload"]
+
+
+def test_validation_in_one_branch_does_not_cover_the_other(tmp_path):
+    write(tmp_path, "branch.py", (
+        "import hashlib\n"
+        "\n"
+        "def handle(payload):\n"
+        "    if payload == 'ok':\n"
+        "        return hashlib.md5(payload).hexdigest()\n"
+        "    else:\n"
+        "        return hashlib.md5(payload).hexdigest()\n"
+    ))
+    found = [p for p in paths(tmp_path) if p.sink.status == "confirmed"]
+    assert len(found) == 1
+
+
+def test_reassignment_after_validation_invalidates_it(tmp_path):
+    write(tmp_path, "reassign.py", (
+        "import hashlib\n"
+        "\n"
+        "def handle(payload):\n"
+        "    if payload == 'ok':\n"
+        "        return None\n"
+        "    payload = payload.strip()\n"
+        "    return hashlib.md5(payload).hexdigest()\n"
+    ))
+    assert [p for p in paths(tmp_path) if p.sink.name == "payload"]

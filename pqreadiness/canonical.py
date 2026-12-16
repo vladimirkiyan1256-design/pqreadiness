@@ -188,6 +188,7 @@ def canonical_scan(result: ScanResult, report, *, target: str = "",
             "warnings": len(result.warnings),
         },
         "findings": findings,
+        "semantic": dict(getattr(result, "semantic", {}) or {}),
         "dependencies": deps,
         "scope": _scope(result, report),
         "advisories": {

@@ -79,6 +79,9 @@ class CallGraph:
     edges: list[Edge] = field(default_factory=list)
     unresolved: list[UnresolvedCall] = field(default_factory=list)
     crypto_calls: list[CryptoCall] = field(default_factory=list)
+    # module name -> local name -> ("module" | "symbol", target), for sink
+    # classification by qualified origin rather than a bare method name.
+    imports: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)
 
     def callers(self, callee: str, include_uncertain: bool = False) -> list[Edge]:
         return [e for e in self.edges if e.callee == callee
@@ -203,6 +206,7 @@ def build(root: str | Path, files: list[str | Path] | None = None,
     for info in infos.values():
         _link_edges(info, infos, graph)
     _tag_crypto(infos, trees, graph)
+    graph.imports = {info.module: info.imports for info in infos.values()}
     return graph
 
 

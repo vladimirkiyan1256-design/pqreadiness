@@ -8,7 +8,7 @@
     "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "49b72f4c70c59487410f36871e0d813df668fdc7",
+    "project_commit": "a7aa866b0aaf8d33f1f5c28eeae32b6a24d1ba74",
     "fresh_as_of": "2026-12-16",
     "config": {
       "profile": "enterprise",
@@ -134,7 +134,7 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 99,
+    "scanned_files": 100,
     "scanned_endpoints": 0,
     "excluded": 12,
     "errors": 0,
@@ -1362,15 +1362,185 @@
       }
     }
   ],
+  "semantic": {
+    "status": "ok",
+    "offline": true,
+    "components": {
+      "ast-frontends": {
+        "status": "ok",
+        "offline": true,
+        "frontends": [
+          {
+            "id": "python",
+            "parser": "stdlib ast (detect/python_ast.py)",
+            "extensions": [
+              "py"
+            ],
+            "limits": [
+              "`from x import *` is not resolved: the names stay unbound.",
+              "A wrapper is followed only while its body is in this file or the name is a plain alias; a returned function value is not tracked across calls.",
+              "Lambda parameters are not treated as shadowing names, and `getattr`, `eval` and dynamic imports are not resolved.",
+              "Decorators are parsed but not executed, so a decorator that replaces a function body is not followed.",
+              "Only library symbols present in the rule table are recognised as cryptographic calls."
+            ]
+          },
+          {
+            "id": "c",
+            "parser": "brace parser and call graph (detect/reach.py)",
+            "extensions": [
+              "c",
+              "h",
+              "cc",
+              "cpp",
+              "hpp"
+            ],
+            "limits": [
+              "Not a full C AST: declarations are found with regular expressions over brace-balanced bodies.",
+              "The preprocessor is not run, so macro-generated calls and conditional compilation are invisible.",
+              "Includes are resolved only among project headers under the scan root.",
+              "Method dispatch and templates are not modelled; a call through an untyped field is marked indirect.",
+              "Exceptions do not exist as a language construct and are not analysed."
+            ]
+          },
+          {
+            "id": "go",
+            "parser": "function-level reach (detect/reach_lite.py, go parser)",
+            "extensions": [
+              "go"
+            ],
+            "limits": [
+              "No call graph: reachability means the call sits in an exported function and uses its parameters.",
+              "Methods are recognised only by receiver syntax; interface dispatch is not resolved.",
+              "Branches, loops, exceptions and returns are not modelled.",
+              "Imports and aliases are not resolved."
+            ]
+          },
+          {
+            "id": "rust",
+            "parser": "function-level reach (detect/reach_lite.py, rust parser)",
+            "extensions": [
+              "rs"
+            ],
+            "limits": [
+              "No call graph: reachability means the call sits in a `pub` function and uses its parameters.",
+              "Trait objects and generic bounds are not resolved; dynamic dispatch stays unknown.",
+              "Modules, `use` aliases and macro-generated code are not analysed.",
+              "Branches, loops, errors and returns are not modelled."
+            ]
+          },
+          {
+            "id": "jvm",
+            "parser": "function-level reach (detect/reach_lite.py, jvm parser)",
+            "extensions": [
+              "java",
+              "kt",
+              "scala"
+            ],
+            "limits": [
+              "No call graph: reachability means the call sits in a public or protected method and uses its parameters.",
+              "Virtual dispatch and interfaces are not resolved; the declared receiver is not typed.",
+              "Annotations, generics and lambdas are not interpreted.",
+              "Branches, loops, exceptions and returns are not modelled."
+            ]
+          },
+          {
+            "id": "js",
+            "parser": "function-level reach (detect/reach_lite.py, js parser)",
+            "extensions": [
+              "js",
+              "jsx",
+              "ts",
+              "tsx"
+            ],
+            "limits": [
+              "No call graph: reachability means the call sits in an exported function and uses its parameters.",
+              "Dynamic dispatch, prototype mutation and `this` binding are not resolved.",
+              "Module imports, re-exports and aliases are not followed across files.",
+              "Branches, loops, exceptions and returns are not modelled."
+            ]
+          },
+          {
+            "id": "patterns",
+            "parser": "text patterns (detect/patterns.py)",
+            "extensions": [
+              "cs",
+              "php",
+              "pl",
+              "rb",
+              "sh",
+              "sol",
+              "swift"
+            ],
+            "limits": [
+              "Matches names and argument shapes in the text; no scope, types or call graph exist.",
+              "A finding stays informational and makes no reachability claim.",
+              "User-defined wrappers and aliases are invisible to the patterns.",
+              "Comments and strings are stripped before matching; macros and interpolation are not expanded."
+            ]
+          }
+        ],
+        "note": "языки вне Python разбираются фронтендами §4.2 для поиска и reachability; межпроцедурные анализаторы покрывают только Python"
+      },
+      "call-graph": {
+        "status": "ok",
+        "functions": 1177,
+        "edges": 1867,
+        "crypto_calls": 23,
+        "unresolved": 4551,
+        "limitations": [
+          "method close not found on _Text",
+          "method feed not found on TextExtractor",
+          "method feed not found on _Text",
+          "method not defined on the class; dispatch depends on a subclass",
+          "receiver type is unknown; dynamic dispatch is not guessed"
+        ],
+        "note": "неразрешённые вызовы не додумываются: путь через них помечается как hypothetical/unknown"
+      },
+      "taint": {
+        "status": "ok",
+        "reason": "",
+        "paths": 1,
+        "reported": 0,
+        "confirmed": 0,
+        "hypothetical": 0,
+        "sanitized": 1,
+        "validated": 0,
+        "note": "очищенные и провалидированные пути не считаются находками; гипотетические пути помечены low confidence"
+      },
+      "state": {
+        "status": "ok",
+        "reason": "",
+        "findings": 0,
+        "rules": {},
+        "note": "проверяются только смоделированные сценарии §4.5; остальные состояния не анализируются"
+      },
+      "reachability": {
+        "status": "ok",
+        "mechanisms": [
+          "ast/reach_lite (источники)",
+          "граф вызовов Python",
+          "taint-анализ Python"
+        ],
+        "note": "reachability без доказанного пути остаётся unknown; unknown не считается недостижимостью"
+      }
+    },
+    "warnings": [],
+    "limitations": [
+      "анализаторы работают только по исходному коду Python и не выполняют его",
+      "отсутствие находки не означает отсутствия уязвимости",
+      "call-graph: 4551 вызовов не разрешено статически"
+    ],
+    "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
+  },
   "dependencies": [],
   "scope": {
     "status": "complete",
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 99,
+      "scanned": 100,
       "excluded": 12,
-      "skipped_tests": 78,
+      "skipped_tests": 79,
       "endpoints": 0,
       "tls_in_scope": []
     },

@@ -567,6 +567,177 @@ def from_hypothesis(hypothesis, *, validation: Iterable[Mapping[str, Any]] | Non
     )
 
 
+def from_semantic(rule_id: str, *, title: str, category: str,
+                  surface: str = "source", location: str = "",
+                  line: int | None = None, function: str = "",
+                  evidence: str = "", message: str = "",
+                  severity: str = "info", confidence: Any = None,
+                  analysis_completeness: Any = None,
+                  reachability: str = "unknown",
+                  data_flow: DataFlow | None = None,
+                  data_flow_status: str = "not_analyzed",
+                  exploitability: Any = None,
+                  detection_method_name: str = "ast",
+                  remediation: str = "",
+                  impact: str = "",
+                  steps: Iterable[Mapping[str, Any]] = (),
+                  legacy: bool = True) -> Finding:
+    """Adapter for the §4 semantic analyzers (call graph, taint, state).
+
+    The analyzer states what it proved and what it did not; nothing here is
+    derived from the analyzer's type.  With ``legacy=True`` a linked
+    ``CryptoAsset`` view is attached so the record flows through the existing
+    reports without changing their shape.
+    """
+    flow = data_flow if data_flow is not None else DataFlow()
+    step_list = [dict(item) for item in steps]
+    related = _related_locations(({"steps": step_list},)) if step_list else []
+    record_id = finding_id(
+        surface="semantic", location=location, algorithm=rule_id,
+        parameter=function or "", evidence=evidence or message)
+    record = Finding(
+        id=record_id,
+        rule_id=rule_id,
+        title=title,
+        category=category,
+        algorithm=title,
+        surface=surface,
+        language=language_of(location),
+        file=location,
+        line_start=line,
+        line_end=line,
+        evidence=evidence or message,
+        related_locations=related,
+        data_flow=flow,
+        attack_preconditions=[],
+        impact=impact,
+        severity=severity,
+        exploitability=_checked(
+            exploitability if exploitability not in (None, "") else "unknown",
+            EXPLOITABILITY_VALUES, "unknown", "exploitability"),
+        confidence=_checked(confidence, CONFIDENCE_VALUES, "unknown", "confidence"),
+        verification_status=verify.status(()),
+        detection_method=detection_method_name,
+        references=[],
+        remediation=remediation,
+        validation="",
+        tests=[],
+        reachability=_checked(reachability, REACHABILITY_VALUES, "unknown",
+                              "reachability"),
+        data_flow_status=_checked(data_flow_status, DATA_FLOW_STATUSES,
+                                  "not_analyzed", "data_flow_status"),
+        analysis_completeness=_checked(analysis_completeness, COMPLETENESS_VALUES,
+                                       "unknown", "analysis_completeness"),
+    )
+    if legacy:
+        from .models import AlgorithmInfo, CryptoAsset
+
+        info = AlgorithmInfo(
+            key=rule_id, label=title, family="semantic", primitive="misuse",
+            severity=severity, replacement=remediation,
+            note=impact or message)
+        asset = CryptoAsset(
+            algorithm=info, surface=surface, location=location, line=line,
+            evidence=record.evidence, reachability=record.reachability,
+            tainted=bool(flow.tainted), reach_entry=flow.entry,
+            reach_targets=list(flow.targets), data_flow_paths=list(flow.paths),
+            reach_unknown_reason=flow.unknown_reason,
+            confidence=record.confidence,
+            analysis_completeness=record.analysis_completeness,
+            exploitability=record.exploitability,
+        )
+        record.refresh_from_crypto_asset(asset)
+        record.legacy_asset = asset
+    return record
+
+
+def _relative(name: str, root: str) -> str:
+    if not root:
+        return name
+    from pathlib import Path
+
+    try:
+        return str(Path(name).resolve().relative_to(Path(root).resolve()))
+    except (ValueError, OSError):
+        return Path(name).name
+
+
+def from_taint_path(path, *, root: str = "",
+                    title: str = "Untrusted input reaches a cryptographic sink",
+                    **kwargs: Any) -> Finding:
+    """Adapter for one ``detect.py_taint.TaintPath``."""
+    steps = [{
+        "file": _relative(step.file, root), "line": step.line,
+        "function": step.function, "channel": step.channel,
+        "name": step.name, "status": step.status,
+    } for step in path.steps]
+    status = "confirmed" if all(step["status"] == "confirmed" for step in steps) \
+        else "hypothetical"
+    flow = DataFlow(
+        tainted=True,
+        entry=path.source.function,
+        targets=(path.sink.name,),
+        reachability="unknown",
+        unknown_reason="" if status == "confirmed"
+        else "inferred through an unresolved call or an unknown receiver",
+        paths=({"status": status, "steps": steps,
+                "source": {"file": steps[0]["file"], "line": path.source.line,
+                           "function": path.source.function},
+                "sink": {"file": steps[-1]["file"], "line": path.sink.line,
+                         "function": path.sink.function},
+                "reason": path.category},),
+        complete=status == "confirmed",
+    )
+    return from_semantic(
+        "taint-flow",
+        title=title,
+        category=path.category,
+        location=steps[-1]["file"],
+        line=path.sink.line,
+        function=path.sink.function,
+        evidence=f"{path.source.function} -> {path.sink.function}: {path.sink.name}",
+        message=f"поток данных ({path.category}) от {path.source.function} "
+                f"достигает криптографического стока {path.sink.name}",
+        data_flow=flow,
+        data_flow_status="confirmed_path" if status == "confirmed"
+        else "hypothetical_path",
+        confidence="medium" if status == "confirmed" else "low",
+        analysis_completeness="partial",
+        steps=steps,
+        **kwargs)
+
+
+_STATE_TITLES = {
+    "nonce-counter-restart": "Nonce counter restarts from a fixed value",
+    "rng-reseeded-deterministic": "RNG reseeded with a deterministic constant",
+    "cipher-context-reinitialized": "Cipher context reinitialized, losing state",
+    "verification-state-overwritten": "Verification result overwritten before use",
+}
+_STATE_SEVERITY = {
+    "nonce-counter-restart": "medium",
+    "verification-state-overwritten": "medium",
+    "rng-reseeded-deterministic": "low",
+    "cipher-context-reinitialized": "low",
+}
+
+
+def from_state(finding, *, root: str = "") -> Finding:
+    """Adapter for one ``detect.py_state.StateFinding``."""
+    return from_semantic(
+        finding.rule,
+        title=_STATE_TITLES.get(finding.rule, finding.rule),
+        category="implementation_bug",
+        location=_relative(finding.file, root),
+        line=finding.line,
+        function=finding.function or "",
+        evidence=finding.message,
+        message=finding.message,
+        severity=_STATE_SEVERITY.get(finding.rule, "low"),
+        confidence="medium" if finding.certainty == "confirmed" else "low",
+        analysis_completeness="partial",
+    )
+
+
 def finding(asset) -> dict[str, Any]:
     """One asset as a §2.2 record, in the documented field order."""
     return from_crypto_asset(asset).to_dict()

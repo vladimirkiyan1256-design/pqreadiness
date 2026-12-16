@@ -135,6 +135,7 @@ class ScanResult:
                  scanned_endpoints: int = 0, suppressed: int = 0,
                  hybrid_covered: int = 0, skipped_tests: int = 0,
                  excluded: int = 0, integration: dict | None = None,
+                 semantic: dict | None = None,
                  exclude_patterns: list | None = None,
                  default_exclude: list | None = None,
                  warnings: list[str] | None = None,
@@ -153,6 +154,7 @@ class ScanResult:
         self.skipped_tests = skipped_tests
         self.excluded = excluded
         self.integration = dict(integration) if integration is not None else {}
+        self.semantic = dict(semantic) if semantic is not None else {}
         self.exclude_patterns = list(exclude_patterns) if exclude_patterns is not None else []
         self.default_exclude = list(default_exclude) if default_exclude is not None else []
         self.warnings = list(warnings) if warnings is not None else []
