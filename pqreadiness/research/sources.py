@@ -1,0 +1,83 @@
+"""Crypto research source ingestion (master specification §8.2).
+
+Every document keeps its identity and provenance: source id, title, URL,
+publisher, type, publication and update dates, version, retrieval date,
+checksum, trust status, related algorithms and vulnerability classes.
+Sources are not equally authoritative: an RFC or NIST publication outranks a
+library note, and an unknown type is explicitly ``unverified``.
+"""
+from __future__ import annotations
+
+import hashlib
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping
+
+REQUIRED_FIELDS = (
+    "source_id", "title", "url", "publisher", "source_type", "published_at",
+    "updated_at", "version", "retrieved_at", "checksum", "trust_status",
+    "related_algorithms", "related_vulnerability_classes",
+)
+
+# (trust_status, rank): higher rank is more authoritative (§8.2).
+SOURCE_TRUST = {
+    "rfc": ("authoritative", 5),
+    "nist": ("authoritative", 5),
+    "ietf": ("authoritative", 5),
+    "cisa": ("curated", 4),
+    "cve": ("curated", 4),
+    "ghsa": ("curated", 4),
+    "advisory": ("curated", 3),
+    "eprint": ("peer-reviewed", 4),
+    "publication": ("peer-reviewed", 4),
+    "library-doc": ("secondary", 3),
+}
+UNKNOWN_TRUST = ("unverified", 1)
+
+
+def trust_for(source_type: str, publisher: str = "") -> dict[str, Any]:
+    status, rank = SOURCE_TRUST.get(str(source_type).strip().lower(), UNKNOWN_TRUST)
+    return {"trust_status": status, "trust_rank": rank, "publisher": publisher}
+
+
+def checksum(content: bytes) -> str:
+    return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def ingest(records: Iterable[Mapping[str, Any]], *, now: str | None = None) -> dict[str, Any]:
+    """Validate raw source records; content bytes are hashed when provided."""
+    moment = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    sources: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for raw in records:
+        item = dict(raw)
+        source_id = str(item.get("source_id") or "").strip()
+        if not source_id:
+            raise ValueError("source_id is required")
+        if source_id in seen:
+            raise ValueError(f"duplicate source_id: {source_id}")
+        seen.add(source_id)
+        content = item.pop("content", None)
+        if content is None and item.get("content_text") is not None:
+            content = item.pop("content_text")
+        if content is None:
+            raise ValueError(f"{source_id}: content is required to compute the checksum")
+        data = content if isinstance(content, bytes) else str(content).encode("utf-8")
+        item = {key: value for key, value in item.items() if key != "content_text"}
+        item["content_text"] = data.decode("utf-8", errors="replace")
+        computed = checksum(data)
+        declared = str(item.get("checksum") or "")
+        if declared and declared != computed:
+            raise ValueError(f"{source_id}: checksum does not match content")
+        item["checksum"] = computed
+        trust = trust_for(str(item.get("source_type") or ""), str(item.get("publisher") or ""))
+        item["trust_status"] = trust["trust_status"]
+        item["trust_rank"] = trust["trust_rank"]
+        item.setdefault("retrieved_at", item.get("retrieved_at") or moment)
+        for field in ("related_algorithms", "related_vulnerability_classes"):
+            value = item.get(field)
+            item[field] = list(value) if isinstance(value, (list, tuple)) else []
+        missing = [field for field in REQUIRED_FIELDS if field not in item]
+        if missing:
+            raise ValueError(f"{source_id}: missing fields: {', '.join(missing)}")
+        sources.append(item)
+    return {"schema": "pqreadiness-research/1", "sources": sources}
