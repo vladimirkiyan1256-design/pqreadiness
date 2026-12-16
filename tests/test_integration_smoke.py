@@ -42,9 +42,9 @@ HYPOTHESES = [
     },
     {
         "hypothesis_id": "H-2",
-        "title": "Fixed IV in legacy Go helper needs caller context",
-        "vulnerability_class": "cwe-329",
-        "description": "legacy/legacy.go mixes a package-level constant string iv into MD5 input; whether this is a defect depends on callers outside the fixture, so no vulnerability is asserted.",
+        "title": "Constant string is appended to MD5 input in legacy Go helper",
+        "vulnerability_class": "unclassified",
+        "description": "legacy/legacy.go appends a package-level constant string named iv to the key before computing MD5. The name does not establish an IV misuse; whether the constant is a defect depends on callers outside the fixture, so no vulnerability is asserted.",
         "affected_locations": [{"file": "legacy/legacy.go", "line": 8}],
         "related_functions": ["LegacyHash"],
         "evidence": [{"file": "legacy/legacy.go", "line": 8,
@@ -53,10 +53,7 @@ HYPOTHESES = [
         "attack_preconditions": ["not established without caller context"],
         "potential_impact": "not asserted without caller context",
         "verification_plan": ["requires caller analysis outside this fixture"],
-        "recommended_references": [
-            {"title": "NIST SP 800-38D", "source": "https://csrc.nist.gov/pubs/sp/800/38/d/final"},
-            {"title": "static-iv", "source": "rule:static-iv"},
-        ],
+        "recommended_references": [],
         "confidence_rationale": "routing example for the unsupported status; no defect asserted",
     },
     {
