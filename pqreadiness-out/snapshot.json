@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-16 13:01 UTC",
+  "created": "2026-12-16 13:04 UTC",
   "target": ".",
-  "grade": "B",
-  "score": 88.0,
+  "grade": "A",
+  "score": 100.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -169,13 +169,6 @@
       "location": "scripts/build_corpus_citations.py",
       "line": 110,
       "severity": "info"
-    },
-    "287318398b519b3b2c39654aa5ee86e5#0": {
-      "algorithm": "Decryption before authentication",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/properties.py",
-      "line": 211,
-      "severity": "high"
     }
   },
   "dependencies": {}

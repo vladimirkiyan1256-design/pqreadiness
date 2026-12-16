@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:1db016b5-b224-46c7-aeea-c3717ac83731",
+  "serialNumber": "urn:uuid:973e30fb-5253-4448-8ecc-229ab8bd7bed",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-16T13:01:48Z",
+    "timestamp": "2026-12-16T13:04:02Z",
     "tools": {
       "components": [
         {
@@ -504,26 +504,6 @@
       }
     },
     {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:38525da3-daa3-59f5-bfb1-326fd9265945",
-      "name": "Decryption before authentication",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other"
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/xmodule/properties.py",
-            "line": 211,
-            "additionalContext": "\"decrypt(encrypt(message)) must restore message\" if case.kind == \"round-trip\""
-          }
-        ]
-      }
-    },
-    {
       "type": "library",
       "bom-ref": "dependency-0",
       "name": "setuptools",
@@ -719,11 +699,11 @@
   "properties": [
     {
       "name": "pqreadiness:grade",
-      "value": "B"
+      "value": "A"
     },
     {
       "name": "pqreadiness:score",
-      "value": "88.0"
+      "value": "100.0"
     },
     {
       "name": "pqreadiness:pq_grade",
@@ -739,7 +719,7 @@
     },
     {
       "name": "pqreadiness:high",
-      "value": "1"
+      "value": "0"
     },
     {
       "name": "pqreadiness:quantum_vulnerable",
@@ -771,7 +751,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "5f5fdee0e3976b7b36c7a63df9a43aa5109e720f"
+      "value": "c70691ef32fd659f882fa650e62a63533bb01b23"
     },
     {
       "name": "pqreadiness:fresh_as_of",
