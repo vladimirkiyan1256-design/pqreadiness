@@ -8,7 +8,7 @@
     "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "85007f1df6cb038a5654d976a34bd0f3331c3dd6",
+    "project_commit": "be7c084ebe7288167027b89e01151656db8f36ec",
     "fresh_as_of": "2026-12-16",
     "config": {
       "profile": "enterprise",
@@ -1785,7 +1785,7 @@
     "files": {
       "scanned": 115,
       "excluded": 12,
-      "skipped_tests": 83,
+      "skipped_tests": 84,
       "endpoints": 0,
       "tls_in_scope": []
     },
