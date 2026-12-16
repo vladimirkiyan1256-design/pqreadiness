@@ -7,8 +7,9 @@ constants and configuration, and across modules along the resolved calls of the
 ``session_token``), which is the one thing a language without type information
 offers; the limits below are stated instead of hidden:
 
-* a value returned by a call is not followed into the caller — no path claims
-  that a return value carried material;
+* a value returned by a call is followed into the caller as a ``return`` hop,
+  but it downgrades the path to ``hypothetical`` — a callee returning a value
+  built from a parameter is evidence, not proof, that the material travelled;
 * a hop through a struct field or a transport call (JSON, network, storage) is
   ``hypothetical``, because two components sharing a field name is not proof
   that one value travelled;
@@ -129,6 +130,21 @@ class _Walker:
                 continue
             if not _mentions(sink_asset.evidence, name):
                 continue
+            # Path-sensitive refinement: if the tracked name is reassigned
+            # between the function's entry and the sink line to a value that
+            # does not come from the tracked flow, the value at the sink may
+            # be the new one, so a confirmed path is downgraded.
+            previous_line = steps[-1].line if steps else 0
+            previous = steps[-1].name if steps else name
+            reassigned = any(
+                item.get("target") == name and function["line"] < item.get("line", 0) < line
+                and item.get("line") != previous_line
+                and previous not in item.get("sources", ())
+                and not any(item.get("calls"))
+                for item in function.get("assigned", ()))
+            if confirmed and reassigned:
+                confirmed, reason = False, reason or \
+                    "the name is reassigned between the source and the sink"
             sink = Step(file=file, line=line, function=function["name"],
                         name=name, channel="sink")
             status = "unreachable" if (sink_asset.reachability or "") == "unreachable" \
@@ -160,6 +176,19 @@ class _Walker:
             if name not in assignment.get("sources", ()):
                 continue
             target_name = assignment["target"]
+            via_calls = [call for call in assignment.get("calls", ())
+                         if call and call != function["name"]]
+            if via_calls:
+                # The tracked value is an argument of a call whose result is
+                # kept: follow the return value, but never as confirmed — the
+                # callee may not have carried the material into its result.
+                hop = Step(file=file, line=assignment["line"],
+                           function=function["name"], name=target_name,
+                           channel="return")
+                found += self.paths_for(
+                    file, function, target_name, material, steps + (hop,),
+                    False, reason or "through a return value", seen)
+                continue
             field_hop = "." in target_name
             channel = "field" if field_hop else "local"
             hop = Step(file=file, line=assignment["line"], function=function["name"],

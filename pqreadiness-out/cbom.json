@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:0be12527-0a26-4892-9dcf-41ae1f010ada",
+  "serialNumber": "urn:uuid:254b5e68-c8df-44a3-ae0a-bc9f397360c3",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-16T14:04:17Z",
+    "timestamp": "2026-12-16T14:38:37Z",
     "tools": {
       "components": [
         {
@@ -274,7 +274,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:4fbfe577-cee1-572f-b808-e2c50b66861a",
+      "bom-ref": "urn:uuid:8af1d2e4-ff4b-541d-8392-f2041e97b57f",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -287,7 +287,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/integration.py",
-            "line": 151,
+            "line": 172,
             "additionalContext": "identifier = hashlib.sha256("
           }
         ]
@@ -295,7 +295,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:4da4f3d7-c20b-5c27-819d-9eea209ce8c4",
+      "bom-ref": "urn:uuid:796df0e7-808f-5973-8287-5507e71ef998",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -308,7 +308,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/graph.py",
-            "line": 300,
+            "line": 301,
             "additionalContext": "digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),"
           }
         ]
@@ -316,7 +316,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:717ea69d-8804-5be1-b59d-2e38d996660a",
+      "bom-ref": "urn:uuid:9b3f5f47-f12f-5006-85fe-648aa1549d60",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -329,7 +329,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/graph.py",
-            "line": 469,
+            "line": 470,
             "additionalContext": "content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()"
           }
         ]
@@ -772,7 +772,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "de4de61bc51ce7d0f6fcd34a0ac4e194ad6f75f6"
+      "value": "85007f1df6cb038a5654d976a34bd0f3331c3dd6"
     },
     {
       "name": "pqreadiness:fresh_as_of",

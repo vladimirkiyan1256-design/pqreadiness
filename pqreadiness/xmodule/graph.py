@@ -286,7 +286,8 @@ def _globals(text: str) -> tuple[dict[str, Any], ...]:
     for number, line in enumerate(text.splitlines(), start=1):
         match = re.match(r"^([A-Za-z_]\w*)[ \t]*=[^=](.*)$", line)
         if match:
-            found.append({"name": match.group(1), "line": number})
+            found.append({"name": match.group(1), "line": number,
+                          "value": match.group(2).strip()})
     return tuple(found)
 
 

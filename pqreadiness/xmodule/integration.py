@@ -42,6 +42,7 @@ from typing import Any, Iterable
 
 from .. import harness
 from ..verify import status_for
+from . import runners
 
 MAX_TESTS = 25
 CALLS = 2
@@ -89,17 +90,34 @@ def _language(path: str) -> str:
             ".jsx": "javascript"}.get(suffix, suffix.lstrip(".") or "unknown")
 
 
-def _arguments(function: dict) -> dict[str, Any]:
-    """Best-effort values for the parameters, by name only.
+def _literal(text: str) -> Any:
+    """A module-level constant literal: int, str, bytes or None."""
+    text = text.strip()
+    if re.fullmatch(r"-?\d+", text):
+        return int(text)
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+        return text[1:-1]
+    if len(text) >= 3 and text[0] in "bB" and text[1] == text[-1] and text[1] in "'\"":
+        return text[2:-1].encode("utf-8", "replace")
+    return None
 
-    The graph stores parameter names, not types, so the guess is by name and a
-    wrong guess surfaces as ``error`` from the harness, never as a finding.
+
+def _arguments(function: dict, constants: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Best-effort values for the parameters: typed by name, seeded by constants.
+
+    A parameter whose name matches a module-level constant literal gets that
+    constant; otherwise the guess is by name (bytes-like, int, string).  The
+    graph stores parameter names, not real types, so a wrong guess surfaces as
+    ``error`` from the harness, never as a finding.
     """
+    constants = constants or {}
     values: dict[str, Any] = {}
     for name in function.get("params") or ():
         if name in ("self", "cls") or not _IDENT.fullmatch(name):
             continue
-        if _BYTES.search(name):
+        if name in constants and constants[name] is not None:
+            values[name] = constants[name]
+        elif _BYTES.search(name):
             values[name] = b"\x00" * 16
         elif _INT.match(name):
             values[name] = 1
@@ -145,18 +163,22 @@ def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
         language = _language(file)
         facts = graph.files.get(file)
         info = None
+        constants: dict[str, Any] = {}
         if facts is not None:
             info = next((item for item in facts.functions
                          if item.get("name") == function), None)
+            constants = {item.get("name", ""): _literal(item.get("value", ""))
+                         for item in facts.globals}
         identifier = hashlib.sha256(
             f"{file}:{sink['line']}:{asset.asset_id}".encode("utf-8")).hexdigest()[:12]
-        if language != "python":
+        if runners.runner_for(language) is None:
             tests.append(Test(
                 id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
                 hypothesis="криптографический вызов достижим при исполнении компонента",
                 file=file, line=int(sink["line"]), function=function,
                 language=language, asset=asset,
-                reason=f"нет исполнения для языка {language}: тест не запускается"))
+                reason=(f"unsupported: для языка {language} нет зарегистрированного "
+                        "раннера — тест не запускается и не считается пройденным")))
             continue
         if info is None:
             tests.append(Test(
@@ -179,14 +201,14 @@ def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
                 hypothesis=("значение nonce/IV, попадающее в криптографический вызов, "
                             "одинаково при двух одинаковых вызовах компонента"),
                 file=file, line=int(sink["line"]), function=function,
-                language=language, names=[sink["name"]], args=_arguments(info),
+                language=language, names=[sink["name"]], args=_arguments(info, constants),
                 asset=asset))
         else:
             tests.append(Test(
                 id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
                 hypothesis="криптографический вызов достижим при исполнении компонента",
                 file=file, line=int(sink["line"]), function=function,
-                language=language, names=names, args=_arguments(info), asset=asset))
+                language=language, names=names, args=_arguments(info, constants), asset=asset))
     return tests[:MAX_TESTS]
 
 

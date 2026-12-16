@@ -47,7 +47,7 @@ FIELDS = (
 REACHABILITY_VALUES = ("reachable", "unreachable", "unknown")
 DATA_FLOW_STATUSES = (
     "confirmed_path", "hypothetical_path", "unreachable_path",
-    "no_path_found", "not_analyzed", "inconclusive",
+    "no_path_found", "not_analyzed", "inconclusive", "unsupported",
 )
 COMPLETENESS_VALUES = ("complete", "partial", "unknown")
 CONFIDENCE_VALUES = ("high", "medium", "low", "unknown")
@@ -443,6 +443,8 @@ def from_xmodule(path: Mapping[str, Any], *, id: str = "",
         flow_status = "hypothetical_path"
     elif status == "unreachable":
         flow_status = "unreachable_path"
+    elif status == "unsupported":
+        flow_status = "unsupported"
     else:
         flow_status = "inconclusive"
     reach = "unreachable" if status == "unreachable" else "unknown"
