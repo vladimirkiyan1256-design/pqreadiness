@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:a0ceeebb-7783-4068-b38a-4aec2a98c82f",
+  "serialNumber": "urn:uuid:00b5dba1-b2e9-44a1-b1bd-37964b714080",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-16T14:57:08Z",
+    "timestamp": "2026-12-16T15:19:43Z",
     "tools": {
       "components": [
         {
@@ -295,7 +295,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:796df0e7-808f-5973-8287-5507e71ef998",
+      "bom-ref": "urn:uuid:09713335-7b41-5a05-a631-ba050dbe210c",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -308,7 +308,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/graph.py",
-            "line": 301,
+            "line": 302,
             "additionalContext": "digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),"
           }
         ]
@@ -316,7 +316,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:9b3f5f47-f12f-5006-85fe-648aa1549d60",
+      "bom-ref": "urn:uuid:cfa11212-8662-5476-b1bb-8d19450a8059",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -329,7 +329,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/graph.py",
-            "line": 470,
+            "line": 471,
             "additionalContext": "content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()"
           }
         ]
@@ -772,7 +772,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "be7c084ebe7288167027b89e01151656db8f36ec"
+      "value": "1410eb24638e2424c739949a6e9f248655a165ed"
     },
     {
       "name": "pqreadiness:fresh_as_of",
