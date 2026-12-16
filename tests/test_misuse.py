@@ -1272,6 +1272,10 @@ def test_go_aggregate_verify_with_a_count_guard_is_quiet():
     assert "bls-empty-aggregate" not in keys(text, "go")
 
 
+def test_go_aggregate_verify_is_flagged_as_batch_verification():
+    assert "batch-verification" in keys("AggregateVerify(sig, msgs, pks)\n", "go")
+
+
 def test_rust_multiple_aggregate_without_an_empty_guard():
     text = ("pub fn check(pks: &[PublicKey], sigs: &[Signature]) -> bool {\n"
             "    verify_multiple_aggregate_signatures(pks, sigs, &[], &[], &[], &[])\n"
