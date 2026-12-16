@@ -8,7 +8,7 @@
     "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "c60c36b98b2c3b4c9572d175bce179736d8f7243",
+    "project_commit": "e032efbffe5eefaef42f3b79580dfe029c2f2204",
     "fresh_as_of": "2026-12-16",
     "config": {
       "profile": "enterprise",
@@ -110,7 +110,7 @@
     }
   },
   "summary": {
-    "score": 94.0,
+    "score": 100.0,
     "grade": "A",
     "grade_cap": "",
     "grade_cap_reason": "",
@@ -119,17 +119,17 @@
     "counts": {
       "critical": 0,
       "high": 0,
-      "medium": 1,
+      "medium": 0,
       "low": 0,
       "info": 19
     },
     "by_surface": {
-      "source": 20
+      "source": 19
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 20,
+    "findings": 19,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 5,
@@ -813,67 +813,6 @@
       }
     },
     {
-      "id": "PQ-445efa60896ea43e",
-      "asset_id": "source|pqreadiness/llm/discovery.py|Secret value embedded in a raised exception|185",
-      "algorithm": "Secret value embedded in a raised exception",
-      "family": "secret",
-      "primitive": "secret",
-      "parameter": "",
-      "surface": "source",
-      "location": "pqreadiness/llm/discovery.py",
-      "line": 185,
-      "category": "implementation_bug",
-      "usage_context": "unknown",
-      "risk": "An f-string or concatenation that embeds a variable naming key material (private_key, secret, token, api_key, password, ...) into a raised exception hands the value to whoever catches it and to every diagnostic and log that prints the message (CWE-209/CWE-532). A raise over static text or a bare re-raise stays quiet.",
-      "severity": "medium",
-      "quantum_vulnerable": false,
-      "deprecated": false,
-      "redesign": false,
-      "replacement": "Raise over static text; keep the value out of the message",
-      "vendored": false,
-      "reachability": "unknown",
-      "reach_entry": "_check_budget",
-      "tainted": false,
-      "snippet": "raise LLMError(f\"LLM token budget exceeded ({tokens} > {budget.max_tokens})\")",
-      "finding": {
-        "id": "PQ-445efa60896ea43e",
-        "rule_id": "secret-in-exception",
-        "title": "Secret value embedded in a raised exception",
-        "category": "implementation_bug",
-        "algorithm": "Secret value embedded in a raised exception",
-        "surface": "source",
-        "language": "python",
-        "file": "pqreadiness/llm/discovery.py",
-        "line_start": 185,
-        "line_end": 185,
-        "evidence": "raise LLMError(f\"LLM token budget exceeded ({tokens} > {budget.max_tokens})\")",
-        "related_locations": [],
-        "data_flow": {
-          "tainted": false,
-          "entry": "_check_budget",
-          "targets": [],
-          "reachability": "unknown",
-          "unknown_reason": "enclosing function _check_budget is not exported",
-          "paths": [],
-          "complete": false
-        },
-        "attack_preconditions": [],
-        "impact": "An f-string or concatenation that embeds a variable naming key material (private_key, secret, token, api_key, password, ...) into a raised exception hands the value to whoever catches it and to every diagnostic and log that prints the message (CWE-209/CWE-532). A raise over static text or a bare re-raise stays quiet.",
-        "severity": "medium",
-        "exploitability": "unknown",
-        "confidence": "unknown",
-        "verification_status": "not-verified",
-        "detection_method": "misuse",
-        "references": [],
-        "remediation": "Raise over static text; keep the value out of the message",
-        "validation": "",
-        "tests": [],
-        "reachability": "unknown",
-        "data_flow_status": "not_analyzed",
-        "analysis_completeness": "unknown"
-      }
-    },
-    {
       "id": "PQ-62a09a140e771a2d",
       "asset_id": "source|pqreadiness/xmodule/integration.py|SHA-256|151",
       "algorithm": "SHA-256",
@@ -1483,10 +1422,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1183,
-        "edges": 1879,
+        "functions": 1185,
+        "edges": 1882,
         "crypto_calls": 23,
-        "unresolved": 4574,
+        "unresolved": 4578,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -1528,7 +1467,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 4574 вызовов не разрешено статически"
+      "call-graph: 4578 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
