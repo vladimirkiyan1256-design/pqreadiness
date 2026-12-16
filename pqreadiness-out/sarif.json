@@ -10,6 +10,28 @@
           "informationUri": "https://github.com/pqreadiness/pqreadiness",
           "rules": [
             {
+              "id": "PQ-DECRYPT-BEFORE-VERIFY",
+              "name": "Decryption before authentication",
+              "shortDescription": {
+                "text": "Decryption before authentication (cipher)"
+              },
+              "fullDescription": {
+                "text": "Ciphertext is decrypted and only afterwards authenticated, so a forged message still reaches the parser and any error, timing or length difference it produces is an oracle (padding oracle, CVE-2016-2107 class). Only non-AEAD code is reported: with GCM or ChaCha20-Poly1305 the check happens inside decrypt."
+              },
+              "help": {
+                "text": "Recommended replacement: Verify the MAC/signature first (encrypt-then-MAC), or use an AEAD mode",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "quantumVulnerable": false,
+                "deprecated": false
+              }
+            },
+            {
               "id": "PQ-SHA1",
               "name": "SHA-1",
               "shortDescription": {
@@ -498,6 +520,130 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/properties.py"
+                },
+                "region": {
+                  "startLine": 116
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5e75a29d90f62c36"
+          },
+          "properties": {
+            "finding_id": "PQ-5e75a29d90f62c36",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/properties.py"
+                },
+                "region": {
+                  "startLine": 131
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5e75a29d90f62c36"
+          },
+          "properties": {
+            "finding_id": "PQ-5e75a29d90f62c36",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: chain_id = \"AP-\" + hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/attack_paths.py"
+                },
+                "region": {
+                  "startLine": 140
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-feae9be00d0bf768"
+          },
+          "properties": {
+            "finding_id": "PQ-feae9be00d0bf768",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/fuzzing.py"
+                },
+                "region": {
+                  "startLine": 152
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3867f7a9c56ae192"
+          },
+          "properties": {
+            "finding_id": "PQ-3867f7a9c56ae192",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
             "text": "SHA-256 on source surface: doc[\"sha256\"] = hashlib.sha256(doc[\"text\"].encode(\"utf-8\")).hexdigest()"
           },
           "locations": [
@@ -648,6 +794,37 @@
             "reach_entry": "",
             "tainted": false
           }
+        },
+        {
+          "ruleId": "PQ-DECRYPT-BEFORE-VERIFY",
+          "level": "error",
+          "message": {
+            "text": "Decryption before authentication on source surface: \"decrypt(encrypt(message)) must restore message\" if case.kind == \"round-trip\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/properties.py"
+                },
+                "region": {
+                  "startLine": 211
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fd48c77492887b66"
+          },
+          "properties": {
+            "finding_id": "PQ-fd48c77492887b66",
+            "surface": "source",
+            "replacement": "Verify the MAC/signature first (encrypt-then-MAC), or use an AEAD mode",
+            "severity": "high",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
         }
       ],
       "properties": {
@@ -658,7 +835,7 @@
           "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "c79d9220ffa90c9100a6a7eac8036b28ea0dd609",
+          "project_commit": "5f5fdee0e3976b7b36c7a63df9a43aa5109e720f",
           "fresh_as_of": "2026-12-16",
           "config": {
             "profile": "enterprise",

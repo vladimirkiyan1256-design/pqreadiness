@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-16T12:38:09Z",
+  "timestamp": "2026-12-16T13:01:48Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -234,6 +234,70 @@
       "status": "under_investigation"
     },
     {
+      "@id": "urn:uuid:d3c46229-b409-b350-2d71-dec5dc66a3f0",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5e75a29d90f62c36"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:dbafc5be-1e84-83e5-a617-f8a879c57e8a",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5e75a29d90f62c36-2"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:79646e79-9117-0736-b329-cdd5faf38683",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-feae9be00d0bf768"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:64d5d699-5fc1-ab3b-49b0-e8e5c9744037",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3867f7a9c56ae192"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
       "@id": "urn:uuid:ce516e9d-c7c9-a98b-a6cd-d6692e6fb03b",
       "vulnerability": {
         "name": "SHA-256",
@@ -302,6 +366,22 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-cfced637ae303a0d"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a4756e9e-0279-7ee0-9cc4-760f0c4a5cb1",
+      "vulnerability": {
+        "name": "Decryption before authentication",
+        "@id": "PQ-fd48c77492887b66"
       },
       "products": [
         {
