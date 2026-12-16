@@ -20,6 +20,14 @@ on:
         description: "Space-separated path globs to skip, relative to the repository root"
         type: string
         default: "examples/** tests/**"
+      llm:
+        description: "Run Stage 3 LLM discovery (needs PQREADINESS_LLM_API_KEY secret)"
+        type: boolean
+        default: false
+      llm-allow-external:
+        description: "Consent to send masked context to an external LLM endpoint"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -94,6 +102,34 @@ jobs:
             --git-history \
             --json > pq-out/summary.json
         shell: bash
+
+      - name: Run LLM discovery
+        if: ${{ inputs.llm }}
+        env:
+          PQREADINESS_LLM_API_KEY: ${{ secrets.PQREADINESS_LLM_API_KEY }}
+          PQREADINESS_LLM_BASE_URL: ${{ vars.PQREADINESS_LLM_BASE_URL }}
+          PQREADINESS_LLM_MODEL: ${{ vars.PQREADINESS_LLM_MODEL }}
+        run: |
+          mkdir -p pq-llm
+          EXCLUDES=()
+          for glob in $EXCLUDE; do EXCLUDES+=(--exclude "$glob"); done
+          ALLOW=()
+          if [ "${{ inputs.llm-allow-external }}" = "true" ]; then
+            ALLOW+=(--llm-allow-external)
+          fi
+          pqreadiness scan . \
+            --out pq-llm \
+            "${EXCLUDES[@]}" \
+            "${ALLOW[@]}" \
+            --llm \
+            --json > pq-llm/summary.json
+
+      - name: Upload LLM hypotheses
+        if: always() && inputs.llm && hashFiles('pq-llm/hypotheses.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pqreadiness-llm-hypotheses
+          path: pq-llm/hypotheses.json
 
       - name: Keep this snapshot for the next run
         if: always() && hashFiles('pq-out/snapshot.json') != ''
