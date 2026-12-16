@@ -379,6 +379,16 @@ def _downgraded(info: AlgorithmInfo) -> AlgorithmInfo:
                    note=(info.note + " Call is marked usedforsecurity=False, so it is not protecting security.").strip())
 
 
+def _py_ecc_assets(module: str) -> list[AlgorithmInfo]:
+    lowered = module.lower()
+    if not (lowered == "py_ecc" or lowered.startswith("py_ecc.")):
+        return []
+    key = "bls12-381" if "bls" in lowered else "bn254" if any(
+        token in lowered for token in ("bn128", "bn254", "alt_bn128")) else ""
+    asset = registry.lookup(key) if key else None
+    return [asset] if asset else []
+
+
 def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
     tree = ast.parse(text, filename=path)
 
@@ -393,11 +403,21 @@ def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
         hits.append((info, line, snippet))
 
     def handle(node: ast.AST, imports: _Imports) -> None:
+        if isinstance(node, ast.ImportFrom) and node.module:
+            for info in _py_ecc_assets(node.module):
+                emit(info, node)
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                for info in _py_ecc_assets(alias.name):
+                    emit(info, node)
         if isinstance(node, ast.Call):
             dotted = imports.resolve(node.func)
             if dotted:
                 downgrade = _flag_false(node, "usedforsecurity")
-                for info in _rule_call(dotted, node, node):
+                found = _rule_call(dotted, node, node)
+                if not found and "py_ecc" in dotted.lower():
+                    found = _py_ecc_assets(dotted)
+                for info in found:
                     emit(_downgraded(info) if downgrade else info, node)
         if isinstance(node, ast.Attribute):
             dotted = imports.resolve(node)

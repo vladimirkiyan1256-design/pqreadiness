@@ -52,14 +52,24 @@ def apply_baseline(result: ScanResult, baseline: Baseline) -> ScanResult:
     kept = []
     suppressed = 0
     suppressed_fingerprints: list[str] = []
+    records: list[dict] = []
     for asset in result.assets:
         mark = fingerprint(asset)
         if mark in baseline.fingerprints:
             suppressed += 1
             suppressed_fingerprints.append(mark)
+            records.append({
+                "fingerprint": mark,
+                "source": "baseline",
+                "reason": "",
+                "rule": "",
+                "asset_id": getattr(asset, "id", ""),
+                "reachability": getattr(asset, "reachability", "") or "",
+            })
             continue
         kept.append(asset)
     result.assets = kept
     result.suppressed = suppressed
     result.suppressed_fingerprints = suppressed_fingerprints
+    result.suppression_records = records
     return result

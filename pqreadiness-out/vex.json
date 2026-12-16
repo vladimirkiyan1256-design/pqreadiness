@@ -2,13 +2,29 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-16T18:36:17Z",
+  "timestamp": "2026-12-16T22:32:06Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
     "version": "0.1.0"
   },
   "statements": [
+    {
+      "@id": "urn:uuid:fe67a5c1-a73c-385b-ac55-440b0b8f0b53",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3571a0c0fb73286c"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
     {
       "@id": "urn:uuid:3184a469-0e7c-0843-796c-b93ac6ab4f2f",
       "vulnerability": {
@@ -396,7 +412,7 @@
     {
       "@id": "urn:uuid:60d5fef0-dbd7-4a5f-7610-0e34dee8d957",
       "vulnerability": {
-        "name": "01cfd18966cec0aa472ad6e07df95687",
+        "name": "PQ-9edca60148a5329e",
         "@id": "01cfd18966cec0aa472ad6e07df95687"
       },
       "products": [
@@ -405,13 +421,12 @@
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "suppressed by the scan baseline"
+      "impact_statement": "waived by policy: строка-образец регэкспа детектора (справочный текст замены), не код"
     },
     {
       "@id": "urn:uuid:40c52c0f-ebef-5d1c-6b99-c818b5e3be75",
       "vulnerability": {
-        "name": "073f340aa32bb7899dace037218331a5",
+        "name": "PQ-f6d31e8897d4345b",
         "@id": "073f340aa32bb7899dace037218331a5"
       },
       "products": [
@@ -420,13 +435,12 @@
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "suppressed by the scan baseline"
+      "impact_statement": "waived by policy: домены заданы протоколом AWS SigV4 — хеш payload и хеш canonical request входят в string_to_sign как отдельные поля, второй хеш не может подменить первый"
     },
     {
       "@id": "urn:uuid:690423e1-6ff7-2bd8-cae6-c6b3b16701fc",
       "vulnerability": {
-        "name": "276d68eb645636c5e3d478881d8ff774",
+        "name": "PQ-237bcb1765216dc2",
         "@id": "276d68eb645636c5e3d478881d8ff774"
       },
       "products": [
@@ -435,13 +449,12 @@
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "suppressed by the scan baseline"
+      "impact_statement": "waived by policy: сопоставление имени модуля в AST-обходчике, не шифрование"
     },
     {
       "@id": "urn:uuid:0116ab54-3ac8-9778-ca76-aebc957dd6b1",
       "vulnerability": {
-        "name": "28fdf1b45bc75729c29ae2701eeb8341",
+        "name": "PQ-6c70be1c75dddf49",
         "@id": "28fdf1b45bc75729c29ae2701eeb8341"
       },
       "products": [
@@ -450,13 +463,12 @@
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "suppressed by the scan baseline"
+      "impact_statement": "waived by policy: ключ в справочной таблице подсказок патчей, не шифрование"
     },
     {
       "@id": "urn:uuid:462d105c-fe82-b0ea-149b-0d9ba24ea611",
       "vulnerability": {
-        "name": "f455e9c8ffede8132de101759ab4f543",
+        "name": "PQ-d89f29d5129f9938",
         "@id": "f455e9c8ffede8132de101759ab4f543"
       },
       "products": [
@@ -465,8 +477,7 @@
         }
       ],
       "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "suppressed by the scan baseline"
+      "impact_statement": "waived by policy: строка-образец регэкспа RSA_NO_PAD, не шифрование"
     }
   ]
 }

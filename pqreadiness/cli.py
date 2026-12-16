@@ -4,10 +4,9 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
-from . import __version__
+from . import __version__, timestamps
 from . import deps
 from . import excludes
 from . import manifests
@@ -153,13 +152,16 @@ def _manifest_target(result: ScanResult, target: str, *, profile: str,
     return manifest.to_json()
 
 
-def build_vex_scan(result: ScanResult, report, *, target: str, dependency_findings=None) -> dict:
+def build_vex_scan(result: ScanResult, report, *, target: str, dependency_findings=None,
+                   timestamp: str | None = None) -> dict:
     from .vex import build_vex, statements_for_suppressed
 
     scan = canonical_scan(result, report, target=target,
                           dependency_findings=dependency_findings)
-    vex = build_vex(scan)
-    vex["statements"] += statements_for_suppressed(scan, sorted(result.suppressed_fingerprints))
+    vex = build_vex(scan, timestamp=timestamp)
+    vex["statements"] += statements_for_suppressed(
+        scan, sorted(result.suppressed_fingerprints),
+        records=getattr(result, "suppression_records", []))
     return vex
 
 
@@ -170,7 +172,8 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                   dependency_base: str | None = None,
                   snapshot_path: Path | None = None,
                   changes=None, profile: str = "enterprise",
-                  verify_git: bool = False) -> dict[str, Path]:
+                  verify_git: bool = False,
+                  timestamp: str | None = None) -> dict[str, Path]:
     from . import changes as _changes
     from . import deps as _deps
 
@@ -185,11 +188,12 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
         dependency_base = _deps.describe_base(check) if check is not None else ""
     report = score(result, dep_findings, dependencies_checked=dependencies_checked,
                    dependency_base=dependency_base, profile=profile)
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    moment = timestamps.resolve(timestamp)
+    stamp = timestamps.human(moment)
     result.manifest = _manifest_target(result, target, profile=profile,
                                        dataset_base=dependency_base,
                                        scope_name=getattr(scope, "name", "") or "",
-                                       fresh_as_of=stamp[:10])
+                                       fresh_as_of=timestamps.date(moment))
     context = build_context(result, dataset, dep_findings)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
@@ -198,7 +202,8 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
     written[_changes.SNAPSHOT_NAME] = out_dir / _changes.SNAPSHOT_NAME
     diff = changes
     payloads = {
-        "cbom.json": json.dumps(build_cbom(result, report, target=target), indent=2, ensure_ascii=False),
+        "cbom.json": json.dumps(build_cbom(result, report, target=target, timestamp=moment),
+                                indent=2, ensure_ascii=False),
         "sarif.json": json.dumps(build_sarif(result, target=target,
                                              dependency_findings=dep_findings),
                                  indent=2, ensure_ascii=False),
@@ -206,11 +211,14 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                                                dependency_findings=dep_findings),
                                 indent=2, ensure_ascii=False),
         "vex.json": to_vex_json(build_vex_scan(result, report, target=target,
-                                               dependency_findings=dep_findings)),
+                                               dependency_findings=dep_findings,
+                                               timestamp=moment)),
         "report.md": to_markdown(result, report, target=target, context=context,
-                                 compliance=compliance, scope=scope, changes=diff),
+                                 compliance=compliance, scope=scope, changes=diff,
+                                 timestamp=moment),
         "report.html": to_html(result, report, target=target, context=context,
-                               compliance=compliance, scope=scope, changes=diff),
+                               compliance=compliance, scope=scope, changes=diff,
+                               timestamp=moment),
     }
     for name, content in payloads.items():
         path = out_dir / name
@@ -220,7 +228,8 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
         from .pdf import FontError, render
 
         pdf_bytes = render(result, report, target=target, font_path=pdf_font, context=context,
-                           compliance=compliance, scope=scope, changes=diff)
+                           compliance=compliance, scope=scope, changes=diff,
+                           timestamp=moment)
         path = out_dir / "report.pdf"
         path.write_bytes(pdf_bytes)
         written["report.pdf"] = path
@@ -366,6 +375,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--integration-tests", action="store_true",
                       help="generate and run §7.5 integration tests for the §7.3 paths; "
                            "each test runs isolated, offline and under time and memory limits")
+    scan.add_argument("--timestamp", metavar="ISO8601",
+                      help="fixed scan time for reports (default: SOURCE_DATE_EPOCH or now)")
     scan.add_argument("--pdf", action="store_true", help="also write report.pdf")
     scan.add_argument("--pdf-font", metavar="TTF", help="TrueType font used for the PDF")
     scan.add_argument("--dataset", metavar="DIR",
@@ -817,7 +828,7 @@ def run_baseline_command(args) -> int:
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    created = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    created = timestamps.iso()
     try:
         baseline = write_baseline(result, args.out, created)
     except OSError as exc:
@@ -1244,7 +1255,8 @@ def main(argv: list[str] | None = None) -> int:
                                 dependency_base=deps.describe_base(dep_check),
                                 snapshot_path=cve_base_path(args),
                                 changes=diff, profile=args.profile,
-                                verify_git=getattr(args, "verify_git_deps", False))
+                                verify_git=getattr(args, "verify_git_deps", False),
+                                timestamp=getattr(args, "timestamp", None))
     except FileNotFoundError as exc:
         print(f"error: dataset: {exc}", file=sys.stderr)
         return 2

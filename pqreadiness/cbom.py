@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
-from datetime import datetime, timezone
 
-from . import __version__
+from . import __version__, timestamps
 from .models import CryptoAsset, ScanResult
 from .registry import PROTOCOLS
 from .score import ScoreReport
@@ -123,7 +124,17 @@ def _dependency_component(dep, index: int) -> dict:
     return component
 
 
-def build_cbom(result: ScanResult, report: ScoreReport, *, target: str) -> dict:
+def _serial_number(target: str, components: list[dict], properties: list[dict]) -> str:
+    payload = json.dumps(
+        {"target": target, "components": components, "properties": properties},
+        sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+    ).encode("utf-8")
+    digest = hashlib.sha256(payload).hexdigest()
+    return f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'pqreadiness:cbom:{digest}')}"
+
+
+def build_cbom(result: ScanResult, report: ScoreReport, *, target: str,
+               timestamp: str | None = None) -> dict:
     components = []
     for index, asset in enumerate(result.assets):
         if asset.algorithm.key in PROTOCOLS:
@@ -134,13 +145,25 @@ def build_cbom(result: ScanResult, report: ScoreReport, *, target: str) -> dict:
         components.append(_dependency_component(dep, index))
 
     counts = report.counts
+    properties = [
+        {"name": "pqreadiness:grade", "value": report.grade},
+        {"name": "pqreadiness:score", "value": str(report.score)},
+        {"name": "pqreadiness:pq_grade", "value": report.pq_grade},
+        {"name": "pqreadiness:pq_score", "value": str(report.pq_score)},
+        {"name": "pqreadiness:critical", "value": str(counts.get("critical", 0))},
+        {"name": "pqreadiness:high", "value": str(counts.get("high", 0))},
+        {"name": "pqreadiness:quantum_vulnerable", "value": str(report.quantum_vulnerable)},
+        *[{"name": f"pqreadiness:{key}", "value": str(value)}
+          for key, value in (result.manifest or {}).items()
+          if key not in {"config"}],
+    ]
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
-        "serialNumber": f"urn:uuid:{uuid.uuid4()}",
+        "serialNumber": _serial_number(target, components, properties),
         "version": 1,
         "metadata": {
-            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "timestamp": timestamps.iso(timestamp),
             "tools": {
                 "components": [
                     {"type": "application", "name": "pqreadiness", "version": __version__}
@@ -149,16 +172,5 @@ def build_cbom(result: ScanResult, report: ScoreReport, *, target: str) -> dict:
             "component": {"type": "application", "name": target},
         },
         "components": components,
-        "properties": [
-            {"name": "pqreadiness:grade", "value": report.grade},
-            {"name": "pqreadiness:score", "value": str(report.score)},
-            {"name": "pqreadiness:pq_grade", "value": report.pq_grade},
-            {"name": "pqreadiness:pq_score", "value": str(report.pq_score)},
-            {"name": "pqreadiness:critical", "value": str(counts.get("critical", 0))},
-            {"name": "pqreadiness:high", "value": str(counts.get("high", 0))},
-            {"name": "pqreadiness:quantum_vulnerable", "value": str(report.quantum_vulnerable)},
-            *[{"name": f"pqreadiness:{key}", "value": str(value)}
-              for key, value in (result.manifest or {}).items()
-              if key not in {"config"}],
-        ],
+        "properties": properties,
     }

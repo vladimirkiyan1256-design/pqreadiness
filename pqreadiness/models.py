@@ -122,6 +122,7 @@ class ScanResult:
     manifest_files: list[str]
     chunked_files: list[str]
     suppressed_fingerprints: list[str]
+    suppression_records: list[dict]
     duplicates: int
     manifest: dict
     project_rules: list
@@ -163,6 +164,7 @@ class ScanResult:
         self.chunked_files = list(chunked_files) if chunked_files is not None else []
         self.suppressed_fingerprints = (
             list(suppressed_fingerprints) if suppressed_fingerprints is not None else [])
+        self.suppression_records = []
         self.duplicates = duplicates
         self.manifest = dict(manifest) if manifest is not None else {}
         self.project_rules = list(project_rules) if project_rules is not None else []

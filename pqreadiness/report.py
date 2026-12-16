@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .bankdata import KIND_RU
-from . import git
+from . import git, timestamps
 from . import __version__
 from .corpus import citation_for, citations_for_algorithm, format_citation
 
@@ -730,8 +730,8 @@ def strengths_rows(result: ScanResult) -> list[tuple[str, object]]:
 
 def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 context: list | None = None, compliance: bool = False, scope=None,
-                changes=None) -> str:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                changes=None, timestamp: str | None = None) -> str:
+    stamp = timestamps.human(timestamp)
     origin = repo_origin(target)
     bounty = getattr(score, "profile", "") == "bounty"
     title = ("Баги криптографии: bug-bounty" if bounty
@@ -1198,8 +1198,8 @@ def _bounty_scope_html(score: ScoreReport) -> str:
 
 def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             context: list | None = None, compliance: bool = False, scope=None,
-            changes=None) -> str:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+            changes=None, timestamp: str | None = None) -> str:
+    stamp = timestamps.human(timestamp)
     bounty = getattr(score, "profile", "") == "bounty"
     origin = repo_origin(target)
     origin_html = (f' · <a href="{html.escape(origin)}">{html.escape(origin)}</a>'

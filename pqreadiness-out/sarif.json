@@ -61,6 +61,37 @@
       },
       "results": [
         {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256(payload).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/cbom.py"
+                },
+                "region": {
+                  "startLine": 132
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3571a0c0fb73286c"
+          },
+          "properties": {
+            "finding_id": "PQ-3571a0c0fb73286c",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
           "ruleId": "PQ-SHA1",
           "level": "note",
           "message": {
@@ -290,7 +321,7 @@
                   "uri": "pqreadiness/vex.py"
                 },
                 "region": {
-                  "startLine": 24
+                  "startLine": 52
                 }
               }
             }
@@ -810,10 +841,10 @@
           "scanner": "pqreadiness",
           "scanner_version": "0.1.0",
           "rule_pack": "2026.12.1",
-          "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
+          "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "9bea6481191ba2d164c894e2b9e95d05d29d2480",
+          "project_commit": "21cc39237a05e27f428f8c08f4d979c5871472f5",
           "fresh_as_of": "2026-12-16",
           "config": {
             "profile": "enterprise",

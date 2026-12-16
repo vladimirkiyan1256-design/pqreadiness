@@ -149,7 +149,16 @@ class Policy:
                 kept.append(asset)
                 continue
             removed += 1
-            result.suppressed_fingerprints.append(fingerprint(asset))
+            mark = fingerprint(asset)
+            result.suppressed_fingerprints.append(mark)
+            result.suppression_records.append({
+                "fingerprint": mark,
+                "source": "policy",
+                "reason": match.reason,
+                "rule": match.rule,
+                "asset_id": getattr(asset, "id", ""),
+                "reachability": getattr(asset, "reachability", "") or "",
+            })
         result.assets = kept
         result.suppressed += removed
         return removed
