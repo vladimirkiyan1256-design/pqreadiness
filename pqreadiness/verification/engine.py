@@ -1,0 +1,237 @@
+"""Vulnerability Verification Engine (master specification §6).
+
+The engine is the only place a hypothesis becomes a finding.  It accepts
+hypotheses from §5 LLM discovery (or any other producer), collects evidence
+records, recomputes every record's status through :mod:`pqreadiness.verify`
+and decides one lifecycle status (§6.2):
+
+* no evidence at all — ``candidate`` (the hypothesis stays unverified);
+* only static checks of the cited code — ``needs-manual-review``: the snippet
+  matching today's code gives no proof that the defect is exploitable;
+* an executable test run through :mod:`pqreadiness.harness` (§6.4) — the
+  outcome decides: ``reproduced`` → ``confirmed``, ``not-reproduced`` →
+  ``rejected``, everything else (timeout, error, unsupported) → manual review;
+* a deterministic invariant check recorded as ``cryptographic-invariant``
+  may confirm without executing project code (§6.3);
+* ``confirmed``/``probable``/``under-analysis`` hypotheses are promoted to a
+  :class:`pqreadiness.finding.Finding`; ``candidate``, ``rejected`` and
+  manual-review ones stay out of the findings list.
+
+The caller-supplied ``status`` on a record, LLM confidence and a record with
+a method outside §6.3 are never trusted.  Execution always uses the isolated
+harness: separate process, no network, CPU/memory/time limits, temporary
+working directory.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+from .. import harness, verify
+from ..finding import from_hypothesis
+from ..llm.hypothesis import Hypothesis
+from . import dossier, methods
+
+SCHEMA = "pqreadiness-verification/1"
+MODES = ("static-only", "test-assisted")
+PROMOTED_STATUSES = frozenset({
+    verify.CONFIRMED, verify.PROBABLE, verify.UNDER_ANALYSIS,
+})
+
+
+def _as_hypothesis(item: Hypothesis | Mapping[str, Any]) -> Hypothesis:
+    if isinstance(item, Hypothesis):
+        return item
+    data = dict(item)
+    allowed = set(Hypothesis.__dataclass_fields__)
+    return Hypothesis(**{key: value for key, value in data.items()
+                         if key in allowed})
+
+
+def _as_mapping(hypothesis: Hypothesis) -> dict[str, Any]:
+    if hasattr(hypothesis, "to_dict"):
+        return hypothesis.to_dict()
+    return {name: getattr(hypothesis, name)
+            for name in Hypothesis.__dataclass_fields__}
+
+
+def normalize_record(record: Mapping[str, Any], *,
+                     default_method: str = "") -> tuple[dict[str, Any] | None, str]:
+    """Refuse an untrusted record or recompute its status from its outcome.
+
+    Returns ``(record, "")`` on success and ``(None, reason)`` when the record
+    cannot be admitted.
+    """
+    method_name = str(record.get("method") or default_method or "").strip()
+    method = methods.get(method_name)
+    if method is None:
+        return None, f"недопустимый метод подтверждения: {method_name or 'не указан'}"
+    outcome = str(record.get("outcome") or "").strip()
+    if outcome not in methods.OUTCOMES:
+        return None, f"недопустимый результат проверки: {outcome or 'не указан'}"
+    claim = str(record.get("claim") or "defect")
+    if claim not in methods.CLAIMS:
+        return None, f"недопустимая цель проверки: {claim}"
+    status = verify.status_for(claim, outcome)
+    normalized = {key: value for key, value in record.items() if key != "status"}
+    normalized["method"] = method_name
+    normalized["kind"] = method.kind
+    normalized["claim"] = claim
+    normalized["outcome"] = outcome
+    normalized["status"] = status
+    return normalized, ""
+
+
+def _static_evidence(root: Path, hypothesis: Mapping[str, Any]) -> dict[str, Any]:
+    evidence = hypothesis.get("evidence") or []
+    if not evidence:
+        return {"method": "static-evidence", "claim": "reachability",
+                "outcome": "not-reached",
+                "detail": "гипотеза не содержит цитат кода для статической проверки"}
+    for item in evidence:
+        if not isinstance(item, Mapping):
+            continue
+        rel = str(item.get("file") or "")
+        line = item.get("line")
+        snippet = str(item.get("snippet") or "").strip()
+        path = (root / rel).resolve()
+        try:
+            path.relative_to(root.resolve())
+        except ValueError:
+            return {"method": "static-evidence", "claim": "reachability",
+                    "outcome": "not-reached",
+                    "detail": f"цитируемый путь вне корня проекта: {rel}"}
+        if not path.is_file():
+            return {"method": "static-evidence", "claim": "reachability",
+                    "outcome": "not-reached",
+                    "detail": f"цитируемый файл отсутствует: {rel}"}
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if not isinstance(line, int) or not (1 <= line <= len(lines)):
+            return {"method": "static-evidence", "claim": "reachability",
+                    "outcome": "not-reached",
+                    "detail": f"строка {line!r} вне файла {rel}"}
+        if snippet and snippet not in lines[line - 1]:
+            return {"method": "static-evidence", "claim": "reachability",
+                    "outcome": "not-reached",
+                    "detail": f"цитата не совпадает со строкой {line} файла {rel}"}
+    return {"method": "static-evidence", "claim": "reachability",
+            "outcome": "reached",
+            "detail": "цитируемый участок совпадает с текущим кодом; исполнения не было"}
+
+
+class VerificationEngine:
+    """Verify hypotheses against a project root (§6)."""
+
+    def __init__(self, root: str | Path, *, limits: harness.Limits | None = None,
+                 execute: bool = False):
+        self.root = Path(root)
+        self.limits = limits or harness.Limits()
+        self.execute = execute
+
+    def _probe_record(self, probe: str | None) -> dict[str, Any] | None:
+        if probe is None:
+            return None
+        if not self.execute:
+            return {"method": "reproduction-harness", "claim": "defect",
+                    "outcome": "not-run",
+                    "detail": "режим static-only: тест запланирован, но не выполнялся"}
+        result = harness.run(probe, root=self.root, limits=self.limits)
+        return {"method": "reproduction-harness", "claim": "defect",
+                "outcome": result.outcome, "detail": result.detail,
+                "limits": self.limits.to_dict() if hasattr(self.limits, "to_dict")
+                else {"timeout": self.limits.timeout,
+                      "memory_mb": self.limits.memory_mb,
+                      "cpu_seconds": getattr(self.limits, "cpu_seconds", None)},
+                "seconds": round(result.seconds, 4) if hasattr(result, "seconds") else None,
+                "exit_code": getattr(result, "exit_code", None)}
+
+    def verify(self, item: Hypothesis | Mapping[str, Any], *,
+               records: Iterable[Mapping[str, Any]] = (),
+               probe: str | None = None) -> dict[str, Any]:
+        hypothesis = _as_hypothesis(item)
+        raw = _as_mapping(hypothesis)
+        admitted: list[dict[str, Any]] = []
+        refused: list[dict[str, Any]] = []
+        static = _static_evidence(self.root, raw)
+        normalized, reason = normalize_record(static)
+        if normalized is not None:
+            admitted.append(normalized)
+        else:  # pragma: no cover - the static record is built above
+            refused.append({"record": static, "reason": reason})
+        for record in records:
+            normalized, reason = normalize_record(record)
+            if normalized is None:
+                refused.append({"record": dict(record), "reason": reason})
+                continue
+            if (normalized["method"] == "cryptographic-invariant"
+                    and normalized["outcome"] == "reproduced"
+                    and not record.get("check")):
+                refused.append({"record": dict(record),
+                                "reason": "инвариант подтверждён без указания "
+                                          "детерминированной проверки"})
+                continue
+            admitted.append(normalized)
+        probe_record = self._probe_record(probe)
+        if probe_record is not None:
+            normalized, reason = normalize_record(probe_record,
+                                                  default_method="reproduction-harness")
+            if normalized is not None:
+                admitted.append(normalized)
+            else:  # pragma: no cover
+                refused.append({"record": probe_record, "reason": reason})
+
+        status = verify.status(admitted)
+        promoted: dict[str, Any] | None = None
+        if status in PROMOTED_STATUSES:
+            promoted = from_hypothesis(hypothesis, validation=admitted).to_dict()
+        primary = admitted[-1] if admitted else None
+        return {
+            "hypothesis_id": hypothesis.hypothesis_id,
+            "status": status,
+            "records": admitted,
+            "refused_records": refused,
+            "promoted": promoted is not None,
+            "finding": promoted,
+            "dossier": dossier.build(raw, primary, promoted) if admitted else None,
+        }
+
+    def run(self, hypotheses: Iterable[Hypothesis | Mapping[str, Any]], *,
+            probes: Mapping[str, str] | None = None) -> dict[str, Any]:
+        probes = dict(probes or {})
+        results = []
+        findings = []
+        counts: dict[str, int] = {}
+        for item in hypotheses:
+            raw = _as_mapping(_as_hypothesis(item))
+            hyp_id = str(raw.get("hypothesis_id") or "")
+            result = self.verify(item, probe=probes.get(hyp_id))
+            results.append(result)
+            counts[result["status"]] = counts.get(result["status"], 0) + 1
+            if result["finding"] is not None:
+                findings.append(result["finding"])
+        return {
+            "schema": SCHEMA,
+            "mode": "test-assisted" if self.execute else "static-only",
+            "root": str(self.root),
+            "promotion": "verification-engine-only",
+            "status": "ok",
+            "counts": counts,
+            "findings": findings,
+            "hypotheses": results,
+        }
+
+
+def load_hypotheses(path: str | Path) -> list[dict[str, Any]]:
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(payload, list):
+        return payload
+    return list(payload.get("hypotheses") or [])
+
+
+def run_verification(hypotheses: Iterable[Hypothesis | Mapping[str, Any]],
+                     root: str | Path, *, probes: Mapping[str, str] | None = None,
+                     limits: harness.Limits | None = None,
+                     execute: bool = False) -> dict[str, Any]:
+    engine = VerificationEngine(root, limits=limits, execute=execute)
+    return engine.run(hypotheses, probes=probes)

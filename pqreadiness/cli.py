@@ -439,6 +439,21 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--previous", metavar="FILE",
                        help="graph.json of an earlier build; unchanged files are not re-parsed")
 
+    verify_parser = sub.add_parser(
+        "verify",
+        help="§6 verification engine: verify hypotheses.json and promote only "
+             "evidence-backed hypotheses to findings")
+    verify_parser.add_argument("hypotheses", help="hypotheses.json from scan --llm")
+    verify_parser.add_argument("--root", required=True,
+                               help="project root the hypothesis citations point into")
+    verify_parser.add_argument("--out", default="verification.json",
+                               help="where to write the verification document")
+    verify_parser.add_argument("--probes", metavar="FILE",
+                               help="JSON object mapping hypothesis_id to a probe script "
+                                    "run through the isolated harness")
+    verify_parser.add_argument("--test-assisted", action="store_true",
+                               help="allow executing probes; default is static-only")
+
     agent = sub.add_parser("agent", help="run the agent pipeline over paths and endpoints")
     agent.add_argument("paths", nargs="+", help="files or directories to scan")
     agent.add_argument("--tls", action="append", default=[], metavar="HOST[:PORT]",
@@ -536,6 +551,44 @@ def run_graph_command(args) -> int:
           f"{len(built.nodes)} nodes, {len(built.edges)} edges "
           f"({unresolved} unresolved: " +
           ", ".join(f"{kind} {count}" for kind, count in sorted(kinds.items())) + ")")
+    return 0
+
+
+def run_verify_command(args) -> int:
+    from .verification import load_hypotheses, run_verification
+
+    if args.test_assisted and not args.probes:
+        print("error: --test-assisted needs --probes FILE with probe scripts",
+              file=sys.stderr)
+        return 2
+    try:
+        hypotheses = load_hypotheses(args.hypotheses)
+    except (OSError, ValueError) as exc:
+        print(f"error: hypotheses {args.hypotheses}: {exc}", file=sys.stderr)
+        return 2
+    probes: dict[str, str] = {}
+    if args.probes:
+        try:
+            loaded = json.loads(Path(args.probes).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"error: probes {args.probes}: {exc}", file=sys.stderr)
+            return 2
+        if not isinstance(loaded, dict) or not all(
+                isinstance(key, str) and isinstance(value, str)
+                for key, value in loaded.items()):
+            print("error: probes must be a JSON object mapping hypothesis_id to a script",
+                  file=sys.stderr)
+            return 2
+        probes = loaded
+    payload = run_verification(hypotheses, args.root, probes=probes,
+                               execute=bool(args.test_assisted))
+    Path(args.out).write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+                              encoding="utf-8")
+    counts = ", ".join(f"{name} {count}"
+                       for name, count in sorted(payload["counts"].items()))
+    print(f"{args.out}: {len(payload['hypotheses'])} hypothesis(es), "
+          f"{len(payload['findings'])} promoted finding(s), mode {payload['mode']}"
+          + (f" ({counts})" if counts else ""))
     return 0
 
 
@@ -914,6 +967,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "graph":
         return run_graph_command(args)
+
+    if args.command == "verify":
+        return run_verify_command(args)
 
     if args.command != "scan":
         parser.print_help()
