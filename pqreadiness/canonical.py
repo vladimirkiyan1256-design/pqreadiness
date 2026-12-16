@@ -11,44 +11,75 @@ import re
 from typing import Any
 
 from .models import ScanResult
-from .context import category, risk_text, usage_context
-from .finding import finding as finding_record
+from .context import risk_text, usage_context
 
 SCAN_SCHEMA = "pqreadiness-scan/1"
 
 
-def _asset(asset, record=None) -> dict:
-    info = asset.algorithm
-    if record is None:
-        record = finding_record(asset)
-    elif hasattr(record, "to_dict"):
-        record = record.to_dict()
+def _asset(record) -> dict:
+    """Present one Finding; the legacy keys come from the record itself."""
+    if hasattr(record, "to_dict"):
+        data = record.to_dict()
+    else:
+        data = dict(record)
+        record = None
+    asset = getattr(record, "legacy_asset", None) if record is not None else None
+    if asset is not None:
+        info = asset.algorithm
+        extras = {
+            "asset_id": asset.asset_id,
+            "family": info.family,
+            "primitive": info.primitive,
+            "parameter": info.parameter or "",
+            "quantum_vulnerable": info.quantum_vulnerable,
+            "deprecated": info.deprecated,
+            "redesign": info.redesign,
+            "replacement": info.replacement,
+            "vendored": bool(asset.vendored),
+            "usage_context": usage_context(asset),
+            "risk": risk_text(asset),
+        }
+    else:
+        extras = {
+            "asset_id": data["id"],
+            "family": "",
+            "primitive": "",
+            "parameter": "",
+            "quantum_vulnerable": False,
+            "deprecated": False,
+            "redesign": False,
+            "replacement": data["remediation"],
+            "vendored": False,
+            "usage_context": "",
+            "risk": data["impact"],
+        }
+    flow = data["data_flow"]
     return {
-        "id": asset.id,
-        "asset_id": asset.asset_id,
-        "algorithm": info.label,
-        "family": info.family,
-        "primitive": info.primitive,
-        "parameter": info.parameter or "",
-        "surface": asset.surface,
-        "location": asset.location,
-        "line": asset.line,
-        "category": category(asset),
-        "usage_context": usage_context(asset),
-        "risk": risk_text(asset),
-        "severity": info.severity,
-        "quantum_vulnerable": info.quantum_vulnerable,
-        "deprecated": info.deprecated,
-        "redesign": info.redesign,
-        "replacement": info.replacement,
-        "vendored": asset.vendored,
-        "reachability": asset.reachability,
-        "reach_entry": asset.reach_entry,
-        "tainted": asset.tainted,
-        "snippet": asset.evidence.splitlines()[0][:120] if asset.evidence else "",
+        "id": data["id"],
+        "asset_id": extras["asset_id"],
+        "algorithm": data["algorithm"],
+        "family": extras["family"],
+        "primitive": extras["primitive"],
+        "parameter": extras["parameter"],
+        "surface": data["surface"],
+        "location": data["file"],
+        "line": data["line_start"],
+        "category": data["category"],
+        "usage_context": extras["usage_context"],
+        "risk": extras["risk"],
+        "severity": data["severity"],
+        "quantum_vulnerable": extras["quantum_vulnerable"],
+        "deprecated": extras["deprecated"],
+        "redesign": extras["redesign"],
+        "replacement": extras["replacement"],
+        "vendored": extras["vendored"],
+        "reachability": data["reachability"],
+        "reach_entry": flow["entry"],
+        "tainted": flow["tainted"],
+        "snippet": data["evidence"].splitlines()[0][:120] if data["evidence"] else "",
         # The §2.2 record, kept whole so a consumer reads one model and not
         # this presentation of it; the keys around it stay for compatibility.
-        "finding": record,
+        "finding": data,
     }
 
 
@@ -127,10 +158,7 @@ def _scope(result: ScanResult, report) -> dict:
 
 def canonical_scan(result: ScanResult, report, *, target: str = "",
                    dependency_findings=None) -> dict[str, Any]:
-    findings = _unique([
-        _asset(asset, record)
-        for asset, record in zip(result.assets, result.findings)
-    ])
+    findings = _unique([_asset(record) for record in result.findings])
     deps = _unique([_dependency(finding) for finding in (dependency_findings or [])])
     return {
         "schema": SCAN_SCHEMA,

@@ -453,3 +453,87 @@ def test_scan_json_carries_one_record_per_finding(tmp_path):
     assert all(record["analysis_completeness"] in ("complete", "partial", "unknown")
                for record in records)
     json.dumps(scan)
+
+
+def test_finding_edits_are_not_overwritten_by_legacy_asset_state():
+    asset = _asset(lookup("md5"), location="a.py")
+    result = ScanResult(assets=[asset])
+    record = result.findings[0]
+
+    record.confidence = "high"
+    record.title = "authored in Finding"
+    # A legacy stage writes the asset afterwards.
+    asset.confidence = "low"
+    asset.reachability = "reachable"
+    asset.evidence = "legacy snippet"
+
+    current = result.findings[0]
+    assert current.confidence == "high"
+    assert current.title == "authored in Finding"
+    # Fields not authored on the Finding still follow the legacy stage.
+    assert current.reachability == "reachable"
+    assert current.evidence == "legacy snippet"
+
+    view = result.assets[0]
+    assert view.confidence == "high"
+    assert view.reachability == "reachable"
+    assert view.evidence == "legacy snippet"
+
+
+def test_finding_add_remove_update_are_reflected_in_assets_view():
+    first = _asset(lookup("md5"), location="a.py")
+    second = _asset(lookup("ecb-mode"), location="b.py")
+    result = ScanResult()
+    result.add(first)
+    result.add(second)
+    assert {asset.location for asset in result.assets} == {"a.py", "b.py"}
+
+    second_record = next(r for r in result.findings if r.file == "b.py")
+    second_record.surface = "config"
+    second_record.evidence = "edited()"
+    view = next(asset for asset in result.assets if asset.location == "b.py")
+    assert view.surface == "config"
+    assert view.evidence == "edited()"
+
+    result.remove_finding(second_record)
+    assert [asset.location for asset in result.assets] == ["a.py"]
+    assert [record.file for record in result.findings] == ["a.py"]
+
+    extra = from_dependency(VersionFinding(
+        ref_id="GHSA-1", dependency="crypto-lib", version="1.0",
+        ecosystem="pip", location="requirements.txt", line=3,
+        severity="high", cvss=7.5, kev=False, title="crypto-lib advisory",
+        url="https://example.org/adv"))
+    result.add_finding(extra)
+    assert [record.id for record in result.findings] == [result.findings[0].id, extra.id]
+    assert [asset.location for asset in result.assets] == ["a.py"]
+
+    kept = list(result.assets)
+    kept_record = result.findings[0]
+    kept_record.confidence = "high"
+    result.assets = kept
+    assert result.findings[0] is kept_record
+    assert result.findings[0].confidence == "high"
+
+
+def test_scan_json_is_built_from_findings_not_asset_positions():
+    first = _asset(lookup("md5"), location="a.py")
+    second = _asset(lookup("ecb-mode"), location="b.py")
+    result = ScanResult(assets=[first, second])
+    record = result.findings[0]
+    record.evidence = "edited()"
+    result.remove_finding(result.findings[1])
+    extra = from_hypothesis(
+        _hypothesis(), validation=[{"outcome": "reproduced", "name": "t"}])
+    result.add_finding(extra)
+
+    scan = canonical_scan(result, score(result, []), target="x")
+    assert [entry["id"] for entry in scan["findings"]] == [record.id, extra.id]
+    first_entry = scan["findings"][0]
+    assert first_entry["snippet"] == "edited()"
+    assert first_entry["location"] == "a.py"
+    assert first_entry["finding"] == record.to_dict()
+    extra_entry = scan["findings"][1]
+    assert extra_entry["location"] == "app.py"
+    assert extra_entry["algorithm"] == extra.algorithm
+    assert extra_entry["finding"] == extra.to_dict()
