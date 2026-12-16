@@ -896,8 +896,35 @@ def _mac_key_mismatch(text: str, source: str | None, found: list) -> None:
 
 
 _SECRET_VALUE = re.compile(
-    r"\b(?:private_key|privkey|secret(?:_key)?|api[_-]?key|token|password|passwd"
+    r"(?<![A-Za-z0-9])(?:private_key|privkey|secret(?:_key)?|api[_-]?key|token|password|passwd"
     r"|signing_key|session_key|master_key)\w*", re.I)
+_TECH_TOKEN_WORD = re.compile(
+    r"^(?:max_?tokens?|min_?tokens?|num_?tokens?|total_?tokens?|prompt_?tokens?|completion_?tokens?"
+    r"|context_?tokens?|tokens|token_(?:count|budget|limit|usage|size|len|length|total|num|number"
+    r"|max|remaining|rate|estimate|estimator|cost|price)|tokenizer|tokenize|tokenizing"
+    r"|(?:count|budget|limit)_?tokens?)$", re.I)
+_IDENTIFIER = re.compile(r"\b[A-Za-z_][\w$]*\b")
+
+
+_QUOTED_LITERAL = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"")
+_INTERPOLATION = re.compile(r"\{([^{}]*)\}")
+
+
+def _code_part(text: str) -> str:
+    """Expression text: quoted message text is dropped, f-string fields are kept."""
+    fields = " ".join(_INTERPOLATION.findall(text))
+    return fields + " " + _QUOTED_LITERAL.sub(" ", text)
+
+
+def _mentions_secret(text: str) -> bool:
+    """A key-material identifier; token counters, budgets and limits are not secrets."""
+    for match in _IDENTIFIER.finditer(_code_part(text)):
+        ident = match.group(0)
+        if _TECH_TOKEN_WORD.match(ident):
+            continue
+        if _SECRET_VALUE.search(ident):
+            return True
+    return False
 _LOG_CALL = re.compile(
     r"\b(?:logging\.(?:debug|info|warning|error|critical)|logger\.(?:debug|info|warning|error|critical)"
     r"|log\.(?:debug|info|warn|warning|error|critical|trace)"
@@ -923,7 +950,7 @@ def _secret_logged(text: str, source: str | None, found: list) -> None:
         line_start = text.rfind("\n", 0, match.start()) + 1
         line_end = text.find("\n", match.start())
         line = text[line_start:line_end if line_end >= 0 else len(text)]
-        if not (_SECRET_VALUE.search(line) or _PEM_MATERIAL.search(line)):
+        if not (_mentions_secret(line) or _PEM_MATERIAL.search(line)):
             continue
         if _reviewed(source, text, match.start()):
             continue
@@ -946,7 +973,7 @@ def _secret_in_exception(text: str, source: str | None, found: list) -> None:
         args_start, args_end = _call_span(text, text.find("(", match.start()))
         msg = text[args_start:args_end]
         if not (re.search(r"f[\"']|\.format\(|%\s*\w|\+\s*\w", msg) and
-                _SECRET_VALUE.search(msg)):
+                _mentions_secret(msg)):
             continue
         if _reviewed(source, text, match.start()):
             continue

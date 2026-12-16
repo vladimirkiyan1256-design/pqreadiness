@@ -136,6 +136,7 @@ class Hypothesis:
     confidence_rationale: str
     status: str = "unverified"
     model: str = ""
+    validation_mode: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -162,6 +163,7 @@ class Outcome:
     errors: list[str] = field(default_factory=list)
     hypothesis: Hypothesis | None = None
     patch: PatchSuggestion | None = None
+    validation_mode: str = ""
 
 
 class _Project:
@@ -244,18 +246,73 @@ class _Project:
         return self._text
 
 
-def _schema_errors(payload: Any, schema: dict) -> list[str]:
+FULL_DRAFT7 = "full_draft7"
+PARTIAL_MANUAL = "partial_manual"
+UNSUPPORTED_SCHEMA_CONSTRAINT = "unsupported_schema_constraint"
+INVALID = "invalid"
+VALIDATION_MODES = (FULL_DRAFT7, PARTIAL_MANUAL, UNSUPPORTED_SCHEMA_CONSTRAINT, INVALID)
+
+# Constraints the manual validator actually checks when jsonschema is absent.
+_MANUAL_KEYWORDS = frozenset({
+    "$schema", "title", "description",
+    "type", "required", "properties", "additionalProperties", "items",
+    "minLength", "maxLength", "pattern",
+    "minItems", "maxItems",
+    "minimum", "maximum",
+    "enum", "const",
+})
+
+
+def _unsupported_constraints(schema: Any, path: str = "$") -> list[str]:
+    if not isinstance(schema, dict):
+        return []
+    found: list[str] = []
+    for key, value in schema.items():
+        if key not in _MANUAL_KEYWORDS:
+            found.append(f"{path}:{key}")
+            continue
+        if key == "properties" and isinstance(value, dict):
+            for name, sub in value.items():
+                found.extend(_unsupported_constraints(sub, f"{path}/properties/{name}"))
+        elif key == "items" and isinstance(value, (dict, list)):
+            found.extend(_unsupported_constraints(value, f"{path}/items"))
+        elif key == "additionalProperties" and isinstance(value, dict):
+            found.append(f"{path}:additionalProperties(schema)")
+        elif key == "additionalProperties" and not isinstance(value, bool):
+            found.append(f"{path}:additionalProperties({type(value).__name__})")
+    return found
+
+
+def schema_validation(payload: Any, schema: dict) -> tuple[list[str], str]:
+    """Validate ``payload`` and report how far the validation could go.
+
+    Returns ``(errors, mode)`` where mode is one of ``full_draft7``,
+    ``partial_manual``, ``unsupported_schema_constraint`` or ``invalid``.
+    """
     if Draft7Validator is not None:
         validator = Draft7Validator(schema)
         errors = []
         for err in sorted(validator.iter_errors(payload), key=lambda e: list(e.path)):
             where = "/".join(str(p) for p in err.path) or "$"
             errors.append(f"schema {where}: {err.message}")
-        return errors
-    return _manual_errors(payload, schema)  # pragma: no cover
+        return errors, INVALID if errors else FULL_DRAFT7
+    errors = _manual_errors(payload, schema)
+    if errors:
+        return errors, INVALID
+    if _unsupported_constraints(schema):
+        return [], UNSUPPORTED_SCHEMA_CONSTRAINT
+    return [], PARTIAL_MANUAL
 
 
-def _manual_errors(payload: Any, schema: dict, path: str = "$") -> list[str]:  # pragma: no cover
+def _schema_errors(payload: Any, schema: dict) -> list[str]:
+    return schema_validation(payload, schema)[0]
+
+
+def _manual_errors(payload: Any, schema: dict, path: str = "$") -> list[str]:
+    if "const" in schema and payload != schema["const"]:
+        return [f"schema {path}: does not match const"]
+    if "enum" in schema and payload not in schema["enum"]:
+        return [f"schema {path}: not one of the allowed values"]
     kind = schema.get("type")
     if kind == "object":
         if not isinstance(payload, dict):
@@ -277,6 +334,8 @@ def _manual_errors(payload: Any, schema: dict, path: str = "$") -> list[str]:  #
             return [f"schema {path}: expected array"]
         if len(payload) < schema.get("minItems", 0):
             return [f"schema {path}: too few items"]
+        if "maxItems" in schema and len(payload) > schema["maxItems"]:
+            return [f"schema {path}: too many items"]
         errors = []
         for i, item in enumerate(payload):
             errors.extend(_manual_errors(item, schema.get("items", {}), f"{path}/{i}"))
@@ -286,12 +345,24 @@ def _manual_errors(payload: Any, schema: dict, path: str = "$") -> list[str]:  #
             return [f"schema {path}: expected string"]
         if len(payload) < schema.get("minLength", 0):
             return [f"schema {path}: string too short"]
+        if "maxLength" in schema and len(payload) > schema["maxLength"]:
+            return [f"schema {path}: string too long"]
+        if "pattern" in schema and re.search(schema["pattern"], payload) is None:
+            return [f"schema {path}: does not match pattern"]
         return []
-    if kind == "integer":
-        if not isinstance(payload, int) or isinstance(payload, bool):
+    if kind in ("integer", "number"):
+        if kind == "integer" and (not isinstance(payload, int) or isinstance(payload, bool)):
             return [f"schema {path}: expected integer"]
+        if kind == "number" and (not isinstance(payload, (int, float)) or isinstance(payload, bool)):
+            return [f"schema {path}: expected number"]
         if "minimum" in schema and payload < schema["minimum"]:
             return [f"schema {path}: below minimum"]
+        if "maximum" in schema and payload > schema["maximum"]:
+            return [f"schema {path}: above maximum"]
+        return []
+    if kind == "boolean":
+        if not isinstance(payload, bool):
+            return [f"schema {path}: expected boolean"]
         return []
     return []
 
@@ -348,11 +419,11 @@ def _check_apis(payload: dict, project: _Project, errors: list[str]) -> None:
 
 
 def validate_hypothesis(payload: Any, root: str | Path, *, model: str = "") -> Outcome:
-    errors = _schema_errors(payload, HYPOTHESIS_SCHEMA)
+    errors, mode = schema_validation(payload, HYPOTHESIS_SCHEMA)
     if isinstance(payload, dict) and "status" in payload:
         errors.append(_STATUS_REFUSED)
     if errors:
-        return Outcome(ok=False, errors=errors)
+        return Outcome(ok=False, errors=errors, validation_mode=INVALID)
     project = _Project(root)
     ranges: list[tuple[str, int, int]] = []
 
@@ -403,7 +474,7 @@ def validate_hypothesis(payload: Any, root: str | Path, *, model: str = "") -> O
     _check_apis(payload, project, errors)
 
     if errors:
-        return Outcome(ok=False, errors=errors)
+        return Outcome(ok=False, errors=errors, validation_mode=INVALID)
     hypothesis = Hypothesis(
         hypothesis_id=payload["hypothesis_id"],
         title=payload["title"],
@@ -420,21 +491,22 @@ def validate_hypothesis(payload: Any, root: str | Path, *, model: str = "") -> O
         confidence_rationale=payload["confidence_rationale"],
         status="unverified",
         model=model,
+        validation_mode=mode,
     )
-    return Outcome(ok=True, hypothesis=hypothesis)
+    return Outcome(ok=True, hypothesis=hypothesis, validation_mode=mode)
 
 
 def validate_patch(payload: Any, root: str | Path) -> Outcome:
-    errors = _schema_errors(payload, PATCH_SCHEMA)
+    errors, mode = schema_validation(payload, PATCH_SCHEMA)
     if isinstance(payload, dict) and "applied" in payload:
         errors.append("the model must not mark a suggestion as applied")
     if errors:
-        return Outcome(ok=False, errors=errors)
+        return Outcome(ok=False, errors=errors, validation_mode=INVALID)
     project = _Project(root)
     ranges: list[tuple[str, int, int]] = []
     _check_location("original_location", payload["original_location"], project, errors, ranges)
     if errors:
-        return Outcome(ok=False, errors=errors)
+        return Outcome(ok=False, errors=errors, validation_mode=INVALID)
     patch = PatchSuggestion(
         original_location=dict(payload["original_location"]),
         change=payload["change"],
@@ -443,4 +515,4 @@ def validate_patch(payload: Any, root: str | Path) -> Outcome:
         limitations=list(payload["limitations"]),
         verification=payload["verification"],
     )
-    return Outcome(ok=True, patch=patch)
+    return Outcome(ok=True, patch=patch, validation_mode=mode)

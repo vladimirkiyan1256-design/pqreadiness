@@ -10,28 +10,6 @@
           "informationUri": "https://github.com/pqreadiness/pqreadiness",
           "rules": [
             {
-              "id": "PQ-SECRET-IN-EXCEPTION",
-              "name": "Secret value embedded in a raised exception",
-              "shortDescription": {
-                "text": "Secret value embedded in a raised exception (secret)"
-              },
-              "fullDescription": {
-                "text": "An f-string or concatenation that embeds a variable naming key material (private_key, secret, token, api_key, password, ...) into a raised exception hands the value to whoever catches it and to every diagnostic and log that prints the message (CWE-209/CWE-532). A raise over static text or a bare re-raise stays quiet."
-              },
-              "help": {
-                "text": "Recommended replacement: Raise over static text; keep the value out of the message",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "severity": "medium",
-                "quantumVulnerable": false,
-                "deprecated": false
-              }
-            },
-            {
               "id": "PQ-SHA1",
               "name": "SHA-1",
               "shortDescription": {
@@ -424,37 +402,6 @@
           }
         },
         {
-          "ruleId": "PQ-SECRET-IN-EXCEPTION",
-          "level": "warning",
-          "message": {
-            "text": "Secret value embedded in a raised exception on source surface: raise LLMError(f\"LLM token budget exceeded ({tokens} > {budget.max_tokens})\")"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/llm/discovery.py"
-                },
-                "region": {
-                  "startLine": 185
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-445efa60896ea43e"
-          },
-          "properties": {
-            "finding_id": "PQ-445efa60896ea43e",
-            "surface": "source",
-            "replacement": "Raise over static text; keep the value out of the message",
-            "severity": "medium",
-            "reachability": "unknown",
-            "reach_entry": "_check_budget",
-            "tainted": false
-          }
-        },
-        {
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
@@ -711,7 +658,7 @@
           "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "a7aa866b0aaf8d33f1f5c28eeae32b6a24d1ba74",
+          "project_commit": "e032efbffe5eefaef42f3b79580dfe029c2f2204",
           "fresh_as_of": "2026-12-16",
           "config": {
             "profile": "enterprise",

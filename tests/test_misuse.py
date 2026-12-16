@@ -1567,3 +1567,29 @@ def test_exception_about_a_secret_without_its_value_is_left_alone():
     text = ("def load(cfg):\n"
             "    raise KeyError(f'section {name!r} missing from config')\n")
     assert "secret-in-exception" not in keys(text, "py")
+
+
+def test_token_counters_and_budgets_in_exception_are_not_secrets():
+    for expr in ("{tokens}", "{token_budget}", "{budget.max_tokens}", "{max_tokens}", "{token_count}"):
+        text = ("def check(tokens, token_budget, max_tokens, token_count, budget):\n"
+                f"    raise LLMError(f'token budget exceeded: {expr} > limit')\n")
+        assert "secret-in-exception" not in keys(text, "py"), expr
+
+
+def test_auth_tokens_and_api_keys_in_exception_are_still_flagged():
+    for expr in ("{auth_token}", "{access_token}", "{api_key}", "{self.api_key}"):
+        text = ("def check(auth_token, access_token, api_key):\n"
+                f"    raise AuthError(f'bad credential: {expr}')\n")
+        assert "secret-in-exception" in keys(text, "py"), expr
+
+
+def test_token_counters_in_log_are_not_secrets():
+    text = ("def report(tokens, token_budget, max_tokens):\n"
+            "    logger.info('request used %s of %s (max %s)', tokens, token_budget, max_tokens)\n")
+    assert "secret-logged" not in keys(text, "py")
+
+
+def test_access_token_in_log_is_still_flagged():
+    text = ("def report(access_token):\n"
+            "    logger.info('auth failed: %s', access_token)\n")
+    assert "secret-logged" in keys(text, "py")
