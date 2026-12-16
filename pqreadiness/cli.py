@@ -1265,7 +1265,8 @@ def main(argv: list[str] | None = None) -> int:
         written = write_outputs(result, out_dir, target, dataset=dataset,
                                 compliance=args.requirements, scope=scope, changes=diff,
                                 profile=args.profile,
-                                verify_git=getattr(args, "verify_git_deps", False))
+                                verify_git=getattr(args, "verify_git_deps", False),
+                                timestamp=getattr(args, "timestamp", None))
 
     if args.llm:
         from .llm import client_from_env

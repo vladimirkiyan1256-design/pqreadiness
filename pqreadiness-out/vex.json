@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-16T22:32:06Z",
+  "timestamp": "2026-12-16T22:53:10Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -420,8 +420,8 @@
           "@id": "."
         }
       ],
-      "status": "not_affected",
-      "impact_statement": "waived by policy: строка-образец регэкспа детектора (справочный текст замены), не код"
+      "status": "under_investigation",
+      "status_notes": "waived by policy: строка-образец регэкспа детектора (справочный текст замены), не код"
     },
     {
       "@id": "urn:uuid:40c52c0f-ebef-5d1c-6b99-c818b5e3be75",
@@ -434,8 +434,8 @@
           "@id": "."
         }
       ],
-      "status": "not_affected",
-      "impact_statement": "waived by policy: домены заданы протоколом AWS SigV4 — хеш payload и хеш canonical request входят в string_to_sign как отдельные поля, второй хеш не может подменить первый"
+      "status": "under_investigation",
+      "status_notes": "waived by policy: домены заданы протоколом AWS SigV4 — хеш payload и хеш canonical request входят в string_to_sign как отдельные поля, второй хеш не может подменить первый"
     },
     {
       "@id": "urn:uuid:690423e1-6ff7-2bd8-cae6-c6b3b16701fc",
@@ -448,8 +448,8 @@
           "@id": "."
         }
       ],
-      "status": "not_affected",
-      "impact_statement": "waived by policy: сопоставление имени модуля в AST-обходчике, не шифрование"
+      "status": "under_investigation",
+      "status_notes": "waived by policy: сопоставление имени модуля в AST-обходчике, не шифрование"
     },
     {
       "@id": "urn:uuid:0116ab54-3ac8-9778-ca76-aebc957dd6b1",
@@ -462,8 +462,8 @@
           "@id": "."
         }
       ],
-      "status": "not_affected",
-      "impact_statement": "waived by policy: ключ в справочной таблице подсказок патчей, не шифрование"
+      "status": "under_investigation",
+      "status_notes": "waived by policy: ключ в справочной таблице подсказок патчей, не шифрование"
     },
     {
       "@id": "urn:uuid:462d105c-fe82-b0ea-149b-0d9ba24ea611",
@@ -476,8 +476,8 @@
           "@id": "."
         }
       ],
-      "status": "not_affected",
-      "impact_statement": "waived by policy: строка-образец регэкспа RSA_NO_PAD, не шифрование"
+      "status": "under_investigation",
+      "status_notes": "waived by policy: строка-образец регэкспа RSA_NO_PAD, не шифрование"
     }
   ]
 }

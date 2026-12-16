@@ -8,8 +8,8 @@ of critical or high severity become ``affected``, everything else is
 
 Suppressed findings are listed separately from the waiver record: a policy
 waiver carries a reason that may name an OpenVEX justification, otherwise the
-statement keeps its free-text impact statement and claims no technical
-justification it has no evidence for.
+statement stays ``under_investigation`` with a status note and claims neither
+``not_affected`` nor a technical justification it has no evidence for.
 """
 from __future__ import annotations
 
@@ -129,11 +129,13 @@ def statements_for_suppressed(scan: dict, suppressed_ids, records=None) -> list[
             "@id": _statement_id(target, finding_id),
             "vulnerability": {"name": vulnerability_name, "@id": finding_id},
             "products": [{"@id": target}],
-            "status": NOT_AFFECTED,
-            "impact_statement": impact,
+            "status": NOT_AFFECTED if justification else UNDER_INVESTIGATION,
         }
         if justification:
             statement["justification"] = justification
+            statement["impact_statement"] = impact
+        else:
+            statement["status_notes"] = impact
         statements.append(statement)
     return statements
 

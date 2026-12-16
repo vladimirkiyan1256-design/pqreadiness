@@ -71,14 +71,17 @@ def test_suppressed_vex_uses_waiver_reason_or_evidence():
         for item in statements_for_suppressed(
             scan, ["f-waf", "f-waiver", "f-baseline", "f-dead"], records)
     }
+    assert statements["f-waf"]["status"] == "not_affected"
     assert statements["f-waf"]["justification"] == "inline_mitigations_already_exist"
     assert "WAF" in statements["f-waf"]["impact_statement"]
-    assert "justification" not in statements["f-waiver"]
-    assert "JIRA-42" in statements["f-waiver"]["impact_statement"]
-    assert "justification" not in statements["f-baseline"]
-    assert "baseline" in statements["f-baseline"]["impact_statement"]
+    for key in ("f-waiver", "f-baseline"):
+        assert statements[key]["status"] == "under_investigation"
+        assert "justification" not in statements[key]
+        assert "impact_statement" not in statements[key]
+    assert "JIRA-42" in statements["f-waiver"]["status_notes"]
+    assert "baseline" in statements["f-baseline"]["status_notes"]
+    assert statements["f-dead"]["status"] == "not_affected"
     assert statements["f-dead"]["justification"] == "vulnerable_code_not_in_execute_path"
-    assert all(item["status"] == "not_affected" for item in statements.values())
 
 
 def test_bls12_381_and_bn254_are_detected_and_classified(tmp_path):
@@ -153,6 +156,26 @@ def _dataset(root: Path) -> Path:
         writer.writerow(header)
         writer.writerows(rows)
     return extracted
+
+
+def test_pdf_font_error_fallback_keeps_fixed_timestamp(tmp_path, monkeypatch):
+    import pqreadiness.pdf as pdf_module
+
+    def fail(*_args, **_kwargs):
+        raise pdf_module.FontError("no font")
+
+    monkeypatch.setattr(pdf_module, "render", fail)
+    project = _project(tmp_path)
+    out = tmp_path / "out"
+    code = cli.main(["scan", str(project), "--out", str(out), "--pdf",
+                     "--timestamp", "2026-12-16T12:00:00Z"])
+    assert code == 0
+    assert not (out / "report.pdf").exists()
+    cbom = json.loads((out / "cbom.json").read_text(encoding="utf-8"))
+    assert cbom["metadata"]["timestamp"] == "2026-12-16T12:00:00Z"
+    assert "2026-12-16 12:00 UTC" in (out / "report.md").read_text(encoding="utf-8")
+    vex = json.loads((out / "vex.json").read_text(encoding="utf-8"))
+    assert vex["timestamp"] == "2026-12-16T12:00:00Z"
 
 
 def test_dataset_fixture_reports_cves_packages_evidence_and_pdf(tmp_path, monkeypatch):
