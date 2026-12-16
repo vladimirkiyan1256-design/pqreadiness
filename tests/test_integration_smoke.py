@@ -76,7 +76,26 @@ HYPOTHESES = [
             {"title": "RFC 6194", "source": "https://example.com/sha1"},
             {"title": "sha1", "source": "rule:sha1"},
         ],
-        "confidence_rationale": "direct weak-hash call; finding stays separate from a confirmed vulnerability",
+        "confidence_rationale": "weak primitive detected statically; exploitability needs manual review",
+    },
+    {
+        "hypothesis_id": "H-4",
+        "title": "authenticate() hashes messages with MD5",
+        "vulnerability_class": "cwe-328",
+        "description": "The call to `hmac.new` in authenticate() is claimed to use MD5 as the digest.",
+        "affected_locations": [{"file": "app.py", "line": 31}],
+        "related_functions": ["authenticate"],
+        "evidence": [{"file": "app.py", "line": 31,
+                      "snippet": "    return hmac.new(key, message, hashlib.sha256).digest()"}],
+        "missing_security_invariant": "weak hash MD5 must not be used for message authentication",
+        "attack_preconditions": ["authenticate() computes an HMAC-MD5 digest"],
+        "potential_impact": "HMAC-MD5 would weaken message authentication",
+        "verification_plan": ["call authenticate() and compare with HMAC-MD5 and HMAC-SHA256"],
+        "recommended_references": [
+            {"title": "RFC 6151", "source": "https://example.com/md5"},
+            {"title": "md5", "source": "rule:md5"},
+        ],
+        "confidence_rationale": "refutable claim: the cited call uses sha256, not md5",
     },
 ]
 
@@ -228,7 +247,7 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     assert hypotheses["status"] == "ok"
     assert hypotheses["sites_analyzed"] >= 1
     discovered = {h["hypothesis_id"]: h for h in hypotheses["hypotheses"]}
-    assert set(discovered) == {"H-1", "H-2", "H-3"}
+    assert set(discovered) == {"H-1", "H-2", "H-3", "H-4"}
     assert all(h["status"] == "unverified" for h in discovered.values())
     entries = hypotheses["audit"]["entries"]
     assert entries and entries[0]["prompt_sha256"]
@@ -249,9 +268,9 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     # H-1 runs a real invariant check against the fixture: encrypting two
     # distinct plaintexts with AES-GCM under the same key and the fixture's
     # constant nonce reuses the keystream, so ciphertext XOR equals plaintext
-    # XOR. H-2 only pins the unsupported status path without claiming a defect;
-    # H-3 only pins that a weak-primitive detection stays rejected until
-    # usage context is available.
+    # XOR. H-2 pins the unsupported status path without claiming a defect;
+    # H-3 keeps the detected weak primitive under manual review until usage
+    # context is known; H-4 is a refutable claim routed to rejected.
     probes = tmp_path / "probes.json"
     probes.write_text(json.dumps({
         "H-1": (
@@ -270,7 +289,16 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
             "    finish('not-reproduced', 'no keystream reuse observed')\n"
         ),
         "H-2": "finish('unsupported', 'caller context is outside this fixture')",
-        "H-3": "finish('not-reproduced', 'weak primitive detected; no exploit reproduced without usage context')",
+        "H-3": "finish('unsupported', 'SHA-1 detected; exploitability needs usage context')",
+        "H-4": (
+            "import hashlib, hmac, app\n"
+            "key, message = b'K' * 16, b'message'\n"
+            "actual = app.authenticate(key, message)\n"
+            "if actual == hmac.new(key, message, hashlib.md5).digest():\n"
+            "    finish('reproduced', 'authenticate() matches HMAC-MD5')\n"
+            "else:\n"
+            "    finish('not-reproduced', 'authenticate() does not use MD5; cite uses SHA-256')\n"
+        ),
     }), encoding="utf-8")
     assisted_out = tmp_path / "verification-assisted.json"
     assert cli.main(["verify", str(hyp_path), "--root", str(ROOT),
@@ -278,14 +306,19 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
                      "--probes", str(probes)]) == 0
     assisted = json.loads(assisted_out.read_text(encoding="utf-8"))
     assert assisted["mode"] == "test-assisted"
-    assert assisted["counts"] == {"confirmed": 1, "needs-manual-review": 1, "rejected": 1}
+    assert assisted["counts"] == {"confirmed": 1, "needs-manual-review": 2, "rejected": 1}
     assert len(assisted["findings"]) == 1
     promoted = assisted["findings"][0]
     assert promoted["rule_id"] == "H-1"
     assert promoted["verification_status"] == "confirmed"
     assert promoted["file"] == "app.py" and promoted["line_start"] == 27
     statuses = {r["hypothesis_id"]: r["status"] for r in assisted["hypotheses"]}
-    assert statuses == {"H-1": "confirmed", "H-2": "needs-manual-review", "H-3": "rejected"}
+    assert statuses == {
+        "H-1": "confirmed",
+        "H-2": "needs-manual-review",
+        "H-3": "needs-manual-review",
+        "H-4": "rejected",
+    }
     assert any(f.algorithm == "SHA-1" for f in result.findings)
     promoted_ids = {f["rule_id"] for f in assisted["findings"]}
     assert promoted_ids == {"H-1"}
