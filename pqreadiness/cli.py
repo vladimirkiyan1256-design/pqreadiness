@@ -407,6 +407,13 @@ def build_parser() -> argparse.ArgumentParser:
                       help="declared compliance scope (JSON or flat YAML): which frameworks "
                            "apply, the CDE boundary, public endpoints; without it every "
                            "requirement is reported as 'needs your decision'")
+    scan.add_argument("--llm", action="store_true",
+                      help="run §5 LLM discovery over function contexts and write unverified "
+                           "hypotheses to hypotheses.json (separate from findings; needs "
+                           "PQREADINESS_LLM_API_KEY and PQREADINESS_LLM_BASE_URL/MODEL)")
+    scan.add_argument("--llm-allow-external", action="store_true",
+                      help="consent to sending masked context to an external LLM endpoint; "
+                           "a local endpoint is always allowed")
 
     baseline = sub.add_parser("baseline", help="record current findings as a baseline file")
     baseline.add_argument("paths", nargs="+", help="files or directories to scan")
@@ -1048,6 +1055,20 @@ def main(argv: list[str] | None = None) -> int:
                                 compliance=args.requirements, scope=scope, changes=diff,
                                 profile=args.profile,
                                 verify_git=getattr(args, "verify_git_deps", False))
+
+    if args.llm:
+        from .llm import client_from_env
+        from .llm.pipeline import run_llm_discovery
+
+        discovery = run_llm_discovery(
+            result, args.paths, out_dir, target, client=client_from_env(),
+            allow_external=args.llm_allow_external)
+        written["hypotheses.json"] = out_dir / "hypotheses.json"
+        print(f"LLM discovery: {discovery['status']} — "
+              f"{len(discovery['hypotheses'])} unverified hypothesis(es) in hypotheses.json",
+              file=sys.stderr)
+        for message in discovery["errors"]:
+            print(f"  warning: {message}", file=sys.stderr)
 
     if args.git_history:
         from .git import GitError, history_report, is_repo
