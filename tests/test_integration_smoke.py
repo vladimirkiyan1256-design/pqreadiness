@@ -35,7 +35,7 @@ HYPOTHESES = [
         "potential_impact": "keystream reuse lets an attacker XOR ciphertexts to recover plaintext differences",
         "verification_plan": ["encrypt two distinct plaintexts with seal() and compare ciphertext XOR with plaintext XOR"],
         "recommended_references": [
-            {"title": "NIST SP 800-38D", "source": "https://example.com/nonce"},
+            {"title": "NIST SP 800-38D", "source": "https://csrc.nist.gov/pubs/sp/800/38/d/final"},
             {"title": "static-iv", "source": "rule:static-iv"},
         ],
         "confidence_rationale": "constant nonce passed directly to AESGCM.encrypt",
@@ -54,7 +54,7 @@ HYPOTHESES = [
         "potential_impact": "not asserted without caller context",
         "verification_plan": ["requires caller analysis outside this fixture"],
         "recommended_references": [
-            {"title": "NIST SP 800-38D", "source": "https://example.com/iv"},
+            {"title": "NIST SP 800-38D", "source": "https://csrc.nist.gov/pubs/sp/800/38/d/final"},
             {"title": "static-iv", "source": "rule:static-iv"},
         ],
         "confidence_rationale": "routing example for the unsupported status; no defect asserted",
@@ -73,7 +73,7 @@ HYPOTHESES = [
         "potential_impact": "weak-algorithm finding only; no exploitable defect confirmed",
         "verification_plan": ["detect the weak primitive; exploitability needs usage context"],
         "recommended_references": [
-            {"title": "RFC 6194", "source": "https://example.com/sha1"},
+            {"title": "RFC 6194", "source": "https://www.rfc-editor.org/rfc/rfc6194"},
             {"title": "sha1", "source": "rule:sha1"},
         ],
         "confidence_rationale": "weak primitive detected statically; exploitability needs manual review",
@@ -92,7 +92,7 @@ HYPOTHESES = [
         "potential_impact": "HMAC-MD5 would weaken message authentication",
         "verification_plan": ["call authenticate() and compare with HMAC-MD5 and HMAC-SHA256"],
         "recommended_references": [
-            {"title": "RFC 6151", "source": "https://example.com/md5"},
+            {"title": "RFC 6151", "source": "https://www.rfc-editor.org/rfc/rfc6151"},
             {"title": "md5", "source": "rule:md5"},
         ],
         "confidence_rationale": "refutable claim: the cited call uses sha256, not md5",
