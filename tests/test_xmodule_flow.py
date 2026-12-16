@@ -96,4 +96,35 @@ def test_sink_line_using_only_an_attribute_does_not_match(tmp_path):
         "\n"
         "def enc(state):\n"
         "    return hashlib.sha256(state.other).digest()\n")
-    assert all(path["sink"]["name"] == "state" for path in paths) or not paths
+    assert paths == []
+
+
+def test_plain_variable_passed_to_a_sink_is_a_confirmed_path(tmp_path):
+    paths = _paths(tmp_path,
+        "import hashlib\n"
+        "\n"
+        "def enc(key):\n"
+        "    return hashlib.sha256(key).digest()\n")
+    assert [(path["source"]["name"], path["sink"]["name"], path["status"])
+            for path in paths] == [("key", "key", "confirmed")]
+
+
+def test_attribute_of_a_tracked_variable_does_not_reach_the_sink(tmp_path):
+    paths = _paths(tmp_path,
+        "import hashlib\n"
+        "\n"
+        "def enc(key):\n"
+        "    return hashlib.sha256(key.other).digest()\n")
+    assert paths == []
+
+
+def test_assignment_to_a_field_still_carries_the_flow(tmp_path):
+    paths = _paths(tmp_path,
+        "import hashlib\n"
+        "\n"
+        "def enc(key):\n"
+        "    self.material = key\n"
+        "    return hashlib.sha256(material).digest()\n")
+    assert paths
+    assert any(step["name"] == "material" and step["channel"] == "local"
+               for path in paths for step in path["steps"])

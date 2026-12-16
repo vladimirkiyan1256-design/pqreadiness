@@ -82,8 +82,13 @@ def _enclosing(functions: Iterable[dict], line: int) -> dict | None:
 
 
 def _mentions(text: str, name: str) -> bool:
-    """Whether ``name`` is used as a value in ``text`` (not as an attribute)."""
-    return re.search(rf"(?<![\w.]){re.escape(name)}(?![\w])", text) is not None
+    """Whether ``name`` is used as a value in ``text``, not as an attribute.
+
+    An attribute access does not pass the object itself: neither
+    ``self.key`` (the tracked name is the attribute) nor ``key.other``
+    (the tracked name is only the base of an attribute) counts.
+    """
+    return re.search(rf"(?<![\w.]){re.escape(name)}(?![\w.])", text) is not None
 
 
 class _Walker:
