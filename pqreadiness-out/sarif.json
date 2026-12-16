@@ -74,28 +74,6 @@
                 "quantumVulnerable": false,
                 "deprecated": false
               }
-            },
-            {
-              "id": "PQ-TAINT-FLOW",
-              "name": "Untrusted input reaches a cryptographic sink",
-              "shortDescription": {
-                "text": "Untrusted input reaches a cryptographic sink (semantic)"
-              },
-              "fullDescription": {
-                "text": "поток данных (untrusted_input) от analyse_body достигает криптографического стока body"
-              },
-              "help": {
-                "text": "Recommended replacement: ",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "severity": "medium",
-                "quantumVulnerable": false,
-                "deprecated": false
-              }
             }
           ]
         }
@@ -723,68 +701,6 @@
             "reach_entry": "",
             "tainted": false
           }
-        },
-        {
-          "ruleId": "PQ-TAINT-FLOW",
-          "level": "warning",
-          "message": {
-            "text": "Untrusted input reaches a cryptographic sink on source surface: analyse_body -> analyse_body: body"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/detect/ctypes.py"
-                },
-                "region": {
-                  "startLine": 638
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-a8bd00784a702dba"
-          },
-          "properties": {
-            "finding_id": "PQ-a8bd00784a702dba",
-            "surface": "source",
-            "replacement": "",
-            "severity": "medium",
-            "reachability": "unknown",
-            "reach_entry": "analyse_body",
-            "tainted": true
-          }
-        },
-        {
-          "ruleId": "PQ-TAINT-FLOW",
-          "level": "warning",
-          "message": {
-            "text": "Untrusted input reaches a cryptographic sink on source surface: reach_assignments -> reach_assignments: body"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/detect/ctypes.py"
-                },
-                "region": {
-                  "startLine": 770
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-95681e4f18fcadd7"
-          },
-          "properties": {
-            "finding_id": "PQ-95681e4f18fcadd7",
-            "surface": "source",
-            "replacement": "",
-            "severity": "medium",
-            "reachability": "unknown",
-            "reach_entry": "reach_assignments",
-            "tainted": true
-          }
         }
       ],
       "properties": {
@@ -795,7 +711,7 @@
           "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "29dc177e9ca79ff091b2bd430a637721f8137d93",
+          "project_commit": "a67f504f637820968aac7a378c60097143d273da",
           "fresh_as_of": "2026-12-16",
           "config": {
             "profile": "enterprise",

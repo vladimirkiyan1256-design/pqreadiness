@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:b3a8625e-b398-4878-8bc5-675197d6971d",
+  "serialNumber": "urn:uuid:77e63ed7-a950-4522-8aa6-a10ac1d5f049",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-16T10:00:11Z",
+    "timestamp": "2026-12-16T10:32:09Z",
     "tools": {
       "components": [
         {
@@ -440,46 +440,6 @@
       }
     },
     {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:be1d050b-32ac-51b2-8c55-5022b39dab0d",
-      "name": "Untrusted input reaches a cryptographic sink",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other"
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/detect/ctypes.py",
-            "line": 638,
-            "additionalContext": "analyse_body -> analyse_body: body"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:3e653796-e4f0-5262-b6e7-e479374909d6",
-      "name": "Untrusted input reaches a cryptographic sink",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other"
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/detect/ctypes.py",
-            "line": 770,
-            "additionalContext": "reach_assignments -> reach_assignments: body"
-          }
-        ]
-      }
-    },
-    {
       "type": "library",
       "bom-ref": "dependency-0",
       "name": "setuptools",
@@ -679,7 +639,7 @@
     },
     {
       "name": "pqreadiness:score",
-      "value": "85.0"
+      "value": "94.0"
     },
     {
       "name": "pqreadiness:pq_grade",
@@ -727,7 +687,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "29dc177e9ca79ff091b2bd430a637721f8137d93"
+      "value": "a67f504f637820968aac7a378c60097143d273da"
     },
     {
       "name": "pqreadiness:fresh_as_of",

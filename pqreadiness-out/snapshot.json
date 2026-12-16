@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-16 10:00 UTC",
+  "created": "2026-12-16 10:32 UTC",
   "target": ".",
   "grade": "A",
-  "score": 85.0,
+  "score": 94.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -148,20 +148,6 @@
       "location": "scripts/build_corpus_citations.py",
       "line": 110,
       "severity": "info"
-    },
-    "3c10437dbf6767b67fb5baa11e7b1899#0": {
-      "algorithm": "Untrusted input reaches a cryptographic sink",
-      "surface": "source",
-      "location": "pqreadiness/detect/ctypes.py",
-      "line": 638,
-      "severity": "medium"
-    },
-    "3c10437dbf6767b67fb5baa11e7b1899#1": {
-      "algorithm": "Untrusted input reaches a cryptographic sink",
-      "surface": "source",
-      "location": "pqreadiness/detect/ctypes.py",
-      "line": 770,
-      "severity": "medium"
     }
   },
   "dependencies": {}

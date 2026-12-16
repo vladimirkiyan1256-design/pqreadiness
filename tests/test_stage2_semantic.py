@@ -105,7 +105,10 @@ def test_all_components_unavailable_marks_overall_unavailable(tmp_path, monkeypa
         monkeypatch.setattr(semantic, name, lambda *a, **k: (_ for _ in ()).throw(
             RuntimeError("boom")))
     _, summary = semantic.analyze([str(tmp_path)])
-    assert summary["status"] == "unavailable"
+    py_statuses = [summary["components"][n]["status"]
+                   for n in ("call-graph", "taint", "state")]
+    assert summary["status"] in ("unavailable", "partial")
+    assert all(s in ("unavailable", "error") for s in py_statuses)
 
 
 def test_non_python_target_is_not_applicable(tmp_path):
@@ -153,3 +156,56 @@ def test_run_scan_can_disable_semantic_pass(tmp_path):
     result = run_scan([str(tmp_path)], [], 1.0, semantic=False)
     assert result.semantic["status"] == "disabled"
     assert not [f for f in result.findings if f.rule_id == "taint-flow"]
+
+
+def test_internal_error_is_reported_as_error_not_unavailable(tmp_path, monkeypatch):
+    write(tmp_path, "svc.py", (
+        "import hashlib\n"
+        "\n"
+        "def handle(payload):\n"
+        "    return hashlib.md5(payload).hexdigest()\n"
+    ))
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(semantic, "_taint", boom)
+    _, summary = semantic.analyze([str(tmp_path)])
+    taint = summary["components"]["taint"]
+    assert taint["status"] == "error"
+    assert "RuntimeError" in taint["reason"]
+    assert summary["status"] == "partial"
+    # other components still ran and are not masked
+    assert summary["components"]["call-graph"]["status"] == "ok"
+    assert summary["components"]["ast-frontends"]["status"] == "ok"
+
+
+def test_partial_root_failure_keeps_results_and_marks_partial(tmp_path, monkeypatch):
+    root_a = tmp_path / "a"
+    root_b = tmp_path / "b"
+    write(root_a, "good.py", (
+        "import hashlib\n"
+        "\n"
+        "def handle(payload):\n"
+        "    return hashlib.md5(payload).hexdigest()\n"
+    ))
+    write(root_b, "bad.py", (
+        "import hashlib\n"
+        "\n"
+        "def handle(payload):\n"
+        "    return hashlib.md5(payload).hexdigest()\n"
+    ))
+    real = semantic._taint
+
+    def flaky(root, files, exclude_tests):
+        if str(root) == str(root_b):
+            raise OSError("root unreadable")
+        return real(root, files, exclude_tests)
+
+    monkeypatch.setattr(semantic, "_taint", flaky)
+    records, summary = semantic.analyze([str(root_a), str(root_b)])
+    taint = summary["components"]["taint"]
+    assert taint["status"] == "partial"
+    assert "root unreadable" in taint["reason"]
+    assert any(r.file == "good.py" for r in records if r.rule_id == "taint-flow")
+    assert summary["status"] == "partial"

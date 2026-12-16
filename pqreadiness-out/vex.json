@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-16T10:00:11Z",
+  "timestamp": "2026-12-16T10:32:09Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -318,38 +318,6 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-cfced637ae303a0d"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:1f350afa-7acb-6074-9711-010e791247e3",
-      "vulnerability": {
-        "name": "Untrusted input reaches a cryptographic sink",
-        "@id": "PQ-a8bd00784a702dba"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:299ff866-e0ae-13d9-a896-ceaa4335ddca",
-      "vulnerability": {
-        "name": "Untrusted input reaches a cryptographic sink",
-        "@id": "PQ-95681e4f18fcadd7"
       },
       "products": [
         {

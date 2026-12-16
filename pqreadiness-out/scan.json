@@ -8,7 +8,7 @@
     "rule_pack_hash": "6606ba1b40a4080bd54bebbaa53e857bd3441adb4606888c82b164aafa241555",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "29dc177e9ca79ff091b2bd430a637721f8137d93",
+    "project_commit": "a67f504f637820968aac7a378c60097143d273da",
     "fresh_as_of": "2026-12-16",
     "config": {
       "profile": "enterprise",
@@ -110,7 +110,7 @@
     }
   },
   "summary": {
-    "score": 85.0,
+    "score": 94.0,
     "grade": "A",
     "grade_cap": "",
     "grade_cap_reason": "",
@@ -119,21 +119,21 @@
     "counts": {
       "critical": 0,
       "high": 0,
-      "medium": 3,
+      "medium": 1,
       "low": 0,
       "info": 19
     },
     "by_surface": {
-      "source": 22
+      "source": 20
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 22,
+    "findings": 20,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 5,
-    "duplicates": 1,
+    "duplicates": 0,
     "scanned_files": 100,
     "scanned_endpoints": 0,
     "excluded": 12,
@@ -1360,198 +1360,6 @@
         "data_flow_status": "not_analyzed",
         "analysis_completeness": "unknown"
       }
-    },
-    {
-      "id": "PQ-a8bd00784a702dba",
-      "asset_id": "source|pqreadiness/detect/ctypes.py|Untrusted input reaches a cryptographic sink|638",
-      "algorithm": "Untrusted input reaches a cryptographic sink",
-      "family": "semantic",
-      "primitive": "misuse",
-      "parameter": "",
-      "surface": "source",
-      "location": "pqreadiness/detect/ctypes.py",
-      "line": 638,
-      "category": "implementation_bug",
-      "usage_context": "unknown",
-      "risk": "поток данных (untrusted_input) от analyse_body достигает криптографического стока body",
-      "severity": "medium",
-      "quantum_vulnerable": false,
-      "deprecated": false,
-      "redesign": false,
-      "replacement": "",
-      "vendored": false,
-      "reachability": "unknown",
-      "reach_entry": "analyse_body",
-      "tainted": true,
-      "snippet": "analyse_body -> analyse_body: body",
-      "finding": {
-        "id": "PQ-a8bd00784a702dba",
-        "rule_id": "taint-flow",
-        "title": "Untrusted input reaches a cryptographic sink",
-        "category": "implementation_bug",
-        "algorithm": "Untrusted input reaches a cryptographic sink",
-        "surface": "source",
-        "language": "python",
-        "file": "pqreadiness/detect/ctypes.py",
-        "line_start": 638,
-        "line_end": 638,
-        "evidence": "analyse_body -> analyse_body: body",
-        "related_locations": [
-          {
-            "file": "pqreadiness/detect/ctypes.py",
-            "line": 638,
-            "function": "analyse_body",
-            "channel": "call-arg",
-            "role": "flow"
-          }
-        ],
-        "data_flow": {
-          "tainted": true,
-          "entry": "analyse_body",
-          "targets": [
-            "body"
-          ],
-          "reachability": "unknown",
-          "unknown_reason": "",
-          "paths": [
-            {
-              "status": "confirmed",
-              "steps": [
-                {
-                  "file": "pqreadiness/detect/ctypes.py",
-                  "line": 638,
-                  "function": "analyse_body",
-                  "channel": "call-arg",
-                  "name": "body",
-                  "status": "confirmed"
-                }
-              ],
-              "source": {
-                "file": "pqreadiness/detect/ctypes.py",
-                "line": 638,
-                "function": "analyse_body"
-              },
-              "sink": {
-                "file": "pqreadiness/detect/ctypes.py",
-                "line": 638,
-                "function": "analyse_body"
-              },
-              "reason": "untrusted_input"
-            }
-          ],
-          "complete": true
-        },
-        "attack_preconditions": [],
-        "impact": "поток данных (untrusted_input) от analyse_body достигает криптографического стока body",
-        "severity": "medium",
-        "exploitability": "unknown",
-        "confidence": "medium",
-        "verification_status": "not-verified",
-        "detection_method": "ast",
-        "references": [],
-        "remediation": "",
-        "validation": "",
-        "tests": [],
-        "reachability": "unknown",
-        "data_flow_status": "confirmed_path",
-        "analysis_completeness": "partial"
-      }
-    },
-    {
-      "id": "PQ-95681e4f18fcadd7",
-      "asset_id": "source|pqreadiness/detect/ctypes.py|Untrusted input reaches a cryptographic sink|770",
-      "algorithm": "Untrusted input reaches a cryptographic sink",
-      "family": "semantic",
-      "primitive": "misuse",
-      "parameter": "",
-      "surface": "source",
-      "location": "pqreadiness/detect/ctypes.py",
-      "line": 770,
-      "category": "implementation_bug",
-      "usage_context": "unknown",
-      "risk": "поток данных (untrusted_input) от reach_assignments достигает криптографического стока body",
-      "severity": "medium",
-      "quantum_vulnerable": false,
-      "deprecated": false,
-      "redesign": false,
-      "replacement": "",
-      "vendored": false,
-      "reachability": "unknown",
-      "reach_entry": "reach_assignments",
-      "tainted": true,
-      "snippet": "reach_assignments -> reach_assignments: body",
-      "finding": {
-        "id": "PQ-95681e4f18fcadd7",
-        "rule_id": "taint-flow",
-        "title": "Untrusted input reaches a cryptographic sink",
-        "category": "implementation_bug",
-        "algorithm": "Untrusted input reaches a cryptographic sink",
-        "surface": "source",
-        "language": "python",
-        "file": "pqreadiness/detect/ctypes.py",
-        "line_start": 770,
-        "line_end": 770,
-        "evidence": "reach_assignments -> reach_assignments: body",
-        "related_locations": [
-          {
-            "file": "pqreadiness/detect/ctypes.py",
-            "line": 770,
-            "function": "reach_assignments",
-            "channel": "call-arg",
-            "role": "flow"
-          }
-        ],
-        "data_flow": {
-          "tainted": true,
-          "entry": "reach_assignments",
-          "targets": [
-            "body"
-          ],
-          "reachability": "unknown",
-          "unknown_reason": "",
-          "paths": [
-            {
-              "status": "confirmed",
-              "steps": [
-                {
-                  "file": "pqreadiness/detect/ctypes.py",
-                  "line": 770,
-                  "function": "reach_assignments",
-                  "channel": "call-arg",
-                  "name": "body",
-                  "status": "confirmed"
-                }
-              ],
-              "source": {
-                "file": "pqreadiness/detect/ctypes.py",
-                "line": 770,
-                "function": "reach_assignments"
-              },
-              "sink": {
-                "file": "pqreadiness/detect/ctypes.py",
-                "line": 770,
-                "function": "reach_assignments"
-              },
-              "reason": "untrusted_input"
-            }
-          ],
-          "complete": true
-        },
-        "attack_preconditions": [],
-        "impact": "поток данных (untrusted_input) от reach_assignments достигает криптографического стока body",
-        "severity": "medium",
-        "exploitability": "unknown",
-        "confidence": "medium",
-        "verification_status": "not-verified",
-        "detection_method": "ast",
-        "references": [],
-        "remediation": "",
-        "validation": "",
-        "tests": [],
-        "reachability": "unknown",
-        "data_flow_status": "confirmed_path",
-        "analysis_completeness": "partial"
-      }
     }
   ],
   "semantic": {
@@ -1675,10 +1483,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1169,
-        "edges": 1852,
+        "functions": 1177,
+        "edges": 1867,
         "crypto_calls": 23,
-        "unresolved": 4538,
+        "unresolved": 4551,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -1690,9 +1498,10 @@
       },
       "taint": {
         "status": "ok",
-        "paths": 4,
-        "reported": 3,
-        "confirmed": 3,
+        "reason": "",
+        "paths": 1,
+        "reported": 0,
+        "confirmed": 0,
         "hypothetical": 0,
         "sanitized": 1,
         "validated": 0,
@@ -1700,6 +1509,7 @@
       },
       "state": {
         "status": "ok",
+        "reason": "",
         "findings": 0,
         "rules": {},
         "note": "проверяются только смоделированные сценарии §4.5; остальные состояния не анализируются"
@@ -1718,7 +1528,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 4538 вызовов не разрешено статически"
+      "call-graph: 4551 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },

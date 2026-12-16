@@ -14,6 +14,7 @@ summary carries the limits of each component and the count of unknowns.
 
 from __future__ import annotations
 
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -103,15 +104,26 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
         callgraph_status = "not_applicable"
     else:
         callgraph_status = "ok"
+        graph_failures: list[str] = []
         for root, files in roots:
             try:
                 graph = _callgraph(root, files, exclude_tests)
-            except Exception as exc:  # noqa: BLE001 - component availability
+            except (ImportError, AttributeError) as exc:
                 callgraph_status = "unavailable"
-                graph_error = f"{type(exc).__name__}: {exc}"
+                graph_error = f"analyzer unavailable: {type(exc).__name__}: {exc}"
                 warnings.append(f"call-graph: {graph_error}")
+                graph_failures.append(graph_error)
+                continue
+            except Exception as exc:
+                callgraph_status = "error"
+                graph_error = f"internal error: {type(exc).__name__}: {exc}"
+                warnings.append(f"call-graph: {graph_error}")
+                graph_failures.append(graph_error)
                 continue
             graph_entries.append({"root": str(root), "graph": graph})
+        if graph_failures and graph_entries:
+            callgraph_status = "partial"
+            graph_error = "; ".join(graph_failures)
 
     if callgraph_status == "not_applicable":
         components["call-graph"] = {
@@ -120,6 +132,10 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
         }
     elif callgraph_status == "unavailable":
         components["call-graph"] = {"status": callgraph_status, "reason": graph_error}
+    elif callgraph_status == "error":
+        components["call-graph"] = {"status": "error", "reason": graph_error}
+    elif callgraph_status == "partial":
+        components["call-graph"] = {"status": "partial", "reason": graph_error}
     else:
         functions = sum(len(entry["graph"].functions) for entry in graph_entries)
         edges = sum(len(entry["graph"].edges) for entry in graph_entries)
@@ -146,15 +162,39 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
         components["taint"] = {"status": "not_applicable",
                                "reason": "Python-файлов в цели сканирования нет"}
     else:
-        try:
-            paths_out = []
-            for root, files in roots:
+        paths_out = []
+        failed_roots = 0
+        failure_statuses: list[str] = []
+        failure_reasons: list[str] = []
+        failure_tb = ""
+        for root, files in roots:
+            try:
                 paths_out.extend((root, p) for p in _taint(root, files, exclude_tests))
-        except Exception as exc:  # noqa: BLE001 - component availability
-            reason = f"{type(exc).__name__}: {exc}"
-            components["taint"] = {"status": "unavailable", "reason": reason}
+            except (ImportError, AttributeError) as exc:
+                failed_roots += 1
+                failure_statuses.append("unavailable")
+                failure_reasons.append(f"analyzer unavailable: {type(exc).__name__}: {exc}")
+            except Exception as exc:
+                failed_roots += 1
+                failure_statuses.append("error")
+                failure_reasons.append(f"internal error: {type(exc).__name__}: {exc}")
+                failure_tb = traceback.format_exc(limit=4)
+        for reason in failure_reasons:
             warnings.append(f"taint: {reason}")
-        else:
+        ok_roots = len(roots) - failed_roots
+        taint_status = "ok"
+        taint_reason = ""
+        if failed_roots:
+            if ok_roots == 0:
+                status = "error" if "error" in failure_statuses else "unavailable"
+                extra = {"traceback": failure_tb} if status == "error" else {}
+                components["taint"] = {"status": status,
+                                       "reason": "; ".join(failure_reasons), **extra}
+                paths_out = []
+            else:
+                taint_status = "partial"
+                taint_reason = "; ".join(failure_reasons)
+        if ok_roots or not failed_roots:
             sanitized = sum(1 for _, p in paths_out if p.sanitized)
             validated = sum(1 for _, p in paths_out if p.validated)
             reported = [item for item in paths_out
@@ -171,7 +211,8 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
                     path, root=str(root),
                     severity="medium" if configured else "low"))
             components["taint"] = {
-                "status": "ok",
+                "status": taint_status,
+                "reason": taint_reason,
                 "paths": len(paths_out),
                 "reported": len(reported),
                 "confirmed": confirmed,
@@ -191,22 +232,40 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
         components["state"] = {"status": "not_applicable",
                                "reason": "Python-файлов в цели сканирования нет"}
     else:
-        try:
-            state_findings = []
-            for root, files in roots:
+        state_findings = []
+        state_failed = 0
+        state_statuses: list[str] = []
+        state_reasons: list[str] = []
+        state_tb = ""
+        for root, files in roots:
+            try:
                 state_findings.extend((root, item) for item in _state(
                     root, files, exclude_tests))
-        except Exception as exc:  # noqa: BLE001 - component availability
-            reason = f"{type(exc).__name__}: {exc}"
-            components["state"] = {"status": "unavailable", "reason": reason}
+            except (ImportError, AttributeError) as exc:
+                state_failed += 1
+                state_statuses.append("unavailable")
+                state_reasons.append(f"analyzer unavailable: {type(exc).__name__}: {exc}")
+            except Exception as exc:
+                state_failed += 1
+                state_statuses.append("error")
+                state_reasons.append(f"internal error: {type(exc).__name__}: {exc}")
+                state_tb = traceback.format_exc(limit=4)
+        for reason in state_reasons:
             warnings.append(f"state: {reason}")
-        else:
+        state_ok = len(roots) - state_failed
+        if state_failed and state_ok == 0:
+            status = "error" if "error" in state_statuses else "unavailable"
+            extra = {"traceback": state_tb} if status == "error" else {}
+            components["state"] = {"status": status,
+                                   "reason": "; ".join(state_reasons), **extra}
+        elif state_failed or state_ok:
             rules: dict[str, int] = {}
             for root, item in state_findings:
                 rules[item.rule] = rules.get(item.rule, 0) + 1
                 findings.append(finding_mod.from_state(item, root=str(root)))
             components["state"] = {
-                "status": "ok",
+                "status": "partial" if state_failed else "ok",
+                "reason": "; ".join(state_reasons),
                 "findings": len(state_findings),
                 "rules": rules,
                 "note": "проверяются только смоделированные сценарии §4.5; "
@@ -228,7 +287,9 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
         overall = "ok"
     elif all(status == "unavailable" for status in python_statuses):
         overall = "unavailable"
-    elif any(status == "unavailable" for status in python_statuses):
+    elif any(status in ("unavailable", "error", "partial") for status in python_statuses):
+        # An internal error is worse than a missing backend: it means the
+        # component ran and did not finish, so coverage is partial at best.
         overall = "partial"
     else:
         overall = "ok"
