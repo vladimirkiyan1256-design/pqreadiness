@@ -99,7 +99,7 @@ def test_unavailable_component_is_reported_not_treated_as_clean(tmp_path, monkey
     assert not [r for r in records if r.rule_id == "taint-flow"]
 
 
-def test_all_components_unavailable_marks_overall_unavailable(tmp_path, monkeypatch):
+def test_internal_errors_in_all_components_mark_overall_partial(tmp_path, monkeypatch):
     write(tmp_path, "svc.py", "def f(x):\n    return x\n")
     for name in ("_callgraph", "_taint", "_state"):
         monkeypatch.setattr(semantic, name, lambda *a, **k: (_ for _ in ()).throw(
@@ -107,8 +107,21 @@ def test_all_components_unavailable_marks_overall_unavailable(tmp_path, monkeypa
     _, summary = semantic.analyze([str(tmp_path)])
     py_statuses = [summary["components"][n]["status"]
                    for n in ("call-graph", "taint", "state")]
-    assert summary["status"] in ("unavailable", "partial")
-    assert all(s in ("unavailable", "error") for s in py_statuses)
+    assert py_statuses == ["error", "error", "error"]
+    assert summary["status"] == "partial"
+    assert "ok" not in py_statuses
+
+
+def test_missing_backends_in_all_components_mark_overall_unavailable(tmp_path, monkeypatch):
+    write(tmp_path, "svc.py", "def f(x):\n    return x\n")
+    for name in ("_callgraph", "_taint", "_state"):
+        monkeypatch.setattr(semantic, name, lambda *a, **k: (_ for _ in ()).throw(
+            ImportError("no analyzer backend")))
+    _, summary = semantic.analyze([str(tmp_path)])
+    py_statuses = [summary["components"][n]["status"]
+                   for n in ("call-graph", "taint", "state")]
+    assert py_statuses == ["unavailable", "unavailable", "unavailable"]
+    assert summary["status"] == "unavailable"
 
 
 def test_non_python_target_is_not_applicable(tmp_path):
