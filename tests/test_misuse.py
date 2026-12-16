@@ -1574,8 +1574,9 @@ def test_exception_about_a_secret_without_its_value_is_left_alone():
 
 
 def test_token_counters_and_budgets_in_exception_are_not_secrets():
-    for expr in ("{tokens}", "{token_budget}", "{budget.max_tokens}", "{max_tokens}", "{token_count}"):
-        text = ("def check(tokens, token_budget, max_tokens, token_count, budget):\n"
+    for expr in ("{tokens}", "{token_budget}", "{budget.max_tokens}", "{max_tokens}", "{token_count}",
+                 "{n_tokens}", "{token_limit}"):
+        text = ("def check(tokens, token_budget, max_tokens, token_count, n_tokens, token_limit):\n"
                 f"    raise LLMError(f'token budget exceeded: {expr} > limit')\n")
         assert "secret-in-exception" not in keys(text, "py"), expr
 

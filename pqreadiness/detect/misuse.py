@@ -899,7 +899,8 @@ _SECRET_VALUE = re.compile(
     r"(?<![A-Za-z0-9])(?:private_key|privkey|secret(?:_key)?|api[_-]?key|token|password|passwd"
     r"|signing_key|session_key|master_key)\w*", re.I)
 _TECH_TOKEN_WORD = re.compile(
-    r"^(?:max_?tokens?|min_?tokens?|num_?tokens?|total_?tokens?|prompt_?tokens?|completion_?tokens?"
+    r"^(?:n_?tokens?|max_?tokens?|min_?tokens?|num_?tokens?|total_?tokens?|prompt_?tokens?"
+    r"|completion_?tokens?"
     r"|context_?tokens?|tokens|token_(?:count|budget|limit|usage|size|len|length|total|num|number"
     r"|max|remaining|rate|estimate|estimator|cost|price)|tokenizer|tokenize|tokenizing"
     r"|(?:count|budget|limit)_?tokens?)$", re.I)
