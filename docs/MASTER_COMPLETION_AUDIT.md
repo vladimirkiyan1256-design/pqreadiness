@@ -3,15 +3,55 @@
 Phase 0 мастер-ТЗ «Master Completion, Integration & Security Development
 Specification» (2026-12-16).
 
-Точка аудита: ветка `feat/plan-v4-gaps`, HEAD `0df3d84` (это
-`origin/integration/proof-merge-v4` `85007f1` + открытый PR #42). Ветка этого
-документа — `docs/master-completion-audit` от `85007f1`; код в ней не менялся.
+Точка аудита Phase 0: ветка `feat/plan-v4-gaps`, HEAD `0df3d84` (это
+`origin/integration/proof-merge-v4` `85007f1` + открытый PR #42).
+После Phase 1: PR #42 слит в `integration/proof-merge-v4` (merge-коммит
+`45459215a08438380ffdebb6ae12640e24530e96`), и baseline переснят на этом
+HEAD.
 
 Методика: чтение кода и документов, список PR через GitHub API, проверка
 ancestry через `git merge-base --is-ancestor`, полный прогон тестов, два
 повторных скана `examples/demo-app` со сравнением байтов отчётов, разбор
 `pqreadiness-out/*`. Ниже везде указано, что проверено запуском, а что —
 только чтением кода.
+
+## 0. Phase 1 — Integration Baseline (выполнено)
+
+* **PR #42** слит в `integration/proof-merge-v4`; merge-коммит
+  `45459215a08438380ffdebb6ae12640e24530e96`.
+* **Baseline на `4545921`** (полный прогон, заново):
+  * `pytest -q` — **1209 passed** (132.32 s).
+  * `scripts/check_reports.py` — «отчёты соответствуют генератору: 8 файлов,
+    24 находок».
+  * Два скана `examples/demo-app --pdf` подряд: `scan.json`, `sarif.json`,
+    `report.md`, `report.html`, `snapshot.json` байт-в-байт идентичны;
+    `cbom.json` различается только `serialNumber` (uuid4) и
+    `metadata.timestamp`; `vex.json` — только `timestamp`.
+  * PDF: 5 страниц, визуально просмотрен (рендер pymupdf) — обрезков,
+    наложений и ошибок нет; текст двух запусков совпал, потому что оба
+    попали в одну минуту (в футере/шапке есть время запуска, поэтому
+    побайтовая воспроизводимость PDF между минутами не гарантирована).
+  * Метаданные: `manifest.project_commit = 45459215a084...` совпадает с
+    фактическим HEAD во всех форматах; `rule_pack 2026.12.1`, hash
+    `6606ba1b...`, `config_hash 4a1741...` совпадают в `scan.json` и
+    паспорте отчёта; `report.md`/`report.html` показывают до 3 совпадений
+    на пакет при полном списке 16 в `scan.json`/`sarif.json` (лимит вывода,
+    не расхождение данных).
+  * CVE/package/evidence: все 16 записей зависимостей и 4 находки по коду
+    присутствуют в `scan.json` и `sarif.json` (20 результатов SARIF = 16
+    dependency + 4 finding); `report.md` и `report.html` показывают по 3
+    первых совпадения на пакет (7 из 16) с общим счётчиком («Совпадений по
+    версии: 11/4/1»), лишних записей нет.
+* **PR #43**: обновлён с учётом Phase 1 и миграции #15–#17, затем слит в
+  `integration/proof-merge-v4`.
+* **Устаревшие PR**: #13 и #18–#35 закрыты как superseded (их head —
+  предок интеграционной ветки); #15–#17 перенесены в актуальные
+  `docs/component-inventory.md`, `docs/architecture-contract.md`,
+  `docs/detector-coverage.md` и тест `batch-verification`, после чего закрыты.
+* **Осталось из Phase 1**: единый integration smoke-скрипт/тест, прогоняющий
+  `scan` + semantic + xmodule + llm (без сети) + verify + research + все
+  отчёты и сверяющий commit во всех форматах, пока не добавлен — это
+  следующий шаг перед Phase 2.
 
 ## 1. Базовая проверка
 
@@ -56,20 +96,21 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
 
 ## 3. Инвентаризация PR
 
-Всего PR 42. Merged: #1–#12, #14 (основная ветка `main`), #36–#41 (в
-`integration/proof-merge-v4`). Open: #13, #15–#35, #42.
+Всего PR 43. Merged: #1–#12, #14 (основная ветка `main`), #36–#43
+(`integration/proof-merge-v4`). Закрыты как superseded после Phase 1: #13,
+#15–#35. Открытых PR нет.
 
 | PR | Состояние | В integration? | Замечание |
 |---|---|---|---|
 | #1–#12, #14 | merged в `main` | да (предок) | базовые исправления и детекторы |
-| #13, #18–#35 | open, стекированные | **да**, head является предком `integration` | код уже в integration; PR устарели из-за стековых баз и не закрыты |
-| #15–#17 | open | нет | ранние docs-ветки (§1–§3); их head не предок integration, содержимое перекрыто более поздними docs |
-| #36–#41 | merged | — | Stage 1–6, влиты в `integration/proof-merge-v4` (`85007f1`) |
-| #42 | open | нет | `feat/plan-v4-gaps` (`0df3d84`): доделанные пробелы v4 + правки flow; ждёт merge, в аудит включён как HEAD |
+| #13, #18–#35 | closed (superseded) | **да**, head является предком `integration` | закрыты после merge #42 со ссылкой на integration |
+| #15–#17 | closed (superseded) | нет кода | актуальное содержимое перенесено в `docs/component-inventory.md`, `docs/architecture-contract.md`, `docs/detector-coverage.md` и тест `batch-verification`; старые PR закрыты |
+| #36–#41 | merged | — | Stage 1–6, влиты в `integration/proof-merge-v4` |
+| #42 | merged | да | `feat/plan-v4-gaps` (`0df3d84`), merge-коммит `4545921`; baseline переснят на нём |
+| #43 | merged | да | этот аудит + обновление PR-таблицы и baseline |
 
-Вывод: дублировать код PR #18–#35 и Stages 1–6 нельзя. Перед новыми этапами
-стоит закрыть/переоформить устаревшие open-PR #13, #15–#35 и принять решение
-по #42; иначе история PR будет противоречить содержимому integration.
+Вывод: дублировать код PR #18–#35 и Stages 1–6 нельзя; история PR приведена
+в соответствие с содержимым integration.
 
 ## 4. Соответствие мастер-ТЗ по разделам
 
@@ -155,10 +196,10 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
 
 ## 7. План устранения (зависимости и границы PR)
 
-1. **Phase 1 — Integration Baseline.** Принять решение по open PR: закрыть
-   устаревшие #13, #15–#17, #18–#35 (их код уже в integration) или
-   переоформить; влить #42 после проверки; зафиксировать точный commit как
-   baseline и добавить единый integration smoke-скрипт/тест, который
+1. **Phase 1 — Integration Baseline.** **Выполнено** (см. §0): #42 влит
+   (`4545921`), baseline переснят, #43 обновлён и влит, #13/#18–#35 закрыты
+   как superseded, содержимое #15–#17 перенесено и закрыто. Осталось из
+   Phase 1: добавить единый integration smoke-скрипт/тест, который
    прогоняет `scan` + semantic + xmodule + llm (без сети) + verify +
    research (локально) + все отчёты и сверяет commit во всех форматах.
 2. **Phase 2 — Fix Reliability (§16, §12.4).** Сделать CBOM/VEX/PDF
@@ -212,11 +253,17 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
 
 ## 8. Открытые вопросы и ограничения аудита
 
-- Визуальная проверка PDF/HTML в этом аудите не повторялась (только
-  предыдущие прогоны и проверка HTML-парсером).
-- Побайтовое сравнение двух PDF не выполнялось (вывод сделан по
-  `pdf/document.py:575`).
-- Пункты старого ТЗ про CVE/package/evidence/multiple PDF не проверены на
-  dataset-фикстуре в этом прогоне.
-- Решение о закрытии/merge PR (#42 и устаревших стековых) остаётся за
-  пользователем; код и ветки в рамках Phase 0 не менялись.
+- Визуальная проверка PDF на baseline `4545921` выполнена (5 страниц,
+  рендер pymupdf, обрезков/наложений нет); HTML отдельно визуально не
+  перепроверялся в этом прогоне.
+- Побайтовое сравнение двух PDF выполнено (оба запуска в одну минуту —
+  совпали); между минутами PDF различается временем в шапке/футере
+  (`pdf/document.py:575` по коду).
+- Пункты старого ТЗ про CVE/package/evidence проверены на
+  `examples/demo-app` (16 записей зависимостей, 4 находки, SARIF 20
+  результатов, совпадение с отчётом); multiple PDF на dataset-фикстуре не
+  проверялось.
+- Открытых PR после Phase 1 нет; решение по переносу #15–#17 выполнено:
+  содержимое перенесено в `docs/component-inventory.md`,
+  `docs/architecture-contract.md`, `docs/detector-coverage.md` и тест
+  `batch-verification`.
