@@ -66,10 +66,34 @@ def _as_mapping(hypothesis: Hypothesis) -> dict[str, Any]:
             for name in Hypothesis.__dataclass_fields__}
 
 
+def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
+    """A dynamic outcome is admitted only with the harness execution record."""
+    prov = record.get("harness")
+    if not isinstance(prov, Mapping):
+        return "динамический результат без записи о запуске в изолированном harness"
+    if prov.get("engine") != "pqreadiness.harness" or prov.get("isolated") is not True:
+        return "динамический результат не подтверждён изолированным запуском harness"
+    limits = prov.get("limits")
+    if not isinstance(limits, Mapping) or not all(
+            key in limits for key in ("timeout", "cpu_seconds", "memory_mb", "file_mb")):
+        return "динамический результат без зафиксированных лимитов harness"
+    if outcome in ("reproduced", "not-reproduced"):
+        if prov.get("timed_out") is not False:
+            return "динамический результат с таймаутом не может подтверждать вывод"
+        digest = str(prov.get("probe_sha256") or "")
+        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+            return "динамический результат без хеша выполняемой пробы"
+    return ""
+
+
 def normalize_record(record: Mapping[str, Any], *,
                      default_method: str = "") -> tuple[dict[str, Any] | None, str]:
     """Refuse an untrusted record or recompute its status from its outcome.
 
+    A dynamic method (``unit-test``, ``fuzzing``, ``reproduction-harness``, …)
+    is admitted only when the record carries the ``harness`` provenance block
+    written by :mod:`pqreadiness.harness`: an isolated run, fixed limits and,
+    for ``reproduced``/``not-reproduced``, the probe hash and no timeout.
     Returns ``(record, "")`` on success and ``(None, reason)`` when the record
     cannot be admitted.
     """
@@ -83,6 +107,10 @@ def normalize_record(record: Mapping[str, Any], *,
     claim = str(record.get("claim") or "defect")
     if claim not in methods.CLAIMS:
         return None, f"недопустимая цель проверки: {claim}"
+    if method.kind == methods.DYNAMIC and outcome not in ("not-run", "unsupported"):
+        reason = _harness_provenance_problem(record, outcome)
+        if reason:
+            return None, reason
     status = verify.status_for(claim, outcome)
     normalized = {key: value for key, value in record.items() if key != "status"}
     normalized["method"] = method_name
@@ -146,6 +174,12 @@ class VerificationEngine:
             return {"method": "reproduction-harness", "claim": "defect",
                     "outcome": "not-run",
                     "detail": "режим static-only: тест запланирован, но не выполнялся"}
+        if not harness.available():
+            return {"method": "reproduction-harness", "claim": "defect",
+                    "outcome": "unsupported",
+                    "detail": "исполнение отклонено: изолированный harness "
+                              "недоступен на этой платформе",
+                    "limits": self.limits.to_dict()}
         result = harness.run(probe, root=self.root, limits=self.limits)
         return {"method": "reproduction-harness", "claim": "defect",
                 "outcome": result.outcome, "detail": result.detail,
@@ -154,7 +188,9 @@ class VerificationEngine:
                       "memory_mb": self.limits.memory_mb,
                       "cpu_seconds": getattr(self.limits, "cpu_seconds", None)},
                 "seconds": round(result.seconds, 4) if hasattr(result, "seconds") else None,
-                "exit_code": getattr(result, "exit_code", None)}
+                "exit_code": getattr(result, "exit_code", None),
+                "probe_sha256": result.probe_sha256,
+                "harness": result.provenance()}
 
     def verify(self, item: Hypothesis | Mapping[str, Any], *,
                records: Iterable[Mapping[str, Any]] = (),
@@ -220,11 +256,26 @@ class VerificationEngine:
             counts[result["status"]] = counts.get(result["status"], 0) + 1
             if result["finding"] is not None:
                 findings.append(result["finding"])
+        available = harness.available()
+        refused = bool(self.execute and not available)
         return {
             "schema": SCHEMA,
             "mode": "test-assisted" if self.execute else "static-only",
             "root": str(self.root),
             "promotion": "verification-engine-only",
+            "execution": {
+                "requested": bool(self.execute),
+                "performed": bool(self.execute and available),
+                "refusal": (
+                    "исполнение отклонено: изолированный harness недоступен "
+                    "на этой платформе" if refused else ""),
+                "isolation": {
+                    "engine": "pqreadiness.harness",
+                    "available": available,
+                    "network": "blocked",
+                    "limits": self.limits.to_dict(),
+                },
+            },
             "status": "ok",
             "counts": counts,
             "findings": findings,

@@ -11,20 +11,26 @@ process with:
   the probe;
 * CPU, address-space, file-size and process limits through ``resource``;
 * a wall-clock timeout that kills the whole process group, not just the child;
-* sockets disabled by the preamble before the target module is imported, so a
-  probe cannot reach the network;
-* a fixed hash seed and a fixed random seed, and the limits recorded with the
-  result, so the same tree and the same probe give the same verdict.
+* sockets and child processes disabled by the preamble before the target
+  module is imported, so a probe cannot reach the network or spawn helpers;
+* a fixed hash seed and a fixed random seed, and the limits, the probe hash
+  and the Python version recorded with the result, so the same tree and the
+  same probe give the same verdict and the record proves how it was run.
 
 Limits, stated: the probe runs with the project root on ``sys.path``, so it can
 read the scanned tree, and it is not a security boundary against code that
-edits absolute paths or calls ``os._exit``. It protects the operator from
-network calls, runaway CPU, memory and hangs, not from a hostile repository.
+reads absolute paths, loads native code through ``ctypes`` or calls
+``os._exit``. It protects the operator from network calls, child processes,
+runaway CPU, memory and hangs, not from a hostile repository. When
+:func:`available` is false nothing is executed at all: the engine and the CLI
+refuse the run instead of running without isolation.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import platform
 import resource
 import shutil
 import signal
@@ -45,19 +51,37 @@ DEFAULT_FILE_MB = 8
 # result file through the environment, never through generated code, so a
 # probe's own text cannot move it.
 PREAMBLE = '''\
-import json, os, random, socket, sys
+import json, os, random, socket, subprocess, sys
 
 class NetworkBlocked(OSError):
     """Raised instead of a connect: the harness runs probes offline."""
 
+class ProcessBlocked(OSError):
+    """Raised instead of a fork/exec: probes cannot spawn helpers."""
+
 def _blocked(*args, **kwargs):
     raise NetworkBlocked("network access is disabled by the test harness")
 
+def _process_blocked(*args, **kwargs):
+    raise ProcessBlocked("child processes are disabled by the test harness")
+
 socket.socket.connect = _blocked
 socket.socket.connect_ex = _blocked
+socket.socket.sendto = _blocked
+socket.socket.sendmsg = _blocked
+socket.socket.bind = _blocked
+socket.socket.listen = _blocked
 socket.create_connection = _blocked
 socket.getaddrinfo = _blocked
 socket.gethostbyname = _blocked
+socket.gethostbyname_ex = _blocked
+subprocess.Popen = _process_blocked
+os.system = _process_blocked
+os.popen = _process_blocked
+for _name in ("fork", "forkpty", "posix_spawn", "posix_spawnp",
+              "execv", "execve", "execvp", "execvpe", "spawnv", "spawnve"):
+    if hasattr(os, _name):
+        setattr(os, _name, _process_blocked)
 
 random.seed(0)
 RESULT_PATH = os.environ["PQR_TEST_RESULT"]
@@ -98,6 +122,27 @@ class Run:
     seconds: float = 0.0
     limits: Limits = field(default_factory=Limits)
     error: str = ""
+    probe_sha256: str = ""
+    isolated: bool = False
+
+    def provenance(self) -> dict:
+        """The execution record attached to a verification result (§6.4).
+
+        The verification engine admits a dynamic ``reproduced``/``not-reproduced``
+        record only when this block says the probe ran in the isolated harness
+        under fixed limits and hashes the exact probe script.
+        """
+        return {
+            "engine": "pqreadiness.harness",
+            "isolated": self.isolated,
+            "probe_sha256": self.probe_sha256,
+            "limits": self.limits.to_dict(),
+            "seconds": self.seconds,
+            "exit_code": self.exit_code,
+            "timed_out": self.timed_out,
+            "network": "blocked",
+            "python": platform.python_version(),
+        }
 
     @property
     def outcome(self) -> str:
@@ -149,8 +194,10 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
     """
     limits = limits or Limits()
     root = Path(root).resolve()
+    probe_hash = hashlib.sha256(script.encode("utf-8")).hexdigest()
     if not available():  # pragma: no cover - non-POSIX host
-        return Run(limits=limits, error="subprocess execution is not available on this host")
+        return Run(limits=limits, probe_sha256=probe_hash,
+                   error="subprocess execution is not available on this host")
     workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-test-"))
     result_path = workdir / "result.json"
     probe_path = workdir / "probe.py"
@@ -188,6 +235,8 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
             stderr=stderr.decode("utf-8", "replace")[-4000:],
             seconds=round(time.monotonic() - started, 3),
             limits=limits,
+            probe_sha256=probe_hash,
+            isolated=True,
         )
         if result_path.exists():
             try:
@@ -201,7 +250,7 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
         return finished
     except OSError as exc:
         return Run(seconds=round(time.monotonic() - started, 3), limits=limits,
-                   error=f"cannot start the probe: {exc}")
+                   probe_sha256=probe_hash, error=f"cannot start the probe: {exc}")
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 

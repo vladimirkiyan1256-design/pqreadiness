@@ -331,7 +331,9 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     record = test.plan_record()
     record.update({"outcome": outcome, "status": status_for(test.claim, outcome),
                    "detail": detail, "seconds": run.seconds,
-                   "limits": run.limits.to_dict()})
+                   "limits": run.limits.to_dict(),
+                   "probe_sha256": run.probe_sha256,
+                   "harness": run.provenance()})
     return record
 
 

@@ -270,6 +270,8 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
                 "detail": run_result.detail,
                 "limits": run_result.limits.to_dict(),
                 "seconds": run_result.seconds,
+                "probe_sha256": run_result.probe_sha256,
+                "harness": run_result.provenance(),
             })
         else:
             records.append({

@@ -710,6 +710,14 @@ def run_verify_command(args) -> int:
         print("error: --test-assisted needs --probes FILE with probe scripts",
               file=sys.stderr)
         return 2
+    if args.test_assisted:
+        from . import harness
+
+        if not harness.available():
+            print("error: --test-assisted refused: isolated harness "
+                  "(POSIX resource limits) is unavailable on this host",
+                  file=sys.stderr)
+            return 2
     try:
         hypotheses = load_hypotheses(args.hypotheses)
     except (OSError, ValueError) as exc:

@@ -292,3 +292,31 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
   указано, что harness — лимитируемый подпроцесс, не OS-sandbox.
 - `tests/test_phase4_review.py` — регрессионные positive/negative тесты по
   всем пунктам.
+
+## 11. Phase 7 — Verification Engine (§6)
+
+- `harness.py`: probe hash (SHA-256 скрипта), признак `isolated`, Python
+  version и лимиты в `Run.provenance()`; preamble дополнительно блокирует
+  `sendto`/`sendmsg`/`bind`/`listen`, `subprocess.Popen`, `os.system`/
+  `popen`/`fork`/`posix_spawn`/`exec*` (`ProcessBlocked`). Явные
+  ограничения: абсолютные пути, `ctypes` и `os._exit` не изолируются —
+  это не OS-sandbox, а защита оператора от сети, процессов, CPU, памяти и
+  зависаний.
+- `verification/engine.py`: динамическая запись (`unit-test`, `fuzzing`,
+  `property-based-test`, `reproduction-harness`, …) допускается только с
+  блоком `harness` (`engine`, `isolated: true`, полные `limits`; для
+  `reproduced`/`not-reproduced` — `timed_out: false` и 64-символьный
+  `probe_sha256`). Вызов движка без доступного harness не исполняет пробу:
+  запись `unsupported` с причиной отказа, `execution` в выводе показывает
+  `requested`/`performed`/`refusal`/`isolation`. `confirmed` — только из
+  движка и только по исполненному в harness доказательству или
+  детерминированному инварианту.
+- `xmodule/fuzzing.py`, `properties.py`, `integration.py`: в записи
+  добавляются `harness` provenance и `probe_sha256`, поэтому их
+  подтверждения проходят ту же проверку.
+- `cli.py verify --test-assisted`: при недоступном harness завершает работу
+  с кодом 2 и явным сообщением, файл отчёта не пишется.
+- `tests/test_phase7_verification.py` — регрессионные тесты: отказ
+  поддельным/неполным provenance, provenance реальной пробы, отказ движка
+  и CLI без изоляции, блокировка сети/процессов, воспроизводимость
+  `probe_sha256`.
