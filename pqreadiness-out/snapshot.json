@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-17 07:53 UTC",
+  "created": "2026-12-17 10:34 UTC",
   "target": ".",
   "grade": "A",
-  "score": 94.0,
+  "score": 100.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -183,13 +183,6 @@
       "location": "scripts/build_corpus_citations.py",
       "line": 110,
       "severity": "info"
-    },
-    "3347accded61dc0d3a0fcc4c02bcef23#0": {
-      "algorithm": "Weak TLS/SSL protocol configured",
-      "surface": "source",
-      "location": "examples/demo-app/app.py",
-      "line": 16,
-      "severity": "medium"
     }
   },
   "dependencies": {}

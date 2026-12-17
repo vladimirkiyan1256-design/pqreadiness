@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-17T07:53:36Z",
+  "timestamp": "2026-12-17T10:34:47Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -398,22 +398,6 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-cfced637ae303a0d"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:3f35c5e8-3594-d7f2-0db9-e255d9d0b11b",
-      "vulnerability": {
-        "name": "Weak TLS/SSL protocol configured",
-        "@id": "PQ-53c13fea540714a0"
       },
       "products": [
         {

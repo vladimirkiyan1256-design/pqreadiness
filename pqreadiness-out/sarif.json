@@ -52,28 +52,6 @@
                 "quantumVulnerable": false,
                 "deprecated": false
               }
-            },
-            {
-              "id": "PQ-TLS-WEAK-PROTOCOL-CONFIGURED",
-              "name": "Weak TLS/SSL protocol configured",
-              "shortDescription": {
-                "text": "Weak TLS/SSL protocol configured (semantic)"
-              },
-              "fullDescription": {
-                "text": "вызов ssl.SSLContext использует устаревший протокол SSL/TLS"
-              },
-              "help": {
-                "text": "Recommended replacement: ",
-                "markdown": ""
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "severity": "medium",
-                "quantumVulnerable": false,
-                "deprecated": false
-              }
             }
           ]
         }
@@ -856,37 +834,6 @@
             "reach_entry": "",
             "tainted": false
           }
-        },
-        {
-          "ruleId": "PQ-TLS-WEAK-PROTOCOL-CONFIGURED",
-          "level": "warning",
-          "message": {
-            "text": "Weak TLS/SSL protocol configured on source surface: вызов ssl.SSLContext использует устаревший протокол SSL/TLS"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "examples/demo-app/app.py"
-                },
-                "region": {
-                  "startLine": 16
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-53c13fea540714a0"
-          },
-          "properties": {
-            "finding_id": "PQ-53c13fea540714a0",
-            "surface": "source",
-            "replacement": "",
-            "severity": "medium",
-            "reachability": "unknown",
-            "reach_entry": "",
-            "tainted": false
-          }
         }
       ],
       "properties": {
@@ -897,7 +844,7 @@
           "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "e5a682704fc6f050fee43684aff6bc22e1ace8e7",
+          "project_commit": "95f36e9eb9668c768aa99283d47d3bd5504dac61",
           "fresh_as_of": "2026-12-17",
           "config": {
             "profile": "enterprise",

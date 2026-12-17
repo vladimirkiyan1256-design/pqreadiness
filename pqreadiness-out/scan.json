@@ -8,7 +8,7 @@
     "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "e5a682704fc6f050fee43684aff6bc22e1ace8e7",
+    "project_commit": "95f36e9eb9668c768aa99283d47d3bd5504dac61",
     "fresh_as_of": "2026-12-17",
     "config": {
       "profile": "enterprise",
@@ -110,7 +110,7 @@
     }
   },
   "summary": {
-    "score": 94.0,
+    "score": 100.0,
     "grade": "A",
     "grade_cap": "",
     "grade_cap_reason": "",
@@ -119,17 +119,17 @@
     "counts": {
       "critical": 0,
       "high": 0,
-      "medium": 1,
+      "medium": 0,
       "low": 0,
       "info": 25
     },
     "by_surface": {
-      "source": 26
+      "source": 25
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 26,
+    "findings": 25,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 5,
@@ -1666,67 +1666,6 @@
         "data_flow_status": "not_analyzed",
         "analysis_completeness": "unknown"
       }
-    },
-    {
-      "id": "PQ-53c13fea540714a0",
-      "asset_id": "source|examples/demo-app/app.py|Weak TLS/SSL protocol configured|16",
-      "algorithm": "Weak TLS/SSL protocol configured",
-      "family": "semantic",
-      "primitive": "misuse",
-      "parameter": "",
-      "surface": "source",
-      "location": "examples/demo-app/app.py",
-      "line": 16,
-      "category": "implementation_bug",
-      "usage_context": "unknown",
-      "risk": "вызов ssl.SSLContext использует устаревший протокол SSL/TLS",
-      "severity": "medium",
-      "quantum_vulnerable": false,
-      "deprecated": false,
-      "redesign": false,
-      "replacement": "",
-      "vendored": false,
-      "reachability": "unknown",
-      "reach_entry": "",
-      "tainted": false,
-      "snippet": "вызов ssl.SSLContext использует устаревший протокол SSL/TLS",
-      "finding": {
-        "id": "PQ-53c13fea540714a0",
-        "rule_id": "tls-weak-protocol-configured",
-        "title": "Weak TLS/SSL protocol configured",
-        "category": "implementation_bug",
-        "algorithm": "Weak TLS/SSL protocol configured",
-        "surface": "source",
-        "language": "python",
-        "file": "examples/demo-app/app.py",
-        "line_start": 16,
-        "line_end": 16,
-        "evidence": "вызов ssl.SSLContext использует устаревший протокол SSL/TLS",
-        "related_locations": [],
-        "data_flow": {
-          "tainted": false,
-          "entry": "",
-          "targets": [],
-          "reachability": "unknown",
-          "unknown_reason": "",
-          "paths": [],
-          "complete": false
-        },
-        "attack_preconditions": [],
-        "impact": "вызов ssl.SSLContext использует устаревший протокол SSL/TLS",
-        "severity": "medium",
-        "exploitability": "unknown",
-        "confidence": "medium",
-        "verification_status": "not-verified",
-        "detection_method": "ast",
-        "references": [],
-        "remediation": "",
-        "validation": "",
-        "tests": [],
-        "reachability": "unknown",
-        "data_flow_status": "not_analyzed",
-        "analysis_completeness": "partial"
-      }
     }
   ],
   "semantic": {
@@ -1851,10 +1790,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1282,
-        "edges": 2038,
-        "crypto_calls": 29,
-        "unresolved": 4999,
+        "functions": 1279,
+        "edges": 2042,
+        "crypto_calls": 25,
+        "unresolved": 5009,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -1879,10 +1818,8 @@
       "state": {
         "status": "ok",
         "reason": "",
-        "findings": 1,
-        "rules": {
-          "tls-weak-protocol-configured": 1
-        },
+        "findings": 0,
+        "rules": {},
         "note": "проверяются только смоделированные сценарии §4.5; остальные состояния не анализируются"
       },
       "reachability": {
@@ -1899,7 +1836,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 4999 вызовов не разрешено статически"
+      "call-graph: 5009 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },

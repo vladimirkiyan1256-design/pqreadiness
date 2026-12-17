@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:5170455a-7ef5-52c8-a28c-033330135017",
+  "serialNumber": "urn:uuid:389de61c-24e6-5a64-9aed-cdd6c4921e93",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-17T07:53:36Z",
+    "timestamp": "2026-12-17T10:34:47Z",
     "tools": {
       "components": [
         {
@@ -546,26 +546,6 @@
       }
     },
     {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:f3a37395-b844-5d0f-9034-572341f47059",
-      "name": "Weak TLS/SSL protocol configured",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other"
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "examples/demo-app/app.py",
-            "line": 16,
-            "additionalContext": "вызов ssl.SSLContext использует устаревший протокол SSL/TLS"
-          }
-        ]
-      }
-    },
-    {
       "type": "library",
       "bom-ref": "dependency-0",
       "name": "setuptools",
@@ -765,7 +745,7 @@
     },
     {
       "name": "pqreadiness:score",
-      "value": "94.0"
+      "value": "100.0"
     },
     {
       "name": "pqreadiness:pq_grade",
@@ -813,7 +793,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "e5a682704fc6f050fee43684aff6bc22e1ace8e7"
+      "value": "95f36e9eb9668c768aa99283d47d3bd5504dac61"
     },
     {
       "name": "pqreadiness:fresh_as_of",
