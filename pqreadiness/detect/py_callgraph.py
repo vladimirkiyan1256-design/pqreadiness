@@ -24,7 +24,9 @@ import ast
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import excludes
 from . import python_ast
+from .source import looks_like_test
 
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", "build", ".pytest_cache",
              "dist", "pqreadiness-out", "oss-reports"}
@@ -171,7 +173,7 @@ def _collect_imports(info: _FileInfo) -> None:
 
 
 def build(root: str | Path, files: list[str | Path] | None = None,
-          exclude_tests: bool = False) -> CallGraph:
+          exclude_tests: bool = False, exclude=()) -> CallGraph:
     root_path = Path(root).resolve()
     if files is None:
         candidates = []
@@ -179,11 +181,21 @@ def build(root: str | Path, files: list[str | Path] | None = None,
             rel = path.relative_to(root_path)
             if any(part in SKIP_DIRS for part in rel.parts):
                 continue
-            if exclude_tests and ("tests" in rel.parts or path.name.startswith("test_")):
-                continue
             candidates.append(path)
     else:
         candidates = [Path(f) if Path(f).is_absolute() else root_path / f for f in files]
+    scoped = []
+    for path in candidates:
+        try:
+            rel = str(path.resolve().relative_to(root_path))
+        except ValueError:
+            rel = str(path)
+        if excludes.matches(rel, exclude):
+            continue
+        if exclude_tests and looks_like_test(rel):
+            continue
+        scoped.append(path)
+    candidates = scoped
 
     graph = CallGraph()
     infos: dict[str, _FileInfo] = {}

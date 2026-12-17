@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pqreadiness.detect import py_state
 
 
@@ -172,3 +174,39 @@ def test_secure_session_cookie_config_is_not_flagged(tmp_path):
         "app.config['SESSION_COOKIE_HTTPONLY'] = True\n"
     ))
     assert "session-state-cookie-insecure" not in rules(tmp_path)
+
+
+def test_build_applies_exclude_to_walk_and_given_files(tmp_path):
+    body = (
+        "import ssl\n"
+        "\n\n"
+        "def context():\n"
+        "    return ssl.SSLContext(ssl.PROTOCOL_TLSv1)\n"
+    )
+    write(tmp_path, "generated/weak.py", body)
+    write(tmp_path, "src/weak.py", body)
+    write(tmp_path, "tests/test_weak.py", body)
+    walked = py_state.build(tmp_path, exclude=["generated"], exclude_tests=True)
+    assert {Path(f.file).relative_to(tmp_path).as_posix() for f in walked} == {
+        "src/weak.py"}
+    given = py_state.build(tmp_path, [tmp_path / "generated/weak.py"],
+                           exclude=["generated"])
+    assert given == []
+
+
+def test_weak_tls_finding_is_configuration_risk_with_remediation(tmp_path):
+    from pqreadiness import finding
+    from pqreadiness.context import usage_context
+
+    write(tmp_path, "weak_tls.py", (
+        "import ssl\n"
+        "\n"
+        "def context():\n"
+        "    return ssl.SSLContext(ssl.PROTOCOL_TLSv1)\n"
+    ))
+    item = [f for f in py_state.build(tmp_path)
+            if f.rule == "tls-weak-protocol-configured"][0]
+    record = finding.from_state(item, root=str(tmp_path))
+    assert record.category == "configuration_risk"
+    assert record.remediation
+    assert usage_context(record.legacy_asset) == "key_exchange"

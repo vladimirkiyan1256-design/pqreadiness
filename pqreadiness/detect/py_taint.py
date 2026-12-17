@@ -549,6 +549,6 @@ def _names_in(node: ast.expr) -> list[str]:
 
 
 def build(root: str | Path, files: list[str | Path] | None = None,
-          exclude_tests: bool = False) -> list[TaintPath]:
-    graph = py_callgraph.build(root, files, exclude_tests)
+          exclude_tests: bool = False, exclude=()) -> list[TaintPath]:
+    graph = py_callgraph.build(root, files, exclude_tests, exclude=exclude)
     return _Analyzer(graph).run()

@@ -85,6 +85,7 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
 
         summary = semantic_pass.attach(paths, result,
                                        exclude_tests=exclude_tests,
+                                       exclude=scan_patterns,
                                        enabled=semantic)
         for warning in summary.get("warnings", ()):
             print(f"warning: semantic analysis: {warning}", file=sys.stderr)

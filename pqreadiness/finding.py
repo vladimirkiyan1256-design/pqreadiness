@@ -634,8 +634,9 @@ def from_semantic(rule_id: str, *, title: str, category: str,
     if legacy:
         from .models import AlgorithmInfo, CryptoAsset
 
+        primitive = "configuration" if category == "configuration_risk" else "misuse"
         info = AlgorithmInfo(
-            key=rule_id, label=title, family="semantic", primitive="misuse",
+            key=rule_id, label=title, family="semantic", primitive=primitive,
             severity=severity, replacement=remediation,
             note=impact or message)
         asset = CryptoAsset(
@@ -733,18 +734,34 @@ _STATE_SEVERITY = {
 }
 
 
+_STATE_CATEGORIES = {
+    "tls-verification-disabled": "configuration_risk",
+    "tls-weak-protocol-configured": "configuration_risk",
+    "session-state-cookie-insecure": "configuration_risk",
+}
+_STATE_REMEDIATION = {
+    "tls-weak-protocol-configured": (
+        "Разрешить только TLS 1.2 и TLS 1.3: задать минимальную версию "
+        "ssl.TLSVersion.TLSv1_2 в SSLContext и отключить SSLv3/TLS 1.0/1.1."),
+    "tls-verification-disabled": (
+        "Не отключать проверку сертификата и имени хоста; использовать "
+        "ssl.create_default_context() с системным хранилищем доверия."),
+}
+
+
 def from_state(finding, *, root: str = "") -> Finding:
     """Adapter for one ``detect.py_state.StateFinding``."""
     return from_semantic(
         finding.rule,
         title=_STATE_TITLES.get(finding.rule, finding.rule),
-        category="implementation_bug",
+        category=_STATE_CATEGORIES.get(finding.rule, "implementation_bug"),
         location=_relative(finding.file, root),
         line=finding.line,
         function=finding.function or "",
         evidence=finding.message,
         message=finding.message,
         severity=_STATE_SEVERITY.get(finding.rule, "low"),
+        remediation=_STATE_REMEDIATION.get(finding.rule, ""),
         confidence="medium" if finding.certainty == "confirmed" else "low",
         analysis_completeness="partial",
     )

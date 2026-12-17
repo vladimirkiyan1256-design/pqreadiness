@@ -32,7 +32,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import excludes
 from .py_callgraph import SKIP_DIRS
+from .source import looks_like_test
 
 _COUNTER_NAME = re.compile(r"(?i)(nonce|counter|ctr|seq|iv)")
 _FIXED_INTS = {0, 1}
@@ -430,15 +432,26 @@ def analyze_file(path: Path, module_name: str) -> list[StateFinding]:
 
 
 def build(root: str | Path, files: list[str | Path] | None = None,
-          exclude_tests: bool = False) -> list[StateFinding]:
+          exclude_tests: bool = False, exclude=()) -> list[StateFinding]:
     root_path = Path(root).resolve()
     if files is None:
         candidates = [p for p in sorted(root_path.rglob("*.py"))
-                      if not any(part in SKIP_DIRS for part in p.relative_to(root_path).parts)
-                      and not (exclude_tests and ("tests" in p.relative_to(root_path).parts
-                                                  or p.name.startswith("test_")))]
+                      if not any(part in SKIP_DIRS
+                                 for part in p.relative_to(root_path).parts)]
     else:
         candidates = [Path(f) if Path(f).is_absolute() else root_path / f for f in files]
+    scoped = []
+    for path in candidates:
+        try:
+            rel = str(path.resolve().relative_to(root_path))
+        except ValueError:
+            rel = str(path)
+        if excludes.matches(rel, exclude):
+            continue
+        if exclude_tests and looks_like_test(rel):
+            continue
+        scoped.append(path)
+    candidates = scoped
     found: list[StateFinding] = []
     for path in candidates:
         if path.suffix != ".py" or not path.exists():
