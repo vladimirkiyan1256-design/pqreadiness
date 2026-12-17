@@ -507,10 +507,14 @@ def build_parser() -> argparse.ArgumentParser:
         "research", help="§8 crypto research intelligence: sources, extraction, "
                          "rule candidates and human review gate")
     research_parser.add_argument("action",
-                                 choices=("ingest", "extract", "candidate",
-                                          "review", "export", "status"))
+                                 choices=("ingest", "ingest-files", "extract",
+                                          "candidate", "review", "export",
+                                          "conflicts", "status"))
     research_parser.add_argument("--db", required=True, help="research database JSON")
-    research_parser.add_argument("--input", help="input JSON for ingest/extract")
+    research_parser.add_argument("--input", help="input JSON for ingest/extract, "
+                                                 "or a file/directory for ingest-files")
+    research_parser.add_argument("--source-type", help="source type for ingest-files")
+    research_parser.add_argument("--publisher", help="publisher for ingest-files")
     research_parser.add_argument("--output", help="output file for export")
     research_parser.add_argument("--kind", help="candidate kind")
     research_parser.add_argument("--id", help="candidate id for review")
@@ -672,7 +676,9 @@ def run_xmodule_command(args) -> int:
 
 
 def run_research_command(args) -> int:
-    from .research import candidates as rcand, extract as rextract, gate, sources as rsrc
+    from .research import (candidates as rcand, conflicts as rconf,
+                           connectors as rconn, extract as rextract, gate,
+                           sources as rsrc)
 
     action = args.action
     try:
@@ -680,6 +686,10 @@ def run_research_command(args) -> int:
     except (OSError, ValueError) as exc:
         print(f"error: research db {args.db}: {exc}", file=sys.stderr)
         return 2
+    for key in ("sources", "knowledge", "candidates", "gate"):
+        db.setdefault(key, [] if key != "gate" else {})
+    for key in ("duplicates", "revisions", "conflicts", "knowledge_conflicts"):
+        db.setdefault(key, [])
     try:
         if action == "ingest":
             if not args.input:
@@ -690,9 +700,73 @@ def run_research_command(args) -> int:
                 records = records.get("sources") or records.get("records") or []
             ingested = rsrc.ingest(records)
             known = {item["source_id"] for item in db["sources"]}
+            known_checksums = {item.get("checksum"): item["source_id"]
+                               for item in db["sources"]}
             for item in ingested["sources"]:
-                if item["source_id"] not in known:
-                    db["sources"].append(item)
+                if item["source_id"] in known:
+                    continue
+                duplicate_of = known_checksums.get(item.get("checksum"))
+                if duplicate_of:
+                    db["duplicates"].append({
+                        "source_id": item["source_id"],
+                        "duplicate_of": duplicate_of,
+                        "checksum": item.get("checksum"),
+                    })
+                    continue
+                db["sources"].append(item)
+                known.add(item["source_id"])
+                known_checksums[item.get("checksum")] = item["source_id"]
+            db["duplicates"].extend(ingested.get("duplicates") or [])
+            db["revisions"].extend(ingested.get("revisions") or [])
+            db["conflicts"].extend(ingested.get("conflicts") or [])
+        elif action == "ingest-files":
+            if not args.input:
+                print("error: research ingest-files needs --input FILE or DIR",
+                      file=sys.stderr)
+                return 2
+            path = Path(args.input)
+            options = {"source_type": args.source_type or "",
+                       "publisher": args.publisher or ""}
+            if path.is_dir():
+                records = rconn.from_directory(path, **options)
+            elif path.is_file():
+                records = [rconn.from_file(path, **options)]
+            else:
+                print(f"error: research ingest-files: not found: {args.input}",
+                      file=sys.stderr)
+                return 2
+            ingested = rsrc.ingest(records)
+            known = {item["source_id"] for item in db["sources"]}
+            known_checksums = {item.get("checksum"): item["source_id"]
+                               for item in db["sources"]}
+            for item in ingested["sources"]:
+                if item["source_id"] in known:
+                    continue
+                duplicate_of = known_checksums.get(item.get("checksum"))
+                if duplicate_of:
+                    db["duplicates"].append({
+                        "source_id": item["source_id"],
+                        "duplicate_of": duplicate_of,
+                        "checksum": item.get("checksum"),
+                    })
+                    continue
+                db["sources"].append(item)
+                known.add(item["source_id"])
+                known_checksums[item.get("checksum")] = item["source_id"]
+            db["duplicates"].extend(ingested.get("duplicates") or [])
+            db["revisions"].extend(ingested.get("revisions") or [])
+            db["conflicts"].extend(ingested.get("conflicts") or [])
+            print(f"ingested sources: {len(ingested['sources'])}, "
+                  f"duplicates: {len(ingested.get('duplicates') or [])}, "
+                  f"conflicts: {len(ingested.get('conflicts') or [])}")
+        elif action == "conflicts":
+            report = rconf.detect(db["knowledge"], db["sources"])
+            db["knowledge_conflicts"] = report["conflicts"]
+            if args.output:
+                Path(args.output).write_text(
+                    json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8")
+            print(f"conflicts: {report['count']} (human-review required)")
         elif action == "extract":
             if not args.input:
                 print("error: research extract needs --input proposals JSON", file=sys.stderr)
@@ -734,7 +808,8 @@ def run_research_command(args) -> int:
                 print(json.dumps(payload, indent=2, ensure_ascii=False))
         elif action == "status":
             print(f"sources {len(db['sources'])}, knowledge {len(db['knowledge'])}, "
-                  f"candidates {len(db['candidates'])}")
+                  f"candidates {len(db['candidates'])}, "
+                  f"conflicts {len(db['conflicts']) + len(db['knowledge_conflicts'])}")
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: research {action}: {exc}", file=sys.stderr)
         return 2

@@ -363,3 +363,26 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
   поддельным/неполным provenance, provenance реальной пробы, отказ движка
   и CLI без изоляции, блокировка сети/процессов, воспроизводимость
   `probe_sha256`.
+
+## 12. Phase 8 — Crypto Research Intelligence (§8)
+
+- `research/connectors.py` — коннекторы источников: `from_file`,
+  `from_directory` (детерминированный порядок), `from_url`/`from_urls` с
+  обязательным явным `fetch` (сеть не используется неявно) и проверкой
+  ожидаемой суммы; каждый источник получает provenance, checksum и
+  trust-класс через `sources.ingest`.
+- `research/sources.py` — дедупликация одинакового содержимого под разными
+  `source_id` (`duplicates`), ревизии того же URL с изменённым содержимым
+  (`revisions`) и конфликт `source-revision-or-conflict` с
+  `resolution: human-review`.
+- `research/conflicts.py` — конфликтный анализ знаний по классу уязвимости
+  и алгоритмам: расхождения в `attack_model`, `mitigations`,
+  `known_safe_patterns`, `required_security_properties` перечисляются с
+  позициями, trust-рангами и `resolution: human-review`; автоматического
+  разрешения нет.
+- `research/gate.py` — автоматический ревьюер (`system`/`auto`) запрещён на
+  стадии ревью; выгрузка одобренного правила добавляет
+  `source_provenance` (checksum, trust, даты, версия).
+- `cli.py research ingest-files|conflicts` — загрузка файла/каталога,
+  отчёт о конфликтах, статус с их количеством.
+- `tests/test_phase8_research.py` — 9 регрессионных тестов.
