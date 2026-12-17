@@ -159,6 +159,40 @@ def test_sequence_shared_nonce_requires_same_key(tmp_path):
     assert "shared-nonce-potential" in rotated_keys
 
 
+def test_attack_paths_data_flow_direction_forward(tmp_path):
+    root = _tree(tmp_path, {"a.py": "x = 1\ny = 2\nz = 3\n"})
+    findings = [
+        _finding("F-1", "fixed IV nonce", "a.py", 1, data_flow={"paths": [{
+            "source": {"file": "a.py", "line": 1, "name": "key"},
+            "steps": [{"file": "a.py", "line": 2, "name": "step"}],
+            "sink": {"file": "a.py", "line": 3, "name": "AES"},
+        }]}),
+        _finding("F-2", "key reuse", "a.py", 3),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    chain = payload["chains"][0]
+    assert chain["links"][0]["from"] == "F-1"
+    assert chain["links"][0]["to"] == "F-2"
+    assert [step["finding_id"] for step in chain["finding_sequence"]] == ["F-1", "F-2"]
+
+
+def test_attack_paths_data_flow_direction_reverse(tmp_path):
+    root = _tree(tmp_path, {"a.py": "x = 1\ny = 2\nz = 3\n"})
+    findings = [
+        _finding("F-1", "fixed IV nonce", "a.py", 3, data_flow={"paths": [{
+            "source": {"file": "a.py", "line": 1, "name": "key"},
+            "steps": [{"file": "a.py", "line": 2, "name": "step"}],
+            "sink": {"file": "a.py", "line": 3, "name": "AES"},
+        }]}),
+        _finding("F-2", "key reuse", "a.py", 1),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    chain = payload["chains"][0]
+    assert chain["links"][0]["from"] == "F-2"
+    assert chain["links"][0]["to"] == "F-1"
+    assert [step["finding_id"] for step in chain["finding_sequence"]] == ["F-2", "F-1"]
+
+
 def test_attack_paths_shared_source_without_transition_is_not_a_chain(tmp_path):
     root = _tree(tmp_path, {"a.py": "def seal(key, data):\n    return key\n"})
     source = {"file": "a.py", "line": 1, "name": "key"}

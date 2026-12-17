@@ -136,6 +136,50 @@ def _explicit_refs(finding: Mapping[str, Any], field: str) -> list[Mapping[str, 
     return [item for item in raw if isinstance(item, Mapping)]
 
 
+def _flow_direction(owner_locations: set[tuple[str, int]],
+                    target_locations: set[tuple[str, int]],
+                    path: Mapping[str, Any]
+                    ) -> tuple[int, str, tuple[str, int, str]] | None:
+    """Direction of a path match: +1 owner precedes target, -1 target precedes owner.
+
+    A match at the sink means the flow ends at the other finding; a match at
+    the source means the flow starts there; a match at an intermediate step
+    needs the step order with an owner point.  Ambiguous matches return None.
+    """
+    points: list[tuple[str, tuple[str, int, str]]] = []
+    source = _point(path.get("source"))
+    sink = _point(path.get("sink"))
+    if source:
+        points.append(("source", source))
+    for step in path.get("steps") or ():
+        point = _point(step)
+        if point:
+            points.append(("step", point))
+    if sink:
+        points.append(("sink", sink))
+    hits = [(index, role, point) for index, (role, point) in enumerate(points)
+            if (point[0], point[1]) in target_locations]
+    if not hits:
+        return None
+    sink_hit = bool(sink and (sink[0], sink[1]) in target_locations)
+    source_hit = bool(source and (source[0], source[1]) in target_locations)
+    if sink_hit and not source_hit:
+        return 1, "sink", sink
+    if source_hit and not sink_hit:
+        return -1, "source", source
+    if sink_hit and source_hit:
+        return None
+    owner_hits = [index for index, (_, point) in enumerate(points)
+                  if (point[0], point[1]) in owner_locations]
+    if not owner_hits:
+        return None
+    first_target = hits[0][0]
+    first_owner = owner_hits[0]
+    if first_owner == first_target:
+        return None
+    return (1 if first_owner < first_target else -1), hits[0][1], hits[0][2]
+
+
 def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
                    right: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Concrete links from ``left`` to ``right``; same file/category is ignored."""
@@ -143,36 +187,30 @@ def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
     my_locations = _locations(left)
     other_locations = _locations(right)
 
-    # data-flow: a path of one finding ends at (or passes through) the other.
-    for path in _data_flow_paths(left):
-        points = _path_points(path)
-        sink = _point(path.get("sink"))
-        source = _point(path.get("source"))
-        for point in points:
-            if (point[0], point[1]) in other_locations:
-                links.append({
-                    "from": left_id, "to": right_id, "reason": "data-flow",
-                    "evidence": {"kind": "data-flow-location",
-                                 "source": source, "sink": sink,
-                                 "target": {"file": point[0], "line": point[1]}},
-                    "evidence_strength": 1.0,
-                    "evidence_strength_kind": "heuristic",
-                })
-                break
-    for path in _data_flow_paths(right):
-        points = _path_points(path)
-        for point in points:
-            if (point[0], point[1]) in my_locations:
-                links.append({
-                    "from": left_id, "to": right_id, "reason": "data-flow",
-                    "evidence": {"kind": "data-flow-location",
-                                 "source": _point(path.get("source")),
-                                 "sink": _point(path.get("sink")),
-                                 "target": {"file": point[0], "line": point[1]}},
-                    "evidence_strength": 1.0,
-                    "evidence_strength_kind": "heuristic",
-                })
-                break
+    # data-flow: direction comes from the role of the matched point (source,
+    # sink, or step order inside the path); unknown direction is no link.
+    for owner_left, paths, owner_locations, target_locations in (
+            (True, _data_flow_paths(left), my_locations, other_locations),
+            (False, _data_flow_paths(right), other_locations, my_locations)):
+        for path in paths:
+            resolved = _flow_direction(owner_locations, target_locations, path)
+            if resolved is None:
+                continue
+            direction, role, point = resolved
+            owner_first = direction > 0
+            if owner_left:
+                from_id, to_id = (left_id, right_id) if owner_first else (right_id, left_id)
+            else:
+                from_id, to_id = (right_id, left_id) if owner_first else (left_id, right_id)
+            links.append({
+                "from": from_id, "to": to_id, "reason": "data-flow",
+                "evidence": {"kind": "data-flow-location", "role": role,
+                             "source": _point(path.get("source")),
+                             "sink": _point(path.get("sink")),
+                             "target": {"file": point[0], "line": point[1]}},
+                "evidence_strength": 1.0 if role in ("source", "sink") else 0.9,
+                "evidence_strength_kind": "heuristic",
+            })
 
     # call graph: an explicit call path of one finding contains the other location.
     for field in ("call_path", "call_chain", "call_graph", "callers", "calls"):
