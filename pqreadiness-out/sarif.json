@@ -662,7 +662,7 @@
                   "uri": "pqreadiness/xmodule/attack_paths.py"
                 },
                 "region": {
-                  "startLine": 385
+                  "startLine": 386
                 }
               }
             }
@@ -875,7 +875,7 @@
           "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "d95debf56cd3192c2d1dc4d36485f2e8f33111e5",
+          "project_commit": "97ad806c9c7db7c93b82881b62fda0fc5f14d01c",
           "fresh_as_of": "2026-12-17",
           "config": {
             "profile": "enterprise",

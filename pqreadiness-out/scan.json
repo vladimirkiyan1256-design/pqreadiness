@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "d95debf56cd3192c2d1dc4d36485f2e8f33111e5",
+    "project_commit": "97ad806c9c7db7c93b82881b62fda0fc5f14d01c",
     "fresh_as_of": "2026-12-17",
     "config": {
       "profile": "enterprise",
@@ -1427,14 +1427,14 @@
     },
     {
       "id": "PQ-feae9be00d0bf768",
-      "asset_id": "source|pqreadiness/xmodule/attack_paths.py|SHA-256|385",
+      "asset_id": "source|pqreadiness/xmodule/attack_paths.py|SHA-256|386",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/attack_paths.py",
-      "line": 385,
+      "line": 386,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -1457,8 +1457,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/attack_paths.py",
-        "line_start": 385,
-        "line_end": 385,
+        "line_start": 386,
+        "line_end": 386,
         "evidence": "chain_id = \"AP-\" + hashlib.sha256(",
         "related_locations": [],
         "data_flow": {
@@ -1978,7 +1978,7 @@
         "functions": 1302,
         "edges": 2103,
         "crypto_calls": 26,
-        "unresolved": 5147,
+        "unresolved": 5148,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -2021,7 +2021,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5147 вызовов не разрешено статически"
+      "call-graph: 5148 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
