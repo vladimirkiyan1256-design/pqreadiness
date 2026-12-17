@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "97ad806c9c7db7c93b82881b62fda0fc5f14d01c",
+    "project_commit": "6998317e4c4d4b9b14fb566bddd16502ce01ef9e",
     "fresh_as_of": "2026-12-17",
     "config": {
       "profile": "enterprise",
@@ -121,15 +121,15 @@
       "high": 0,
       "medium": 0,
       "low": 0,
-      "info": 26
+      "info": 27
     },
     "by_surface": {
-      "source": 26
+      "source": 27
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 26,
+    "findings": 27,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 5,
@@ -141,6 +141,67 @@
     "warnings": 0
   },
   "findings": [
+    {
+      "id": "PQ-50a041d89874f663",
+      "asset_id": "source|pqreadiness/harness.py|SHA-256|197",
+      "algorithm": "SHA-256",
+      "family": "hash",
+      "primitive": "hash",
+      "parameter": "",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 197,
+      "category": "weak_primitive",
+      "usage_context": "hash",
+      "risk": "No post-quantum exposure for this use today.",
+      "severity": "info",
+      "quantum_vulnerable": false,
+      "deprecated": false,
+      "redesign": false,
+      "replacement": "no change",
+      "vendored": false,
+      "reachability": "unknown",
+      "reach_entry": "",
+      "tainted": false,
+      "snippet": "probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()",
+      "finding": {
+        "id": "PQ-50a041d89874f663",
+        "rule_id": "sha256",
+        "title": "SHA-256",
+        "category": "weak_primitive",
+        "algorithm": "SHA-256",
+        "surface": "source",
+        "language": "python",
+        "file": "pqreadiness/harness.py",
+        "line_start": 197,
+        "line_end": 197,
+        "evidence": "probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()",
+        "related_locations": [],
+        "data_flow": {
+          "tainted": false,
+          "entry": "",
+          "targets": [],
+          "reachability": "unknown",
+          "unknown_reason": "",
+          "paths": [],
+          "complete": false
+        },
+        "attack_preconditions": [],
+        "impact": "No post-quantum exposure for this use today.",
+        "severity": "info",
+        "exploitability": "unknown",
+        "confidence": "unknown",
+        "verification_status": "not-verified",
+        "detection_method": "ast",
+        "references": [],
+        "remediation": "no change",
+        "validation": "",
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
+      }
+    },
     {
       "id": "PQ-3571a0c0fb73286c",
       "asset_id": "source|pqreadiness/cbom.py|SHA-256|132",
@@ -1975,10 +2036,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1302,
-        "edges": 2103,
-        "crypto_calls": 26,
-        "unresolved": 5148,
+        "functions": 1304,
+        "edges": 2104,
+        "crypto_calls": 27,
+        "unresolved": 5163,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -2021,7 +2082,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5148 вызовов не разрешено статически"
+      "call-graph: 5163 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2033,7 +2094,7 @@
     "files": {
       "scanned": 117,
       "excluded": 17,
-      "skipped_tests": 89,
+      "skipped_tests": 90,
       "endpoints": 0,
       "tls_in_scope": []
     },

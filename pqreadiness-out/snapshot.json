@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-17 15:55 UTC",
+  "created": "2026-12-17 18:38 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -9,6 +9,13 @@
   "profile": "enterprise",
   "zk_curve_count": 0,
   "findings": {
+    "575deca54f5f5fcb28e84b5ec0f8eabb#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 197,
+      "severity": "info"
+    },
     "5fb129f121076e8ad4c62598681e7c16#0": {
       "algorithm": "SHA-256",
       "surface": "source",
