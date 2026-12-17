@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-17T00:08:00Z",
+  "timestamp": "2026-12-17T06:52:35Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -218,6 +218,70 @@
       "status": "under_investigation"
     },
     {
+      "@id": "urn:uuid:8a7ffae9-6885-f2c6-107a-02b431a48dc5",
+      "vulnerability": {
+        "name": "TLS certificate verification disabled",
+        "@id": "PQ-df28d20af6cb8058"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:30ec7e0c-7559-e05a-26da-a6c1f8234436",
+      "vulnerability": {
+        "name": "TLS certificate verification disabled",
+        "@id": "PQ-8c7421f2b1976518"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:006ebf1a-0c63-897b-846b-316a3ca0d539",
+      "vulnerability": {
+        "name": "TLS certificate verification disabled",
+        "@id": "PQ-7cc7d4bf11ab5f05"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:10d93c2f-bdda-1c54-ece7-5bcebc53c1af",
+      "vulnerability": {
+        "name": "MAC verified with a key the signer does not use",
+        "@id": "PQ-f3876ea55a9e4601"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
       "@id": "urn:uuid:65a1d61a-d5e9-086f-b1d4-8b28a7d75755",
       "vulnerability": {
         "name": "SHA-256",
@@ -398,6 +462,22 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-cfced637ae303a0d"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:3f35c5e8-3594-d7f2-0db9-e255d9d0b11b",
+      "vulnerability": {
+        "name": "Weak TLS/SSL protocol configured",
+        "@id": "PQ-53c13fea540714a0"
       },
       "products": [
         {

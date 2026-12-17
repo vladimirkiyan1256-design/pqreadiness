@@ -10,6 +10,28 @@
           "informationUri": "https://github.com/pqreadiness/pqreadiness",
           "rules": [
             {
+              "id": "PQ-MAC-VERIFY-KEY-MISMATCH",
+              "name": "MAC verified with a key the signer does not use",
+              "shortDescription": {
+                "text": "MAC verified with a key the signer does not use (mac)"
+              },
+              "fullDescription": {
+                "text": "The verification function builds its own HMAC with a literal key or a variable the signing function never receives, so the two sides compute over different key material: honest tags fail, and a tag over a different message can validate (CWE-347). The rule judges a verify function that constructs the MAC itself; comparing tags without a constant-time guard or ignoring the verify result are the other authentication rules' business."
+              },
+              "help": {
+                "text": "Recommended replacement: Derive both MAC keys from one shared secret with an explicit context",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "quantumVulnerable": false,
+                "deprecated": false
+              }
+            },
+            {
               "id": "PQ-SHA1",
               "name": "SHA-1",
               "shortDescription": {
@@ -49,6 +71,50 @@
               },
               "properties": {
                 "severity": "info",
+                "quantumVulnerable": false,
+                "deprecated": false
+              }
+            },
+            {
+              "id": "PQ-TLS-VERIFY-DISABLED",
+              "name": "TLS certificate verification disabled",
+              "shortDescription": {
+                "text": "TLS certificate verification disabled (tls)"
+              },
+              "fullDescription": {
+                "text": "With verification off any certificate is accepted, so a network attacker answers with their own key and reads or rewrites the traffic (CWE-295). It is the usual shortcut on a self-signed test endpoint that then ships, and bounty programmes pay for it. Confirm the call sits on a path that reaches a network peer: a client built for a test harness is not a bug."
+              },
+              "help": {
+                "text": "Recommended replacement: Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "severity": "high",
+                "quantumVulnerable": false,
+                "deprecated": false
+              }
+            },
+            {
+              "id": "PQ-TLS-WEAK-PROTOCOL-CONFIGURED",
+              "name": "Weak TLS/SSL protocol configured",
+              "shortDescription": {
+                "text": "Weak TLS/SSL protocol configured (semantic)"
+              },
+              "fullDescription": {
+                "text": "вызов ssl.SSLContext использует устаревший протокол SSL/TLS"
+              },
+              "help": {
+                "text": "Recommended replacement: ",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
                 "quantumVulnerable": false,
                 "deprecated": false
               }
@@ -464,6 +530,130 @@
           }
         },
         {
+          "ruleId": "PQ-TLS-VERIFY-DISABLED",
+          "level": "error",
+          "message": {
+            "text": "TLS certificate verification disabled on source surface: _TLS_VERIFY_CONST = re.compile(r\"(?i)(CERT_NONE|verify_none)\")"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/detect/py_state.py"
+                },
+                "region": {
+                  "startLine": 219
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-df28d20af6cb8058"
+          },
+          "properties": {
+            "finding_id": "PQ-df28d20af6cb8058",
+            "surface": "source",
+            "replacement": "Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead",
+            "severity": "high",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-TLS-VERIFY-DISABLED",
+          "level": "error",
+          "message": {
+            "text": "TLS certificate verification disabled on source surface: message=\"verify_mode выставлен в CERT_NONE: \""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/detect/py_state.py"
+                },
+                "region": {
+                  "startLine": 307
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8c7421f2b1976518"
+          },
+          "properties": {
+            "finding_id": "PQ-8c7421f2b1976518",
+            "surface": "source",
+            "replacement": "Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead",
+            "severity": "high",
+            "reachability": "unknown",
+            "reach_entry": "_check_tls",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-TLS-VERIFY-DISABLED",
+          "level": "error",
+          "message": {
+            "text": "TLS certificate verification disabled on source surface: message=\"check_hostname=False: имя хоста не проверяется\","
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/detect/py_state.py"
+                },
+                "region": {
+                  "startLine": 315
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7cc7d4bf11ab5f05"
+          },
+          "properties": {
+            "finding_id": "PQ-7cc7d4bf11ab5f05",
+            "surface": "source",
+            "replacement": "Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead",
+            "severity": "high",
+            "reachability": "unknown",
+            "reach_entry": "_check_tls",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-MAC-VERIFY-KEY-MISMATCH",
+          "level": "error",
+          "message": {
+            "text": "MAC verified with a key the signer does not use on source surface: \"hmac.New takes the authentication key\","
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/detect/library_models.py"
+                },
+                "region": {
+                  "startLine": 106
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-f3876ea55a9e4601"
+          },
+          "properties": {
+            "finding_id": "PQ-f3876ea55a9e4601",
+            "surface": "source",
+            "replacement": "Derive both MAC keys from one shared secret with an explicit context",
+            "severity": "high",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
@@ -834,6 +1024,37 @@
             "reach_entry": "",
             "tainted": false
           }
+        },
+        {
+          "ruleId": "PQ-TLS-WEAK-PROTOCOL-CONFIGURED",
+          "level": "warning",
+          "message": {
+            "text": "Weak TLS/SSL protocol configured on source surface: вызов ssl.SSLContext использует устаревший протокол SSL/TLS"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/app.py"
+                },
+                "region": {
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-53c13fea540714a0"
+          },
+          "properties": {
+            "finding_id": "PQ-53c13fea540714a0",
+            "surface": "source",
+            "replacement": "",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
         }
       ],
       "properties": {
@@ -844,7 +1065,7 @@
           "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "ab07fbacf6a0b60b8b4797d5d05ff115ab489ded",
+          "project_commit": "1985b6589f78b709be00420b20bbb95562c45b05",
           "fresh_as_of": "2026-12-17",
           "config": {
             "profile": "enterprise",

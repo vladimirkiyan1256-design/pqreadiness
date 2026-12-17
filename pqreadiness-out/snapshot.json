@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-17 00:08 UTC",
+  "created": "2026-12-17 06:52 UTC",
   "target": ".",
-  "grade": "A",
-  "score": 100.0,
+  "grade": "C",
+  "score": 61.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -100,6 +100,34 @@
       "line": 43,
       "severity": "info"
     },
+    "b0fe9da7949bbcdcaffd531b041f18a3#0": {
+      "algorithm": "TLS certificate verification disabled",
+      "surface": "source",
+      "location": "pqreadiness/detect/py_state.py",
+      "line": 219,
+      "severity": "high"
+    },
+    "b0fe9da7949bbcdcaffd531b041f18a3#1": {
+      "algorithm": "TLS certificate verification disabled",
+      "surface": "source",
+      "location": "pqreadiness/detect/py_state.py",
+      "line": 307,
+      "severity": "high"
+    },
+    "b0fe9da7949bbcdcaffd531b041f18a3#2": {
+      "algorithm": "TLS certificate verification disabled",
+      "surface": "source",
+      "location": "pqreadiness/detect/py_state.py",
+      "line": 315,
+      "severity": "high"
+    },
+    "26e523729ba510e6500cfd73fe17866c#0": {
+      "algorithm": "MAC verified with a key the signer does not use",
+      "surface": "source",
+      "location": "pqreadiness/detect/library_models.py",
+      "line": 106,
+      "severity": "high"
+    },
     "e63a5e4e8e7afbae3b6144b2e2eb404d#0": {
       "algorithm": "SHA-256",
       "surface": "source",
@@ -183,6 +211,13 @@
       "location": "scripts/build_corpus_citations.py",
       "line": 110,
       "severity": "info"
+    },
+    "3347accded61dc0d3a0fcc4c02bcef23#0": {
+      "algorithm": "Weak TLS/SSL protocol configured",
+      "surface": "source",
+      "location": "examples/demo-app/app.py",
+      "line": 16,
+      "severity": "medium"
     }
   },
   "dependencies": {}
