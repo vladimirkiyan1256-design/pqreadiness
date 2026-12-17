@@ -106,10 +106,14 @@ def ingest(records: Iterable[Mapping[str, Any]], *, now: str | None = None,
                 "trust_status": kept.get("trust_status"),
                 "trust_rank": kept.get("trust_rank"),
             }])
-            urls = {str(p.get("url") or "") for p in kept["provenance"]}
-            independent = bool(str(item.get("url") or "").strip()
-                               and str(item.get("url") or "").strip() not in urls)
+            url_now = str(item.get("url") or "").strip()
+            publisher_now = str(item.get("publisher") or "").strip().lower()
+            publishers = {str(p.get("publisher") or "").strip().lower()
+                          for p in kept["provenance"] if p.get("publisher")}
+            independent = bool(publisher_now and publisher_now not in publishers)
             kept["provenance"].append(prov)
+            if url_now and url_now not in by_url:
+                by_url[url_now] = (source_id, computed)
             if independent:
                 kept["independent_confirmations"] = int(
                     kept.get("independent_confirmations") or 0) + 1
@@ -124,6 +128,7 @@ def ingest(records: Iterable[Mapping[str, Any]], *, now: str | None = None,
         item["provenance"] = [{
             field: item.get(field) for field in provenance_fields
         } | {"trust_status": trust["trust_status"], "trust_rank": trust["trust_rank"]}]
+        item["independent_confirmations"] = 0
         by_checksum[computed] = len(sources)
         url = str(item.get("url") or "").strip()
         if url and url in by_url:

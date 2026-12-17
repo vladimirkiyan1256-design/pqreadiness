@@ -204,7 +204,7 @@ def _apply_limits(limits: Limits):  # pragma: no cover - runs in the child
 
 
 SANDBOX = "bwrap"
-_PROVENANCE_KEY = hashlib.sha256(b"pqreadiness.harness provenance v1").digest()
+_PROVENANCE_KEY = secrets.token_bytes(32)
 _SANDBOX_AVAILABLE: bool | None = None
 
 

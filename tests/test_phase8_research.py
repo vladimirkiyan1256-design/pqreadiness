@@ -146,8 +146,26 @@ def test_identical_content_under_new_id_is_deduplicated():
     assert duplicates[0]["duplicate_of"] == 0
     assert duplicates[0]["checksum"] == sources.checksum(TEXT.encode("utf-8"))
     assert duplicates[0]["url"] == "https://mirror.test/38d"
-    assert duplicates[0]["independent"] is True
+    assert duplicates[0]["independent"] is False  # same publisher, independence unknown
     assert result["conflicts"] == []
+
+
+def test_revision_is_tracked_for_url_that_was_deduplicated():
+    result = sources.ingest([
+        _source("nist-orig"),
+        _source("mirror-b", "blog", url="https://mirror-b.test/38d",
+                publisher="Blog"),
+        _source("mirror-b-new", "blog", url="https://mirror-b.test/38d",
+                publisher="Blog", content=TEXT + " Revised."),
+    ])
+    revisions = result["revisions"]
+    assert len(revisions) == 1
+    assert revisions[0]["url"] == "https://mirror-b.test/38d"
+    assert revisions[0]["source_id"] == "mirror-b-new"
+    assert revisions[0]["supersedes"] == "mirror-b"
+    assert result["conflicts"], "changed content on URL B must be a conflict"
+    assert result["conflicts"][0]["url"] == "https://mirror-b.test/38d"
+    assert result["conflicts"][0]["resolution"] == "human-review"
 
 
 def test_dedup_keeps_provenance_of_every_independent_source():
@@ -171,7 +189,7 @@ def test_dedup_keeps_provenance_of_every_independent_source():
     assert (mirror["published_at"], mirror["updated_at"]) == ("2026-01-01", "2026-02-01")
     assert mirror["url"] == "https://mirror.test/38d"
     assert prov[2]["publisher"] == "IETF"
-    # two distinct URLs confirm the content independently
+    # distinct publishers (NIST vs Blog vs IETF) confirm independently
     assert kept["independent_confirmations"] == 2
     assert len(result["sources"]) == 1 and result["conflicts"] == []
 
