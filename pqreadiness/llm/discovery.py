@@ -9,22 +9,30 @@ writes files.
 Safety: an external provider is called only with explicit consent
 (`allow_external=True`); a local client is always allowed.  Token, cost and
 call limits are checked before the request, transient client errors are
-retried a fixed number of times, and the audit log stores hashes and sizes —
-never the prompt, the response or any secret.
+retried with exponential backoff (a non-retryable error is not retried),
+the prompt version is recorded in every audit entry, and the audit log
+stores hashes and sizes — never the prompt, the response or any secret.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .client import LLMClient, LLMError
 from .context import ContextPack
-from .hypothesis import Outcome, validate_hypothesis
+from .hypothesis import HYPOTHESIS_SCHEMA, Outcome, validate_hypothesis
 
 MODES = ("explain", "deep", "discovery")
+
+PROMPT_VERSIONS = {
+    "explain": "1.0",
+    "deep": "1.0",
+    "discovery": "1.0",
+}
 
 DISCOVERY_TASKS = (
     "1. Misuse of a cryptographic primitive or API",
@@ -81,12 +89,73 @@ PROMPTS = {
 }
 
 
+def _provider_schema(schema: dict) -> dict:
+    """Drop draft-07 meta keys some providers reject; keep the structure."""
+    return {key: value for key, value in schema.items() if key not in {"$schema", "title"}}
+
+
+def _response_schema(mode: str) -> dict | None:
+    if mode == "discovery":
+        return {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["hypotheses"],
+            "properties": {
+                "hypotheses": {
+                    "type": "array",
+                    "items": _provider_schema(HYPOTHESIS_SCHEMA),
+                }
+            },
+        }
+    if mode == "explain":
+        item = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["summary"],
+            "properties": {
+                "rule": {"type": "string"},
+                "summary": {"type": "string"},
+                "patch": {"type": "string"},
+            },
+        }
+        return {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["explanations"],
+            "properties": {"explanations": {"type": "array", "items": item}},
+        }
+    return None
+
+
 @dataclass(frozen=True)
 class Budget:
     max_tokens: int = 8000
     max_cost_usd: float = 0.0
     cost_per_1k_tokens: float = 0.0
     max_calls: int = 1
+
+    def to_dict(self) -> dict:
+        return {
+            "max_tokens_per_call": self.max_tokens,
+            "max_cost_usd": self.max_cost_usd,
+            "cost_per_1k_tokens": self.cost_per_1k_tokens,
+            "max_calls": self.max_calls,
+        }
+
+
+@dataclass
+class UsageTracker:
+    """Totals for one run, shared across sites, calls and retries."""
+
+    calls: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    estimated_tokens: int = 0
+    cost_usd: float = 0.0
+    latency_ms: int = 0
+
+    def to_dict(self) -> dict:
+        return asdict(self)
 
 
 @dataclass
@@ -101,6 +170,11 @@ class AuditEntry:
     estimated_tokens: int = 0
     status: str = "ok"
     error: str = ""
+    prompt_version: str = ""
+    structured: bool = False
+    duration_ms: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -178,34 +252,84 @@ def _estimate_tokens(system: str, prompt: str) -> int:
     return max(1, (len(system) + len(prompt)) // 4)
 
 
-def _check_budget(budget: Budget, tokens: int, calls: int) -> None:
-    if calls >= budget.max_calls:
-        raise LLMError(f"LLM call budget exceeded ({budget.max_calls})")
+def _check_budget(budget: Budget, tokens: int, usage: UsageTracker) -> None:
+    if usage.calls >= budget.max_calls:
+        raise LLMError(f"LLM call budget exceeded ({budget.max_calls})", retryable=False)
     if tokens > budget.max_tokens:
-        raise LLMError(f"LLM token budget exceeded ({tokens} > {budget.max_tokens})")
+        raise LLMError(f"LLM token budget exceeded ({tokens} > {budget.max_tokens})",
+                       retryable=False)
     if budget.cost_per_1k_tokens and budget.max_cost_usd > 0:
-        cost = tokens / 1000 * budget.cost_per_1k_tokens
+        cost = usage.cost_usd + tokens / 1000 * budget.cost_per_1k_tokens
         if cost > budget.max_cost_usd:
-            raise LLMError(f"LLM cost budget exceeded (${cost:.4f} > ${budget.max_cost_usd:.4f})")
+            raise LLMError(
+                f"LLM cost budget exceeded (${cost:.4f} > ${budget.max_cost_usd:.4f})",
+                retryable=False)
 
 
-def _complete_with_retry(client: LLMClient, system: str, prompt: str, retries: int) -> tuple[str, int]:
+def _complete_with_retry(client: LLMClient, system: str, prompt: str, retries: int, *,
+                         backoff: float = 0.5, max_backoff: float = 8.0,
+                         sleep: Callable[[float], None] = time.sleep,
+                         schema: dict | None = None, schema_name: str = "response",
+                         structured: bool = False) -> tuple[str, int]:
     attempts = 0
     last: LLMError | None = None
     for attempt in range(max(0, retries) + 1):
         attempts = attempt + 1
         try:
+            if structured and schema is not None:
+                return client.complete_structured(system, prompt, schema, schema_name), attempts
+            if structured:
+                return client.complete_structured(system, prompt), attempts
             return client.complete(system, prompt), attempts
         except LLMError as exc:
             last = exc
+            if not getattr(exc, "retryable", True) or attempt >= retries:
+                break
+            delay = min(max_backoff, backoff * (2 ** attempt))
+            retry_after = getattr(exc, "retry_after", None)
+            if retry_after is not None:
+                delay = min(max_backoff, max(0.0, float(retry_after)))
+            if delay > 0:
+                sleep(delay)
     assert last is not None
-    raise LLMError(f"after {attempts} attempts: {last}")
+    message = str(last) if attempts == 1 else f"after {attempts} attempts: {last}"
+    error = LLMError(message, retryable=getattr(last, "retryable", True),
+                     retry_after=getattr(last, "retry_after", None),
+                     status=getattr(last, "status", None))
+    error.attempts = attempts
+    raise error
+
+
+def _uses_structured(client: LLMClient) -> bool:
+    return bool(getattr(client, "structured_output", False)) and hasattr(
+        client, "complete_structured")
+
+
+def _record_usage(usage: UsageTracker, budget: Budget, client: LLMClient,
+                  tokens: int, response: str, duration_ms: int) -> tuple[int, int]:
+    usage.calls += 1
+    usage.estimated_tokens += tokens
+    usage.latency_ms += duration_ms
+    reported = getattr(client, "last_usage", None)
+    if isinstance(reported, dict):
+        prompt_tokens = int(reported.get("prompt_tokens") or 0) or tokens
+        completion_tokens = int(reported.get("completion_tokens") or 0)
+    else:
+        prompt_tokens = tokens
+        completion_tokens = max(1, len(response) // 4) if response else 0
+    usage.prompt_tokens += prompt_tokens
+    usage.completion_tokens += completion_tokens
+    if budget.cost_per_1k_tokens:
+        usage.cost_usd += (prompt_tokens + completion_tokens) / 1000 * budget.cost_per_1k_tokens
+    return prompt_tokens, completion_tokens
 
 
 def run_mode(mode: str, context: ContextPack, client: LLMClient, *,
              allow_external: bool = False, budget: Budget | None = None,
              retries: int = 1, audit: AuditLog | None = None,
-             root: str | Path | None = None) -> ModeResult:
+             root: str | Path | None = None, usage: UsageTracker | None = None,
+             retry_backoff: float = 0.5,
+             sleep: Callable[[float], None] = time.sleep) -> ModeResult:
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
     if not isinstance(context, ContextPack):
@@ -216,29 +340,45 @@ def run_mode(mode: str, context: ContextPack, client: LLMClient, *,
     if not local and not allow_external:
         raise LLMError(
             "external LLM provider requires explicit consent; pass allow_external=True "
-            "or use a local endpoint")
+            "or use a local endpoint", retryable=False)
     settings = budget or Budget()
+    usage = usage if usage is not None else UsageTracker()
     system = PROMPTS[mode]
     prompt = context.for_prompt()
     tokens = _estimate_tokens(system, prompt)
-    _check_budget(settings, tokens, 0)
+    _check_budget(settings, tokens, usage)
+    structured = _uses_structured(client)
+    schema = _response_schema(mode) if structured else None
     entry = AuditEntry(
         mode=mode, model=str(getattr(client, "model", "unknown")), provider_local=local,
         prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
-        estimated_tokens=tokens,
+        estimated_tokens=tokens, prompt_version=PROMPT_VERSIONS[mode],
+        structured=structured,
     )
     result = ModeResult(mode=mode, model=entry.model)
+    started = time.monotonic()
     try:
-        raw, attempts = _complete_with_retry(client, system, prompt, retries)
+        raw, attempts = _complete_with_retry(
+            client, system, prompt, retries, backoff=retry_backoff, sleep=sleep,
+            schema=schema, schema_name=f"{mode}_reply", structured=structured)
     except LLMError as exc:
         entry.status = "error"
         entry.error = str(exc)
-        entry.attempts = retries + 1
+        entry.attempts = int(getattr(exc, "attempts", 1))
+        entry.duration_ms = int((time.monotonic() - started) * 1000)
+        usage.calls += 1
+        usage.latency_ms += entry.duration_ms
         if audit is not None:
             audit.add(entry)
         raise
+    duration_ms = int((time.monotonic() - started) * 1000)
     entry.attempts = attempts
+    entry.duration_ms = duration_ms
     entry.response_chars = len(raw)
+    prompt_tokens, completion_tokens = _record_usage(usage, settings, client, tokens, raw,
+                                                    duration_ms)
+    entry.prompt_tokens = prompt_tokens
+    entry.completion_tokens = completion_tokens
     result.raw = raw
     try:
         payload = parse_json_reply(raw)
@@ -288,17 +428,23 @@ class DiscoveryAgent:
 
     def __init__(self, client: LLMClient, *, allow_external: bool = False,
                  budget: Budget | None = None, retries: int = 1,
-                 audit: AuditLog | None = None):
+                 audit: AuditLog | None = None, usage: UsageTracker | None = None,
+                 retry_backoff: float = 0.5,
+                 sleep: Callable[[float], None] = time.sleep):
         self.client = client
         self.allow_external = allow_external
         self.budget = budget or Budget()
         self.retries = retries
         self.audit = audit if audit is not None else AuditLog()
+        self.usage = usage if usage is not None else UsageTracker()
+        self.retry_backoff = retry_backoff
+        self._sleep = sleep
 
     def run(self, mode: str, context: ContextPack, root: str | Path) -> ModeResult:
         return run_mode(
             mode, context, self.client, allow_external=self.allow_external,
             budget=self.budget, retries=self.retries, audit=self.audit, root=root,
+            usage=self.usage, retry_backoff=self.retry_backoff, sleep=self._sleep,
         )
 
     def explain(self, context: ContextPack, root: str | Path) -> ModeResult:

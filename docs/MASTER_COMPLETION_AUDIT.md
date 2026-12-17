@@ -292,3 +292,29 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
   указано, что harness — лимитируемый подпроцесс, не OS-sandbox.
 - `tests/test_phase4_review.py` — регрессионные positive/negative тесты по
   всем пунктам.
+
+## 10. Phase 6 — LLM Discovery (§5, выполнено)
+
+- `llm/client.py`: классификация ошибок (`LLMError.retryable`,
+  `retry_after`, HTTP 429/5xx и таймаут — повторяемые, 4xx и не-JSON — нет),
+  `complete_structured` с `response_format` (`json_schema` / `json_object`),
+  `last_usage` из ответа endpoint, `PQREADINESS_LLM_TIMEOUT` и
+  `PQREADINESS_LLM_STRUCTURED_OUTPUT`.
+- `llm/discovery.py`: `PROMPT_VERSIONS` для трёх режимов; промпт-версия,
+  `structured`, `duration_ms`, токены и число попыток в каждой записи audit
+  log; общий `UsageTracker` (вызовы, токены, стоимость, задержка) с
+  проверкой бюджета по вызовам и стоимости суммарно за прогон; ретраи с
+  экспоненциальным backoff и учётом `Retry-After`, без повтора
+  не-повторяемых ошибок; structured output используется, только если клиент
+  его поддерживает, иначе обычный `complete`.
+- `llm/pipeline.py` и `cli.py`: `hypotheses.json` содержит `prompt_versions`,
+  `usage`, `budget`; у `scan --llm` флаги `--llm-max-calls`,
+  `--llm-max-tokens`, `--llm-max-cost-usd`, `--llm-cost-per-1k-tokens`,
+  `--llm-retries`.
+- `llm/evals.py`, `tests/fixtures/llm_eval/`, `pqreadiness llm-eval`: набор
+  кейсов (2 дефекта, безопасный код, выдуманное evidence), replay-клиент для
+  детерминированного CI и метрики accuracy/precision/recall/F1,
+  valid_hypothesis_rate, unsupported_claim_rate, evidence_location_accuracy,
+  latency, tokens, cost, repeatability; отчёт JSON + Markdown.
+- `tests/test_phase6_llm.py` — регрессионные тесты на всё перечисленное;
+  `docs/llm-discovery.md` — описание и ограничения eval-набора.

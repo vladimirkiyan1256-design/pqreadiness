@@ -14,7 +14,14 @@ from pathlib import Path
 from ..detect.source import looks_like_test
 from .client import LLMClient
 from .context import build_context
-from .discovery import AuditLog, Budget, DiscoveryAgent, is_local_client
+from .discovery import (
+    PROMPT_VERSIONS,
+    AuditLog,
+    Budget,
+    DiscoveryAgent,
+    UsageTracker,
+    is_local_client,
+)
 
 HYPOTHESES_SCHEMA = "pqreadiness-hypotheses/1"
 _SOURCE_SUFFIXES = {".py", ".go", ".java", ".kt", ".js", ".ts", ".rs", ".c", ".h",
@@ -87,8 +94,10 @@ def _collect_sites(result, paths: list[str], limit: int) -> list[tuple[Path, str
 def run_llm_discovery(result, paths: list[str], out_dir: str | Path, target: str, *,
                       client: LLMClient | None, allow_external: bool = False,
                       budget: Budget | None = None, max_sites: int = 8,
-                      audit: AuditLog | None = None) -> dict:
+                      audit: AuditLog | None = None, retries: int = 1,
+                      retry_backoff: float = 0.5) -> dict:
     audit = audit or AuditLog()
+    usage = UsageTracker()
     external = bool(client is not None and not is_local_client(client))
     payload: dict = {
         "schema": HYPOTHESES_SCHEMA,
@@ -100,6 +109,8 @@ def run_llm_discovery(result, paths: list[str], out_dir: str | Path, target: str
         "hypotheses": [],
         "rejected": [],
         "errors": [],
+        "prompt_versions": dict(PROMPT_VERSIONS),
+        "usage": usage.to_dict(),
         "audit": audit.to_dict(),
         "promotion": "verification-engine-only",
         "note": ("LLM hypotheses are unverified. Only the Verification Engine may "
@@ -115,9 +126,12 @@ def run_llm_discovery(result, paths: list[str], out_dir: str | Path, target: str
             "external LLM provider requires explicit consent; pass --llm-allow-external "
             "or use a local endpoint")
     else:
-        agent = DiscoveryAgent(client, allow_external=allow_external, budget=budget,
-                               audit=audit)
         sites = _collect_sites(result, paths, max_sites)
+        settings = budget if budget is not None else Budget(max_calls=max(1, len(sites)))
+        agent = DiscoveryAgent(client, allow_external=allow_external, budget=settings,
+                               audit=audit, usage=usage, retries=retries,
+                               retry_backoff=retry_backoff)
+        payload["budget"] = settings.to_dict()
         errors: list[str] = []
         for root, rel, line in sites:
             payload["sites_analyzed"] += 1
@@ -143,6 +157,7 @@ def run_llm_discovery(result, paths: list[str], out_dir: str | Path, target: str
             payload["status"] = "partial"
         else:
             payload["status"] = "error"
+        payload["usage"] = usage.to_dict()
         payload["audit"] = audit.to_dict()
 
     out_path = Path(out_dir)
