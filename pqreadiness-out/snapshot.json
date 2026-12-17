@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-17 07:34 UTC",
+  "created": "2026-12-17 07:53 UTC",
   "target": ".",
-  "grade": "C",
-  "score": 61.0,
+  "grade": "A",
+  "score": 94.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -99,34 +99,6 @@
       "location": "pqreadiness/research/sources.py",
       "line": 43,
       "severity": "info"
-    },
-    "b0fe9da7949bbcdcaffd531b041f18a3#0": {
-      "algorithm": "TLS certificate verification disabled",
-      "surface": "source",
-      "location": "pqreadiness/detect/py_state.py",
-      "line": 316,
-      "severity": "high"
-    },
-    "b0fe9da7949bbcdcaffd531b041f18a3#1": {
-      "algorithm": "TLS certificate verification disabled",
-      "surface": "source",
-      "location": "pqreadiness/detect/py_state.py",
-      "line": 344,
-      "severity": "high"
-    },
-    "b0fe9da7949bbcdcaffd531b041f18a3#2": {
-      "algorithm": "TLS certificate verification disabled",
-      "surface": "source",
-      "location": "pqreadiness/detect/py_state.py",
-      "line": 346,
-      "severity": "high"
-    },
-    "26e523729ba510e6500cfd73fe17866c#0": {
-      "algorithm": "MAC verified with a key the signer does not use",
-      "surface": "source",
-      "location": "pqreadiness/detect/library_models.py",
-      "line": 106,
-      "severity": "high"
     },
     "e63a5e4e8e7afbae3b6144b2e2eb404d#0": {
       "algorithm": "SHA-256",

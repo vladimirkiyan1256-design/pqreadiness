@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-17T07:34:32Z",
+  "timestamp": "2026-12-17T07:53:36Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -206,70 +206,6 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-ce876a7d4eca9686"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:beb3d061-0f8f-49a4-1539-b3a4b5475df8",
-      "vulnerability": {
-        "name": "TLS certificate verification disabled",
-        "@id": "PQ-46a25e4ee802dbd5"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:47972812-fa06-cbe0-b146-6ccf6b43ac91",
-      "vulnerability": {
-        "name": "TLS certificate verification disabled",
-        "@id": "PQ-2e107fa41dd3793a"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:680d4497-3aa6-6418-ed5f-1a383a4eb087",
-      "vulnerability": {
-        "name": "TLS certificate verification disabled",
-        "@id": "PQ-e9b4870e124067ae"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:c2559efc-22a1-ed1a-ca09-dd75e14ae299",
-      "vulnerability": {
-        "name": "MAC verified with a key the signer does not use",
-        "@id": "PQ-a3c11c49bba6b192"
       },
       "products": [
         {
