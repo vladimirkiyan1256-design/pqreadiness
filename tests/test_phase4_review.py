@@ -193,6 +193,120 @@ def test_attack_paths_data_flow_direction_reverse(tmp_path):
     assert [step["finding_id"] for step in chain["finding_sequence"]] == ["F-2", "F-1"]
 
 
+def test_attack_paths_data_flow_owner_outside_flow_sink_target_is_not_a_chain(tmp_path):
+    root = _tree(tmp_path, {"a.py": "x = 1\ny = 2\nz = 3\nw = 4\nv = 5\n"})
+    findings = [
+        _finding("F-1", "fixed IV nonce", "a.py", 5, data_flow={"paths": [{
+            "source": {"file": "a.py", "line": 1, "name": "key"},
+            "steps": [{"file": "a.py", "line": 2, "name": "step"}],
+            "sink": {"file": "a.py", "line": 3, "name": "AES"},
+        }]}),
+        _finding("F-2", "key reuse", "a.py", 3),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    assert payload["chains"] == []
+    assert any("F-1" in item["finding_ids"] and "F-2" in item["finding_ids"]
+               for item in payload["related"])
+
+
+def test_attack_paths_data_flow_owner_outside_flow_source_target_is_not_a_chain(tmp_path):
+    root = _tree(tmp_path, {"a.py": "x = 1\ny = 2\nz = 3\nw = 4\nv = 5\n"})
+    findings = [
+        _finding("F-1", "fixed IV nonce", "a.py", 5, data_flow={"paths": [{
+            "source": {"file": "a.py", "line": 1, "name": "key"},
+            "steps": [{"file": "a.py", "line": 2, "name": "step"}],
+            "sink": {"file": "a.py", "line": 3, "name": "AES"},
+        }]}),
+        _finding("F-2", "key reuse", "a.py", 1),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    assert payload["chains"] == []
+    assert any("F-1" in item["finding_ids"] and "F-2" in item["finding_ids"]
+               for item in payload["related"])
+
+
+def test_attack_paths_data_flow_same_point_is_not_a_chain(tmp_path):
+    root = _tree(tmp_path, {"a.py": "x = 1\ny = 2\nz = 3\n"})
+    path = {
+        "source": {"file": "a.py", "line": 1, "name": "key"},
+        "sink": {"file": "a.py", "line": 3, "name": "AES"},
+    }
+    findings = [
+        _finding("F-1", "fixed IV nonce", "a.py", 1, data_flow={"paths": [path]}),
+        _finding("F-2", "key reuse", "a.py", 1),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    assert payload["chains"] == []
+
+
+def test_attack_paths_data_flow_intermediate_steps_determine_direction(tmp_path):
+    root = _tree(tmp_path, {"a.py": "x = 1\ny = 2\nz = 3\nw = 4\n"})
+    path = {
+        "source": {"file": "a.py", "line": 1, "name": "key"},
+        "steps": [{"file": "a.py", "line": 2, "name": "step"}],
+        "sink": {"file": "a.py", "line": 4, "name": "AES"},
+    }
+    forward = attack_paths.discover([
+        _finding("F-1", "fixed IV nonce", "a.py", 1, data_flow={"paths": [path]}),
+        _finding("F-2", "key reuse", "a.py", 2),
+    ], root=str(root))
+    assert len(forward["chains"]) == 1
+    link = forward["chains"][0]["links"][0]
+    assert link["from"] == "F-1" and link["to"] == "F-2"
+    assert link["evidence"]["role"] == "step"
+    assert link["evidence_strength"] == 0.9
+    assert [step["finding_id"] for step in forward["chains"][0]["finding_sequence"]] == [
+        "F-1", "F-2"]
+
+    reverse = attack_paths.discover([
+        _finding("F-1", "fixed IV nonce", "a.py", 4, data_flow={"paths": [path]}),
+        _finding("F-2", "key reuse", "a.py", 2),
+    ], root=str(root))
+    assert len(reverse["chains"]) == 1
+    link = reverse["chains"][0]["links"][0]
+    assert link["from"] == "F-2" and link["to"] == "F-1"
+    assert link["evidence"]["role"] == "step"
+    assert [step["finding_id"] for step in reverse["chains"][0]["finding_sequence"]] == [
+        "F-2", "F-1"]
+
+
+def test_attack_paths_data_flow_contradictory_directions_are_ambiguous(tmp_path):
+    root = _tree(tmp_path, {"a.py": "x = 1\ny = 2\nz = 3\n"})
+    findings = [
+        _finding("F-1", "fixed IV nonce", "a.py", 1, data_flow={"paths": [{
+            "source": {"file": "a.py", "line": 1, "name": "key"},
+            "sink": {"file": "a.py", "line": 3, "name": "AES"},
+        }]}),
+        _finding("F-2", "key reuse", "a.py", 3, data_flow={"paths": [{
+            "source": {"file": "a.py", "line": 3, "name": "AES"},
+            "sink": {"file": "a.py", "line": 1, "name": "key"},
+        }]}),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    assert payload["chains"] == []
+
+
+def test_attack_paths_finding_sequence_follows_data_flow_not_input_order(tmp_path):
+    root = _tree(tmp_path, {"a.py": "x = 1\ny = 2\nz = 3\n"})
+    path = {
+        "source": {"file": "a.py", "line": 1, "name": "key"},
+        "steps": [{"file": "a.py", "line": 2, "name": "step"}],
+        "sink": {"file": "a.py", "line": 3, "name": "AES"},
+    }
+    findings = [
+        _finding("F-sink", "error swallow", "a.py", 3),
+        _finding("F-mid", "key reuse", "a.py", 2, data_flow={"paths": [path]}),
+        _finding("F-source", "fixed IV nonce", "a.py", 1,
+                 data_flow={"paths": [path]}),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    assert len(payload["chains"]) == 1
+    chain = payload["chains"][0]
+    assert [step["finding_id"] for step in chain["finding_sequence"]] == [
+        "F-source", "F-mid", "F-sink"]
+    assert all(link["reason"] == "data-flow" for link in chain["links"])
+
+
 def test_attack_paths_shared_source_without_transition_is_not_a_chain(tmp_path):
     root = _tree(tmp_path, {"a.py": "def seal(key, data):\n    return key\n"})
     source = {"file": "a.py", "line": 1, "name": "key"}

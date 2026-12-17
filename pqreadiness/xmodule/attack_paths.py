@@ -136,48 +136,67 @@ def _explicit_refs(finding: Mapping[str, Any], field: str) -> list[Mapping[str, 
     return [item for item in raw if isinstance(item, Mapping)]
 
 
+def _ordered_path_points(path: Mapping[str, Any]
+                         ) -> list[tuple[str, tuple[str, int, str]]]:
+    """Unique points of a path in flow order: source, steps, sink.
+
+    The same location listed as both a step and an endpoint is one point and
+    keeps the endpoint role.
+    """
+    raw: list[tuple[str, tuple[str, int, str]]] = []
+    source = _point(path.get("source"))
+    if source:
+        raw.append(("source", source))
+    for step in path.get("steps") or ():
+        point = _point(step)
+        if point:
+            raw.append(("step", point))
+    sink = _point(path.get("sink"))
+    if sink:
+        raw.append(("sink", sink))
+    points: list[tuple[str, tuple[str, int, str]]] = []
+    index_by_location: dict[tuple[str, int], int] = {}
+    for role, point in raw:
+        location = (point[0], point[1])
+        if location in index_by_location:
+            index = index_by_location[location]
+            old_role, old_point = points[index]
+            if old_role == "step" and role in ("source", "sink"):
+                points[index] = (role, old_point)
+            continue
+        index_by_location[location] = len(points)
+        points.append((role, point))
+    return points
+
+
 def _flow_direction(owner_locations: set[tuple[str, int]],
                     target_locations: set[tuple[str, int]],
                     path: Mapping[str, Any]
                     ) -> tuple[int, str, tuple[str, int, str]] | None:
     """Direction of a path match: +1 owner precedes target, -1 target precedes owner.
 
-    A match at the sink means the flow ends at the other finding; a match at
-    the source means the flow starts there; a match at an intermediate step
-    needs the step order with an owner point.  Ambiguous matches return None.
+    Both findings must be bound to this same path: the owner to a source,
+    sink or intermediate step, the target to a different point, and the
+    direction is only the order of the two points.  A missing binding, a
+    shared point or more than one match returns None (no directed edge).
     """
-    points: list[tuple[str, tuple[str, int, str]]] = []
-    source = _point(path.get("source"))
-    sink = _point(path.get("sink"))
-    if source:
-        points.append(("source", source))
-    for step in path.get("steps") or ():
-        point = _point(step)
-        if point:
-            points.append(("step", point))
-    if sink:
-        points.append(("sink", sink))
-    hits = [(index, role, point) for index, (role, point) in enumerate(points)
-            if (point[0], point[1]) in target_locations]
-    if not hits:
-        return None
-    sink_hit = bool(sink and (sink[0], sink[1]) in target_locations)
-    source_hit = bool(source and (source[0], source[1]) in target_locations)
-    if sink_hit and not source_hit:
-        return 1, "sink", sink
-    if source_hit and not sink_hit:
-        return -1, "source", source
-    if sink_hit and source_hit:
+    points = _ordered_path_points(path)
+    if not points:
         return None
     owner_hits = [index for index, (_, point) in enumerate(points)
                   if (point[0], point[1]) in owner_locations]
-    if not owner_hits:
+    target_hits = [index for index, (_, point) in enumerate(points)
+                   if (point[0], point[1]) in target_locations]
+    if not owner_hits or not target_hits:
         return None
-    first_target = hits[0][0]
-    first_owner = owner_hits[0]
-    if first_owner == first_target:
+    if len(owner_hits) != 1 or len(target_hits) != 1:
         return None
-    return (1 if first_owner < first_target else -1), hits[0][1], hits[0][2]
+    owner_index = owner_hits[0]
+    target_index = target_hits[0]
+    if owner_index == target_index:
+        return None
+    role, point = points[target_index]
+    return (1 if owner_index < target_index else -1), role, point
 
 
 def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
@@ -211,6 +230,12 @@ def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
                 "evidence_strength": 1.0 if role in ("source", "sink") else 0.9,
                 "evidence_strength_kind": "heuristic",
             })
+    # Contradictory data-flow directions between the same pair are ambiguous
+    # and form no directed edge.
+    flow_pairs = {(link["from"], link["to"]) for link in links
+                  if link["reason"] == "data-flow"}
+    if (left_id, right_id) in flow_pairs and (right_id, left_id) in flow_pairs:
+        links = [link for link in links if link["reason"] != "data-flow"]
 
     # call graph: an explicit call path of one finding contains the other location.
     for field in ("call_path", "call_chain", "call_graph", "callers", "calls"):
