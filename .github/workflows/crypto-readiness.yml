@@ -166,7 +166,7 @@ jobs:
         # integration", so run it only where it can succeed. The SARIF file
         # is still kept in the report artifact.
         if: always() && hashFiles('pq-out/sarif.json') != '' && !github.event.repository.private
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: pq-out/sarif.json
           category: pqreadiness
