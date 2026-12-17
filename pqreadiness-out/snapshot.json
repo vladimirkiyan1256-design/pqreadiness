@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-17 19:12 UTC",
+  "created": "2026-12-17 20:02 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -13,7 +13,21 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 197,
+      "line": 207,
+      "severity": "info"
+    },
+    "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 224,
+      "severity": "info"
+    },
+    "575deca54f5f5fcb28e84b5ec0f8eabb#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 290,
       "severity": "info"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
@@ -97,7 +111,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/llm/discovery.py",
-      "line": 453,
+      "line": 474,
       "severity": "info"
     },
     "4fc479c2a00ab68970904a69ec72e6d2#0": {
