@@ -150,7 +150,7 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
     limits = limits or Limits()
     root = Path(root).resolve()
     if not available():  # pragma: no cover - non-POSIX host
-        return Run(limits=limits, error="isolated execution is not available on this host")
+        return Run(limits=limits, error="subprocess execution is not available on this host")
     workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-test-"))
     result_path = workdir / "result.json"
     probe_path = workdir / "probe.py"

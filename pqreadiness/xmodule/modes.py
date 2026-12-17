@@ -77,4 +77,7 @@ def level_details(graph: Graph, root: str = "") -> list[dict[str, Any]]:
         "level": level,
         "status": "available" if level in levels else "unavailable",
         "evidence": sorted(set(evidence.get(level, ()))),
+        "evidence_kind": "regex-heuristic" if level in ("protocol", "class")
+        else "graph-fact",
+        "understands_protocol": False if level == "protocol" else None,
     } for level in LEVELS]

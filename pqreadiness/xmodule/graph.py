@@ -85,7 +85,8 @@ class Edge:
     line: int | None = None
     detail: str = ""
     resolved: bool = True
-    confidence: float = 1.0
+    confidence: float | None = None  # rating 0..1, None for legacy documents
+    confidence_kind: str = "unknown"  # syntactic | heuristic | unknown
     provenance: str = ""
     evidence: str = ""
 
@@ -503,7 +504,9 @@ def build(root: str | Path, previous: Graph | None = None,
                                  path=relative))
         if facts.package:
             package_id = _package_node(graph, facts.package, facts.language)
-            graph.link(Edge(source=file_id, target=package_id, kind="package"))
+            graph.link(Edge(source=file_id, target=package_id, kind="package",
+                            confidence=0.9, confidence_kind="syntactic",
+                            provenance="module-declaration", evidence=facts.package))
         for item in facts.imports:
             target, reason = _resolve(index, relative, item, facts.family)
             if target is None:
@@ -515,19 +518,21 @@ def build(root: str | Path, previous: Graph | None = None,
                             line=item["line"], detail=reason or item["raw"],
                             resolved=not reason,
                             confidence=0.95 if not reason else 0.5,
+                            confidence_kind="syntactic" if not reason else "heuristic",
                             provenance="import-statement",
                             evidence=item["raw"]))
         for host in facts.services:
             service = graph.add(Node(id=f"service:{host}", kind="service", path=host))
             graph.link(Edge(source=file_id, target=service, kind="service-call",
-                            detail=host, confidence=0.7, provenance="url-literal",
-                            evidence=host))
+                            detail=host, confidence=0.7, confidence_kind="heuristic",
+                            provenance="url-literal", evidence=host))
         for protocol_name in facts.protocols:
             protocol = graph.add(Node(id=f"protocol:{protocol_name}", kind="protocol",
                                       path=protocol_name))
             graph.link(Edge(source=file_id, target=protocol, kind="uses-protocol",
                             detail=protocol_name, confidence=0.8,
-                            provenance="syntax-pattern", evidence=protocol_name))
+                            confidence_kind="heuristic",
+                            provenance="regex-heuristic", evidence=protocol_name))
         for class_name in facts.classes:
             graph.add(Node(id=f"class:{relative}:{class_name}", kind="class",
                            language=facts.language, path=relative))
@@ -547,14 +552,14 @@ def build(root: str | Path, previous: Graph | None = None,
                 if local:
                     graph.link(Edge(source=caller, target=local[0], kind="calls",
                                     line=function["line"], detail=callee,
-                                    confidence=1.0, provenance="same-file-definition",
-                                    evidence=callee))
+                                    confidence=1.0, confidence_kind="syntactic",
+                                    provenance="same-file-definition", evidence=callee))
                 elif len(files) > 1:
                     graph.link(Edge(source=caller, target=f"fn:*:{callee}", kind="calls",
                                     line=function["line"], resolved=False,
                                     detail="ambiguous: " + ", ".join(files),
-                                    confidence=0.3, provenance="name-only",
-                                    evidence=callee))
+                                    confidence=0.3, confidence_kind="heuristic",
+                                    provenance="name-only", evidence=callee))
                 elif files:
                     target_file = files[0]
                     joined = (target_file in imported.get(relative, set())
@@ -564,15 +569,15 @@ def build(root: str | Path, previous: Graph | None = None,
                         node = next(node for path, node in targets if path == target_file)
                         graph.link(Edge(source=caller, target=node, kind="calls",
                                         line=function["line"], detail=callee,
-                                        confidence=0.9, provenance="imported-call",
-                                        evidence=callee))
+                                        confidence=0.9, confidence_kind="syntactic",
+                                        provenance="imported-call", evidence=callee))
                     else:
                         graph.link(Edge(source=caller, target=f"fn:*:{callee}",
                                         kind="calls", line=function["line"], resolved=False,
                                         detail=f"name matches {target_file}, "
                                                "which the caller does not import",
-                                        confidence=0.2, provenance="name-only",
-                                        evidence=callee))
+                                        confidence=0.2, confidence_kind="heuristic",
+                                        provenance="name-only", evidence=callee))
     return graph
 
 
@@ -625,6 +630,7 @@ def interaction(graph: Graph, assets: Iterable[Any]) -> list[Edge]:
                         detail=f"{key} -> {consumer_key}",
                         resolved=direct,
                         confidence=0.8 if direct else 0.5,
+                        confidence_kind="syntactic" if direct else "heuristic",
                         provenance="import-graph" if direct else "shared-package",
                         evidence=f"{source_file} -> {consumer_file}"))
     return edges

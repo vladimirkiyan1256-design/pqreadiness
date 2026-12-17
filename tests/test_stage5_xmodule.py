@@ -156,16 +156,12 @@ def test_attack_path_chains_raise_severity_and_leave_findings_alone(tmp_path):
     assert findings == original
     assert payload["section"] == "attack-paths"
     chains = payload["chains"]
-    assert chains
-    combined = [chain for chain in chains if len(chain["finding_ids"]) == 3]
-    assert combined
-    assert combined[0]["severity"] in ("medium", "high", "critical")
-    assert combined[0]["verification_status"] != verify.CONFIRMED
-    assert all(chain["verification_status"] == item["verification"]["status"]
-               for chain, item in zip(chains, chains))
+    assert chains == []
+    assert all(finding_id not in [step["finding_id"] for chain in chains
+                                  for step in chain["finding_sequence"]]
+               for finding_id in ("F-1", "F-2", "F-3"))
     section = attack_paths.report_section(payload)
     assert "Пути атаки" in section
-    assert "F-1" in section or "F-2" in section
 
 
 def test_cli_xmodule_static_only_writes_document(tmp_path):

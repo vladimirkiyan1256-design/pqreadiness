@@ -7,7 +7,7 @@ oversized inputs — run as single calls and as repeated call sequences.
 
 Modes (§7.10): ``static-only`` only plans cases and stores them in the corpus
 without executing anything; ``test-assisted``/``generated-tests`` execute each
-case once in the isolated harness; ``deep-testing`` repeats the corpus and adds
+case once in the resource-limited subprocess (not an OS sandbox); ``deep-testing`` repeats the corpus and adds
 longer inputs.  The corpus is deterministic (fixed seed, stable case ids) and
 written as JSONL so a failure can be reproduced by its ``case_id``.
 
@@ -135,7 +135,7 @@ def targets(graph: Graph) -> list[tuple[str, str, int, list[str]]]:
 
 
 def unsupported_targets(graph: Graph) -> list[dict[str, Any]]:
-    """Non-Python module interfaces that need a real isolated runner (§8.5)."""
+    """Non-Python module interfaces that need a real OS-level runner (§8.5)."""
     found = []
     for relative in sorted(graph.files):
         facts = graph.files[relative]
@@ -151,7 +151,7 @@ def unsupported_targets(graph: Graph) -> list[dict[str, Any]]:
                 "function": name,
                 "line": int(function["line"]),
                 "status": "unsupported",
-                "reason": f"no isolated runner for {facts.language}; only static graph evidence",
+                "reason": f"no OS-level runner for {facts.language}; only static graph evidence",
             })
     return found
 

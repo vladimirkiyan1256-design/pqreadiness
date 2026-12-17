@@ -560,22 +560,34 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         "shared-key-no-rotation", "Static key shared across functions without rotation",
         "cipher", "misuse", "medium",
         "Load the key from key management, scope it to one purpose, and rotate or rekey it",
-        note="A module-level literal key is used by two or more functions and the file has "
-             "no rotate/rekey/refresh path: every caller shares one long-lived secret (CWE-320).",
+        note="A module-level literal key is used by two or more functions and that concrete "
+             "key has no rotate/rekey/refresh assignment or call: every caller shares one "
+             "long-lived secret (CWE-320).",
     ),
     "shared-nonce-state": _a(
         "shared-nonce-state", "Module-level nonce or counter shared by encrypting functions",
         "cipher", "misuse", "high",
         "Generate a fresh random nonce per message or keep the counter per key and locked",
-        note="A module-level nonce/IV/counter constant is read by several encrypting functions, "
-             "so concurrent or repeated calls can reuse the same nonce (CWE-323, CWE-362).",
+        note="Proven static reuse: two or more functions call encryption with the same "
+             "module-level nonce/IV/counter constant and the same key (one module key "
+             "constant or identical literal), so repeated calls reuse the nonce "
+             "(CWE-323, CWE-362).",
+    ),
+    "shared-nonce-potential": _a(
+        "shared-nonce-potential", "Nonce constant reaches encryption in several functions",
+        "cipher", "misuse", "low",
+        "Confirm whether the encrypting functions share one key; generate a fresh nonce per message",
+        note="Candidate, not a proven reuse: the same module-level nonce/IV/counter constant "
+             "is used on encryption calls in two or more functions, but no common key was "
+             "established. Review the call sites manually.",
     ),
     "session-not-invalidated": _a(
         "session-not-invalidated", "Session created without any invalidation path",
         "mac", "misuse", "medium",
         "Invalidate the session on logout, expire it on a timeout, and rotate its token",
-        note="The file creates a session but has no invalidate/expire/revoke/logout path: a "
-             "stolen token stays valid for its whole lifetime (CWE-613).",
+        note="A concrete session variable is created in the file and that variable has no "
+             "invalidate/expire/revoke/logout path: a stolen token stays valid for its whole "
+             "lifetime (CWE-613).",
     ),
     "pbkdf2-low-iterations": _a(
         "pbkdf2-low-iterations", "PBKDF2 with a low iteration count", "kdf", "kdf", "high",
@@ -826,5 +838,6 @@ BUG_KEYS = frozenset({
     "shared-cipher-state",
     "shared-key-no-rotation",
     "shared-nonce-state",
+    "shared-nonce-potential",
     "session-not-invalidated",
 })

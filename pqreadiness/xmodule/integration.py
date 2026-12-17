@@ -9,10 +9,12 @@ check one concrete hypothesis about the interaction:
 * ``reaches-sink`` — the call is executed at all, so the path is not a guess
   about which function calls which.
 
-Each test runs through :mod:`pqreadiness.harness` (§6.4): a separate process,
-no network, CPU/memory/time limits, a temporary working directory, a fixed
-seed.  Arguments for the enclosing function are synthesised from parameter
-names; when the function rejects them the test reports ``error``, not a pass.
+Each test runs through :mod:`pqreadiness.harness` (§6.4): a separate process
+with CPU/memory/time limits, a temporary working directory and a fixed seed.
+This is resource limiting, not an OS-level sandbox; non-Python targets stay
+``unsupported``.  Arguments for the enclosing function are synthesised from
+parameter names; when the function rejects them the test reports ``error``,
+not a pass.
 
 Limits, stated:
 
@@ -333,6 +335,33 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     return record
 
 
+def invariants(graph, root: str, assets: Iterable[Any]) -> dict[str, Any]:
+    """Cross-module invariants from flow and sequence (§8.4, §8.6).
+
+    Static checks only: they produce evidence records and never move a
+    finding's status on their own.
+    """
+    from . import flow as data_flow, sequence
+
+    assets = list(assets)
+    paths = data_flow.analyse(graph, assets)
+    key_separation = data_flow.key_separation(paths)
+    findings = sequence.scan_graph(graph, root)
+    state_invariants = [
+        {"rule_id": key, "file": file, "line": line, "snippet": snippet}
+        for key, file, line, snippet in findings
+    ]
+    return {
+        "key_separation": key_separation,
+        "authentication_before_use": [
+            item for item in state_invariants
+            if item["rule_id"] in ("decrypt-before-verify",
+                                   "verify-error-swallowed")
+        ],
+        "state_transition_invariants": state_invariants,
+    }
+
+
 def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | None = None,
         execute: bool = True) -> dict:
     """Plan, execute and record tests for one graph; returns the mode summary.
@@ -366,4 +395,5 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
                 test.asset.reachability = "reachable"
     return {"mode": "generated-tests" if execute else "static-only",
             "planned": len(tests), "executed": executed,
-            "unsupported": unsupported}
+            "unsupported": unsupported,
+            "invariants": invariants(graph, root, assets)}

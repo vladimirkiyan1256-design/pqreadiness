@@ -1,19 +1,28 @@
 """Cryptographic property tests independent of the implementation (§7.7).
 
-Two properties over Python modules found through the graph:
+Properties over Python modules found through the graph:
 
 * ``round-trip`` — for a pair of functions named encrypt/decrypt (or
   seal/open, encode/decode, wrap/unwrap) in one file, decrypting what encrypt
   returned must give the original message back on boundary inputs;
 * ``nonce-uniqueness`` — an encryption function called twice with the same
   key and message must not return identical output: a repeated nonce/IV makes
-  two ciphertexts equal.
+  two ciphertexts equal;
+* ``signature-verification`` — a valid signature is accepted while a
+  tampered message, a tampered signature and an invalid key are rejected;
+* ``serialization-roundtrip`` — serialize/deserialize (marshal, from_bytes)
+  returns the original message;
+* ``domain-separation`` — different domain/label/context inputs yield
+  different outputs;
+* ``transcript-consistency`` — a transcript hash binds the order of its parts
+  and is deterministic.
 
-Both properties are checked by running the component through the §6.4
-harness; limits are stated in every record: identical outputs can also come
-from a deliberately deterministic construction, and a passing round-trip is
-not a proof of cryptographic soundness.  Results become ``property-based-test``
-records that go through the §6 Verification Engine (§7.9).
+Every property is checked by running the component through the §6.4
+resource-limited subprocess (not an OS sandbox); limits are stated in every
+record: identical outputs can also come from a deliberately deterministic
+construction, and a passing round-trip is not a proof of cryptographic
+soundness.  Results become ``property-based-test`` records that go through the
+§6 Verification Engine (§7.9).
 """
 from __future__ import annotations
 
@@ -34,13 +43,23 @@ _PAIRS = (
     ("encrypt", "decrypt"), ("seal", "open"), ("encode", "decode"),
     ("wrap", "unwrap"),
 )
+_SERIAL_PAIRS = (
+    ("serialize", "deserialize"), ("marshal", "unmarshal"),
+    ("to_bytes", "from_bytes"),
+)
+AUTH_PAIRS = (
+    ("sign", "verify"), ("sign_message", "verify_message"),
+    ("mac", "verify_mac"), ("create_mac", "verify_mac"),
+)
 _BOUNDARY = (b"", b"\x00" * 16, b"pqreadiness message")
+_LABEL_WORDS = ("domain", "label", "context", "usage", "purpose", "info", "purpose")
+_SIGNATURE_WORDS = ("signature", "sig", "mac", "tag")
 
 
 @dataclass
 class PropertyCase:
     case_id: str
-    kind: str                 # round-trip | nonce-uniqueness
+    kind: str                 # round-trip | nonce-uniqueness | signature-verification | ...
     file: str
     function: str
     line: int
@@ -49,6 +68,8 @@ class PropertyCase:
     peer_message_param: str = ""
     args: dict[str, Any] = field(default_factory=dict)
     peer_args: dict[str, Any] = field(default_factory=dict)
+    signature_param: str = ""
+    key_param: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -86,6 +107,32 @@ def _default_args(params: list[str], message: bytes = b"pqreadiness message") ->
         else:
             args[name] = b"pqreadiness"
     return args
+
+
+def _label_param(params: list[str]) -> str:
+    for name in params:
+        if any(word in name.lower() for word in _LABEL_WORDS):
+            return name
+    return ""
+
+
+def _signature_param(params: list[str]) -> str:
+    for name in params:
+        if any(word in name.lower() for word in _SIGNATURE_WORDS):
+            return name
+    return ""
+
+
+def _key_param(params: list[str]) -> str:
+    for name in params:
+        lower = name.lower()
+        if "key" in lower or "secret" in lower:
+            return name
+    return ""
+
+
+def _case_digest(*parts: str) -> str:
+    return hashlib.sha256(":".join(parts).encode()).hexdigest()[:12]
 
 
 def plan(graph: Graph, root: str = "", *, mode: str = "static-only") -> list[PropertyCase]:
@@ -133,6 +180,79 @@ def plan(graph: Graph, root: str = "", *, mode: str = "static-only") -> list[Pro
             cases.append(PropertyCase(
                 case_id=f"p-{digest}", kind="nonce-uniqueness", file=relative,
                 function=enc_name, line=int(enc["line"]), args=args))
+        for sign_name, verify_name in AUTH_PAIRS:
+            signer, verifier = functions.get(sign_name), functions.get(verify_name)
+            if signer is None or verifier is None:
+                continue
+            sign_params = [p for p in signer.get("params") or () if p not in ("self", "cls")]
+            verify_params = [p for p in verifier.get("params") or ()
+                             if p not in ("self", "cls")]
+            sig_param = _signature_param(verify_params)
+            msg_sign = _message_param(sign_params)
+            msg_verify = _message_param(verify_params)
+            if not sig_param or not msg_sign or not msg_verify:
+                continue
+            args = _default_args(sign_params)
+            peer_args = _default_args(verify_params)
+            key_param = _key_param(verify_params)
+            cases.append(PropertyCase(
+                case_id="p-" + _case_digest(relative, sign_name, verify_name, "auth"),
+                kind="signature-verification", file=relative, function=sign_name,
+                line=int(signer["line"]), peer=verify_name,
+                message_param=msg_sign, peer_message_param=msg_verify,
+                signature_param=sig_param, key_param=key_param,
+                args=args, peer_args=peer_args))
+        for enc_name, dec_name in _SERIAL_PAIRS:
+            enc, dec = functions.get(enc_name), functions.get(dec_name)
+            if enc is None or dec is None:
+                continue
+            enc_params = [p for p in enc.get("params") or () if p not in ("self", "cls")]
+            dec_params = [p for p in dec.get("params") or () if p not in ("self", "cls")]
+            if not enc_params or len(enc_params) != len(dec_params):
+                continue
+            msg_param = _message_param(enc_params)
+            peer_msg = _message_param(dec_params)
+            if not msg_param or not peer_msg:
+                continue
+            cases.append(PropertyCase(
+                case_id="p-" + _case_digest(relative, enc_name, dec_name, "serial"),
+                kind="serialization-roundtrip", file=relative, function=enc_name,
+                line=int(enc["line"]), peer=dec_name,
+                message_param=msg_param, peer_message_param=peer_msg,
+                args=_default_args(enc_params), peer_args=_default_args(dec_params)))
+        for name, fn in sorted(functions.items()):
+            params = [p for p in fn.get("params") or () if p not in ("self", "cls")]
+            label = _label_param(params)
+            msg = _message_param(params)
+            if label and msg and any(word in name.lower() for word in (
+                    "hash", "digest", "derive", "sign", "mac", "kdf", "prf",
+                    "transcript", "tag")):
+                args = _default_args(params)
+                peer_args = dict(args)
+                args[label] = b"context-A"
+                peer_args[label] = b"context-B"
+                cases.append(PropertyCase(
+                    case_id="p-" + _case_digest(relative, name, "domain"),
+                    kind="domain-separation", file=relative, function=name,
+                    line=int(fn["line"]), message_param=msg,
+                    args=args, peer_args=peer_args))
+            if "transcript" in name.lower():
+                msg_params = [p for p in params if p != label and (
+                    any(word in p.lower() for word in (
+                        "data", "msg", "message", "part", "chunk", "item", "payload")))]
+                if len(msg_params) >= 2:
+                    args = _default_args(params)
+                    peer_args = dict(args)
+                    first, second = msg_params[0], msg_params[1]
+                    args[first] = b"first"
+                    args[second] = b"second"
+                    peer_args[first] = b"second"
+                    peer_args[second] = b"first"
+                    cases.append(PropertyCase(
+                        case_id="p-" + _case_digest(relative, name, "transcript"),
+                        kind="transcript-consistency", file=relative, function=name,
+                        line=int(fn["line"]), message_param=first,
+                        args=args, peer_args=peer_args))
     if config["iterations"] > 1:
         cases = cases * config["iterations"]
     return cases
@@ -154,6 +274,8 @@ ARGS = {args!r}
 PEER_ARGS = {peer_args!r}
 MESSAGE_PARAM = {json.dumps(case.message_param)}
 PEER_MESSAGE = {json.dumps(case.peer_message_param)}
+SIGNATURE_PARAM = {json.dumps(case.signature_param)}
+KEY_PARAM = {json.dumps(case.key_param)}
 
 spec = importlib.util.spec_from_file_location("pqr_prop_target", TARGET)
 module = importlib.util.module_from_spec(spec)
@@ -166,20 +288,75 @@ except BaseException as exc:
 
 fn = getattr(module, FUNCTION, None)
 peer = getattr(module, PEER, None) if PEER else None
-if not callable(fn) or (KIND == "round-trip" and not callable(peer)):
+if not callable(fn) or (KIND in ("round-trip", "signature-verification",
+                                 "serialization-roundtrip") and not callable(peer)):
     finish("inconclusive", "target function not found")
     raise SystemExit(0)
 
 try:
     first = fn(**ARGS)
-    if KIND == "round-trip":
+    if KIND in ("round-trip", "serialization-roundtrip"):
+        second = fn(**ARGS)
         call_args = dict(PEER_ARGS)
         call_args[PEER_MESSAGE] = first
         back = peer(**call_args)
-        if back == ARGS.get(MESSAGE_PARAM):
+        if back == ARGS.get(MESSAGE_PARAM) and first == second:
             finish("not-reproduced", "round-trip preserved the message")
         else:
-            finish("reproduced", "round-trip did not restore the message")
+            finish("reproduced", "round-trip or deterministic serialization failed")
+    elif KIND == "signature-verification":
+        message = ARGS.get(MESSAGE_PARAM, b"pqreadiness message")
+        good = dict(PEER_ARGS)
+        good[PEER_MESSAGE] = message
+        good[SIGNATURE_PARAM] = first
+        bad_message = dict(good)
+        bad_message[PEER_MESSAGE] = bytes(message) + b"!"
+        bad_signature = dict(good)
+        tamperable = False
+        try:
+            raw = bytearray(first)
+            raw[-1] ^= 1
+            bad_signature[SIGNATURE_PARAM] = bytes(raw)
+            tamperable = bad_signature[SIGNATURE_PARAM] != first
+        except BaseException:
+            tamperable = False
+        bad_key = dict(good)
+        key_tamperable = False
+        if KEY_PARAM and isinstance(bad_key.get(KEY_PARAM), (bytes, bytearray)):
+            try:
+                changed = bytearray(bad_key[KEY_PARAM])
+                changed[-1] ^= 1
+                bad_key[KEY_PARAM] = bytes(changed)
+                key_tamperable = bad_key[KEY_PARAM] != good[KEY_PARAM]
+            except BaseException:
+                key_tamperable = False
+        accepted_good = bool(peer(**good))
+        accepted_bad_message = bool(peer(**bad_message))
+        accepted_bad_signature = bool(peer(**bad_signature)) if tamperable else False
+        accepted_bad_key = bool(peer(**bad_key)) if key_tamperable else False
+        if (not accepted_good or accepted_bad_message or accepted_bad_signature
+                or accepted_bad_key):
+            finish("reproduced",
+                   "verification accepted a bad message, signature or key")
+        else:
+            finish("not-reproduced",
+                   "valid accepted, tampered message, signature and key rejected")
+    elif KIND == "domain-separation":
+        again = fn(**ARGS)
+        second = fn(**PEER_ARGS)
+        if first != again or first == second:
+            finish("reproduced",
+                   "context output is nondeterministic or identical across contexts")
+        else:
+            finish("not-reproduced",
+                   "same context is stable and outputs differ across contexts")
+    elif KIND == "transcript-consistency":
+        again = fn(**ARGS)
+        swapped = fn(**PEER_ARGS)
+        if first != again or first == swapped:
+            finish("reproduced", "transcript is not deterministic or ignores order")
+        else:
+            finish("not-reproduced", "transcript binds order deterministically")
     else:
         second = fn(**ARGS)
         if first == second:
@@ -211,11 +388,24 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
                 "шифрование с последующей расшифровкой должно возвращать исходное сообщение"
                 if case.kind == "round-trip"
                 else "nonce/IV must be unique per encryption call"),
-            "attack_preconditions": ["two encryptions under the same key"],
-            "potential_impact": ("ciphertexts are equal, nonce/IV reused"
-                                 if case.kind == "nonce-uniqueness"
-                                 else "message is lost or corrupted"),
-            "verification_plan": [f"run {case.function} in isolated harness"],
+            "attack_preconditions": (
+                ["two encryptions under the same key"]
+                if case.kind == "nonce-uniqueness" else
+                ["valid key and message"] if case.kind == "signature-verification"
+                else ["two calls with the same input"]),
+            "potential_impact": {
+                "nonce-uniqueness": "ciphertexts are equal, nonce/IV reused",
+                "signature-verification": "verification accepts a tampered message, "
+                                          "invalid signature or invalid key",
+                "domain-separation": "equal outputs for different contexts",
+                "transcript-consistency": "transcript is nondeterministic or "
+                                          "does not bind message order",
+                "serialization-roundtrip": "serialization is nondeterministic or "
+                                           "loses the message",
+            }.get(case.kind, "message is lost or corrupted"),
+            "verification_plan": [
+                f"run {case.function} in a resource-limited subprocess "
+                "(process limits only, not an OS sandbox)"],
             "confidence_rationale": "property test generated from module interface",
         }
         records = []

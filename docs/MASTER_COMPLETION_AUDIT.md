@@ -267,3 +267,28 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
   содержимое перенесено в `docs/component-inventory.md`,
   `docs/architecture-contract.md`, `docs/detector-coverage.md` и тест
   `batch-verification`.
+
+## 9. Доработка PR #47 по техническому ревью (Phase 4)
+
+- `xmodule/attack_paths.py`: цепочка строится только из доказанных связей
+  (`data-flow`, `call-graph`, `state-transition`, `operation-sequence`);
+  same-file union удалён, одиночная находка не цепочка, `severity` —
+  максимум участвующих, эвристические группы вынесены в `related`,
+  `confidence` и статус берутся из верификатора.
+- `xmodule/sequence.py` и `registry.py`: ротация и инвалидация проверяются
+  для конкретного ключа/сессии; `shared-nonce-state` — доказанный общий
+  nonce и ключ на шифровании в нескольких функциях, потенциальный случай
+  вынесен в отдельное `shared-nonce-potential`.
+- `xmodule/flow.py`: отдельные материалы (`certificate`, `signature`,
+  `mac`, `token`, `session`, `hash`, `input`), `from_json` — только
+  `parsing`, виды проверки `validation_kinds`.
+- `xmodule/graph.py` и `xmodule/modes.py`: старые рёбра без confidence
+  читаются как `None`/`unknown`, свежие — `syntactic`/`heuristic`,
+  protocol/class помечены как regex-эвристика без понимания протокола.
+- `xmodule/properties.py` и `xmodule/integration.py`: добавлены
+  `signature-verification` (включая неверный ключ), `serialization-roundtrip`,
+  `domain-separation`, `transcript-consistency`; `invariants()` —
+  key separation, authentication before use, state transitions; честно
+  указано, что harness — лимитируемый подпроцесс, не OS-sandbox.
+- `tests/test_phase4_review.py` — регрессионные positive/negative тесты по
+  всем пунктам.

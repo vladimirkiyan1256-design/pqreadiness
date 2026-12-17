@@ -24,7 +24,8 @@ def test_graph_edges_carry_confidence_provenance_and_protocol_level(tmp_path):
                   if edge.kind == "calls" and edge.detail == "server")
     assert caller.confidence > 0 and caller.provenance == "imported-call"
     protocol_edges = graph.of_kind("uses-protocol")
-    assert protocol_edges and protocol_edges[0].provenance == "syntax-pattern"
+    assert protocol_edges and protocol_edges[0].provenance == "regex-heuristic"
+    assert protocol_edges[0].confidence_kind == "heuristic"
     details = {item["level"]: item for item in modes.level_details(graph, str(root))}
     assert details["protocol"]["status"] == "available"
     assert details["protocol"]["evidence"] == ["SSLContext"]
@@ -106,7 +107,8 @@ def test_sequence_lifecycle_checks(tmp_path):
     rotated = _tree(tmp_path / "rotated", {"s.py": (
         "API_KEY = b'0123456789abcdef'\n\n"
         "def rotate_key():\n"
-        "    return new_key()\n\n"
+        "    global API_KEY\n"
+        "    API_KEY = new_key()\n\n"
         "def enc_one(data):\n"
         "    return use(API_KEY, data)\n\n"
         "def enc_two(data):\n"
@@ -159,7 +161,10 @@ def test_attack_paths_carry_sequence_links_and_confidence(tmp_path):
     root = _tree(tmp_path, {"api.py": "def seal(key):\n    return key\n"})
     findings = [
         {"id": "F-1", "title": "fixed IV nonce reuse", "location": {"file": "api.py", "line": 1},
-         "finding": {"rule_id": "static-iv", "title": "fixed IV"}},
+         "finding": {"rule_id": "static-iv", "title": "fixed IV"},
+         "data_flow": {"paths": [{"source": {"file": "api.py", "line": 1, "name": "iv"},
+                                  "sink": {"file": "api.py", "line": 2, "name": "cipher"},
+                                  "steps": [{"file": "api.py", "line": 2, "name": "cipher"}]}]}},
         {"id": "F-2", "title": "key reuse across sessions",
          "location": {"file": "api.py", "line": 2},
          "finding": {"rule_id": "key-reuse", "title": "key reuse"}},
@@ -168,5 +173,5 @@ def test_attack_paths_carry_sequence_links_and_confidence(tmp_path):
     chain = next(item for item in payload["chains"] if len(item["finding_ids"]) == 2)
     assert [step["finding_id"] for step in chain["finding_sequence"]] == ["F-1", "F-2"]
     assert chain["links"]
-    assert chain["links"][0]["reason"] == "same-file-component"
+    assert chain["links"][0]["reason"] == "data-flow"
     assert 0 < chain["confidence"] <= 1

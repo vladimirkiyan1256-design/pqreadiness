@@ -34,20 +34,41 @@ MATERIALS = {
     "password": ("password", "passwd", "passphrase", "pwd", "pin"),
     "nonce": ("nonce", "iv", "counter", "seq", "sequence"),
     "salt": ("salt", "pepper"),
-    "signature": ("signature", "sig", "cert", "certificate"),
-    "mac": ("mac", "tag", "hmac", "digest"),
-    "token": ("token", "session", "session_id", "ticket", "assertion", "jwt",
-              "bearer"),
+    "certificate": ("cert", "certificate"),
+    "signature": ("signature", "sig"),
+    "mac": ("mac", "tag", "hmac"),
+    "token": ("token", "ticket", "assertion", "jwt", "bearer"),
+    "session": ("session", "session_id", "sessionid"),
+    "hash": ("hash", "digest", "checksum"),
     "hash_input": ("preimage", "hash_input"),
     "input": ("input", "request", "body", "query", "params", "payload"),
 }
+VALIDATION_KINDS = (
+    ("schema", re.compile(
+        r"\b(?:validate\w*|is_valid\w*|check_schema|validate_schema|schema\.validate|"
+        r"assert_valid\w*)\b", flags=re.IGNORECASE)),
+    ("crypto", re.compile(
+        r"\b(?:verify\w*|check_signature|check_mac|compare_digest|constant.?time\w*|"
+        r"authenticate_tag)\b", flags=re.IGNORECASE)),
+    ("authentication", re.compile(
+        r"\b(?:authenticate\w*|check_password|verify_password|login|require_auth\w*|"
+        r"authenticate_user)\b", flags=re.IGNORECASE)),
+    ("authorization", re.compile(
+        r"\b(?:authorize\w*|is_authorized|has_permission|require_permission|"
+        r"check_permission|rbac|acl)\b", flags=re.IGNORECASE)),
+    ("parsing", re.compile(
+        r"\b(?:from_json|json\.loads|loads|parse_json|deserialize\w*|decode_json|"
+        r"unmarshal|pickle\.loads)\b", flags=re.IGNORECASE)),
+)
+SECURITY_VALIDATION = frozenset({"schema", "crypto", "authentication", "authorization"})
+
+
+def validation_kinds_of(callee: str) -> set[str]:
+    return {kind for kind, pattern in VALIDATION_KINDS if pattern.search(callee)}
 SERIALIZATION = re.compile(
     r"\b(?:json\.(?:dumps|loads)|pickle\.(?:dumps|loads)|yaml\.(?:dump|load|safe_dump|safe_load)"
     r"|msgpack\.(?:packb|unpackb|pack|unpack)|marshal\.(?:dumps|loads)|serialize|deserialize"
     r"|to_json|from_json)\b", flags=re.IGNORECASE)
-VALIDATOR = re.compile(
-    r"\b(?:validate\w*|is_valid|sanitize\w*|assert_\w+|check_schema|from_json)\b",
-    flags=re.IGNORECASE)
 UNTRUSTED = re.compile(
     r"(?i)(?:^|_)(?:input|request|body|query|params|user|client|external|raw"
     r"|untrusted|env|argv|payload)(?:_|$)")
@@ -81,6 +102,8 @@ class Path:
     sink_primitive: str = ""
     boundary: str = ""
     validation: str = ""  # validated | unvalidated | not-applicable
+    validation_kinds: tuple[str, ...] = ()
+    parsing: str = ""  # deserialized | none | not-applicable
 
 
 def material_of(name: str) -> str:
@@ -149,20 +172,27 @@ class _Walker:
     def paths_for(self, file: str, function: dict, name: str, material: str,
                   steps: tuple[Step, ...], confirmed: bool, reason: str,
                   seen: frozenset[tuple[str, str, str]],
-                  boundary: str = "", validated: bool = False) -> list[tuple]:
+                  boundary: str = "", validation_kinds: frozenset[str] = frozenset(),
+                  parsed: bool = False) -> list[tuple]:
         if len(steps) >= MAX_DEPTH or (file, function["name"], name) in seen:
             return []
         seen = seen | {(file, function["name"], name)}
         found: list[tuple] = []
         previous_line = steps[-1].line if steps else function["line"]
 
-        def validated_before(line: int) -> bool:
-            return validated or any(
-                site.get("line", 0) <= line
-                and site.get("line", 0) >= function["line"]
-                and VALIDATOR.search(site.get("callee", ""))
-                and name in site.get("args", ())
-                for site in function.get("call_args", ()))
+        def kinds_before(line: int) -> tuple[frozenset[str], bool]:
+            kinds = set(validation_kinds)
+            seen_parse = parsed
+            for site in function.get("call_args", ()):
+                if not (function["line"] <= site.get("line", 0) <= line):
+                    continue
+                if name not in site.get("args", ()):
+                    continue
+                found = validation_kinds_of(site.get("callee", ""))
+                if "parsing" in found:
+                    seen_parse = True
+                kinds |= found - {"parsing"}
+            return frozenset(kinds), seen_parse
 
         untrusted = bool(UNTRUSTED.search(steps[0].name)) and steps[0].channel == "param"
         for line, sink_asset in self.by_file.get(file, ()):
@@ -189,13 +219,15 @@ class _Walker:
                         name=name, channel="sink")
             status = "unreachable" if (sink_asset.reachability or "") == "unreachable" \
                 else ("confirmed" if confirmed else "hypothetical")
+            kinds, seen_parse = kinds_before(line)
             if not untrusted:
-                validation = "not-applicable"
+                validation, parsing_name = "not-applicable", "not-applicable"
             else:
-                validation = "validated" if validated_before(line) else "unvalidated"
+                validation = "validated" if kinds & SECURITY_VALIDATION else "unvalidated"
+                parsing_name = "deserialized" if seen_parse else "none"
             found.append((material, steps[0], sink, steps + (sink,), status, reason,
                           getattr(sink_asset.algorithm, "primitive", ""), boundary,
-                          validation))
+                          validation, tuple(sorted(kinds)), parsing_name))
         for site in function.get("call_args", ()):
             if name not in site["args"]:
                 continue
@@ -216,9 +248,10 @@ class _Walker:
             parameter = params[index]
             hop = Step(file=target_file, line=callee_fn["line"],
                        function=callee_fn["name"], name=parameter, channel="param")
+            pass_kinds, pass_parsed = kinds_before(site.get("line", 0))
             found += self.paths_for(target_file, callee_fn, parameter, material,
                                     steps + (hop,), confirmed, reason, seen,
-                                    boundary, validated_before(site.get("line", 0)))
+                                    boundary, pass_kinds, pass_parsed)
         for assignment in function.get("assigned", ()):
             if name not in assignment.get("sources", ()):
                 continue
@@ -227,6 +260,7 @@ class _Walker:
                          if call and call != function["name"]]
             next_boundary = "serialization" if any(
                 SERIALIZATION.search(call) for call in via_calls) else boundary
+            assign_kinds, assign_parsed = kinds_before(assignment["line"])
             if via_calls:
                 # The tracked value is an argument of a call whose result is
                 # kept: follow the return value, but never as confirmed — the
@@ -237,7 +271,7 @@ class _Walker:
                 found += self.paths_for(
                     file, function, target_name, material, steps + (hop,),
                     False, reason or "through a return value", seen,
-                    next_boundary, validated_before(assignment["line"]))
+                    next_boundary, assign_kinds, assign_parsed)
                 continue
             field_hop = "." in target_name
             channel = "field" if field_hop else "local"
@@ -247,7 +281,7 @@ class _Walker:
                 file, function, target_name, material, steps + (hop,),
                 confirmed and not field_hop,
                 reason or ("through a struct field" if field_hop else ""), seen,
-                next_boundary, validated_before(assignment["line"]))
+                next_boundary, assign_kinds, assign_parsed)
         return found
 
 
@@ -304,6 +338,8 @@ def record(path: Path) -> dict[str, Any]:
         "sink_primitive": path.sink_primitive,
         "boundary": path.boundary,
         "validation": path.validation,
+        "validation_kinds": list(path.validation_kinds),
+        "parsing": path.parsing,
         "source": {"file": path.source.file, "line": path.source.line,
                    "function": path.source.function, "name": path.source.name,
                    "channel": path.source.channel},

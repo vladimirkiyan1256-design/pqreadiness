@@ -11,11 +11,16 @@ scan uses:
 * ``shared-cipher-state`` — a module-level cipher/context object used from more
   than one function, the shape a state race needs (it is never claimed as one);
 * ``shared-key-no-rotation`` — a module-level literal key shared by several
-  functions with no rotation/rekey function in the file;
-* ``shared-nonce-state`` — a module-level nonce/IV/counter used by several
-  functions that perform encryption;
-* ``session-not-invalidated`` — a session is created in the file and no
-  invalidation/expiry/revocation path exists anywhere in it.
+  functions, with no rotation of that concrete key (a function named
+  ``rotate`` somewhere in the file is not enough);
+* ``shared-nonce-state`` — proven static reuse: two or more functions perform
+  an encryption call using the same module-level nonce/IV/counter constant
+  and one and the same key (module key constant or identical literal);
+* ``shared-nonce-potential`` — the same nonce constant reaches encryption in
+  several functions but no common key is established; this is a candidate
+  for manual review, not a proven reuse;
+* ``session-not-invalidated`` — a concrete session variable is created in
+  the file and that variable has no invalidation/expiry/revocation path.
 
 What static analysis cannot see is stated, not guessed: a session state machine
 whose transitions live in a framework, a rotation policy held in configuration,
@@ -68,15 +73,13 @@ _MODULE_CONST = re.compile(
 _SECRET_NAME = re.compile(r"(?i)(?:^|_)(?:key|keys|secret|psk|kek|dek)(?:_|$)")
 _NONCE_NAME = re.compile(r"(?i)(?:^|_)(?:nonce|iv|counter|seq|sequence)(?:_|$)")
 _LITERAL = re.compile(r"""^(?:b["'][^"']+["']|bytes\.fromhex\(|bytearray\(|bytes\(|0x[0-9a-fA-F]+|\d+$)""")
-_ROTATION = re.compile(r"(?im)^[ \t]*(?:async[ \t]+)?def[ \t]+\w*(?:rotat|rekey|refresh|expire)\w*"
-                       r"|\b(?:rotate_key|rekey|rotate_secret|refresh_key)\s*\(")
 _SESSION_CREATE = re.compile(
-    r"(?i)\b(?:new_session|create_session|start_session|generate_session|session\s*=\s*"
-    r"(?:Session|new_session|create_session|uuid|secrets|sessions\.new)\w*|"
-    r"session\s*[:=]\s*[A-Za-z_]\w*\s*\()")
-_SESSION_END = re.compile(
-    r"(?i)\b(?:invalidate|expire|revoke|logout|end_session|close_session|destroy_session|"
-    r"delete_session|delete\s+\w*session\w*)\b")
+    r"(?im)^[ \t]*(?P<name>[A-Za-z_]\w*)"
+    r"\s*(?::[^=\n]+)?=\s*[^\n]*\b(?:new_session|create_session|start_session|"
+    r"generate_session|Session|UUID|uuid4|token_urlsafe|token_hex|secrets\.)\b")
+_ENCRYPT_OP = re.compile(
+    r"(?i)\.encrypt\s*\(|\bencrypt\s*\(|\bseal\s*\(|EVP_Encrypt|createCipheriv|"
+    r"\bAESGCM\b.*\.encrypt\b|\bChaCha20Poly1305\b.*\.encrypt\b")
 
 
 def _names(raw: str) -> set[str]:
@@ -199,29 +202,90 @@ def _shared_state(location: str, text: str, functions: list[dict[str, Any]]) -> 
     return found
 
 
+def _key_rotated(name: str, text: str) -> bool:
+    """Rotation evidence for this concrete key, not merely a function name."""
+    literal = re.escape(name)
+    return bool(
+        re.search(rf"(?m)^[ \t]*{literal}\s*=\s*[^\n]*"
+                  r"(?:rotat|rekey|refresh|new_key|generate|random|urandom|secrets\.|"
+                  r"token_bytes|new_secret)", text)
+        or re.search(rf"\b(?:rotat|rekey|refresh)\w*\s*\([^)\n]*\b{literal}\b", text, re.I)
+    )
+
+
+def _session_invalidated(name: str, text: str) -> bool:
+    literal = re.escape(name)
+    return bool(
+        re.search(rf"\b{literal}\s*\.\s*(?:invalidate|expire|revoke|close|destroy|delete)\w*\s*\(",
+                  text)
+        or re.search(rf"\b(?:invalidate|expire|revoke|logout|end_session|close_session|"
+                     rf"destroy_session|delete_session)\w*\s*\([^)\n]*\b{literal}\b", text)
+        or re.search(rf"\bdel\s+{literal}\b", text)
+        or re.search(rf"(?m)^[ \t]*{literal}\s*=\s*None\s*$", text)
+    )
+
+
 def _lifecycle(location: str, text: str, functions: list[dict[str, Any]]) -> list[tuple[str, int, str]]:
     """Rotation, shared nonce state and session lifecycle checks (§8.3)."""
     lines = text.splitlines()
     found: list[tuple[str, int, str]] = []
-    rotation = bool(_ROTATION.search(text))
+    constants: list[tuple[str, int]] = []
     for match in _MODULE_CONST.finditer(text):
         name = match.group("name")
         if not _LITERAL.match(match.group("value").strip()):
             continue
         line_no = text.count("\n", 0, match.start()) + 1
+        constants.append((name, line_no))
+    for name, line_no in constants:
         pattern = re.compile(rf"\b{re.escape(name)}\b")
         users = [function for function in functions
                  if pattern.search("\n".join(_function_lines(lines, function)))]
         if len(users) < 2:
             continue
         snippet = lines[line_no - 1].strip()
-        if _SECRET_NAME.search(name) and not rotation:
+        if _SECRET_NAME.search(name) and not _key_rotated(name, text):
             found.append(("shared-key-no-rotation", line_no, snippet))
-        elif _NONCE_NAME.search(name) and any(
-                _AEAD.search("\n".join(_function_lines(lines, function))) for function in users):
-            found.append(("shared-nonce-state", line_no, snippet))
-    if _SESSION_CREATE.search(text) and not _SESSION_END.search(text):
-        match = _SESSION_CREATE.search(text)
+    # Shared nonce: report only when two encrypting functions use the same
+    # module-level nonce constant with one and the same module-level key.
+    secret_consts = [name for name, _ in constants if _SECRET_NAME.search(name)]
+    for name, line_no in constants:
+        if not _NONCE_NAME.search(name):
+            continue
+        pattern = re.compile(rf"\b{re.escape(name)}\b")
+        users = [function for function in functions
+                 if pattern.search("\n".join(_function_lines(lines, function)))]
+        if len(users) < 2:
+            continue
+        key_sets: list[set[str]] = []
+        for function in users:
+            body_lines = _function_lines(lines, function)
+            keys: set[str] = set()
+            for row in body_lines:
+                if not pattern.search(row) or not _ENCRYPT_OP.search(row):
+                    continue
+                for key_name in secret_consts:
+                    if re.search(rf"\b{re.escape(key_name)}\b", row):
+                        keys.add(key_name)
+                for literal in re.findall(r"""b["'][^"']+["']""", row):
+                    keys.add(literal)
+            if keys:
+                key_sets.append(keys)
+        common = set.intersection(*key_sets) if len(key_sets) >= 2 else set()
+        if common:
+            found.append(("shared-nonce-state", line_no, lines[line_no - 1].strip()))
+        elif len(key_sets) >= 2:
+            found.append(("shared-nonce-potential", line_no,
+                          lines[line_no - 1].strip()))
+    seen_sessions: set[str] = set()
+    for match in _SESSION_CREATE.finditer(text):
+        name = match.group("name")
+        if "session" not in name.lower() and "token" not in name.lower():
+            continue
+        if name in seen_sessions:
+            continue
+        if _session_invalidated(name, text):
+            continue
+        seen_sessions.add(name)
         line_no = text.count("\n", 0, match.start()) + 1
         found.append(("session-not-invalidated", line_no, lines[line_no - 1].strip()))
     return found
