@@ -476,7 +476,7 @@
                   "uri": "pqreadiness/xmodule/integration.py"
                 },
                 "region": {
-                  "startLine": 172
+                  "startLine": 174
                 }
               }
             }
@@ -507,7 +507,7 @@
                   "uri": "pqreadiness/xmodule/graph.py"
                 },
                 "region": {
-                  "startLine": 316
+                  "startLine": 317
                 }
               }
             }
@@ -538,7 +538,7 @@
                   "uri": "pqreadiness/xmodule/graph.py"
                 },
                 "region": {
-                  "startLine": 487
+                  "startLine": 488
                 }
               }
             }
@@ -560,6 +560,37 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(\":\".join(parts).encode()).hexdigest()[:12]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/properties.py"
+                },
+                "region": {
+                  "startLine": 135
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2e07491cd6794de9"
+          },
+          "properties": {
+            "finding_id": "PQ-2e07491cd6794de9",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
             "text": "SHA-256 on source surface: digest = hashlib.sha256("
           },
           "locations": [
@@ -569,7 +600,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 116
+                  "startLine": 163
                 }
               }
             }
@@ -600,7 +631,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 131
+                  "startLine": 178
                 }
               }
             }
@@ -631,7 +662,7 @@
                   "uri": "pqreadiness/xmodule/attack_paths.py"
                 },
                 "region": {
-                  "startLine": 160
+                  "startLine": 330
                 }
               }
             }
@@ -841,10 +872,10 @@
           "scanner": "pqreadiness",
           "scanner_version": "0.1.0",
           "rule_pack": "2026.12.1",
-          "rule_pack_hash": "1488208a83abdb346e79cb61de0ee4023a3586c9abcba60c6110ed4605388658",
+          "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "3aa7914e9de89dce0780a1f9dcf0dece793d93a8",
+          "project_commit": "2ee7a3fe9493818e0bec90618c97ed9d955981af",
           "fresh_as_of": "2026-12-17",
           "config": {
             "profile": "enterprise",
