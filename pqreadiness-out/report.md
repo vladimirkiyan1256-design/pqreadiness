@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-17 21:28 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-17 21:57 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -49,8 +49,8 @@
 | код | pqreadiness/cloud_live.py | 82 | SHA-256 | информационно |
 | код | pqreadiness/cloud_live.py | 108 | SHA-256 | информационно |
 | код | pqreadiness/collect.py | 211 | SHA-1 | информационно |
-| код | pqreadiness/harness.py | 224 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 290 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 211 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 285 | SHA-256 | информационно |
 | код | pqreadiness/identity.py | 31 | SHA-256 | информационно |
 | код | pqreadiness/llm/discovery.py | 474 | SHA-256 | информационно |
 | код | pqreadiness/memory.py | 54 | SHA-256 | информационно |
@@ -61,13 +61,13 @@
 | код | pqreadiness/vex.py | 166 | SHA-256 | информационно |
 | код | pqreadiness/waivers.py | 20 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/attack_paths.py | 386 | SHA-256 | информационно |
-| код | pqreadiness/xmodule/fuzzing.py | 174 | SHA-256 | информационно |
+| код | pqreadiness/xmodule/fuzzing.py | 175 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/graph.py | 317 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/graph.py | 488 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/integration.py | 174 | SHA-256 | информационно |
-| код | pqreadiness/xmodule/properties.py | 135 | SHA-256 | информационно |
-| код | pqreadiness/xmodule/properties.py | 163 | SHA-256 | информационно |
-| код | pqreadiness/xmodule/properties.py | 178 | SHA-256 | информационно |
+| код | pqreadiness/xmodule/properties.py | 136 | SHA-256 | информационно |
+| код | pqreadiness/xmodule/properties.py | 164 | SHA-256 | информационно |
+| код | pqreadiness/xmodule/properties.py | 179 | SHA-256 | информационно |
 | код | scripts/build_corpus_citations.py | 110 | SHA-256 | информационно |
 | код | scripts/build_crypto_corpus_v2.py | 758 | SHA-1 | информационно |
 | код | scripts/build_crypto_corpus_v2.py | 875 | SHA-256 | информационно |
@@ -83,7 +83,7 @@
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: 0da1d774d510 (2026-12-17).
+- Проект: `текущий каталог`; версия: a7b59dcc99ff (2026-12-17).
 - Набор правил: rule pack 2026.12.1, хеш правил `33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe`.
 - Конфигурация: хеш `1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6` (профиль, исключения, подавления, база данных).
 - Свежесть данных: 2026-12-17.

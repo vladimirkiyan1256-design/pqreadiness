@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-17 21:28 UTC",
+  "created": "2026-12-17 21:57 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -13,14 +13,14 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 224,
+      "line": 211,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 290,
+      "line": 285,
       "severity": "info"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
@@ -146,21 +146,21 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 135,
+      "line": 136,
       "severity": "info"
     },
     "1aac1bb34215a50fa6baaa01be159e2d#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 163,
+      "line": 164,
       "severity": "info"
     },
     "1aac1bb34215a50fa6baaa01be159e2d#2": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 178,
+      "line": 179,
       "severity": "info"
     },
     "5ecb2afa8eb131c7cbea22d10099a0b8#0": {
@@ -174,7 +174,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/fuzzing.py",
-      "line": 174,
+      "line": 175,
       "severity": "info"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {

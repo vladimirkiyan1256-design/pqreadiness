@@ -73,7 +73,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 224
+                  "startLine": 211
                 }
               }
             }
@@ -104,7 +104,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 290
+                  "startLine": 285
                 }
               }
             }
@@ -662,7 +662,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 135
+                  "startLine": 136
                 }
               }
             }
@@ -693,7 +693,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 163
+                  "startLine": 164
                 }
               }
             }
@@ -724,7 +724,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 178
+                  "startLine": 179
                 }
               }
             }
@@ -786,7 +786,7 @@
                   "uri": "pqreadiness/xmodule/fuzzing.py"
                 },
                 "region": {
-                  "startLine": 174
+                  "startLine": 175
                 }
               }
             }
@@ -968,7 +968,7 @@
           "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "0da1d774d5109c191bddf9896e182abbf0145677",
+          "project_commit": "a7b59dcc99ffd38c52a12fdb2b4f0ce9c4ae567d",
           "fresh_as_of": "2026-12-17",
           "config": {
             "profile": "enterprise",
