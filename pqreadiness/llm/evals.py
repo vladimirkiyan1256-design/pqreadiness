@@ -126,23 +126,45 @@ def _prompt_key(prompt: str) -> tuple[str | None, int | None]:
 
 
 class ReplayClient:
-    """Deterministic offline client: returns the recorded reply per (file, line)."""
+    """Deterministic offline client: returns recorded replies per (file, line).
+
+    A key may carry several replies (several cases on the same location);
+    they are returned in the recorded order, one per call.
+    """
 
     is_local = True
     structured_output = False
 
-    def __init__(self, replies: dict[tuple[str, int | None], str],
+    def __init__(self, replies: dict[tuple[str, int | None], str | list[str]],
                  *, model: str = "replay"):
         self.model = model
-        self.replies = dict(replies)
+        self._recorded: dict[tuple[str, int | None], list[str]] = {}
+        for key, value in replies.items():
+            self._recorded[key] = [value] if isinstance(value, str) else list(value)
+        self.replies: dict[tuple[str, int | None], list[str]] = {}
+        self.planned = sum(len(queue) for queue in self._recorded.values())
+        self.used = 0
         self.calls = 0
+        self.reset()
+
+    def reset(self) -> None:
+        """Rewind the queues so a repeated eval run replays the same replies."""
+        self.replies = {key: list(queue) for key, queue in self._recorded.items()}
+        self.used = 0
+        self.calls = 0
+
+    @property
+    def unused(self) -> int:
+        return self.planned - self.used
 
     def complete(self, system: str, prompt: str) -> str:
         key = _prompt_key(prompt)
-        if key not in self.replies:
+        queue = self.replies.get(key)
+        if not queue:
             raise LLMError(f"replay: no recorded reply for {key}", retryable=False)
         self.calls += 1
-        return self.replies[key]
+        self.used += 1
+        return queue.pop(0)
 
 
 def _matching_reply(case: EvalCase) -> tuple[str, int | None]:
@@ -152,9 +174,9 @@ def _matching_reply(case: EvalCase) -> tuple[str, int | None]:
 def replay_client_for(evalset: EvalSet) -> ReplayClient | None:
     if not all(case.reply is not None for case in evalset.cases):
         return None
-    replies: dict[tuple[str, int | None], str] = {}
+    replies: dict[tuple[str, int | None], list[str]] = {}
     for case in evalset.cases:
-        replies[_matching_reply(case)] = case.reply or ""
+        replies.setdefault(_matching_reply(case), []).append(case.reply or "")
     return ReplayClient(replies)
 
 
@@ -226,8 +248,12 @@ def _score_case(case: EvalCase, hypotheses: list[dict], rejected: list[dict],
                 evidence_hits += 1
     fp = len(hypotheses) - len(used)
     fn = len(case.expected) - tp
-    status = "correct" if fp == 0 and fn == 0 else ("missed" if fn and not fp else
-                                                    ("false-positive" if fp and not fn else "both"))
+    if errors:
+        status = "error"
+    elif fp == 0 and fn == 0:
+        status = "correct"
+    else:
+        status = "missed" if fn and not fp else ("false-positive" if fp and not fn else "both")
     return {
         "id": case.id,
         "file": case.file,
@@ -295,9 +321,11 @@ def _aggregate(case_results: list[dict], usage: UsageTracker) -> dict:
     f1 = _ratio(2 * precision * recall, precision + recall, empty=0.0) if precision + recall \
         else 0.0
     total_cases = len(case_results)
+    errored = sum(1 for r in case_results if r["status"] == "error")
     return {
         "cases_total": total_cases,
         "cases_correct": sum(1 for r in case_results if r["status"] == "correct"),
+        "cases_errored": errored,
         "accuracy": _ratio(sum(1 for r in case_results if r["status"] == "correct"), total_cases),
         "true_positives": tp,
         "false_positives": fp,
@@ -325,7 +353,10 @@ def _aggregate(case_results: list[dict], usage: UsageTracker) -> dict:
 def run_eval(set_path: str | Path, root: str | Path | None = None, *,
              client: LLMClient | None = None, allow_external: bool = False,
              budget: Budget | None = None, retries: int = 1, repeat: int = 1,
-             cost_per_1k_tokens: float | None = None, retry_backoff: float = 0.5,
+             cost_per_1k_tokens: float | None = None,
+             prompt_cost_per_1k: float | None = None,
+             completion_cost_per_1k: float | None = None,
+             retry_backoff: float = 0.5,
              sleep: Callable[[float], None] = time.sleep) -> dict:
     evalset = load_eval_set(set_path)
     project_root = Path(root) if root is not None else evalset.path.parent / evalset.project
@@ -341,10 +372,16 @@ def run_eval(set_path: str | Path, root: str | Path | None = None, *,
     settings = budget or Budget(max_calls=max(1, len(evalset.cases) * repeat))
     if cost_per_1k_tokens is not None:
         settings = replace(settings, cost_per_1k_tokens=cost_per_1k_tokens)
+    if prompt_cost_per_1k is not None:
+        settings = replace(settings, prompt_cost_per_1k=prompt_cost_per_1k)
+    if completion_cost_per_1k is not None:
+        settings = replace(settings, completion_cost_per_1k=completion_cost_per_1k)
     usage = UsageTracker()
     audit = AuditLog()
     runs: list[list[dict]] = []
     for _ in range(repeat):
+        if isinstance(client, ReplayClient):
+            client.reset()
         runs.append(_run_once(
             evalset, project_root, client, allow_external=allow_external,
             budget=settings, retries=retries, retry_backoff=retry_backoff,
@@ -362,17 +399,26 @@ def run_eval(set_path: str | Path, root: str | Path | None = None, *,
             "identical_cases": identical,
             "rate": _ratio(identical, len(case_results)),
         }
+    replay = isinstance(client, ReplayClient)
+    errored = metrics["cases_errored"]
+    run_status = "ok" if errored == 0 else (
+        "error" if errored == metrics["cases_total"] else "partial")
     return {
         "schema": EVAL_REPORT_SCHEMA,
+        "status": run_status,
         "set": evalset.path.name,
         "description": evalset.description,
         "project": str(project_root),
         "client": {
             "model": str(getattr(client, "model", "unknown")),
-            "replay": isinstance(client, ReplayClient),
+            "replay": replay,
+            "replays_planned": client.planned if replay else None,
+            "replays_used": client.used if replay else None,
+            "replays_unused": client.unused if replay else None,
         },
         "prompt_versions": dict(PROMPT_VERSIONS),
         "budget": settings.to_dict(),
+        "usage": usage.to_dict(),
         "metrics": metrics,
         "repeatability": repeatability,
         "cases": [
@@ -411,8 +457,13 @@ def report_to_markdown(report: dict) -> str:
         "",
         f"- Set: `{report['set']}` — {report.get('description', '')}".rstrip(" —"),
         f"- Project: `{report['project']}`",
+        f"- Status: **{report.get('status', 'ok')}**",
         f"- Client: `{report['client']['model']}`"
         + (" (replay, deterministic)" if report["client"]["replay"] else ""),
+        f"- Cost basis: prompt ${report['budget']['prompt_cost_per_1k']}/1k, "
+        f"completion ${report['budget']['completion_cost_per_1k']}/1k, "
+        f"flat ${report['budget']['cost_per_1k_tokens']}/1k; model price table: "
+        f"{report['budget']['model_prices'] or 'none'}",
         f"- Prompt versions: {', '.join(f'{k}={v}' for k, v in report['prompt_versions'].items())}",
         "",
         "## Metrics",

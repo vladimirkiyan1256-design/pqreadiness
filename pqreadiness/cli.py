@@ -434,7 +434,14 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--llm-max-cost-usd", type=float, default=0.0, metavar="USD",
                       help="maximum estimated cost in USD per scan; 0 disables the limit")
     scan.add_argument("--llm-cost-per-1k-tokens", type=float, default=0.0, metavar="USD",
-                      help="price per 1000 tokens for the cost limit and usage report")
+                      help="flat price per 1000 tokens for the cost limit and usage report")
+    scan.add_argument("--llm-prompt-cost-per-1k-tokens", type=float, default=0.0, metavar="USD",
+                      help="prompt-token price per 1000 tokens (overrides the flat price)")
+    scan.add_argument("--llm-completion-cost-per-1k-tokens", type=float, default=0.0,
+                      metavar="USD",
+                      help="completion-token price per 1000 tokens (overrides the flat price)")
+    scan.add_argument("--llm-max-attempts", type=int, default=0, metavar="N",
+                      help="maximum HTTP attempts including retries; 0 = unlimited")
     scan.add_argument("--llm-retries", type=int, default=1, metavar="N",
                       help="retry attempts for transient model errors (default: 1)")
 
@@ -453,7 +460,11 @@ def build_parser() -> argparse.ArgumentParser:
     llm_eval.add_argument("--repeat", type=int, default=1,
                           help="run the set N times and report repeatability (default: 1)")
     llm_eval.add_argument("--cost-per-1k-tokens", type=float, default=None, metavar="USD",
-                          help="price per 1000 tokens for the cost metric")
+                          help="flat price per 1000 tokens for the cost metric")
+    llm_eval.add_argument("--prompt-cost-per-1k-tokens", type=float, default=None, metavar="USD",
+                          help="prompt-token price per 1000 tokens")
+    llm_eval.add_argument("--completion-cost-per-1k-tokens", type=float, default=None,
+                          metavar="USD", help="completion-token price per 1000 tokens")
     llm_eval.add_argument("--retries", type=int, default=1, metavar="N",
                           help="retry attempts for transient model errors (default: 1)")
 
@@ -796,7 +807,9 @@ def run_llm_eval_command(args) -> int:
         report = run_eval(
             args.cases, args.root, client=client, allow_external=args.allow_external,
             retries=args.retries, repeat=args.repeat,
-            cost_per_1k_tokens=args.cost_per_1k_tokens)
+            cost_per_1k_tokens=args.cost_per_1k_tokens,
+            prompt_cost_per_1k=args.prompt_cost_per_1k_tokens,
+            completion_cost_per_1k=args.completion_cost_per_1k_tokens)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -808,8 +821,8 @@ def run_llm_eval_command(args) -> int:
     print(f"{args.out}: {metrics['cases_correct']}/{metrics['cases_total']} cases correct, "
           f"precision {metrics['precision']}, recall {metrics['recall']}, "
           f"latency {metrics['latency_ms_avg_per_case']} ms/case, "
-          f"cost ${metrics['cost_usd']:.6f}")
-    return 0
+          f"cost ${metrics['cost_usd']:.6f}, status {report['status']}")
+    return 1 if report["status"] == "error" else 0
 
 
 def run_agent_command(args) -> int:
@@ -1349,12 +1362,17 @@ def main(argv: list[str] | None = None) -> int:
 
         budget = None
         if (args.llm_max_calls is not None or args.llm_max_tokens != 8000
-                or args.llm_max_cost_usd or args.llm_cost_per_1k_tokens):
+                or args.llm_max_cost_usd or args.llm_cost_per_1k_tokens
+                or args.llm_prompt_cost_per_1k_tokens
+                or args.llm_completion_cost_per_1k_tokens or args.llm_max_attempts):
             budget = Budget(
                 max_calls=args.llm_max_calls if args.llm_max_calls is not None else 8,
                 max_tokens=args.llm_max_tokens,
                 max_cost_usd=args.llm_max_cost_usd,
                 cost_per_1k_tokens=args.llm_cost_per_1k_tokens,
+                prompt_cost_per_1k=args.llm_prompt_cost_per_1k_tokens,
+                completion_cost_per_1k=args.llm_completion_cost_per_1k_tokens,
+                max_attempts=args.llm_max_attempts,
             )
         discovery = run_llm_discovery(
             result, args.paths, out_dir, target, client=client_from_env(),

@@ -49,14 +49,27 @@ advisories. Секреты маскируются, код оборачивает
 
 ## Лимиты, ретраи, таймауты
 
-- `Budget(max_tokens, max_cost_usd, cost_per_1k_tokens, max_calls)`:
-  токены — оценка на вызов; вызовы и стоимость — суммарно за прогон через
-  общий `UsageTracker`. Стоимость считается по фактическим токенам из
-  ответа endpoint (`usage`), иначе по оценке.
+- `Budget(max_tokens, max_cost_usd, cost_per_1k_tokens, max_calls,
+  prompt_cost_per_1k, completion_cost_per_1k, max_attempts, model_prices)`:
+  токены — оценка на вызов; `max_calls` ограничивает логические вызовы
+  (сайты/кейсы), `max_attempts` (0 — без лимита) — фактические HTTP-попытки
+  вместе с ретраями; стоимость — суммарно за прогон через общий
+  `UsageTracker` (`runs`, `calls`, `prompt_tokens`, `completion_tokens`,
+  `cost_usd`, `latency_ms`, `model`, `prices`). Prompt- и completion-токены
+  считаются по своим ценам: `prompt_cost_per_1k`/`completion_cost_per_1k`,
+  таблица моделей `PQREADINESS_LLM_PRICES` (JSON
+  `{"model": {"prompt_per_1k": …, "completion_per_1k": …}}`, совпадение по
+  точному имени, затем по самому длинному префиксу), иначе общая ставка
+  `cost_per_1k_tokens`. До вызова стоимость оценивается, после вызова
+  пересчитывается по фактическим токенам из ответа endpoint (`usage`), и
+  превышение `max_cost_usd` фиксируется в `errors` и audit
+  (`status: budget-exceeded`); следующий вызов блокируется.
 - CLI `scan --llm`: `--llm-max-calls N` (по умолчанию — по одному на сайт,
   не больше 8), `--llm-max-tokens N` (8000 на вызов),
   `--llm-max-cost-usd USD` (`0` — без лимита),
-  `--llm-cost-per-1k-tokens USD`, `--llm-retries N` (по умолчанию 1).
+  `--llm-cost-per-1k-tokens USD`, `--llm-prompt-cost-per-1k-tokens USD`,
+  `--llm-completion-cost-per-1k-tokens USD`, `--llm-max-attempts N`,
+  `--llm-retries N` (по умолчанию 1, максимум 10).
 - Ретраи: экспоненциальный backoff (0.5 s, ×2, не больше 8 s), `Retry-After`
   учитывается; HTTP 429/5xx и сетевой таймаут — повторяемые, HTTP 4xx и
   не-JSON ответ — нет (не повторяются).
@@ -69,7 +82,11 @@ advisories. Секреты маскируются, код оборачивает
 статический IV), безопасный код и ответ с выдуманной строкой/функцией
 (проверяет, что валидатор отклоняет неподтверждённые утверждения).
 Ответы модели записаны в кейсах, поэтому в CI прогон детерминированный
-(replay-клиент, без сети).
+(replay-клиент, без сети): очередь ответов на ключ `(file, line)` позволяет
+нескольким кейсам одной локации иметь свои ответы, а `--repeat` перематывает
+очереди для каждого прогона. Исключение внутри кейса даёт `status: error`
+(не «correct»), общий статус отчёта — `ok` / `partial` / `error`, при `error`
+CLI возвращает 1.
 
 ```bash
 pqreadiness llm-eval tests/fixtures/llm_eval/cases.json \

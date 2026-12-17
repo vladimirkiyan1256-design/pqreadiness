@@ -318,3 +318,20 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
   latency, tokens, cost, repeatability; отчёт JSON + Markdown.
 - `tests/test_phase6_llm.py` — регрессионные тесты на всё перечисленное;
   `docs/llm-discovery.md` — описание и ограничения eval-набора.
+
+### 10.1. Уточнения по ревью Phase 6
+
+- `UsageTracker`: `runs` — логические вызовы (`Budget.max_calls`), `calls` —
+  фактические попытки с ретраями; `Budget.max_attempts` ограничивает попытки,
+  ретраи ограничены 10; `max_attempts` и `max_cost_usd` проверяются до вызова,
+  превышение стоимости после вызова фиксируется в `errors` и audit
+  (`budget-exceeded`).
+- Стоимость: раздельные цены prompt/completion (`prompt_cost_per_1k`,
+  `completion_cost_per_1k`), таблица моделей `PQREADINESS_LLM_PRICES` с
+  совпадением по имени/префиксу, общая ставка как fallback; в отчёт — `model`
+  и `prices`.
+- Eval: ошибка кейса больше не считается правильным ответом (`status: error`,
+  `cases_errored`, общий `status: ok/partial/error`, CLI возвращает 1 при
+  `error`); replay-клиент хранит очередь ответов на `(file, line)`, сообщает
+  `replays_planned/used/unused` и перематывается при `--repeat`; в отчёт
+  добавлены `usage` и основание расчёта стоимости.

@@ -446,3 +446,185 @@ def test_cli_scan_llm_budget_flag_is_passed(tmp_path, monkeypatch):
     hypotheses = json.loads((out / "hypotheses.json").read_text(encoding="utf-8"))
     assert hypotheses["budget"]["max_calls"] == 1
     assert hypotheses["usage"]["calls"] == 1
+
+
+# --- review corrections: eval errors, replay, attempts, pricing, structured ---
+
+
+def test_eval_case_error_is_not_counted_as_correct(tmp_path):
+    root = _project(tmp_path)
+    eval_set = tmp_path / "set.json"
+    eval_set.write_text(json.dumps({
+        "schema": "pqreadiness-llm-eval/1",
+        "project": str(root),
+        "cases": [
+            {"id": "broken", "file": "crypto.py", "line": 6, "expected": []},
+        ],
+    }), encoding="utf-8")
+    report = run_eval(eval_set, root, client=ReplayClient({}))
+    assert report["status"] == "error"
+    assert report["metrics"]["cases_errored"] == 1
+    assert report["metrics"]["cases_correct"] == 0
+    assert report["metrics"]["accuracy"] == 0.0
+    assert report["cases"][0]["status"] == "error"
+    assert report["cases"][0]["errors"]
+
+    eval_set.write_text(json.dumps({
+        "schema": "pqreadiness-llm-eval/1",
+        "project": str(root),
+        "cases": [
+            {"id": "breaks", "file": "crypto.py", "line": 6, "expected": []},
+            {"id": "ok", "file": "crypto.py", "line": 5, "expected": []},
+        ],
+    }), encoding="utf-8")
+    partial = run_eval(eval_set, root,
+                       client=ReplayClient({("crypto.py", 5): '{"hypotheses": []}'}))
+    assert partial["status"] == "partial"
+    assert partial["metrics"]["cases_errored"] == 1
+    assert partial["metrics"]["accuracy"] == 0.5
+    assert partial["client"]["replays_planned"] == 1
+    assert partial["client"]["replays_used"] == 1
+
+
+def test_replay_returns_queued_replies_for_the_same_location(tmp_path):
+    root = _project(tmp_path)
+    eval_set = tmp_path / "set.json"
+    eval_set.write_text(json.dumps({
+        "schema": "pqreadiness-llm-eval/1",
+        "project": str(root),
+        "cases": [
+            {"id": "first", "file": "crypto.py", "line": 6, "expected": []},
+            {"id": "second", "file": "crypto.py", "line": 6, "expected": []},
+        ],
+    }), encoding="utf-8")
+    client = ReplayClient({("crypto.py", 6): [_reply(), '{"hypotheses": []}']})
+    report = run_eval(eval_set, root, client=client)
+    statuses = {case["id"]: case["status"] for case in report["cases"]}
+    assert statuses == {"first": "false-positive", "second": "correct"}
+    assert client.planned == 2
+    assert client.used == 2
+    assert client.unused == 0
+
+
+def test_usage_counts_attempts_and_max_attempts_caps_retries(tmp_path):
+    root = _project(tmp_path)
+    pack = build_context(root, "crypto.py", line=5)
+    usage = UsageTracker()
+    client = FakeClient(_reply(), fail_times=1)
+    run_mode("discovery", pack, client, root=root, retries=1, usage=usage,
+             sleep=lambda _: None)
+    assert usage.runs == 1
+    assert usage.calls == 2
+    assert len(client.calls) == 2
+
+    usage = UsageTracker()
+    always_fail = FakeClient(error=LLMError("temporary"))
+    budget = Budget(max_calls=5, max_attempts=2)
+    with pytest.raises(LLMError) as info:
+        run_mode("discovery", pack, always_fail, root=root, retries=5, usage=usage,
+                 budget=budget, sleep=lambda _: None)
+    assert len(always_fail.calls) == 2
+    assert info.value.attempts == 2
+    with pytest.raises(LLMError, match="attempt budget exceeded"):
+        run_mode("discovery", pack, always_fail, root=root, retries=5, usage=usage,
+                 budget=budget, sleep=lambda _: None)
+    assert len(always_fail.calls) == 2
+
+
+def test_retries_are_bounded_and_zero_retry_means_one_attempt(tmp_path):
+    root = _project(tmp_path)
+    pack = build_context(root, "crypto.py", line=5)
+    sleeps = []
+    client = FakeClient(error=LLMError("temporary"))
+    with pytest.raises(LLMError):
+        run_mode("discovery", pack, client, root=root, retries=0, sleep=sleeps.append)
+    assert len(client.calls) == 1
+    assert sleeps == []
+
+    sleeps = []
+    client = FakeClient(error=LLMError("temporary"))
+    with pytest.raises(LLMError):
+        run_mode("discovery", pack, client, root=root, retries=100, sleep=sleeps.append)
+    assert len(client.calls) == 11  # 10 is the hard cap on retries
+    assert len(sleeps) == 10
+
+
+def test_separate_prompt_and_completion_prices():
+    from pqreadiness.llm.discovery import _price_pair, load_model_prices
+
+    budget = Budget(prompt_cost_per_1k=1.0, completion_cost_per_1k=3.0)
+    assert _price_pair("any-model", budget, {}) == (1.0, 3.0)
+    table = {"gpt-4o-mini": {"prompt_per_1k": 0.15, "completion_per_1k": 0.6}}
+    assert _price_pair("gpt-4o-mini", budget, table) == (0.15, 0.6)
+    assert _price_pair("gpt-4o-mini-2024-07-18", budget, table) == (0.15, 0.6)
+    assert _price_pair("other", Budget(cost_per_1k_tokens=0.5), {}) == (0.5, 0.5)
+
+    import os
+    old = os.environ.get("PQREADINESS_LLM_PRICES")
+    os.environ["PQREADINESS_LLM_PRICES"] = json.dumps(
+        {"m": {"prompt_per_1k": 1.5, "completion_per_1k": 2.5}})
+    try:
+        assert load_model_prices() == {"m": {"prompt_per_1k": 1.5, "completion_per_1k": 2.5}}
+    finally:
+        if old is None:
+            os.environ.pop("PQREADINESS_LLM_PRICES", None)
+        else:
+            os.environ["PQREADINESS_LLM_PRICES"] = old
+
+
+def test_cost_uses_split_prices_and_model_table(tmp_path):
+    root = _project(tmp_path)
+    pack = build_context(root, "crypto.py", line=5)
+    client = FakeClient(_reply())
+    client.model = "fake-1-2026"
+    client.last_usage = {"prompt_tokens": 1000, "completion_tokens": 500}
+    usage = UsageTracker()
+    budget = Budget(max_calls=5, prompt_cost_per_1k=1.0, completion_cost_per_1k=3.0)
+    run_mode("discovery", pack, client, root=root, budget=budget, usage=usage)
+    assert usage.cost_usd == pytest.approx(2.5)
+    assert usage.prices == {"prompt_per_1k": 1.0, "completion_per_1k": 3.0}
+    assert usage.model == "fake-1-2026"
+
+    usage = UsageTracker()
+    table_budget = Budget(
+        max_calls=5, prompt_cost_per_1k=99.0,
+        model_prices={"fake-1": {"prompt_per_1k": 2.0, "completion_per_1k": 4.0}})
+    run_mode("discovery", pack, client, root=root, budget=table_budget, usage=usage)
+    assert usage.cost_usd == pytest.approx(4.0)
+
+
+def test_cost_cap_is_reported_after_a_call_that_exceeds_it(tmp_path):
+    root = _project(tmp_path)
+    pack = build_context(root, "crypto.py", line=5)
+    client = FakeClient(_reply())
+    client.last_usage = {"prompt_tokens": 1000, "completion_tokens": 0}
+    usage = UsageTracker()
+    budget = Budget(max_calls=5, prompt_cost_per_1k=1.0, max_cost_usd=0.6)
+    audit = AuditLog()
+    result = run_mode("discovery", pack, client, root=root, budget=budget, usage=usage,
+                      audit=audit)
+    assert any("cost budget exceeded" in error for error in result.errors)
+    assert audit.entries[0].status == "budget-exceeded"
+    with pytest.raises(LLMError, match="cost budget exceeded"):
+        run_mode("discovery", pack, client, root=root, budget=budget, usage=usage)
+    assert len(client.calls) == 1
+
+
+def test_structured_output_invalid_json_and_incomplete_schema(tmp_path):
+    root = _project(tmp_path)
+    pack = build_context(root, "crypto.py", line=5)
+    audit = AuditLog()
+    text_client = StructuredClient("I cannot help with that.")
+    result = run_mode("discovery", pack, text_client, root=root, audit=audit)
+    assert result.hypotheses == []
+    assert result.errors
+    assert audit.entries[0].status == "invalid-json"
+    assert audit.entries[0].structured is True
+
+    audit = AuditLog()
+    incomplete = {"hypothesis_id": "H-1", "title": "incomplete"}
+    result = run_mode("discovery", pack, StructuredClient(json.dumps({"hypotheses": [incomplete]})),
+                      root=root, audit=audit)
+    assert result.hypotheses == []
+    assert result.rejected
+    assert audit.entries[0].status == "rejected"
