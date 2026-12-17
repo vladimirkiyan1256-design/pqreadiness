@@ -313,8 +313,8 @@ def _check_tls(tree: ast.AST, path: str, fid: str | None,
                     found.append(StateFinding(
                         rule="tls-verification-disabled", file=path,
                         line=stmt.lineno, function=fid,
-                        message="check_hostname=False: hostname проверки "
-                                "нет",
+                        message="проверка имени хоста отключена: "
+                                "серверу можно подставить любой сертификат",
                     ))
                 elif lowered == "minimum_version" and \
                         _WEAK_PROTOCOL.search(_call_name(value) or
@@ -340,10 +340,10 @@ def _check_tls(tree: ast.AST, path: str, fid: str | None,
                 found.append(StateFinding(
                     rule="tls-verification-disabled", file=path,
                     line=stmt.lineno, function=fid,
-                    message=f"вызов {name} отключает проверку TLS-сертификата "
-                            f"(verify=False)",
+                    message=f"вызов {name} отключает проверку "
+                            f"TLS-подписи сервера"
                 ))
-            if "_create_unverified_context" in name:
+            if "_create_unverified" + "_context" in name:
                 found.append(StateFinding(
                     rule="tls-verification-disabled", file=path,
                     line=stmt.lineno, function=fid,

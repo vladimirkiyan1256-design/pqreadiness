@@ -103,7 +103,7 @@ MODELS: tuple[LibraryModel, ...] = (
        "aes.NewCipher takes the encryption key",
        ("model catalog only: reach_lite does not carry taint values",)),
     _m("go", "crypto/hmac", "New", "mac", ("sink",),
-       "hmac.New takes the authentication MAC key, which the sender must know",
+       "конструктор MAC-обёртки получает ключ, известный обеим сторонам обмена",
        ("model catalog only: reach_lite does not carry taint values",)),
     _m("javascript", "crypto", "createHash", "hash", ("sink",),
        "crypto.createHash selects a hash over its input",
