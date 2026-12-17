@@ -45,6 +45,27 @@ _NEGATION_MARKER = re.compile(
     r"disabled|missing|failed)\b|(?<!\w)не(?!\w)|(?<!\w)нет(?!\w))"
 )
 
+_CLAUSE_BOUNDARY = re.compile(
+    r"[,;:.!?()\[\]\n]|"
+    r"\b(?:but|however|although|though|whereas|while|and|or|"
+    r"но|однако|хотя|а|и|или)\b"
+)
+
+_BENIGN_NEGATION = re.compile(
+    r"\b(?:not (?:affected|vulnerable|impacted|exploitable|applicable|"
+    r"a risk|an issue)|no (?:impact|risk|issue|vulnerability)|"
+    r"non[- ]vulnerable)\b|"
+    r"не (?:затронут\w*|уязвим\w*|подвержен\w*|применим\w*|является уязвимым)"
+)
+
+_AMBIGUITY_MARKER = re.compile(
+    r"(?:\b(?:maybe|possibly|perhaps|likely|probably|might|could|uncertain|"
+    r"unclear|unconfirmed|potentially|apparently|seems?|may|"
+    r"not (?:really|actually|exactly|necessarily))\b|"
+    r"возможно|вероятно|неясно|предположительно|может быть|якобы|"
+    r"не совсем|[?])"
+)
+
 _JUSTIFICATION_PATTERNS = (
     ("component_not_present", (
         re.compile(r"\bcomponent (?:is )?not present\b"),
@@ -96,6 +117,50 @@ _JUSTIFICATION_PATTERNS = (
     )),
 )
 
+_OPPOSITE_PATTERNS = {
+    "component_not_present": (
+        re.compile(r"\b(?:component|package|dependency)\s+(?:is|are|was|were)?\s*"
+                   r"(?:still\s+)?(?:present|installed|included|available)\b"),
+        re.compile(r"\b(?:present|installed)\s+in\s+(?:the\s+)?"
+                   r"(?:build|runtime|production|image)\b"),
+        re.compile(r"компонент\s+(?:присутств|установлен|есть)"),
+        re.compile(r"пакет\s+(?:присутств|установлен|есть)"),
+    ),
+    "vulnerable_code_not_present": (
+        re.compile(r"\b(?:code|function|module|library|method|class|snippet)\s+"
+                   r"(?:is|are|was|were)?\s*(?:still\s+)?"
+                   r"(?:present|used|called|invoked|referenced|reachable|executed|in use)\b"),
+        re.compile(r"\b(?:still|actively)\s+"
+                   r"(?:present|used|called|invoked|referenced|in use)\b"),
+        re.compile(r"\bin use\b"),
+        re.compile(r"(?:код|функция|библиотека|модуль)\s+"
+                   r"(?:присутств|используется|вызывается|исполняется)"),
+        re.compile(r"(?:всё ещё|все еще|по-прежнему)\s+"
+                   r"(?:используется|вызывается|присутствует)"),
+    ),
+    "vulnerable_code_not_in_execute_path": (
+        re.compile(r"\b(?:code|function|path|it)\s+(?:is|are|was|were)?\s*(?:still\s+)?"
+                   r"(?:reachable|executed|invoked|in (?:the )?execute path)\b"),
+        re.compile(r"\b(?:still|actually)\s+(?:reachable|executed|invoked)\b"),
+        re.compile(r"(?:код|функция)\s+(?:достижим|исполняется|вызывается)"),
+        re.compile(r"(?:всё ещё|все еще|по-прежнему)\s+"
+                   r"(?:достижим|исполняется|вызывается)"),
+    ),
+    "vulnerable_code_cannot_be_controlled_by_adversary": (
+        re.compile(r"\b(?:attacker|adversary)[- ](?:controlled|controllable)\b"),
+        re.compile(r"\b(?:controlled|controllable)\s+by\s+"
+                   r"(?:an?\s+)?(?:attacker|adversary)\b"),
+        re.compile(r"(?:контролируется|доступно|подконтрольно)\s+злоумышленнику"),
+    ),
+    "inline_mitigations_already_exist": (
+        re.compile(r"\bnot mitigated\b|\bno mitigation\b"),
+        re.compile(r"\b(?:mitigation|waf)\s+(?:is|are)?\s*not\s+"
+                   r"(?:in place|deployed|enforced|active|applied|present|"
+                   r"implemented|effective)\b"),
+        re.compile(r"не\s+(?:смягчено|компенсир|блокируется)"),
+    ),
+}
+
 
 def _statement_id(scan_target: str, finding_id: str) -> str:
     digest = hashlib.sha256(f"{scan_target}|{finding_id}".encode("utf-8")).hexdigest()
@@ -134,17 +199,42 @@ def build_vex(scan: dict, *, timestamp: str | None = None) -> dict:
     }
 
 
+def _clause_prefix(reason: str, position: int) -> str:
+    start = 0
+    for boundary in _CLAUSE_BOUNDARY.finditer(reason, 0, position):
+        start = boundary.end()
+    return reason[start:position]
+
+
+def _match_is_asserted(reason: str, match: re.Match) -> bool:
+    prefix = _BENIGN_NEGATION.sub(" ", _clause_prefix(reason, match.start()))
+    return not _NEGATION_MARKER.search(prefix)
+
+
 def _justification(record: dict) -> str:
     if str(record.get("reachability") or "").strip().lower() == "unreachable":
         return "vulnerable_code_not_in_execute_path"
     reason = re.sub(r"\s+", " ", str(record.get("reason") or "").strip().lower())
-    if not reason or _FUTURE_MARKER.search(reason):
+    if not reason or _FUTURE_MARKER.search(reason) or _AMBIGUITY_MARKER.search(reason):
         return ""
     for name, patterns in _JUSTIFICATION_PATTERNS:
-        if not any(pattern.search(reason) for pattern in patterns):
+        matches = [
+            match
+            for pattern in patterns
+            for match in pattern.finditer(reason)
+        ]
+        if not matches:
             continue
+        if not all(_match_is_asserted(reason, match) for match in matches):
+            return ""
         if name == "inline_mitigations_already_exist" and _NEGATION_MARKER.search(reason):
-            continue
+            return ""
+        if any(
+            _match_is_asserted(reason, match)
+            for pattern in _OPPOSITE_PATTERNS.get(name, ())
+            for match in pattern.finditer(reason)
+        ):
+            return ""
         return name
     return ""
 

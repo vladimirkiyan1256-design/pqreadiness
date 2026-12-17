@@ -111,6 +111,84 @@ def test_negated_and_planned_vex_reasons_stay_under_investigation():
         assert statement["status_notes"], key
 
 
+def test_negated_contradictory_and_ambiguous_vex_reasons_stay_under_investigation():
+    scan = {"target": "demo"}
+    reasons = {
+        "f-not-unreachable": "not unreachable",
+        "f-component-not-absent": "component is not absent",
+        "f-code-not-removed": "code is not removed",
+        "f-not-only-absent": "not only absent",
+        "f-not-only-unreachable": "not only unreachable",
+        "f-not-not-present": "not not present",
+        "f-no-longer-absent": "no longer absent",
+        "f-component-contradiction": "component not present, but component present",
+        "f-reach-contradiction": "code not reachable but code is reachable",
+        "f-code-contradiction": "code is not removed and code still used",
+        "f-ru-not-unreachable": "не недостижимо",
+        "f-ru-component-not-absent": "компонент не отсутствует",
+        "f-ru-code-not-removed": "код не удалён",
+        "f-ru-not-only-absent": "не только отсутствует",
+        "f-ru-not-only-unreachable": "не только недостижимо",
+        "f-ru-not-only-removed": "не только удалён",
+        "f-ru-contradiction": "компонент отсутствует, но компонент присутствует",
+        "f-possibly-absent": "possibly absent",
+        "f-maybe-removed": "maybe removed",
+        "f-question-absent": "absent?",
+    }
+    records = [
+        {"fingerprint": key, "source": "policy", "reason": reason,
+         "asset_id": f"MD5@{key}.py:1"}
+        for key, reason in reasons.items()
+    ]
+    statements = {
+        item["vulnerability"]["@id"]: item
+        for item in statements_for_suppressed(scan, list(reasons), records)
+    }
+    for key in reasons:
+        statement = statements[key]
+        assert statement["status"] == "under_investigation", key
+        assert "justification" not in statement, key
+        assert "impact_statement" not in statement, key
+        assert statement["status_notes"], key
+
+
+def test_affirmative_negated_claims_keep_their_justification():
+    scan = {"target": "demo"}
+    expected = {
+        "f-component": ("component not present", "component_not_present"),
+        "f-package": ("package is not installed", "component_not_present"),
+        "f-code-unreachable": ("code not reachable",
+                               "vulnerable_code_not_in_execute_path"),
+        "f-not-reachable": ("not reachable",
+                            "vulnerable_code_not_in_execute_path"),
+        "f-not-in-use": ("not in use", "vulnerable_code_not_present"),
+        "f-not-used": ("function is not used", "vulnerable_code_not_present"),
+        "f-removed": ("code removed", "vulnerable_code_not_present"),
+        "f-not-controlled": ("not attacker-controlled",
+                             "vulnerable_code_cannot_be_controlled_by_adversary"),
+        "f-not-affected-prefix": ("not affected because component is not present",
+                                  "component_not_present"),
+        "f-ru-component": ("компонент отсутствует", "component_not_present"),
+        "f-ru-not-used": ("код не используется", "vulnerable_code_not_present"),
+        "f-ru-unreachable": ("недостижимо",
+                             "vulnerable_code_not_in_execute_path"),
+        "f-ru-mitigated": ("уже смягчено", "inline_mitigations_already_exist"),
+    }
+    records = [
+        {"fingerprint": key, "source": "policy", "reason": reason,
+         "asset_id": f"MD5@{key}.py:1"}
+        for key, (reason, _justification) in expected.items()
+    ]
+    statements = {
+        item["vulnerability"]["@id"]: item
+        for item in statements_for_suppressed(scan, list(expected), records)
+    }
+    for key, (_reason, justification) in expected.items():
+        statement = statements[key]
+        assert statement["status"] == "not_affected", key
+        assert statement["justification"] == justification, key
+
+
 def test_bls12_381_and_bn254_are_detected_and_classified(tmp_path):
     (tmp_path / "prover.py").write_text(
         "from py_ecc.bls import G2ProofOfPossession\n"
