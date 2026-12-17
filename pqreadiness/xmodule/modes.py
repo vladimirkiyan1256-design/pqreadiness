@@ -54,8 +54,30 @@ def detected_levels(graph: Graph, root: str = "") -> list[str]:
                 text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             text = ""
-        if _CLASS.search(text):
+        if facts.classes or _CLASS.search(text):
             present.add("class")
-        if _PROTOCOL.search(text):
+        if facts.protocols or _PROTOCOL.search(text):
             present.add("protocol")
     return [level for level in LEVELS if level in present]
+
+
+def level_details(graph: Graph, root: str = "") -> list[dict[str, Any]]:
+    """Every level with ``available``/``unavailable`` and its graph evidence."""
+    levels = set(detected_levels(graph, root))
+    evidence: dict[str, list[str]] = {}
+    for edge in graph.edges:
+        if edge.kind == "uses-protocol":
+            evidence.setdefault("protocol", []).append(edge.detail)
+        elif edge.kind == "service-call":
+            evidence.setdefault("service", []).append(edge.detail)
+    for node in graph.nodes.values():
+        if node.kind == "class":
+            evidence.setdefault("class", []).append(str(node.path))
+    return [{
+        "level": level,
+        "status": "available" if level in levels else "unavailable",
+        "evidence": sorted(set(evidence.get(level, ()))),
+        "evidence_kind": "regex-heuristic" if level in ("protocol", "class")
+        else "graph-fact",
+        "understands_protocol": False if level == "protocol" else None,
+    } for level in LEVELS]

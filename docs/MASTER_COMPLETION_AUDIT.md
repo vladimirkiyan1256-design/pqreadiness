@@ -120,7 +120,7 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
 | §5 Semantic Analysis | Частично | Python: call graph, taint, state, межмодульные пути, валидаторы path-sensitive. C: `reach.py`. Остальные языки: `reach_lite.py` (только «в экспортируемой функции и использует ли строка параметры») | Межфункциональный/межмодульный taint и call graph за пределами Python отсутствуют; нет моделей классов/пакетов/сервисов за пределами эвристик графа; нет потоков через исключения и обратные вызовы вне задокументированных ограничений |
 | §6 Verification Engine | Частично | `verification/engine.py`, `methods.py` (каталог, статусы, unknown метод отклоняется), `dossier.py`; статус пересчитывается, не принимается от вызывающего; probe исполняется только при `execute=True` (test-assisted); отдельные тесты статических/неподтверждённых случаев | Нет автоматического запуска generated tests/fuzzing/property tests из verification для не-Python; исполнение идёт в локальном harness без системной изоляции (см. §8.10); methods для runtime-подтверждения ограничены Python |
 | §7 XModule | Частично | `xmodule/modes.py` (`static-only` по умолчанию, `test-assisted`, `generated-tests`, `deep-testing`), `graph.py`, `flow.py`, `sequence.py`, `integration.py`, `fuzzing.py` (граничные key/IV/nonce, seed воспроизводим), `properties.py`, `attack_paths.py`, `runners.py` | Реальный раннер только Python (`sandboxed=False`), для остальных языков — `unsupported`/`needs-manual-review`; attack paths не связаны с риском/correlation (только повышение severity в отчёте xmodule) |
-| §8 Cross-Module Discovery & Integration Security (новый номер) | Частично — **не переписывать**, расширять существующее | §8.1–8.5, 8.7–8.9 уже покрыты `xmodule` PR #40: граф импортов/вызовов/взаимодействий (Python/Go/Rust/JVM/C#/JS/C/C++), flow с evidence, интеграционные тесты, fuzzing и property-проверки, attack paths, режимы, `unsupported` явно. §8.8 — передача гипотез в `verification`. §8.11 согласован | Нет уровней Service/Protocol и уверенности рёбер там, где сейчас regex-эвристика; taint-модели типов данных §8.2 неполны (только Python и базовые ключевые каналы); §8.3 sequence-анализ частичен (нет rotation, session lifecycle, race); §8.5 fuzzing только для Python-раннера; §8.6 property-проверки не покрывают transcript/domain separation/serialization полностью; §8.8 не все межмодульные гипотезы автоматически уходят в Verification; §8.10 — нет реальной изоляции исполнения. В старых docstring модулей стоит номер §7/§8 старого ТЗ — не путать с новым §8 |
+| §8 Cross-Module Discovery & Integration Security (новый номер) | Частично — **не переписывать**, расширять существующее | §8.1–8.5, 8.7–8.9 уже покрыты `xmodule` PR #40: граф импортов/вызовов/взаимодействий (Python/Go/Rust/JVM/C#/JS/C/C++), flow с evidence, интеграционные тесты, fuzzing и property-проверки, attack paths, режимы, `unsupported` явно. §8.8 — передача гипотез в `verification`. §8.11 согласован | Частично закрыто в Phase 4: рёбра графа несут `confidence`/`provenance`/`evidence`, добавлены узлы Protocol/Class и `modes.level_details`; §8.2 — типизированные материалы (public_key, password, salt, mac, token, input), `boundary=serialization`, `validation=validated/unvalidated` и `flow.key_separation`; §8.3 — `shared-key-no-rotation`, `shared-nonce-state`, `session-not-invalidated`; §8.5 — не-Python цели перечисляются в `unsupported`; §8.7 — attack paths содержат `finding_sequence`, `links` и `confidence`. Осталось: §8.5 реальный изолированный раннер для не-Python; §8.6 property-проверки transcript/domain separation/serialization; §8.8 не все межмодульные гипотезы автоматически уходят в Verification; §8.10 — нет реальной изоляции исполнения. В старых docstring модулей стоит номер §7/§8 старого ТЗ — не путать с новым §8 |
 | §9 Cryptographic Research Intelligence | Частично | `research/sources.py` (provenance, checksum, trust-статусы), `extract.py` (только grounded quote с `source_id`), `candidates.py`, `gate.py` (human approval, экспорт только approved), CLI `research` | Нет загрузчиков/ingestion-коннекторов по типам источников (RFC, NIST, IETF, CISA, CVE, GHSA, advisories, docs библиотек, IACR ePrint, публикации) — работает ingestion уже подготовленных документов; нет автоматического поиска/обновления и оценки конфликтов между источниками |
 | §10 Finding Correlation Engine | **Не реализовано** | Есть только поля `Finding` (impact/evidence) и `xmodule/attack_paths.py` для цепочек внутри xmodule | Нет модуля корреляции независимых findings, доказанной связи, объединения weak RNG + ECDSA + nonce reuse и т.д., правил «не связывать без доказательства» |
 | §11 Risk / Prioritization | Частично | `score.py` (оценка PQC-готовности, severity, поверхности, профили), `finding.py` (exploitability = reachability+taint) | Нет отдельной модели риска/приоритизации bounty-уязвимостей по impact × likelihood × preconditions × verification; нет корреляции с §10 |
@@ -267,3 +267,28 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
   содержимое перенесено в `docs/component-inventory.md`,
   `docs/architecture-contract.md`, `docs/detector-coverage.md` и тест
   `batch-verification`.
+
+## 9. Доработка PR #47 по техническому ревью (Phase 4)
+
+- `xmodule/attack_paths.py`: цепочка строится только из доказанных связей
+  (`data-flow`, `call-graph`, `state-transition`, `operation-sequence`);
+  same-file union удалён, одиночная находка не цепочка, `severity` —
+  максимум участвующих, эвристические группы вынесены в `related`,
+  `confidence` и статус берутся из верификатора.
+- `xmodule/sequence.py` и `registry.py`: ротация и инвалидация проверяются
+  для конкретного ключа/сессии; `shared-nonce-state` — доказанный общий
+  nonce и ключ на шифровании в нескольких функциях, потенциальный случай
+  вынесен в отдельное `shared-nonce-potential`.
+- `xmodule/flow.py`: отдельные материалы (`certificate`, `signature`,
+  `mac`, `token`, `session`, `hash`, `input`), `from_json` — только
+  `parsing`, виды проверки `validation_kinds`.
+- `xmodule/graph.py` и `xmodule/modes.py`: старые рёбра без confidence
+  читаются как `None`/`unknown`, свежие — `syntactic`/`heuristic`,
+  protocol/class помечены как regex-эвристика без понимания протокола.
+- `xmodule/properties.py` и `xmodule/integration.py`: добавлены
+  `signature-verification` (включая неверный ключ), `serialization-roundtrip`,
+  `domain-separation`, `transcript-consistency`; `invariants()` —
+  key separation, authentication before use, state transitions; честно
+  указано, что harness — лимитируемый подпроцесс, не OS-sandbox.
+- `tests/test_phase4_review.py` — регрессионные positive/negative тесты по
+  всем пунктам.

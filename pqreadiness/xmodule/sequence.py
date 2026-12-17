@@ -9,7 +9,19 @@ scan uses:
 * ``verify-error-swallowed`` — a verification inside try whose except does
   nothing, so a failed check becomes a success path;
 * ``shared-cipher-state`` — a module-level cipher/context object used from more
-  than one function, the shape a state race needs (it is never claimed as one).
+  than one function, the shape a state race needs (it is never claimed as one);
+* ``shared-key-no-rotation`` — a module-level literal key shared by several
+  functions, with no rotation of that concrete key (a function named
+  ``rotate`` somewhere in the file is not enough);
+* ``shared-nonce-state`` — proven static reuse: two or more functions perform
+  an encryption call using the same module-level nonce/IV/counter constant
+  and one and the same unchanged key (module key constant with no rotation or
+  reassignment, or identical literal);
+* ``shared-nonce-potential`` — the same nonce constant reaches encryption in
+  several functions but the key is rotated/changed or no common key is
+  established; this is a candidate for manual review, not a proven reuse;
+* ``session-not-invalidated`` — a concrete session variable is created in
+  the file and that variable has no invalidation/expiry/revocation path.
 
 What static analysis cannot see is stated, not guessed: a session state machine
 whose transitions live in a framework, a rotation policy held in configuration,
@@ -29,7 +41,7 @@ _VERIFY = re.compile(
     r"\.verify\s*\(|\bverify\s*\(|\bverify_tag\s*\(|\bverifyTag\s*\(|compare_digest|"
     r"timingSafeEqual|ConstantTimeCompare|MessageDigest\.isEqual|\bcheckTag\s*\("
 )
-_AEAD = re.compile(r"\b(?:gcm|GCM|chacha20|ChaCha20|poly1305|Poly1305|aead|AEAD|ccm|CCM|"
+_AEAD = re.compile(r"\b(?:gcm|GCM|AESGCM|AESCCM|chacha20|ChaCha20|poly1305|Poly1305|aead|AEAD|ccm|CCM|"
                    r"ocb|OCB|seal\s*\(|open\s*\()")
 
 _CIPHER_KEY = re.compile(
@@ -57,6 +69,18 @@ _TRY = re.compile(r"(?m)^(?P<indent>[ \t]*)try\s*:")
 _EXCEPT = re.compile(r"(?m)^(?P<indent>[ \t]*)(?:except\b[^:\n]*|catch\s*\([^)\n]*\)|catch\b[^:\n]*):")
 _SWALLOW = re.compile(r"(?m)^[ \t]+(?:pass|continue|return\s+None|return\s+false|return\s+False|"
                       r"return\s*;|break)\s*$")
+_MODULE_CONST = re.compile(
+    r"(?m)^(?P<name>[A-Za-z_]\w*)\s*=\s*(?P<value>[^\n#]+)")
+_SECRET_NAME = re.compile(r"(?i)(?:^|_)(?:key|keys|secret|psk|kek|dek)(?:_|$)")
+_NONCE_NAME = re.compile(r"(?i)(?:^|_)(?:nonce|iv|counter|seq|sequence)(?:_|$)")
+_LITERAL = re.compile(r"""^(?:b["'][^"']+["']|bytes\.fromhex\(|bytearray\(|bytes\(|0x[0-9a-fA-F]+|\d+$)""")
+_SESSION_CREATE = re.compile(
+    r"(?im)^[ \t]*(?P<name>[A-Za-z_]\w*)"
+    r"\s*(?::[^=\n]+)?=\s*[^\n]*\b(?:new_session|create_session|start_session|"
+    r"generate_session|Session|UUID|uuid4|token_urlsafe|token_hex|secrets\.)\b")
+_ENCRYPT_OP = re.compile(
+    r"(?i)\.encrypt\s*\(|\bencrypt\s*\(|\bseal\s*\(|EVP_Encrypt|createCipheriv|"
+    r"\bAESGCM\b.*\.encrypt\b|\bChaCha20Poly1305\b.*\.encrypt\b")
 
 
 def _names(raw: str) -> set[str]:
@@ -179,6 +203,106 @@ def _shared_state(location: str, text: str, functions: list[dict[str, Any]]) -> 
     return found
 
 
+def _key_rotated(name: str, text: str) -> bool:
+    """Rotation evidence for this concrete key, not merely a function name."""
+    literal = re.escape(name)
+    return bool(
+        re.search(rf"(?m)^[ \t]*{literal}\s*=\s*[^\n]*"
+                  r"(?:rotat|rekey|refresh|new_key|generate|random|urandom|secrets\.|"
+                  r"token_bytes|new_secret)", text)
+        or re.search(rf"\b(?:rotat|rekey|refresh)\w*\s*\([^)\n]*\b{literal}\b", text, re.I)
+    )
+
+
+def _key_changed(name: str, text: str) -> bool:
+    """Rotation, or any reassignment of the key constant after its definition."""
+    if _key_rotated(name, text):
+        return True
+    literal = re.escape(name)
+    assignments = re.findall(
+        rf"(?m)^[ \t]*(?:global[ \t]+)?{literal}\s*(?::[^=\n]+)?=", text)
+    return len(assignments) > 1
+
+
+def _session_invalidated(name: str, text: str) -> bool:
+    literal = re.escape(name)
+    return bool(
+        re.search(rf"\b{literal}\s*\.\s*(?:invalidate|expire|revoke|close|destroy|delete)\w*\s*\(",
+                  text)
+        or re.search(rf"\b(?:invalidate|expire|revoke|logout|end_session|close_session|"
+                     rf"destroy_session|delete_session)\w*\s*\([^)\n]*\b{literal}\b", text)
+        or re.search(rf"\bdel\s+{literal}\b", text)
+        or re.search(rf"(?m)^[ \t]*{literal}\s*=\s*None\s*$", text)
+    )
+
+
+def _lifecycle(location: str, text: str, functions: list[dict[str, Any]]) -> list[tuple[str, int, str]]:
+    """Rotation, shared nonce state and session lifecycle checks (§8.3)."""
+    lines = text.splitlines()
+    found: list[tuple[str, int, str]] = []
+    constants: list[tuple[str, int]] = []
+    for match in _MODULE_CONST.finditer(text):
+        name = match.group("name")
+        if not _LITERAL.match(match.group("value").strip()):
+            continue
+        line_no = text.count("\n", 0, match.start()) + 1
+        constants.append((name, line_no))
+    for name, line_no in constants:
+        pattern = re.compile(rf"\b{re.escape(name)}\b")
+        users = [function for function in functions
+                 if pattern.search("\n".join(_function_lines(lines, function)))]
+        if len(users) < 2:
+            continue
+        snippet = lines[line_no - 1].strip()
+        if _SECRET_NAME.search(name) and not _key_rotated(name, text):
+            found.append(("shared-key-no-rotation", line_no, snippet))
+    # Shared nonce: report only when two encrypting functions use the same
+    # module-level nonce constant with one and the same module-level key.
+    secret_consts = [name for name, _ in constants if _SECRET_NAME.search(name)]
+    for name, line_no in constants:
+        if not _NONCE_NAME.search(name):
+            continue
+        pattern = re.compile(rf"\b{re.escape(name)}\b")
+        users = [function for function in functions
+                 if pattern.search("\n".join(_function_lines(lines, function)))]
+        if len(users) < 2:
+            continue
+        key_sets: list[set[str]] = []
+        for function in users:
+            body_lines = _function_lines(lines, function)
+            keys: set[str] = set()
+            for row in body_lines:
+                if not pattern.search(row) or not _ENCRYPT_OP.search(row):
+                    continue
+                for key_name in secret_consts:
+                    if re.search(rf"\b{re.escape(key_name)}\b", row):
+                        keys.add(key_name)
+                for literal in re.findall(r"""b["'][^"']+["']""", row):
+                    keys.add(literal)
+            if keys:
+                key_sets.append(keys)
+        common = set.intersection(*key_sets) if len(key_sets) >= 2 else set()
+        changed = {key for key in common if _key_changed(key, text)}
+        if common and not changed:
+            found.append(("shared-nonce-state", line_no, lines[line_no - 1].strip()))
+        elif len(key_sets) >= 2:
+            found.append(("shared-nonce-potential", line_no,
+                          lines[line_no - 1].strip()))
+    seen_sessions: set[str] = set()
+    for match in _SESSION_CREATE.finditer(text):
+        name = match.group("name")
+        if "session" not in name.lower() and "token" not in name.lower():
+            continue
+        if name in seen_sessions:
+            continue
+        if _session_invalidated(name, text):
+            continue
+        seen_sessions.add(name)
+        line_no = text.count("\n", 0, match.start()) + 1
+        found.append(("session-not-invalidated", line_no, lines[line_no - 1].strip()))
+    return found
+
+
 def scan_graph(graph: Graph, root: str | Path) -> list[tuple[str, str, int, str]]:
     """Sequence defects for one graph, as (rule key, location, line, snippet)."""
     base = Path(root)
@@ -193,6 +317,8 @@ def scan_graph(graph: Graph, root: str | Path) -> list[tuple[str, str, int, str]
             for key, line, snippet in _findings_for_function(relative, function, lines):
                 out.append((key, relative, line, snippet))
         for key, line, snippet in _shared_state(relative, text, facts.functions):
+            out.append((key, relative, line, snippet))
+        for key, line, snippet in _lifecycle(relative, text, facts.functions):
             out.append((key, relative, line, snippet))
     return out
 

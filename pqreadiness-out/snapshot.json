@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-17 10:34 UTC",
+  "created": "2026-12-17 15:55 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -104,49 +104,56 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/integration.py",
-      "line": 172,
+      "line": 174,
       "severity": "info"
     },
     "4b2f80263cb18e080607e883d952f494#0": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/graph.py",
-      "line": 302,
+      "line": 317,
       "severity": "info"
     },
     "4b2f80263cb18e080607e883d952f494#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/graph.py",
-      "line": 471,
+      "line": 488,
       "severity": "info"
     },
     "1aac1bb34215a50fa6baaa01be159e2d#0": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 116,
+      "line": 135,
       "severity": "info"
     },
     "1aac1bb34215a50fa6baaa01be159e2d#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 131,
+      "line": 163,
+      "severity": "info"
+    },
+    "1aac1bb34215a50fa6baaa01be159e2d#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/properties.py",
+      "line": 178,
       "severity": "info"
     },
     "5ecb2afa8eb131c7cbea22d10099a0b8#0": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/attack_paths.py",
-      "line": 140,
+      "line": 386,
       "severity": "info"
     },
     "c9dd844a8ddab00f3d48b50f14a6b5e6#0": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/fuzzing.py",
-      "line": 152,
+      "line": 174,
       "severity": "info"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {
