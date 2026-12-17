@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "97ad806c9c7db7c93b82881b62fda0fc5f14d01c",
+    "project_commit": "902090c4129d0829d6565cedbfe5cebf7f28c354",
     "fresh_as_of": "2026-12-17",
     "config": {
       "profile": "enterprise",
@@ -134,9 +134,9 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 117,
+    "scanned_files": 118,
     "scanned_endpoints": 0,
-    "excluded": 17,
+    "excluded": 20,
     "errors": 0,
     "warnings": 0
   },
@@ -938,14 +938,14 @@
     },
     {
       "id": "PQ-7f5a6be79fff0c02",
-      "asset_id": "source|pqreadiness/llm/discovery.py|SHA-256|227",
+      "asset_id": "source|pqreadiness/llm/discovery.py|SHA-256|453",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/llm/discovery.py",
-      "line": 227,
+      "line": 453,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -968,8 +968,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/llm/discovery.py",
-        "line_start": 227,
-        "line_end": 227,
+        "line_start": 453,
+        "line_end": 453,
         "evidence": "prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),",
         "related_locations": [],
         "data_flow": {
@@ -1975,10 +1975,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1302,
-        "edges": 2103,
+        "functions": 1334,
+        "edges": 2157,
         "crypto_calls": 26,
-        "unresolved": 5148,
+        "unresolved": 5257,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -2021,7 +2021,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5148 вызовов не разрешено статически"
+      "call-graph: 5257 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2031,9 +2031,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 117,
-      "excluded": 17,
-      "skipped_tests": 89,
+      "scanned": 118,
+      "excluded": 20,
+      "skipped_tests": 90,
       "endpoints": 0,
       "tls_in_scope": []
     },
