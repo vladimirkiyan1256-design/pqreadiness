@@ -8,8 +8,8 @@
     "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "afeff2e9918e2f89b8d9e1ca4135a844062bebf2",
-    "fresh_as_of": "2026-12-16",
+    "project_commit": "ab07fbacf6a0b60b8b4797d5d05ff115ab489ded",
+    "fresh_as_of": "2026-12-17",
     "config": {
       "profile": "enterprise",
       "exclusions": [],
@@ -631,14 +631,14 @@
     },
     {
       "id": "PQ-a9b8f8e021b2510a",
-      "asset_id": "source|pqreadiness/vex.py|SHA-256|101",
+      "asset_id": "source|pqreadiness/vex.py|SHA-256|166",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/vex.py",
-      "line": 101,
+      "line": 166,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -661,8 +661,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/vex.py",
-        "line_start": 101,
-        "line_end": 101,
+        "line_start": 166,
+        "line_end": 166,
         "evidence": "digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()",
         "related_locations": [],
         "data_flow": {
@@ -1789,10 +1789,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1262,
-        "edges": 1959,
+        "functions": 1264,
+        "edges": 1962,
         "crypto_calls": 29,
-        "unresolved": 4922,
+        "unresolved": 4930,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -1834,7 +1834,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 4922 вызовов не разрешено статически"
+      "call-graph: 4930 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -1888,7 +1888,7 @@
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
       "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
-      "age_days": 8,
+      "age_days": 9,
       "freshness": "fresh"
     },
     "limits": {

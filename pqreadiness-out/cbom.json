@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:6bce43f5-b188-51d5-a8c0-6e6403bf309a",
+  "serialNumber": "urn:uuid:122b5e0a-468c-5279-8deb-101213c43946",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-16T23:21:28Z",
+    "timestamp": "2026-12-17T00:08:00Z",
     "tools": {
       "components": [
         {
@@ -190,7 +190,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:ebb5d3f6-7e11-5705-86b3-0de2e52a8e23",
+      "bom-ref": "urn:uuid:a1ef6086-d763-5f64-b8cb-32e3768f170a",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -203,7 +203,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/vex.py",
-            "line": 101,
+            "line": 166,
             "additionalContext": "digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -793,11 +793,11 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "afeff2e9918e2f89b8d9e1ca4135a844062bebf2"
+      "value": "ab07fbacf6a0b60b8b4797d5d05ff115ab489ded"
     },
     {
       "name": "pqreadiness:fresh_as_of",
-      "value": "2026-12-16"
+      "value": "2026-12-17"
     }
   ]
 }

@@ -321,7 +321,7 @@
                   "uri": "pqreadiness/vex.py"
                 },
                 "region": {
-                  "startLine": 101
+                  "startLine": 166
                 }
               }
             }
@@ -844,8 +844,8 @@
           "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "afeff2e9918e2f89b8d9e1ca4135a844062bebf2",
-          "fresh_as_of": "2026-12-16",
+          "project_commit": "ab07fbacf6a0b60b8b4797d5d05ff115ab489ded",
+          "fresh_as_of": "2026-12-17",
           "config": {
             "profile": "enterprise",
             "exclusions": [],
