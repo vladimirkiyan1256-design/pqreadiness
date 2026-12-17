@@ -63,7 +63,9 @@ def test_attack_paths_require_proven_link_and_use_max_severity(tmp_path):
     chain = chains[0]
     assert chain["finding_ids"] == ["F-1", "F-2"]
     assert chain["links"][0]["reason"] == "data-flow"
-    assert chain["links"][0]["confidence_kind"] == "static-proof"
+    assert chain["links"][0]["evidence_strength_kind"] == "heuristic"
+    assert chain["links"][0]["evidence_strength"] == 1.0
+    assert chain["evidence_strength_kind"] == "heuristic"
     assert chain["severity"] == "high"  # max, not a sum of categories
     assert chain["preconditions"] == []
     assert chain["verification_status"] != verify.CONFIRMED
@@ -139,6 +141,41 @@ def test_sequence_shared_nonce_requires_same_key(tmp_path):
     different_keys = {key for key, *_ in sequence.scan_graph(graphmod.build(different), different)}
     assert "shared-nonce-state" not in different_keys
     assert "shared-nonce-potential" in different_keys
+    rotated = _tree(tmp_path / "rotated", {"s.py": (
+        "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+        "from keymgmt import new_key, rotate_key\n"
+        "NONCE = b'000000000000'\n"
+        "KEY = b'aaaaaaaaaaaaaaaa'\n\n"
+        "def enc_one(data):\n"
+        "    return AESGCM(KEY).encrypt(NONCE, data, None)\n\n"
+        "def enc_two(data):\n"
+        "    rotate_key()\n"
+        "    global KEY\n"
+        "    KEY = new_key()\n"
+        "    return AESGCM(KEY).encrypt(NONCE, data, None)\n"
+    )})
+    rotated_keys = {key for key, *_ in sequence.scan_graph(graphmod.build(rotated), rotated)}
+    assert "shared-nonce-state" not in rotated_keys
+    assert "shared-nonce-potential" in rotated_keys
+
+
+def test_attack_paths_shared_source_without_transition_is_not_a_chain(tmp_path):
+    root = _tree(tmp_path, {"a.py": "def seal(key, data):\n    return key\n"})
+    source = {"file": "a.py", "line": 1, "name": "key"}
+    findings = [
+        {"id": "F-1", "title": "fixed IV nonce", "location": {"file": "a.py", "line": 5},
+         "finding": {"rule_id": "static-iv", "title": "fixed IV"},
+         "data_flow": {"paths": [{"source": source,
+                                  "sink": {"file": "a.py", "line": 5, "name": "AES"}}]}},
+        {"id": "F-2", "title": "key reuse", "location": {"file": "a.py", "line": 9},
+         "finding": {"rule_id": "key-reuse", "title": "key reuse"},
+         "data_flow": {"paths": [{"source": source,
+                                  "sink": {"file": "a.py", "line": 9, "name": "HMAC"}}]}},
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    assert payload["chains"] == []
+    assert any("F-1" in item["finding_ids"] and "F-2" in item["finding_ids"]
+               for item in payload["related"])
 
 
 def test_flow_separates_materials_and_validation_kinds(tmp_path):

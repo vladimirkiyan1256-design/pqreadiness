@@ -15,10 +15,11 @@ scan uses:
   ``rotate`` somewhere in the file is not enough);
 * ``shared-nonce-state`` — proven static reuse: two or more functions perform
   an encryption call using the same module-level nonce/IV/counter constant
-  and one and the same key (module key constant or identical literal);
+  and one and the same unchanged key (module key constant with no rotation or
+  reassignment, or identical literal);
 * ``shared-nonce-potential`` — the same nonce constant reaches encryption in
-  several functions but no common key is established; this is a candidate
-  for manual review, not a proven reuse;
+  several functions but the key is rotated/changed or no common key is
+  established; this is a candidate for manual review, not a proven reuse;
 * ``session-not-invalidated`` — a concrete session variable is created in
   the file and that variable has no invalidation/expiry/revocation path.
 
@@ -213,6 +214,16 @@ def _key_rotated(name: str, text: str) -> bool:
     )
 
 
+def _key_changed(name: str, text: str) -> bool:
+    """Rotation, or any reassignment of the key constant after its definition."""
+    if _key_rotated(name, text):
+        return True
+    literal = re.escape(name)
+    assignments = re.findall(
+        rf"(?m)^[ \t]*(?:global[ \t]+)?{literal}\s*(?::[^=\n]+)?=", text)
+    return len(assignments) > 1
+
+
 def _session_invalidated(name: str, text: str) -> bool:
     literal = re.escape(name)
     return bool(
@@ -271,7 +282,8 @@ def _lifecycle(location: str, text: str, functions: list[dict[str, Any]]) -> lis
             if keys:
                 key_sets.append(keys)
         common = set.intersection(*key_sets) if len(key_sets) >= 2 else set()
-        if common:
+        changed = {key for key in common if _key_changed(key, text)}
+        if common and not changed:
             found.append(("shared-nonce-state", line_no, lines[line_no - 1].strip()))
         elif len(key_sets) >= 2:
             found.append(("shared-nonce-potential", line_no,

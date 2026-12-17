@@ -155,7 +155,8 @@ def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
                     "evidence": {"kind": "data-flow-location",
                                  "source": source, "sink": sink,
                                  "target": {"file": point[0], "line": point[1]}},
-                    "confidence": 1.0, "confidence_kind": "static-proof",
+                    "evidence_strength": 1.0,
+                    "evidence_strength_kind": "heuristic",
                 })
                 break
     for path in _data_flow_paths(right):
@@ -168,22 +169,10 @@ def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
                                  "source": _point(path.get("source")),
                                  "sink": _point(path.get("sink")),
                                  "target": {"file": point[0], "line": point[1]}},
-                    "confidence": 1.0, "confidence_kind": "static-proof",
+                    "evidence_strength": 1.0,
+                    "evidence_strength_kind": "heuristic",
                 })
                 break
-
-    # data-flow: the same source value reaches both findings (one material branch).
-    left_sources = {_point(path.get("source")) for path in _data_flow_paths(left)}
-    right_sources = {_point(path.get("source")) for path in _data_flow_paths(right)}
-    shared = {point for point in left_sources & right_sources if point}
-    if shared:
-        point = sorted(shared)[0]
-        links.append({
-            "from": left_id, "to": right_id, "reason": "data-flow",
-            "evidence": {"kind": "shared-data-flow-source",
-                         "source": {"file": point[0], "line": point[1], "name": point[2]}},
-            "confidence": 0.8, "confidence_kind": "static-proof",
-        })
 
     # call graph: an explicit call path of one finding contains the other location.
     for field in ("call_path", "call_chain", "call_graph", "callers", "calls"):
@@ -193,7 +182,8 @@ def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
                 links.append({
                     "from": left_id, "to": right_id, "reason": "call-graph",
                     "evidence": {"kind": "call-edge", "call": item},
-                    "confidence": 0.9, "confidence_kind": "static-proof",
+                    "evidence_strength": 0.9,
+                    "evidence_strength_kind": "heuristic",
                 })
 
     # state transition: an explicit transition records the other finding's site.
@@ -205,7 +195,8 @@ def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
                 links.append({
                     "from": left_id, "to": right_id, "reason": "state-transition",
                     "evidence": {"kind": "state-transition", "transition": item},
-                    "confidence": 0.9, "confidence_kind": "static-proof",
+                    "evidence_strength": 0.9,
+                    "evidence_strength_kind": "heuristic",
                 })
 
     # operation sequence: both findings occur in one explicit ordered sequence.
@@ -233,13 +224,14 @@ def _link_evidence(left_id: str, right_id: str, left: Mapping[str, Any],
                         "reason": "operation-sequence",
                         "evidence": {"kind": "operation-sequence", "by": holder_name,
                                      "positions": dict(ordered)},
-                        "confidence": 0.9, "confidence_kind": "static-proof",
+                        "evidence_strength": 0.9,
+                        "evidence_strength_kind": "heuristic",
                     })
     # De-duplicate identical (from, to, reason) links, keeping the strongest.
     unique: dict[tuple[str, str, str], dict[str, Any]] = {}
     for link in links:
         key = (link["from"], link["to"], link["reason"])
-        if key not in unique or link["confidence"] > unique[key]["confidence"]:
+        if key not in unique or link["evidence_strength"] > unique[key]["evidence_strength"]:
             unique[key] = link
     return list(unique.values())
 
@@ -344,9 +336,13 @@ def _chain(component: list[int], items: list[Mapping[str, Any]], ids: list[str],
                                       "цели атаки через несколько слабых мест",
         "attack_preconditions": preconditions,
         "potential_impact": " -> ".join(impact_parts) if impact_parts else severity,
-        "verification_plan": ["запуск сценария цепочки в изолированном harness §6.4"],
-        "confidence_rationale": "связи подтверждены статическими переходами; "
-                                "исполнение не выполнялось",
+        "verification_plan": ["запуск сценария цепочки в ресурсно-ограниченном "
+                              "подпроцессе §6.4 (не OS-sandbox)"],
+        "evidence_rationale": "evidence_strength — эвристическая оценка силы "
+                              "статической связи (1.0 прямое совпадение локации, "
+                              "0.9 явный вызов/переход/последовательность), не "
+                              "вероятность и не результат Verification Engine; "
+                              "исполнение не выполнялось",
     }
     return {
         "id": chain_id,
@@ -356,8 +352,9 @@ def _chain(component: list[int], items: list[Mapping[str, Any]], ids: list[str],
         "finding_ids": sorted(member_ids),
         "finding_sequence": sequence,
         "links": chain_links,
-        "confidence": round(min((link["confidence"] for link in chain_links), default=0.0), 2),
-        "confidence_kind": "static-proof",
+        "evidence_strength": round(
+            min((link["evidence_strength"] for link in chain_links), default=0.0), 2),
+        "evidence_strength_kind": "heuristic",
         "data_path": locations,
         "impact": hypothesis["potential_impact"],
         "preconditions": preconditions,

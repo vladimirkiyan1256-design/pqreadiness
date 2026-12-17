@@ -174,4 +174,4 @@ def test_attack_paths_carry_sequence_links_and_confidence(tmp_path):
     assert [step["finding_id"] for step in chain["finding_sequence"]] == ["F-1", "F-2"]
     assert chain["links"]
     assert chain["links"][0]["reason"] == "data-flow"
-    assert 0 < chain["confidence"] <= 1
+    assert 0 < chain["evidence_strength"] <= 1
