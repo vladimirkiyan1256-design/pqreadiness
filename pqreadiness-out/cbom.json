@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:2cc3a094-459c-584b-9945-ddc3afd70ccc",
+  "serialNumber": "urn:uuid:bc224b2d-6b22-554b-86fb-f11d0e9aeede",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-17T14:16:43Z",
+    "timestamp": "2026-12-17T15:02:22Z",
     "tools": {
       "components": [
         {
@@ -421,7 +421,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:ab36efc5-fc6d-5f88-b2ca-aa9b1f7459a6",
+      "bom-ref": "urn:uuid:5b183cc2-07cf-5869-b6c0-c32b02d1e78c",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -434,7 +434,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/attack_paths.py",
-            "line": 322,
+            "line": 360,
             "additionalContext": "chain_id = \"AP-\" + hashlib.sha256("
           }
         ]
@@ -814,7 +814,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "5d3a76dc95ff699e5d3f0189fb6336d044c9d5fa"
+      "value": "f35482d327d0bb9981dd78f847bd5b7230e4697c"
     },
     {
       "name": "pqreadiness:fresh_as_of",

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-17 14:16 UTC",
+  "created": "2026-12-17 15:02 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -146,7 +146,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/attack_paths.py",
-      "line": 322,
+      "line": 360,
       "severity": "info"
     },
     "c9dd844a8ddab00f3d48b50f14a6b5e6#0": {
