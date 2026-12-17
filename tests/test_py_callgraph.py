@@ -148,3 +148,57 @@ def test_crypto_call_sites_name_their_caller(tmp_path):
     sites = graph.crypto_callers("MD5")
     assert sites and sites[0].caller == "hash:digest"
     assert sites[0].line == 4
+
+
+def test_virtual_dispatch_links_every_implementation_uncertain(tmp_path):
+    write(tmp_path, "multi.py", (
+        "class A:\n"
+        "    def _hook(self, data):\n"
+        "        return data\n"
+        "\n"
+        "class B:\n"
+        "    def _hook(self, data):\n"
+        "        return data\n"
+        "\n"
+        "class C:\n"
+        "    def run(self, data):\n"
+        "        return self._hook(data)\n"
+    ))
+    graph = py_callgraph.build(tmp_path)
+    calls = [e for e in graph.edges if e.caller == "multi:C.run"]
+    assert {e.callee for e in calls} == {"multi:A._hook", "multi:B._hook"}
+    assert all(e.kind == "virtual" and e.certain is False for e in calls)
+
+
+def test_super_call_resolves_base_method(tmp_path):
+    write(tmp_path, "sup.py", (
+        "class Base:\n"
+        "    def setup(self, data):\n"
+        "        return data\n"
+        "\n"
+        "class Child(Base):\n"
+        "    def run(self, data):\n"
+        "        return super().setup(data)\n"
+    ))
+    graph = py_callgraph.build(tmp_path)
+    calls = [e for e in graph.edges if e.caller == "sup:Child.run"]
+    assert any(e.callee == "sup:Base.setup" and e.kind == "method"
+               for e in calls)
+
+
+def test_imported_class_constructor_is_linked(tmp_path):
+    write(tmp_path, "impl.py", (
+        "class Impl:\n"
+        "    def __init__(self, data):\n"
+        "        self.value = data\n"
+    ))
+    write(tmp_path, "main.py", (
+        "from impl import Impl\n"
+        "\n"
+        "def run(data):\n"
+        "    return Impl(data)\n"
+    ))
+    graph = py_callgraph.build(tmp_path)
+    calls = [e for e in graph.edges if e.caller == "main:run"]
+    assert calls and calls[0].callee == "impl:Impl.__init__"
+    assert calls[0].kind == "constructor"

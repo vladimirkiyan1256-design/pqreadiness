@@ -210,10 +210,10 @@ def test_partial_root_failure_keeps_results_and_marks_partial(tmp_path, monkeypa
     ))
     real = semantic._taint
 
-    def flaky(root, files, exclude_tests):
+    def flaky(root, files, exclude_tests, exclude=()):
         if str(root) == str(root_b):
             raise OSError("root unreadable")
-        return real(root, files, exclude_tests)
+        return real(root, files, exclude_tests, exclude)
 
     monkeypatch.setattr(semantic, "_taint", flaky)
     records, summary = semantic.analyze([str(root_a), str(root_b)])
@@ -222,3 +222,37 @@ def test_partial_root_failure_keeps_results_and_marks_partial(tmp_path, monkeypa
     assert "root unreadable" in taint["reason"]
     assert any(r.file == "good.py" for r in records if r.rule_id == "taint-flow")
     assert summary["status"] == "partial"
+
+
+WEAK_TLS = (
+    "import ssl\n"
+    "\n"
+    "def context():\n"
+    "    return ssl.SSLContext(ssl.PROTOCOL_TLSv1)\n"
+)
+
+
+def test_semantic_scope_skips_examples_excludes_and_tests(tmp_path):
+    from pqreadiness import excludes
+
+    for name in ("examples/demo/app.py", "generated/out.py",
+                 "tests/test_tls.py", "src/tls.py"):
+        write(tmp_path, name, WEAK_TLS)
+    records, summary = semantic.analyze(
+        [str(tmp_path)], exclude_tests=True,
+        exclude=list(excludes.DEFAULT_PATTERNS) + ["generated"])
+    assert {r.file for r in records
+            if r.rule_id == "tls-weak-protocol-configured"} == {"src/tls.py"}
+    assert summary["components"]["state"]["findings"] == 1
+
+
+def test_run_scan_applies_scope_to_semantic_analysis(tmp_path):
+    write(tmp_path, "examples/demo/app.py", WEAK_TLS)
+    write(tmp_path, "generated/out.py", WEAK_TLS)
+    write(tmp_path, "tests/test_tls.py", WEAK_TLS)
+    write(tmp_path, "src/tls.py", WEAK_TLS)
+    result = run_scan([str(tmp_path)], [], 0.5, exclude_tests=True,
+                      exclude=["generated"])
+    files = {a.location for a in result.assets
+             if a.algorithm.key == "tls-weak-protocol-configured"}
+    assert files == {"src/tls.py"}

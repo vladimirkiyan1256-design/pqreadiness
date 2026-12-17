@@ -183,3 +183,95 @@ def test_reassignment_after_validation_invalidates_it(tmp_path):
         "    return hashlib.md5(payload).hexdigest()\n"
     ))
     assert [p for p in paths(tmp_path) if p.sink.name == "payload"]
+
+
+def test_field_sensitive_taint_keeps_fields_apart(tmp_path):
+    write(tmp_path, "fields.py", (
+        "import hashlib\n"
+        "\n"
+        "def clean(payload):\n"
+        "    box = Holder()\n"
+        "    box.secret = payload\n"
+        "    box.other = 'safe'\n"
+        "    return hashlib.md5(box.other).hexdigest()\n"
+        "\n"
+        "def dirty(payload):\n"
+        "    box = Holder()\n"
+        "    box.other = 'safe'\n"
+        "    box.secret = payload\n"
+        "    return hashlib.md5(box.secret).hexdigest()\n"
+    ))
+    found = paths(tmp_path)
+    assert not [p for p in found if p.sink.function == "clean"]
+    dirty = [p for p in found if p.sink.function == "dirty"]
+    assert dirty and any(p.sink.name == "box.secret" for p in dirty)
+
+
+def test_taint_propagates_through_call_return_value(tmp_path):
+    write(tmp_path, "ret.py", (
+        "import hashlib\n"
+        "\n"
+        "def passthrough(data):\n"
+        "    return data\n"
+        "\n"
+        "def handle(payload):\n"
+        "    value = passthrough(payload)\n"
+        "    return hashlib.md5(value).hexdigest()\n"
+    ))
+    found = [p for p in paths(tmp_path) if p.sink.function == "handle"
+             and not p.sanitized]
+    assert found and any(p.sink.name == "value" for p in found)
+
+
+def test_taint_propagates_return_value_across_modules(tmp_path):
+    write(tmp_path, "pkg/helpers.py", (
+        "def relay(data):\n"
+        "    return data\n"
+    ))
+    write(tmp_path, "app.py", (
+        "import hashlib\n"
+        "from pkg.helpers import relay\n"
+        "\n"
+        "def handle(payload):\n"
+        "    value = relay(payload)\n"
+        "    return hashlib.md5(value).hexdigest()\n"
+    ))
+    found = [p for p in paths(tmp_path) if p.sink.function == "handle"
+             and not p.sanitized]
+    assert found and any(p.sink.name == "value" for p in found)
+
+
+def test_sanitizing_return_value_stays_sanitized(tmp_path):
+    write(tmp_path, "sanret.py", (
+        "import hashlib\n"
+        "\n"
+        "def digest_it(data):\n"
+        "    return hashlib.sha256(data).hexdigest()\n"
+        "\n"
+        "def handle(payload):\n"
+        "    value = digest_it(payload)\n"
+        "    return hashlib.md5(value).hexdigest()\n"
+    ))
+    found = [p for p in paths(tmp_path) if p.sink.function == "handle"
+             and not p.sanitized]
+    assert not found
+
+
+def test_data_categories_cover_tz_types(tmp_path):
+    write(tmp_path, "cats.py", (
+        "import hashlib\n"
+        "\n"
+        "def passwords(password):\n"
+        "    return hashlib.md5(password).hexdigest()\n"
+        "\n"
+        "def salts(salt):\n"
+        "    return hashlib.md5(salt).hexdigest()\n"
+        "\n"
+        "def tokens(token):\n"
+        "    return hashlib.md5(token).hexdigest()\n"
+        "\n"
+        "def nonces(nonce):\n"
+        "    return hashlib.md5(nonce).hexdigest()\n"
+    ))
+    categories = {p.category for p in paths(tmp_path)}
+    assert {"passwords", "salts", "tokens", "nonces"} <= categories

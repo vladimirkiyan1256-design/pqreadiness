@@ -24,7 +24,9 @@ import ast
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import excludes
 from . import python_ast
+from .source import looks_like_test
 
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", "build", ".pytest_cache",
              "dist", "pqreadiness-out", "oss-reports"}
@@ -171,7 +173,7 @@ def _collect_imports(info: _FileInfo) -> None:
 
 
 def build(root: str | Path, files: list[str | Path] | None = None,
-          exclude_tests: bool = False) -> CallGraph:
+          exclude_tests: bool = False, exclude=()) -> CallGraph:
     root_path = Path(root).resolve()
     if files is None:
         candidates = []
@@ -179,11 +181,21 @@ def build(root: str | Path, files: list[str | Path] | None = None,
             rel = path.relative_to(root_path)
             if any(part in SKIP_DIRS for part in rel.parts):
                 continue
-            if exclude_tests and ("tests" in rel.parts or path.name.startswith("test_")):
-                continue
             candidates.append(path)
     else:
         candidates = [Path(f) if Path(f).is_absolute() else root_path / f for f in files]
+    scoped = []
+    for path in candidates:
+        try:
+            rel = str(path.resolve().relative_to(root_path))
+        except ValueError:
+            rel = str(path)
+        if excludes.matches(rel, exclude):
+            continue
+        if exclude_tests and looks_like_test(rel):
+            continue
+        scoped.append(path)
+    candidates = scoped
 
     graph = CallGraph()
     infos: dict[str, _FileInfo] = {}
@@ -293,20 +305,41 @@ def _link_edges(info: _FileInfo, infos: dict[str, _FileInfo], graph: CallGraph) 
         tree_node = _find_function(info.tree, fn.name, fn.line)
         if tree_node is None:
             continue
-        local_types: dict[str, str] = {}
+        local_types: dict[str, tuple[_FileInfo, str]] = {}
+
+        def class_for(ctor: str) -> tuple[_FileInfo, str] | None:
+            if ctor in info.classes:
+                return info, ctor
+            imp = info.imports.get(ctor)
+            if imp and imp[0] == "symbol":
+                module, _, symbol = imp[1].rpartition(".")
+                other = infos.get(module)
+                if other and symbol in other.classes:
+                    return other, symbol
+            if "." in ctor:
+                head, _, tail = ctor.partition(".")
+                imp = info.imports.get(head)
+                if imp and imp[0] == "module":
+                    other = infos.get(imp[1])
+                    if other and tail in other.classes:
+                        return other, tail
+            return None
+
         nested = {f.name: f for f in graph.functions.values() if f.nested_in == fid}
         for stmt in _walk_body(tree_node.body):
             if isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Call):
                 ctor = _call_name(stmt.value.func)
+                found_class = class_for(ctor)
                 for target in stmt.targets:
-                    if isinstance(target, ast.Name) and ctor in info.classes:
-                        local_types[target.id] = ctor
+                    if isinstance(target, ast.Name) and found_class:
+                        local_types[target.id] = found_class
         for stmt in _walk_body(tree_node.body):
             if not isinstance(stmt, ast.Call):
                 continue
             callee_name = _call_name(stmt.func)
             line = stmt.lineno
             resolved: str | None = None
+            resolved_many: list[str] = []
             kind = "direct"
             certain = True
             if "." not in callee_name and not callee_name.startswith(".<expr>."):
@@ -317,35 +350,66 @@ def _link_edges(info: _FileInfo, infos: dict[str, _FileInfo], graph: CallGraph) 
                     if init:
                         resolved, kind = init.id, "constructor"
                 else:
+                    imported_class = class_for(callee_name)
                     resolved = _resolve_symbol(info, infos, callee_name)
                     if resolved:
-                        kind = ("direct" if resolved.startswith(f"{info.module}:")
-                                else "cross-module")
+                        if imported_class and \
+                                resolved == imported_class[0].classes[
+                                    imported_class[1]].get("__init__", FunctionNode(
+                                        "", "", "", "", "", 0, 0)).id:
+                            kind = "constructor"
+                        elif resolved.startswith(f"{info.module}:"):
+                            kind = "direct"
+                        else:
+                            kind = "cross-module"
             else:
                 parts = callee_name.split(".")
                 head = parts[0]
-                if len(parts) == 2 and head == "self" and fn.class_name:
+                if isinstance(stmt.func, ast.Attribute) and \
+                        isinstance(stmt.func.value, ast.Call) and \
+                        isinstance(stmt.func.value.func, ast.Name) and \
+                        stmt.func.value.func.id == "super" and \
+                        isinstance(stmt.func, ast.Attribute):
+                    method = stmt.func.attr
+                    super_args = stmt.func.value.args
+                    if super_args and isinstance(super_args[0], ast.Name):
+                        bases = [super_args[0].id]
+                    else:
+                        bases = info.class_bases.get(fn.class_name or "", [])
+                    for base in bases:
+                        found = _method_target(info, base, method)
+                        if found:
+                            resolved, kind = found.id, "method"
+                            break
+                    if resolved is None:
+                        graph.unresolved.append(UnresolvedCall(
+                            fid, line, callee_name,
+                            f"super() method {method} not found on a known base"))
+                        continue
+                elif len(parts) == 2 and head == "self" and fn.class_name:
                     found = _method_target(info, fn.class_name, parts[1])
                     if found:
                         resolved, kind = found.id, "method"
                     else:
-                        candidates = [m[parts[1]].id for m in info.classes.values()
-                                      if parts[1] in m]
-                        if len(candidates) == 1:
-                            resolved, kind, certain = candidates[0], "virtual", False
+                        candidates = sorted({
+                            m[parts[1]].id for m in info.classes.values()
+                            if parts[1] in m})
+                        if candidates:
+                            resolved_many, kind, certain = candidates, "virtual", False
                         else:
                             graph.unresolved.append(UnresolvedCall(
                                 fid, line, callee_name,
                                 "method not defined on the class; dispatch depends on a subclass"))
                             continue
                 elif len(parts) == 2 and head in local_types:
-                    found = _method_target(info, local_types[head], parts[1])
+                    owner, class_name = local_types[head]
+                    found = _method_target(owner, class_name, parts[1])
                     if found:
                         resolved, kind = found.id, "method"
                     else:
                         graph.unresolved.append(UnresolvedCall(
                             fid, line, callee_name,
-                            f"method {parts[1]} not found on {local_types[head]}"))
+                            f"method {parts[1]} not found on {class_name}"))
                         continue
                 elif len(parts) == 2 and head in info.imports:
                     imp = info.imports[head]
@@ -353,7 +417,18 @@ def _link_edges(info: _FileInfo, infos: dict[str, _FileInfo], graph: CallGraph) 
                         other = infos.get(imp[1])
                         if other and parts[1] in other.functions:
                             resolved, kind = other.functions[parts[1]][0].id, "cross-module"
-                if resolved is None and not callee_name.startswith(".<expr>."):
+                        elif other and parts[1] in other.classes and \
+                                "__init__" in other.classes[parts[1]]:
+                            resolved, kind = other.classes[parts[1]]["__init__"].id, "constructor"
+                    elif imp[0] == "symbol":
+                        module, _, symbol = imp[1].rpartition(".")
+                        other = infos.get(module)
+                        if other and symbol in other.classes and \
+                                parts[1] in other.classes[symbol]:
+                            resolved, kind = other.classes[symbol][parts[1]].id, \
+                                "method"
+                if resolved is None and not resolved_many and \
+                        not callee_name.startswith(".<expr>."):
                     if any(part not in {"self"} and part not in info.imports
                            and part not in local_types for part in parts[:-1]):
                         graph.unresolved.append(UnresolvedCall(
@@ -362,6 +437,8 @@ def _link_edges(info: _FileInfo, infos: dict[str, _FileInfo], graph: CallGraph) 
                         continue
             if resolved:
                 graph.edges.append(Edge(fid, resolved, line, kind, certain))
+            for candidate in resolved_many:
+                graph.edges.append(Edge(fid, candidate, line, kind, certain))
             for arg in (*stmt.args, *(kw.value for kw in stmt.keywords)):
                 if isinstance(arg, ast.Name):
                     target = nested.get(arg.id)

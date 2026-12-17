@@ -8,7 +8,7 @@
     "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "ab07fbacf6a0b60b8b4797d5d05ff115ab489ded",
+    "project_commit": "95f36e9eb9668c768aa99283d47d3bd5504dac61",
     "fresh_as_of": "2026-12-17",
     "config": {
       "profile": "enterprise",
@@ -134,7 +134,7 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 116,
+    "scanned_files": 117,
     "scanned_endpoints": 0,
     "excluded": 17,
     "errors": 0,
@@ -1687,7 +1687,8 @@
               "A wrapper is followed only while its body is in this file or the name is a plain alias; a returned function value is not tracked across calls.",
               "Lambda parameters are not treated as shadowing names, and `getattr`, `eval` and dynamic imports are not resolved.",
               "Decorators are parsed but not executed, so a decorator that replaces a function body is not followed.",
-              "Only library symbols present in the rule table are recognised as cryptographic calls."
+              "Only library symbols present in the rule table and `detect/library_models.py` are recognised as cryptographic calls; unknown wrappers stay unclassified.",
+              "Field sensitivity covers attribute paths (`obj.field`) but not container keys (`d['k']`): a subscript inherits the taint of its container."
             ]
           },
           {
@@ -1789,16 +1790,17 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1264,
-        "edges": 1962,
-        "crypto_calls": 29,
-        "unresolved": 4930,
+        "functions": 1279,
+        "edges": 2042,
+        "crypto_calls": 25,
+        "unresolved": 5009,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
           "method feed not found on _Text",
           "method not defined on the class; dispatch depends on a subclass",
-          "receiver type is unknown; dynamic dispatch is not guessed"
+          "receiver type is unknown; dynamic dispatch is not guessed",
+          "super() method __init__ not found on a known base"
         ],
         "note": "неразрешённые вызовы не додумываются: путь через них помечается как hypothetical/unknown"
       },
@@ -1834,7 +1836,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 4930 вызовов не разрешено статически"
+      "call-graph: 5009 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -1844,9 +1846,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 116,
+      "scanned": 117,
       "excluded": 17,
-      "skipped_tests": 86,
+      "skipped_tests": 87,
       "endpoints": 0,
       "tls_in_scope": []
     },

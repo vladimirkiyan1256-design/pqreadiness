@@ -634,8 +634,9 @@ def from_semantic(rule_id: str, *, title: str, category: str,
     if legacy:
         from .models import AlgorithmInfo, CryptoAsset
 
+        primitive = "configuration" if category == "configuration_risk" else "misuse"
         info = AlgorithmInfo(
-            key=rule_id, label=title, family="semantic", primitive="misuse",
+            key=rule_id, label=title, family="semantic", primitive=primitive,
             severity=severity, replacement=remediation,
             note=impact or message)
         asset = CryptoAsset(
@@ -714,12 +715,37 @@ _STATE_TITLES = {
     "rng-reseeded-deterministic": "RNG reseeded with a deterministic constant",
     "cipher-context-reinitialized": "Cipher context reinitialized, losing state",
     "verification-state-overwritten": "Verification result overwritten before use",
+    "key-lifecycle-static-secret": "Secret key material is a hardcoded literal",
+    "key-lifecycle-overwritten": "Generated key overwritten before use",
+    "tls-verification-disabled": "TLS certificate or hostname verification disabled",
+    "tls-weak-protocol-configured": "Weak TLS/SSL protocol configured",
+    "session-state-cookie-insecure": "Session cookie security flag disabled",
 }
 _STATE_SEVERITY = {
     "nonce-counter-restart": "medium",
     "verification-state-overwritten": "medium",
     "rng-reseeded-deterministic": "low",
     "cipher-context-reinitialized": "low",
+    "key-lifecycle-static-secret": "high",
+    "key-lifecycle-overwritten": "medium",
+    "tls-verification-disabled": "high",
+    "tls-weak-protocol-configured": "medium",
+    "session-state-cookie-insecure": "medium",
+}
+
+
+_STATE_CATEGORIES = {
+    "tls-verification-disabled": "configuration_risk",
+    "tls-weak-protocol-configured": "configuration_risk",
+    "session-state-cookie-insecure": "configuration_risk",
+}
+_STATE_REMEDIATION = {
+    "tls-weak-protocol-configured": (
+        "Разрешить только TLS 1.2 и TLS 1.3: задать минимальную версию "
+        "ssl.TLSVersion.TLSv1_2 в SSLContext и отключить SSLv3/TLS 1.0/1.1."),
+    "tls-verification-disabled": (
+        "Не отключать проверку сертификата и имени хоста; использовать "
+        "ssl.create_default_context() с системным хранилищем доверия."),
 }
 
 
@@ -728,13 +754,14 @@ def from_state(finding, *, root: str = "") -> Finding:
     return from_semantic(
         finding.rule,
         title=_STATE_TITLES.get(finding.rule, finding.rule),
-        category="implementation_bug",
+        category=_STATE_CATEGORIES.get(finding.rule, "implementation_bug"),
         location=_relative(finding.file, root),
         line=finding.line,
         function=finding.function or "",
         evidence=finding.message,
         message=finding.message,
         severity=_STATE_SEVERITY.get(finding.rule, "low"),
+        remediation=_STATE_REMEDIATION.get(finding.rule, ""),
         confidence="medium" if finding.certainty == "confirmed" else "low",
         analysis_completeness="partial",
     )

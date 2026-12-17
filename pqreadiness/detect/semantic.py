@@ -18,7 +18,10 @@ import traceback
 from pathlib import Path
 from typing import Any
 
+from .. import excludes
 from . import ast_frontends, py_callgraph, py_state, py_taint
+from .py_callgraph import SKIP_DIRS
+from .source import looks_like_test
 
 OFFLINE = True
 
@@ -26,16 +29,51 @@ DEFAULT_EXCLUDE_DIRS = {"node_modules", ".git", ".venv", "venv", "dist", "build"
                         "target", "__pycache__", "pqreadiness-out", "oss-reports"}
 
 
-def _callgraph(root: Path, files: list[Path] | None, exclude_tests: bool):
-    return py_callgraph.build(root, files, exclude_tests)
+def _callgraph(root: Path, files: list[Path] | None, exclude_tests: bool,
+               exclude=()):
+    return py_callgraph.build(root, files, exclude_tests, exclude=exclude)
 
 
-def _taint(root: Path, files: list[Path] | None, exclude_tests: bool):
-    return py_taint.build(root, files, exclude_tests)
+def _taint(root: Path, files: list[Path] | None, exclude_tests: bool,
+           exclude=()):
+    return py_taint.build(root, files, exclude_tests, exclude=exclude)
 
 
-def _state(root: Path, files: list[Path] | None, exclude_tests: bool):
-    return py_state.build(root, files, exclude_tests=exclude_tests)
+def _state(root: Path, files: list[Path] | None, exclude_tests: bool,
+           exclude=()):
+    return py_state.build(root, files, exclude_tests=exclude_tests,
+                          exclude=exclude)
+
+
+def _allowed(root: Path, files: list[Path] | None, exclude_tests: bool,
+             exclude) -> list[Path]:
+    """The same scope the source scan applies: skip dirs, excludes and tests."""
+    if files is None:
+        candidates = []
+        for path in sorted(root.rglob("*.py")):
+            rel = path.relative_to(root)
+            if any(part in SKIP_DIRS or part in DEFAULT_EXCLUDE_DIRS
+                   for part in rel.parts):
+                continue
+            candidates.append((path, str(rel)))
+    else:
+        candidates = []
+        for path in files:
+            if path.suffix != ".py":
+                continue
+            try:
+                rel = str(path.relative_to(root))
+            except ValueError:
+                rel = str(path)
+            candidates.append((path, rel))
+    allowed: list[Path] = []
+    for path, rel in candidates:
+        if excludes.matches(rel, exclude):
+            continue
+        if exclude_tests and looks_like_test(rel):
+            continue
+        allowed.append(path)
+    return allowed
 
 
 def _roots(paths: list[str]) -> list[tuple[Path, list[Path] | None]]:
@@ -83,11 +121,13 @@ def _frontend_summary() -> dict[str, Any]:
     }
 
 
-def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any], dict]:
+def analyze(paths: list[str], *, exclude_tests: bool = False,
+            exclude=()) -> tuple[list[Any], dict]:
     """Run the semantic components and return Finding records plus a status map."""
     from .. import finding as finding_mod
 
-    roots = _roots(paths)
+    roots = [(root, _allowed(root, files, exclude_tests, exclude))
+             for root, files in _roots(paths)]
     findings: list[Any] = []
     warnings: list[str] = []
     limitations: list[str] = [
@@ -107,7 +147,7 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
         graph_failures: list[str] = []
         for root, files in roots:
             try:
-                graph = _callgraph(root, files, exclude_tests)
+                graph = _callgraph(root, files, exclude_tests, exclude)
             except (ImportError, AttributeError) as exc:
                 callgraph_status = "unavailable"
                 graph_error = f"analyzer unavailable: {type(exc).__name__}: {exc}"
@@ -169,7 +209,7 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
         failure_tb = ""
         for root, files in roots:
             try:
-                paths_out.extend((root, p) for p in _taint(root, files, exclude_tests))
+                paths_out.extend((root, p) for p in _taint(root, files, exclude_tests, exclude))
             except (ImportError, AttributeError) as exc:
                 failed_roots += 1
                 failure_statuses.append("unavailable")
@@ -240,7 +280,7 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
         for root, files in roots:
             try:
                 state_findings.extend((root, item) for item in _state(
-                    root, files, exclude_tests))
+                    root, files, exclude_tests, exclude))
             except (ImportError, AttributeError) as exc:
                 state_failed += 1
                 state_statuses.append("unavailable")
@@ -305,7 +345,7 @@ def analyze(paths: list[str], *, exclude_tests: bool = False) -> tuple[list[Any]
 
 
 def attach(paths: list[str], result, *, exclude_tests: bool = False,
-           enabled: bool = True) -> dict[str, Any]:
+           exclude=(), enabled: bool = True) -> dict[str, Any]:
     """Run the semantic pass and add its findings to ``result``."""
     if not enabled:
         result.semantic = {
@@ -317,7 +357,7 @@ def attach(paths: list[str], result, *, exclude_tests: bool = False,
             "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости",
         }
         return result.semantic
-    records, summary = analyze(paths, exclude_tests=exclude_tests)
+    records, summary = analyze(paths, exclude_tests=exclude_tests, exclude=exclude)
     for record in records:
         result.add_finding(record)
     result.semantic = summary
