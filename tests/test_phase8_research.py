@@ -22,8 +22,8 @@ TEXT = (
 
 
 def _source(sid="nist-sp-800-38d", source_type="nist", content=TEXT,
-            url="https://example.test/38d"):
-    return {
+            url="https://example.test/38d", **overrides):
+    data = {
         "source_id": sid, "title": "Block Cipher Modes", "url": url,
         "publisher": "NIST", "source_type": source_type,
         "published_at": "2007-11-01", "updated_at": "2007-11-01",
@@ -32,6 +32,8 @@ def _source(sid="nist-sp-800-38d", source_type="nist", content=TEXT,
         "related_vulnerability_classes": ["static-iv"],
         "content": content,
     }
+    data.update(overrides)
+    return data
 
 
 def _proposal(sid="nist-sp-800-38d", **overrides):
@@ -75,13 +77,39 @@ def test_directory_connector_is_sorted_and_scoped(tmp_path):
     (tmp_path / "sub").mkdir()
     (tmp_path / "sub" / "c.txt").write_text("c text", encoding="utf-8")
     records = connectors.from_directory(tmp_path, source_type="library-doc")
-    assert [r["source_id"] for r in records] == ["file-a", "file-b"]
+    assert [r["source_id"] for r in records] == ["file-a.txt", "file-b.txt"]
     recursive = connectors.from_directory(tmp_path, source_type="library-doc",
                                           recursive=True)
     assert [r["source_id"] for r in recursive] == [
-        "file-a", "file-b", "file-sub-c"]
+        "file-a.txt", "file-b.txt", "file-sub/c.txt"]
     with pytest.raises(ValueError):
         connectors.from_directory(tmp_path / "missing")
+
+
+def test_directory_connector_source_ids_match_relative_paths(tmp_path):
+    # a-b.txt and a/b.txt used to collapse into the same id "file-a-b".
+    (tmp_path / "a-b.txt").write_text("flat", encoding="utf-8")
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "b.txt").write_text("nested", encoding="utf-8")
+    records = connectors.from_directory(tmp_path, recursive=True)
+    ids = [r["source_id"] for r in records]
+    assert ids == ["file-a/b.txt", "file-a-b.txt"]
+    assert len(set(ids)) == len(ids)
+    assert len({r["checksum"] for r in records}) == 2
+
+
+def test_file_connector_keeps_source_dates_apart_from_file_metadata(tmp_path):
+    path = tmp_path / "spec.txt"
+    path.write_text(TEXT, encoding="utf-8")
+    record = connectors.from_file(path, source_type="nist")
+    assert record["published_at"] == ""
+    assert record["updated_at"] == ""
+    assert record["file_modified_at"]  # local file metadata, not publication
+    dated = connectors.from_file(path, source_type="nist",
+                                 published_at="2007-11-01",
+                                 updated_at="2007-11-01")
+    assert dated["published_at"] == "2007-11-01"
+    assert dated["updated_at"] == "2007-11-01"
 
 
 def test_url_connector_requires_explicit_fetcher_and_verifies_checksum():
@@ -113,12 +141,39 @@ def test_identical_content_under_new_id_is_deduplicated():
         _source("mirror-copy", "blog", url="https://mirror.test/38d"),
     ])
     assert [item["source_id"] for item in result["sources"]] == ["nist-sp-800-38d"]
-    assert result["duplicates"] == [{
-        "source_id": "mirror-copy",
-        "duplicate_of": "nist-sp-800-38d",
-        "checksum": sources.checksum(TEXT.encode("utf-8")),
-    }]
+    duplicates = result["duplicates"]
+    assert duplicates[0]["source_id"] == "mirror-copy"
+    assert duplicates[0]["duplicate_of"] == 0
+    assert duplicates[0]["checksum"] == sources.checksum(TEXT.encode("utf-8"))
+    assert duplicates[0]["url"] == "https://mirror.test/38d"
+    assert duplicates[0]["independent"] is True
     assert result["conflicts"] == []
+
+
+def test_dedup_keeps_provenance_of_every_independent_source():
+    result = sources.ingest([
+        _source("nist-sp-800-38d"),
+        _source("mirror-copy", "blog", url="https://mirror.test/38d",
+                publisher="Blog", published_at="2026-01-01",
+                updated_at="2026-02-01", retrieved_at="2026-12-17"),
+        _source("mirror-copy-2", "rfc", url="https://rfc-editor.test/38d",
+                publisher="IETF"),
+    ])
+    kept = result["sources"][0]
+    assert kept["checksum"] == sources.checksum(TEXT.encode("utf-8"))
+    assert kept["publisher"] == "NIST"  # first source stays the record body
+    prov = kept["provenance"]
+    assert len(prov) == 3
+    assert [p["source_id"] for p in prov] == [
+        "nist-sp-800-38d", "mirror-copy", "mirror-copy-2"]
+    mirror = prov[1]
+    assert (mirror["publisher"], mirror["source_type"]) == ("Blog", "blog")
+    assert (mirror["published_at"], mirror["updated_at"]) == ("2026-01-01", "2026-02-01")
+    assert mirror["url"] == "https://mirror.test/38d"
+    assert prov[2]["publisher"] == "IETF"
+    # two distinct URLs confirm the content independently
+    assert kept["independent_confirmations"] == 2
+    assert len(result["sources"]) == 1 and result["conflicts"] == []
 
 
 def test_same_url_with_changed_content_is_revision_and_conflict():
@@ -183,6 +238,34 @@ def test_review_gate_refuses_automated_reviewer_and_exports_provenance():
     provenance = pack["approved"][0]["source_provenance"]
     assert provenance and provenance[0]["checksum"] == source["checksum"]
     assert provenance[0]["trust_status"] == "authoritative"
+
+
+def test_gate_requires_passed_exactly_true():
+    source = sources.ingest([_source()])["sources"][0]
+    knowledge = extract.extract(source, _proposal())
+    db = gate.empty_db()
+    db["sources"].append(source)
+    db["knowledge"].append(knowledge)
+    candidate = candidates.build(knowledge)
+    gate.add_candidate(db, candidate)
+    cid = candidate["candidate_id"]
+    gate.advance(db, cid, "technical_review", reviewer="alice", note="checked")
+    for bad in ("false", "true", 1, ""):
+        with pytest.raises(ValueError, match="exactly True"):
+            gate.advance(db, cid, "benchmark", reviewer="bob", note="bad",
+                         evidence={"passed": bad})
+    for bad in (None, ["passed", True], "passed"):
+        with pytest.raises(ValueError, match="mapping|exactly True"):
+            gate.advance(db, cid, "benchmark", reviewer="bob", note="bad",
+                         evidence=bad)
+    gate.advance(db, cid, "benchmark", reviewer="bob", note="passed",
+                 evidence={"passed": True})
+    for bad in ("false", "true", 1, ""):
+        with pytest.raises(ValueError, match="exactly True"):
+            gate.advance(db, cid, "regression_tests", reviewer="bob", note="bad",
+                         evidence={"passed": bad})
+    gate.advance(db, cid, "regression_tests", reviewer="bob", note="passed",
+                 evidence={"passed": True})
 
 
 def test_cli_ingest_files_and_conflicts(tmp_path, capsys):

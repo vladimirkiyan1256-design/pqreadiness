@@ -74,9 +74,15 @@ def advance(db: dict[str, Any], candidate_id: str, stage: str, *,
     if stage != expected:
         raise ValueError(f"cannot move from {current!r} to {stage!r}; "
                          f"expected {expected!r}")
-    evidence = dict(evidence or {})
-    if stage in ("benchmark", "regression_tests") and not evidence.get("passed"):
-        raise ValueError(f"{stage} transition requires passing evidence")
+    evidence = dict(evidence or {}) if isinstance(evidence, Mapping) else None
+    if stage in ("benchmark", "regression_tests"):
+        if evidence is None:
+            raise ValueError("evidence must be a mapping with a 'passed' key")
+        if evidence.get("passed") is not True:
+            raise ValueError(f"{stage} transition requires evidence "
+                             f"passed is exactly True")
+    elif evidence is None:
+        evidence = {}
     entry["stage"] = stage
     entry["history"].append({"stage": stage, "reviewer": str(reviewer),
                              "note": str(note), "evidence": evidence})

@@ -48,10 +48,15 @@ def ingest(records: Iterable[Mapping[str, Any]], *, now: str | None = None,
     """Validate raw source records; content bytes are hashed when provided.
 
     Identical content under another source id is listed in ``duplicates`` and
-    kept once.  The same URL with changed content is kept as a new revision
-    and flagged in ``conflicts`` for human review (§8.2).
+    kept once, keeping a single content/checksum but the provenance of every
+    independent source (publisher, type, trust, URL and dates) in the kept
+    record's ``provenance`` list; a duplicate from a different URL counts as
+    an independent confirmation.  The same URL with changed content is kept as
+    a new revision and flagged in ``conflicts`` for human review (§8.2).
     """
     moment = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    provenance_fields = ("source_id", "title", "url", "publisher", "source_type",
+                         "version", "published_at", "updated_at", "retrieved_at")
     sources: list[dict[str, Any]] = []
     duplicates: list[dict[str, Any]] = []
     revisions: list[dict[str, Any]] = []
@@ -91,13 +96,35 @@ def ingest(records: Iterable[Mapping[str, Any]], *, now: str | None = None,
         if missing:
             raise ValueError(f"{source_id}: missing fields: {', '.join(missing)}")
         if deduplicate and computed in by_checksum:
+            kept = sources[by_checksum[computed]]
+            prov = {field: item.get(field) for field in provenance_fields}
+            prov["trust_status"] = trust["trust_status"]
+            prov["trust_rank"] = trust["trust_rank"]
+            kept.setdefault("provenance", [{
+                field: kept.get(field) for field in provenance_fields
+            } | {
+                "trust_status": kept.get("trust_status"),
+                "trust_rank": kept.get("trust_rank"),
+            }])
+            urls = {str(p.get("url") or "") for p in kept["provenance"]}
+            independent = bool(str(item.get("url") or "").strip()
+                               and str(item.get("url") or "").strip() not in urls)
+            kept["provenance"].append(prov)
+            if independent:
+                kept["independent_confirmations"] = int(
+                    kept.get("independent_confirmations") or 0) + 1
             duplicates.append({
                 "source_id": source_id,
                 "duplicate_of": by_checksum[computed],
                 "checksum": computed,
+                "url": str(item.get("url") or ""),
+                "independent": independent,
             })
             continue
-        by_checksum[computed] = source_id
+        item["provenance"] = [{
+            field: item.get(field) for field in provenance_fields
+        } | {"trust_status": trust["trust_status"], "trust_rank": trust["trust_rank"]}]
+        by_checksum[computed] = len(sources)
         url = str(item.get("url") or "").strip()
         if url and url in by_url:
             previous_id, previous_checksum = by_url[url]

@@ -28,7 +28,8 @@ def _iso_mtime(path: Path) -> str:
     return datetime.fromtimestamp(stamp, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _record(meta: Mapping[str, Any], data: bytes, source_id: str) -> dict[str, Any]:
+def _record(meta: Mapping[str, Any], data: bytes, source_id: str,
+            file_modified_at: str = "") -> dict[str, Any]:
     return {
         "source_id": source_id,
         "title": str(meta.get("title") or source_id),
@@ -37,6 +38,7 @@ def _record(meta: Mapping[str, Any], data: bytes, source_id: str) -> dict[str, A
         "source_type": str(meta.get("source_type") or ""),
         "published_at": str(meta.get("published_at") or ""),
         "updated_at": str(meta.get("updated_at") or ""),
+        "file_modified_at": file_modified_at,
         "version": str(meta.get("version") or ""),
         "retrieved_at": str(meta.get("retrieved_at") or _now()),
         "checksum": sources.checksum(data),
@@ -54,19 +56,21 @@ def from_file(path: str | Path, *, source_id: str | None = None, title: str = ""
               related_vulnerability_classes: Iterable[str] = ()) -> dict[str, Any]:
     file_path = Path(path)
     data = file_path.read_bytes()
-    sid = source_id or f"file-{file_path.stem}"
+    sid = source_id or f"file-{file_path.name}"
     meta = {
         "title": title or file_path.name,
         "url": url,
         "publisher": publisher,
         "source_type": source_type,
         "version": version,
-        "published_at": published_at or _iso_mtime(file_path),
-        "updated_at": updated_at or _iso_mtime(file_path),
+        # Publication dates describe the source itself and are never guessed
+        # from the local file: the mtime is local metadata, kept apart.
+        "published_at": published_at,
+        "updated_at": updated_at,
         "related_algorithms": related_algorithms,
         "related_vulnerability_classes": related_vulnerability_classes,
     }
-    return _record(meta, data, sid)
+    return _record(meta, data, sid, file_modified_at=_iso_mtime(file_path))
 
 
 def from_directory(directory: str | Path, *, pattern: str = "*",
@@ -83,9 +87,10 @@ def from_directory(directory: str | Path, *, pattern: str = "*",
         if not path.is_file():
             continue
         rel = path.relative_to(root)
-        key = "-".join(rel.with_suffix("").parts)
+        # The id is the relative path itself, so distinct paths (a-b.txt vs
+        # a/b.txt) can never collide.
         records.append(from_file(
-            path, source_id=f"file-{key}", title=rel.as_posix(),
+            path, source_id=f"file-{rel.as_posix()}", title=rel.as_posix(),
             publisher=publisher, source_type=source_type, version=version,
             related_algorithms=related_algorithms,
             related_vulnerability_classes=related_vulnerability_classes,
