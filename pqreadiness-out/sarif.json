@@ -64,37 +64,6 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
-            "text": "SHA-256 on source surface: _PROVENANCE_KEY = hashlib.sha256(b\"pqreadiness.harness provenance v1\").digest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/harness.py"
-                },
-                "region": {
-                  "startLine": 207
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-6fc3b52616e8dc46"
-          },
-          "properties": {
-            "finding_id": "PQ-6fc3b52616e8dc46",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
             "text": "SHA-256 on source surface: return len(raw) == hashlib.sha256().digest_size"
           },
           "locations": [
@@ -999,7 +968,7 @@
           "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "fbe6a865d8bbcb74645b4571dc687df7ec1ef9f2",
+          "project_commit": "0da1d774d5109c191bddf9896e182abbf0145677",
           "fresh_as_of": "2026-12-17",
           "config": {
             "profile": "enterprise",

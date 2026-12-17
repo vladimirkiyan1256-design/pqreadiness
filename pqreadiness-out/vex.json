@@ -2,29 +2,13 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-17T20:02:39Z",
+  "timestamp": "2026-12-17T21:28:34Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
     "version": "0.1.0"
   },
   "statements": [
-    {
-      "@id": "urn:uuid:8ca87009-4226-764c-113a-555b7c75aa5b",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-6fc3b52616e8dc46"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
     {
       "@id": "urn:uuid:07a76829-cd40-9888-eb21-b5fc1593c746",
       "vulnerability": {
