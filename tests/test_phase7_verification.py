@@ -274,6 +274,19 @@ def test_unsupported_result_cannot_become_confirmed(tmp_path, monkeypatch):
     assert result["finding"] is None
 
 
+@requires_sandbox
+def test_probe_root_under_tmp_is_readable_inside_sandbox(tmp_path):
+    root = _root(tmp_path)
+    probe = (
+        "import os, pathlib\n"
+        "p = pathlib.Path(os.environ['PQR_TEST_ROOT']) / 'cipher.py'\n"
+        "finish('reproduced', 'found') if p.is_file() else finish('error', 'missing')\n"
+    )
+    result = harness.run(probe, root=root, limits=harness.Limits(timeout=10))
+    assert result.outcome == "reproduced", result.detail
+    assert result.isolated is True
+
+
 def test_static_run_reports_execution_not_performed(tmp_path):
     root = _root(tmp_path)
     payload = run_verification([_hypothesis()], root)

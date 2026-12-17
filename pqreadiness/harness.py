@@ -308,10 +308,15 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
         command = [
             binary, "--die-with-parent", "--new-session", "--clearenv",
             "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-            "--tmpfs", "/tmp", "--bind", str(workdir), str(workdir),
+            "--tmpfs", "/tmp",
+        ]
+        if root != Path("/") and workdir not in root.parents and root != workdir:
+            command.extend(["--ro-bind", str(root), str(root)])
+        command.extend([
+            "--bind", str(workdir), str(workdir),
             "--chdir", str(workdir),
             "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
-        ]
+        ])
         for key, value in env.items():
             command.extend(["--setenv", key, value])
         command.extend(["--", sys.executable, "-s", "-B", str(probe_path)])
