@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-17 07:22 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-17 07:34 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -12,7 +12,7 @@
 - Квантово-уязвимых: 0; устаревших: 3
 - Просканировано файлов: 117; эндпоинтов: 0
 - По категориям: implementation_bug 1, weak_primitive 29
-- По контексту использования: хеширование 25, MAC 1, подпись 2, не определён 2
+- По контексту использования: хеширование 25, MAC 1, подпись 1, не определён 3
 - Зависимостей в манифестах: 8 — уязвимых версий не найдено (сверено по: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей)
 - Подавлено по базе исключений: 5
 - Пропущено тестовых файлов (юнит-тесты, по умолчанию): 87
@@ -23,9 +23,9 @@
 | Актив | Где | Риск | Контекст | Замена |
 |---|---|---|---|---|
 | MAC verified with a key the signer does not use | pqreadiness/detect/library_models.py:106 | высокий | MAC | Derive both MAC keys from one shared secret with an explicit context |
-| TLS certificate verification disabled | pqreadiness/detect/py_state.py:219 | высокий | подпись | Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead |
-| TLS certificate verification disabled | pqreadiness/detect/py_state.py:307 | высокий | подпись | Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead |
-| TLS certificate verification disabled | pqreadiness/detect/py_state.py:315 | высокий | не определён | Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead |
+| TLS certificate verification disabled | pqreadiness/detect/py_state.py:316 | высокий | не определён | Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead |
+| TLS certificate verification disabled | pqreadiness/detect/py_state.py:344 | высокий | подпись | Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead |
+| TLS certificate verification disabled | pqreadiness/detect/py_state.py:346 | высокий | не определён | Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead |
 | Weak TLS/SSL protocol configured | examples/demo-app/app.py:16 | средний | не определён |  |
 
 ## Модель угроз
@@ -67,28 +67,12 @@
 Первоисточник: «In 2027, NIAP will no longer accept products for certification that have not started their quantum transition, and will begin archiving certificates of products that do not conform to these PPs.» — NSA-CNSA-2.0-FAQ, § Q: What policies should I follow to meet NSS algorithm requirements? — https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF
 
 ```
-"hmac.New takes the authentication key",
+"hmac.New takes the authentication MAC key, which the sender must know",
 ```
 
 ### pqreadiness/detect/py_state.py
 
-**код · строка 219 · TLS certificate verification disabled · высокий**
-
-Причина: Ошибка реализации: алгоритм может быть верным, но код ослабляет его.
-
-Почему это баг: With verification off any certificate is accepted, so a network attacker answers with their own key and reads or rewrites the traffic (CWE-295). It is the usual shortcut on a self-signed test endpoint that then ships, and bounty programmes pay for it. Confirm the call sits on a path that reaches a network peer: a client built for a test harness is not a bug.
-
-Замена: Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead
-
-Достижимость: Достижимость не определена: место вне распознанных функций.
-
-Первоисточник: «The TLS 1.3 handshake protocol employs key agreement algorithms and digital signature algorithms that could be broken by the development of a large-scale quantum computer TRANSITION.» — RFC 8773, § Motivation and Design Rationale — https://www.rfc-editor.org/rfc/rfc8773.txt
-
-```
-_TLS_VERIFY_CONST = re.compile(r"(?i)(CERT_NONE|verify_none)")
-```
-
-**код · строки 307–315 (2 вхождения) · TLS certificate verification disabled · высокий**
+**код · строки 316–346 (3 вхождения) · TLS certificate verification disabled · высокий**
 
 Причина: Ошибка реализации: алгоритм может быть верным, но код ослабляет его.
 
@@ -101,7 +85,7 @@ _TLS_VERIFY_CONST = re.compile(r"(?i)(CERT_NONE|verify_none)")
 Первоисточник: «The TLS 1.3 handshake protocol employs key agreement algorithms and digital signature algorithms that could be broken by the development of a large-scale quantum computer TRANSITION.» — RFC 8773, § Motivation and Design Rationale — https://www.rfc-editor.org/rfc/rfc8773.txt
 
 ```
-message="verify_mode выставлен в CERT_NONE: "
+message="check_hostname=False: hostname проверки "
 ```
 
 ### examples/demo-app/app.py
@@ -131,9 +115,9 @@ message="verify_mode выставлен в CERT_NONE: "
 | код | pqreadiness/cloud_live.py | 108 | SHA-256 | информационно |
 | код | pqreadiness/collect.py | 211 | SHA-1 | информационно |
 | код | pqreadiness/detect/library_models.py | 106 | MAC verified with a key the signer does not use | высокий |
-| код | pqreadiness/detect/py_state.py | 219 | TLS certificate verification disabled | высокий |
-| код | pqreadiness/detect/py_state.py | 307 | TLS certificate verification disabled | высокий |
-| код | pqreadiness/detect/py_state.py | 315 | TLS certificate verification disabled | высокий |
+| код | pqreadiness/detect/py_state.py | 316 | TLS certificate verification disabled | высокий |
+| код | pqreadiness/detect/py_state.py | 344 | TLS certificate verification disabled | высокий |
+| код | pqreadiness/detect/py_state.py | 346 | TLS certificate verification disabled | высокий |
 | код | pqreadiness/identity.py | 31 | SHA-256 | информационно |
 | код | pqreadiness/llm/discovery.py | 227 | SHA-256 | информационно |
 | код | pqreadiness/memory.py | 54 | SHA-256 | информационно |
@@ -164,7 +148,7 @@ message="verify_mode выставлен в CERT_NONE: "
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: 9c659cc70f45 (2026-12-17).
+- Проект: `текущий каталог`; версия: 88ad19620af4 (2026-12-17).
 - Набор правил: rule pack 2026.12.1, хеш правил `eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a`.
 - Конфигурация: хеш `1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6` (профиль, исключения, подавления, база данных).
 - Свежесть данных: 2026-12-17.

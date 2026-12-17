@@ -533,7 +533,7 @@
           "ruleId": "PQ-TLS-VERIFY-DISABLED",
           "level": "error",
           "message": {
-            "text": "TLS certificate verification disabled on source surface: _TLS_VERIFY_CONST = re.compile(r\"(?i)(CERT_NONE|verify_none)\")"
+            "text": "TLS certificate verification disabled on source surface: message=\"check_hostname=False: hostname проверки \""
           },
           "locations": [
             {
@@ -542,47 +542,16 @@
                   "uri": "pqreadiness/detect/py_state.py"
                 },
                 "region": {
-                  "startLine": 219
+                  "startLine": 316
                 }
               }
             }
           ],
           "partialFingerprints": {
-            "pqreadinessFinding": "PQ-df28d20af6cb8058"
+            "pqreadinessFinding": "PQ-46a25e4ee802dbd5"
           },
           "properties": {
-            "finding_id": "PQ-df28d20af6cb8058",
-            "surface": "source",
-            "replacement": "Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead",
-            "severity": "high",
-            "reachability": "unknown",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-TLS-VERIFY-DISABLED",
-          "level": "error",
-          "message": {
-            "text": "TLS certificate verification disabled on source surface: message=\"verify_mode выставлен в CERT_NONE: \""
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/detect/py_state.py"
-                },
-                "region": {
-                  "startLine": 307
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-8c7421f2b1976518"
-          },
-          "properties": {
-            "finding_id": "PQ-8c7421f2b1976518",
+            "finding_id": "PQ-46a25e4ee802dbd5",
             "surface": "source",
             "replacement": "Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead",
             "severity": "high",
@@ -595,7 +564,7 @@
           "ruleId": "PQ-TLS-VERIFY-DISABLED",
           "level": "error",
           "message": {
-            "text": "TLS certificate verification disabled on source surface: message=\"check_hostname=False: имя хоста не проверяется\","
+            "text": "TLS certificate verification disabled on source surface: f\"(verify=False)\","
           },
           "locations": [
             {
@@ -604,16 +573,47 @@
                   "uri": "pqreadiness/detect/py_state.py"
                 },
                 "region": {
-                  "startLine": 315
+                  "startLine": 344
                 }
               }
             }
           ],
           "partialFingerprints": {
-            "pqreadinessFinding": "PQ-7cc7d4bf11ab5f05"
+            "pqreadinessFinding": "PQ-2e107fa41dd3793a"
           },
           "properties": {
-            "finding_id": "PQ-7cc7d4bf11ab5f05",
+            "finding_id": "PQ-2e107fa41dd3793a",
+            "surface": "source",
+            "replacement": "Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead",
+            "severity": "high",
+            "reachability": "unknown",
+            "reach_entry": "_check_tls",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-TLS-VERIFY-DISABLED",
+          "level": "error",
+          "message": {
+            "text": "TLS certificate verification disabled on source surface: if \"_create_unverified_context\" in name:"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/detect/py_state.py"
+                },
+                "region": {
+                  "startLine": 346
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e9b4870e124067ae"
+          },
+          "properties": {
+            "finding_id": "PQ-e9b4870e124067ae",
             "surface": "source",
             "replacement": "Verify the chain: drop InsecureSkipVerify / rejectUnauthorized:false / verify=False and pin or trust the CA instead",
             "severity": "high",
@@ -626,7 +626,7 @@
           "ruleId": "PQ-MAC-VERIFY-KEY-MISMATCH",
           "level": "error",
           "message": {
-            "text": "MAC verified with a key the signer does not use on source surface: \"hmac.New takes the authentication key\","
+            "text": "MAC verified with a key the signer does not use on source surface: \"hmac.New takes the authentication MAC key, which the sender must know\","
           },
           "locations": [
             {
@@ -641,10 +641,10 @@
             }
           ],
           "partialFingerprints": {
-            "pqreadinessFinding": "PQ-f3876ea55a9e4601"
+            "pqreadinessFinding": "PQ-a3c11c49bba6b192"
           },
           "properties": {
-            "finding_id": "PQ-f3876ea55a9e4601",
+            "finding_id": "PQ-a3c11c49bba6b192",
             "surface": "source",
             "replacement": "Derive both MAC keys from one shared secret with an explicit context",
             "severity": "high",
@@ -1065,7 +1065,7 @@
           "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "9c659cc70f45fcd1f952abb262191cc8d6c9363b",
+          "project_commit": "88ad19620af4f080a82636bb015cb62c928ddc9d",
           "fresh_as_of": "2026-12-17",
           "config": {
             "profile": "enterprise",

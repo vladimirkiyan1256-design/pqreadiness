@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-17 07:22 UTC",
+  "created": "2026-12-17 07:34 UTC",
   "target": ".",
   "grade": "C",
   "score": 61.0,
@@ -104,21 +104,21 @@
       "algorithm": "TLS certificate verification disabled",
       "surface": "source",
       "location": "pqreadiness/detect/py_state.py",
-      "line": 219,
+      "line": 316,
       "severity": "high"
     },
     "b0fe9da7949bbcdcaffd531b041f18a3#1": {
       "algorithm": "TLS certificate verification disabled",
       "surface": "source",
       "location": "pqreadiness/detect/py_state.py",
-      "line": 307,
+      "line": 344,
       "severity": "high"
     },
     "b0fe9da7949bbcdcaffd531b041f18a3#2": {
       "algorithm": "TLS certificate verification disabled",
       "surface": "source",
       "location": "pqreadiness/detect/py_state.py",
-      "line": 315,
+      "line": 346,
       "severity": "high"
     },
     "26e523729ba510e6500cfd73fe17866c#0": {

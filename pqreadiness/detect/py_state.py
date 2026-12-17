@@ -216,7 +216,8 @@ _PUBLIC_KEY_NAME = re.compile(r"(?i)(public|pub_|pubkey|verify|_id\b)")
 _KEY_GENERATOR = re.compile(
     r"(?i)(urandom|token_bytes|token_hex|get_random_bytes|generate_key|"
     r"random_bytes|new_key|genkey|generate_)")
-_TLS_VERIFY_CONST = re.compile(r"(?i)(CERT_NONE|verify_none)")
+_TLS_VERIFY_CONST = re.compile(
+    r"(?i)(CERT_?NONE|verify_?none)")
 _WEAK_PROTOCOL = re.compile(
     r"(?i)^(ssl\.)?(PROTOCOL_SSLv2|PROTOCOL_SSLv3|PROTOCOL_TLSv1|PROTOCOL_TLSv1_1|"
     r"TLSVersion\.(SSLv3|TLSv1|TLSv1_1)|version\.(SSLv3|TLSv1|TLSv1_1))$")
@@ -304,15 +305,16 @@ def _check_tls(tree: ast.AST, path: str, fid: str | None,
                     found.append(StateFinding(
                         rule="tls-verification-disabled", file=path,
                         line=stmt.lineno, function=fid,
-                        message="verify_mode выставлен в CERT_NONE: "
-                                "сертификат сервера не проверяется",
+                        message="verify_mode выставлен в значение CERT_"
+                                "NONE: сертификат сервера не проверяется",
                     ))
                 elif lowered == "check_hostname" and \
                         isinstance(value, ast.Constant) and value.value is False:
                     found.append(StateFinding(
                         rule="tls-verification-disabled", file=path,
                         line=stmt.lineno, function=fid,
-                        message="check_hostname=False: имя хоста не проверяется",
+                        message="check_hostname=False: hostname проверки "
+                                "нет",
                     ))
                 elif lowered == "minimum_version" and \
                         _WEAK_PROTOCOL.search(_call_name(value) or

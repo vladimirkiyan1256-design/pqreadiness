@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:77762651-bb54-5f98-bc59-6b2507bfa6f4",
+  "serialNumber": "urn:uuid:db0b510d-c75b-5ac1-a192-d54e462bfc92",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-17T07:22:32Z",
+    "timestamp": "2026-12-17T07:34:32Z",
     "tools": {
       "components": [
         {
@@ -295,7 +295,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1efef1d1-c8cb-5968-b09c-43ef3fb350e8",
+      "bom-ref": "urn:uuid:160ac1c1-4c73-5caf-a5b5-54c7dca5faa3",
       "name": "TLS certificate verification disabled",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -307,15 +307,15 @@
         "occurrences": [
           {
             "location": "pqreadiness/detect/py_state.py",
-            "line": 219,
-            "additionalContext": "_TLS_VERIFY_CONST = re.compile(r\"(?i)(CERT_NONE|verify_none)\")"
+            "line": 316,
+            "additionalContext": "message=\"check_hostname=False: hostname проверки \""
           }
         ]
       }
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:dbc1f678-f5e0-5e63-b4c4-984bfa71cc74",
+      "bom-ref": "urn:uuid:a7febd9e-e31b-5c49-bbaf-6d2bb504a328",
       "name": "TLS certificate verification disabled",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -327,15 +327,15 @@
         "occurrences": [
           {
             "location": "pqreadiness/detect/py_state.py",
-            "line": 307,
-            "additionalContext": "message=\"verify_mode выставлен в CERT_NONE: \""
+            "line": 344,
+            "additionalContext": "f\"(verify=False)\","
           }
         ]
       }
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:eec8fba9-3faa-5fda-9bf8-73a2916efa68",
+      "bom-ref": "urn:uuid:7d937413-ce47-5978-91c4-8f91bfaa31f6",
       "name": "TLS certificate verification disabled",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -347,8 +347,8 @@
         "occurrences": [
           {
             "location": "pqreadiness/detect/py_state.py",
-            "line": 315,
-            "additionalContext": "message=\"check_hostname=False: имя хоста не проверяется\","
+            "line": 346,
+            "additionalContext": "if \"_create_unverified_context\" in name:"
           }
         ]
       }
@@ -368,7 +368,7 @@
           {
             "location": "pqreadiness/detect/library_models.py",
             "line": 106,
-            "additionalContext": "\"hmac.New takes the authentication key\","
+            "additionalContext": "\"hmac.New takes the authentication MAC key, which the sender must know\","
           }
         ]
       }
@@ -893,7 +893,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "9c659cc70f45fcd1f952abb262191cc8d6c9363b"
+      "value": "88ad19620af4f080a82636bb015cb62c928ddc9d"
     },
     {
       "name": "pqreadiness:fresh_as_of",
