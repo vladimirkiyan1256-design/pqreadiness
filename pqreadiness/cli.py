@@ -831,7 +831,7 @@ def run_verify_command(args) -> int:
 
         if not harness.available():
             print("error: --test-assisted refused: isolated harness "
-                  "(POSIX resource limits) is unavailable on this host",
+                  "(bubblewrap OS sandbox) is unavailable on this host",
                   file=sys.stderr)
             return 2
     try:

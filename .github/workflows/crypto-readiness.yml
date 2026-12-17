@@ -57,6 +57,11 @@ jobs:
       - name: Install pqreadiness
         run: pip install .
 
+      - name: Install bubblewrap sandbox
+        # Динамические пробы Phase 7 требуют OS-песочницы; без bwrap harness
+        # честно возвращает unsupported и код пробы не исполняет.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
+
       - name: Run the test suite
         # pytest must fail the job before any later step can hide its result:
         # no continue-on-error, and everything below runs `if: always()`.

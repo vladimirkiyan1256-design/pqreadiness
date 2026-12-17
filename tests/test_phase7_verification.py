@@ -17,6 +17,11 @@ SOURCE = (
     "    return iv == b'\\x00' * 16\n"
 )
 
+requires_sandbox = pytest.mark.skipif(
+    not harness.available(),
+    reason="bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported",
+)
+
 
 def _hypothesis(hyp_id="H-1"):
     return {
@@ -88,6 +93,7 @@ def test_status_aggregation_respects_claim_and_method():
     assert record is None and "внутренней" in reason
 
 
+@requires_sandbox
 def test_engine_probe_record_carries_harness_provenance_and_confirms(tmp_path):
     root = _root(tmp_path)
     probe = "finish('reproduced', 'fixed iv')\n"
@@ -140,6 +146,7 @@ def test_cli_refuses_test_assisted_when_isolation_unavailable(tmp_path, monkeypa
     assert "refused" in capsys.readouterr().err
 
 
+@requires_sandbox
 def test_harness_blocks_sendto_bind_and_child_processes(tmp_path):
     root = _root(tmp_path)
     for body, blocked in [
@@ -164,6 +171,7 @@ def test_harness_blocks_sendto_bind_and_child_processes(tmp_path):
         assert blocked in result.detail
 
 
+@requires_sandbox
 def test_provenance_records_reproducible_probe_hash(tmp_path):
     root = _root(tmp_path)
     probe = "finish('reproduced', 'fixed iv')\n"
@@ -186,9 +194,84 @@ def test_harness_unavailable_run_reports_not_isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(harness, "available", lambda: False)
     result = harness.run("finish('reproduced', 'x')\n", root=root,
                          limits=harness.Limits(timeout=10))
-    assert result.outcome == "error"
+    assert result.outcome == "unsupported"
+    assert "bubblewrap" in result.detail
     assert result.isolated is False
     assert result.provenance()["isolated"] is False
+
+
+def _refuse_process(*args, **kwargs):
+    raise AssertionError("probe must not be executed without OS sandbox")
+
+
+def test_bwrap_missing_probe_code_is_not_executed(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    marker = tmp_path / "executed.txt"
+    probe = f"open({str(marker)!r}, 'w').write('x')\nfinish('reproduced', 'x')\n"
+    monkeypatch.setattr(harness, "_SANDBOX_AVAILABLE", None)
+    monkeypatch.setattr(harness.shutil, "which", lambda name: None)
+    monkeypatch.setattr(harness.subprocess, "Popen", _refuse_process)
+    assert harness.available() is False
+    result = harness.run(probe, root=root, limits=harness.Limits(timeout=10))
+    assert result.outcome == "unsupported"
+    assert result.isolated is False
+    assert result.sandbox == ""
+    assert not marker.exists()
+
+
+def test_bwrap_probe_failure_probe_code_is_not_executed(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    marker = tmp_path / "executed.txt"
+    probe = f"open({str(marker)!r}, 'w').write('x')\nfinish('reproduced', 'x')\n"
+
+    class _FailedProbe:
+        returncode = 1
+
+    monkeypatch.setattr(harness, "_SANDBOX_AVAILABLE", None)
+    monkeypatch.setattr(harness.shutil, "which", lambda name: "/usr/bin/bwrap")
+    monkeypatch.setattr(harness.subprocess, "run", lambda *a, **k: _FailedProbe())
+    monkeypatch.setattr(harness.subprocess, "Popen", _refuse_process)
+    assert harness.available() is False
+    result = harness.run(probe, root=root, limits=harness.Limits(timeout=10))
+    assert result.outcome == "unsupported"
+    assert result.isolated is False
+    assert result.sandbox == ""
+    assert not marker.exists()
+
+
+def test_fallback_never_creates_confirming_provenance(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    monkeypatch.setattr(harness, "available", lambda: False)
+    result = harness.run("finish('reproduced', 'x')\n", root=root,
+                         limits=harness.Limits(timeout=10))
+    proof = result.provenance()
+    assert proof["isolated"] is False
+    assert proof["sandbox"] == ""
+    assert proof["network"] == "none"
+    record, reason = normalize_record({
+        "method": "reproduction-harness", "claim": "defect",
+        "outcome": "reproduced", "probe_sha256": result.probe_sha256,
+        "harness": proof,
+    })
+    assert record is None
+    assert reason
+
+
+def test_unsupported_result_cannot_become_confirmed(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    assert verify.status_for("defect", "unsupported") == verify.MANUAL
+    record, reason = normalize_record({
+        "method": "reproduction-harness", "claim": "defect",
+        "outcome": "unsupported", "status": verify.CONFIRMED,
+    })
+    assert reason == ""
+    assert record["status"] == verify.MANUAL
+    monkeypatch.setattr(harness, "available", lambda: False)
+    result = VerificationEngine(root, execute=True).verify(
+        _hypothesis(), probe="finish('reproduced', 'x')\n")
+    assert result["records"][-1]["outcome"] == "unsupported"
+    assert result["status"] == verify.MANUAL
+    assert result["finding"] is None
 
 
 def test_static_run_reports_execution_not_performed(tmp_path):

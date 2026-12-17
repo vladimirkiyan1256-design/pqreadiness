@@ -92,6 +92,13 @@ def test_static_only_mode_never_runs_probe(tmp_path):
     assert all(record["outcome"] != "reproduced" for record in result["records"])
 
 
+requires_sandbox = pytest.mark.skipif(
+    not harness.available(),
+    reason="bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported",
+)
+
+
+@requires_sandbox
 def test_reproduced_probe_confirms_and_promotes_with_dossier(tmp_path):
     root = _root(tmp_path)
     probe = ("import sys\n"
@@ -111,6 +118,7 @@ def test_reproduced_probe_confirms_and_promotes_with_dossier(tmp_path):
     assert result["dossier"]["method"] == "reproduction-harness"
 
 
+@requires_sandbox
 def test_not_reproduced_probe_rejects_without_promotion(tmp_path):
     root = _root(tmp_path)
     probe = "finish('not-reproduced', 'no defect')\n"
@@ -143,6 +151,7 @@ def test_run_writes_findings_separately_and_counts(tmp_path):
     assert payload["counts"] == {"needs-manual-review": 1}
 
 
+@requires_sandbox
 def test_cli_verify_static_and_test_assisted(tmp_path, monkeypatch):
     root = _root(tmp_path)
     hypotheses = tmp_path / "hypotheses.json"

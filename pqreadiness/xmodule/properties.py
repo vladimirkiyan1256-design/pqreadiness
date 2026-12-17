@@ -18,8 +18,9 @@ Properties over Python modules found through the graph:
   and is deterministic.
 
 Every property is checked by running the component through the §6.4
-resource-limited subprocess (not an OS sandbox); limits are stated in every
-record: identical outputs can also come from a deliberately deterministic
+bubblewrap OS sandbox; without it the probe is refused as ``unsupported`` and
+never executed.  Limits are stated in every record: identical outputs can also
+come from a deliberately deterministic
 construction, and a passing round-trip is not a proof of cryptographic
 soundness.  Results become ``property-based-test`` records that go through the
 §6 Verification Engine (§7.9).

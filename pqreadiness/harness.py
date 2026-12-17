@@ -143,6 +143,7 @@ class Run:
     probe_sha256: str = ""
     isolated: bool = False
     sandbox: str = ""
+    unsupported: str = ""
 
     def provenance(self) -> dict:
         """The execution record attached to a verification result (§6.4).
@@ -160,7 +161,7 @@ class Run:
             "seconds": self.seconds,
             "exit_code": self.exit_code,
             "timed_out": self.timed_out,
-            "network": "blocked",
+            "network": "blocked" if self.isolated else "none",
             "sandbox": self.sandbox,
             "python": platform.python_version(),
         }
@@ -169,6 +170,8 @@ class Run:
 
     @property
     def outcome(self) -> str:
+        if self.unsupported:
+            return "unsupported"
         if self.timed_out:
             return "timeout"
         if self.result:
@@ -177,30 +180,14 @@ class Run:
 
     @property
     def detail(self) -> str:
+        if self.unsupported:
+            return self.unsupported
         if self.error:
             return self.error
         if self.result:
             return str(self.result.get("detail") or "")
         tail = self.stderr.strip().splitlines()
         return tail[-1] if tail else ""
-
-
-def _apply_limits(limits: Limits):  # pragma: no cover - runs in the child
-    cpu = max(1, int(limits.cpu_seconds))
-    memory = int(limits.memory_mb) * 1024 * 1024
-    size = int(limits.file_mb) * 1024 * 1024
-
-    def apply() -> None:
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
-        resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (size, size))
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        try:
-            resource.setrlimit(resource.RLIMIT_NPROC, (0, 0))
-        except (ValueError, OSError):
-            pass
-
-    return apply
 
 
 SANDBOX = "bwrap"
@@ -233,6 +220,8 @@ def verify_provenance(provenance: object) -> str:
         return "provenance did not come from the verification harness"
     if provenance.get("isolated") is not True:
         return "provenance does not record an isolated run"
+    if provenance.get("sandbox") != SANDBOX:
+        return "provenance does not record an OS-level sandbox"
     if not _is_sha256_hex(provenance.get("probe_sha256")):
         return "provenance probe hash is not a SHA-256 hex digest"
     if provenance.get("timed_out") is not False:
@@ -262,8 +251,10 @@ def _probe_sandbox() -> bool:
         return False
     try:
         done = subprocess.run(
-            [binary, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-             "--unshare-net", "--unshare-pid", "--", "/bin/true"],
+            [binary, "--die-with-parent", "--new-session", "--clearenv",
+             "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+             "--tmpfs", "/tmp", "--unshare-net", "--unshare-pid",
+             "--unshare-ipc", "--unshare-uts", "--", "/bin/true"],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, timeout=5,
         )
@@ -274,8 +265,12 @@ def _probe_sandbox() -> bool:
 
 
 def available() -> bool:
-    """POSIX resource limits, process groups and the audit-hook sandbox."""
-    return os.name == "posix" and hasattr(resource, "RLIMIT_AS")
+    """True only when ``bwrap`` is installed and its OS-sandbox probe works."""
+    return _probe_sandbox()
+
+
+_UNAVAILABLE = ("изолированный harness недоступен: bubblewrap (bwrap) не найден "
+                "или проверка OS-песочницы не пройдена; проба не запускалась")
 
 
 def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
@@ -288,9 +283,10 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
     limits = limits or Limits()
     root = Path(root).resolve()
     probe_hash = hashlib.sha256(script.encode("utf-8")).hexdigest()
-    if not available():  # pragma: no cover - non-POSIX host
+    binary = shutil.which(SANDBOX)
+    if not binary or not available():
         return Run(limits=limits, probe_sha256=probe_hash,
-                   error="subprocess execution is not available on this host")
+                   isolated=False, sandbox="", unsupported=_UNAVAILABLE)
     workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-test-"))
     result_path = workdir / "result.json"
     probe_path = workdir / "probe.py"
@@ -309,32 +305,21 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
             "PQR_TEST_ROOT": str(root),
             "PQR_TEST_LIMITS": json.dumps(limits.to_dict()),
         }
-        if shutil.which(SANDBOX) and _probe_sandbox():
-            binary = shutil.which(SANDBOX)
-            command = [
-                binary, "--die-with-parent", "--new-session", "--clearenv",
-                "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-                "--bind", str(workdir), str(workdir),
-                "--chdir", str(workdir),
-                "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
-            ]
-            for key, value in env.items():
-                command.extend(["--setenv", key, value])
-            command.extend(["--", sys.executable, "-s", "-B", str(probe_path)])
-            process = subprocess.Popen(
-                command, cwd=str(workdir), stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                start_new_session=True,
-            )
-            used_sandbox = SANDBOX
-        else:
-            process = subprocess.Popen(
-                [sys.executable, "-s", "-B", str(probe_path)],
-                cwd=str(workdir), env=env, stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                start_new_session=True, preexec_fn=_apply_limits(limits),
-            )
-            used_sandbox = ""
+        command = [
+            binary, "--die-with-parent", "--new-session", "--clearenv",
+            "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+            "--tmpfs", "/tmp", "--bind", str(workdir), str(workdir),
+            "--chdir", str(workdir),
+            "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
+        ]
+        for key, value in env.items():
+            command.extend(["--setenv", key, value])
+        command.extend(["--", sys.executable, "-s", "-B", str(probe_path)])
+        process = subprocess.Popen(
+            command, cwd=str(workdir), stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
 
         timed_out = False
         try:
@@ -352,7 +337,7 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
             limits=limits,
             probe_sha256=probe_hash,
             isolated=True,
-            sandbox=used_sandbox,
+            sandbox=SANDBOX,
         )
         if result_path.exists():
             try:

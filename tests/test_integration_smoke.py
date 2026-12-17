@@ -154,6 +154,13 @@ def _cli_scan(out: Path) -> int:
     ])
 
 
+requires_sandbox = pytest.mark.skipif(
+    not harness.available(),
+    reason="bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported",
+)
+
+
+@requires_sandbox
 def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr("pqreadiness.llm.client_from_env", lambda: _FakeClient())
 

@@ -3,8 +3,9 @@
 A language gets a generated test executed only when a runner is registered for
 it; otherwise the plan reports the scenario as ``unsupported`` and never as
 ``passed`` or ``confirmed``.  The Python runner runs through the §6.4 isolated
-harness, which is a resource-limited subprocess — not an OS sandbox — so it is
-marked ``sandboxed=False`` and never used for arbitrary untrusted code.
+harness, which requires the bubblewrap OS sandbox; without it the probe is
+refused as ``unsupported`` and never executed.  The runner stays marked
+``sandboxed=False`` and is not used for arbitrary untrusted code.
 """
 from __future__ import annotations
 
