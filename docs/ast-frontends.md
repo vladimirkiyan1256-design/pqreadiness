@@ -11,14 +11,15 @@
 
 Разбор: stdlib ast (detect/python_ast.py).
 
-Поддерживается: `imports`, `aliases`, `functions`, `methods`, `locals`, `arguments`, `assignments`, `returns`, `branches`, `loops`, `exceptions`, `library_calls`, `wrappers`, `callbacks`, `call_graph`.
+Поддерживается: `imports`, `aliases`, `functions`, `methods`, `constructors`, `locals`, `scope_resolution`, `arguments`, `assignments`, `returns`, `branches`, `loops`, `exceptions`, `library_calls`, `wrappers`, `callbacks`, `call_graph`, `field_sensitivity`.
 
 Ограничения:
 - `from x import *` is not resolved: the names stay unbound.
 - A wrapper is followed only while its body is in this file or the name is a plain alias; a returned function value is not tracked across calls.
 - Lambda parameters are not treated as shadowing names, and `getattr`, `eval` and dynamic imports are not resolved.
 - Decorators are parsed but not executed, so a decorator that replaces a function body is not followed.
-- Only library symbols present in the rule table are recognised as cryptographic calls.
+- Only library symbols present in the rule table and `detect/library_models.py` are recognised as cryptographic calls; unknown wrappers stay unclassified.
+- Field sensitivity covers attribute paths (`obj.field`) but not container keys (`d['k']`): a subscript inherits the taint of its container.
 
 ## C / C++ (`c`, `h`, `cc`, `cpp`, `hpp`)
 

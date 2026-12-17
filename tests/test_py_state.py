@@ -96,3 +96,79 @@ def test_verification_result_checked_is_not_flagged(tmp_path):
         "    return ok\n"
     ))
     assert "verification-state-overwritten" not in rules(tmp_path)
+
+
+def test_static_secret_key_literal_used_in_cipher_is_flagged(tmp_path):
+    write(tmp_path, "static_key.py", (
+        "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n"
+        "\n"
+        "def encrypt(data):\n"
+        "    api_key = b'0123456789abcdef'\n"
+        "    return Cipher(algorithms.AES(api_key), modes.ECB())\n"
+    ))
+    found = [f for f in py_state.build(tmp_path)
+             if f.rule == "key-lifecycle-static-secret"]
+    assert found and found[0].line == 4
+
+
+def test_generated_key_overwritten_is_flagged(tmp_path):
+    write(tmp_path, "overwrite_key.py", (
+        "import secrets\n"
+        "\n"
+        "def make():\n"
+        "    key = secrets.token_bytes(32)\n"
+        "    key = b'fixed-key-value'\n"
+        "    return key\n"
+    ))
+    found = [f for f in py_state.build(tmp_path)
+             if f.rule == "key-lifecycle-overwritten"]
+    assert found and found[0].line == 5
+
+
+def test_tls_verification_disabled_is_flagged(tmp_path):
+    write(tmp_path, "tls.py", (
+        "import ssl\n"
+        "import requests\n"
+        "\n"
+        "def fetch(url):\n"
+        "    ctx = ssl.create_default_context()\n"
+        "    ctx.check_hostname = False\n"
+        "    ctx.verify_mode = ssl.CERT_NONE\n"
+        "    return requests.get(url, verify=False)\n"
+    ))
+    found = [f for f in py_state.build(tmp_path)
+             if f.rule == "tls-verification-disabled"]
+    assert {f.line for f in found} == {6, 7, 8}
+
+
+def test_weak_tls_protocol_is_flagged(tmp_path):
+    write(tmp_path, "weak_tls.py", (
+        "import ssl\n"
+        "\n"
+        "def context():\n"
+        "    ctx = ssl.SSLContext(ssl.PROTOCOL_TLSv1)\n"
+        "    ctx.minimum_version = ssl.TLSVersion.TLSv1\n"
+        "    return ctx\n"
+    ))
+    found = [f for f in py_state.build(tmp_path)
+             if f.rule == "tls-weak-protocol-configured"]
+    assert {f.line for f in found} == {4, 5}
+
+
+def test_insecure_session_cookie_flag_is_flagged(tmp_path):
+    write(tmp_path, "session.py", (
+        "app.config['SESSION_COOKIE_SECURE'] = False\n"
+        "app.config['SESSION_COOKIE_HTTPONLY'] = False\n"
+        "app.config.update(SESSION_COOKIE_SAMESITE='None')\n"
+    ))
+    found = [f for f in py_state.build(tmp_path)
+             if f.rule == "session-state-cookie-insecure"]
+    assert {f.line for f in found} == {1, 2, 3}
+
+
+def test_secure_session_cookie_config_is_not_flagged(tmp_path):
+    write(tmp_path, "session_ok.py", (
+        "app.config['SESSION_COOKIE_SECURE'] = True\n"
+        "app.config['SESSION_COOKIE_HTTPONLY'] = True\n"
+    ))
+    assert "session-state-cookie-insecure" not in rules(tmp_path)

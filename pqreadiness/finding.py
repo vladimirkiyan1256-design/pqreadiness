@@ -714,12 +714,22 @@ _STATE_TITLES = {
     "rng-reseeded-deterministic": "RNG reseeded with a deterministic constant",
     "cipher-context-reinitialized": "Cipher context reinitialized, losing state",
     "verification-state-overwritten": "Verification result overwritten before use",
+    "key-lifecycle-static-secret": "Secret key material is a hardcoded literal",
+    "key-lifecycle-overwritten": "Generated key overwritten before use",
+    "tls-verification-disabled": "TLS certificate or hostname verification disabled",
+    "tls-weak-protocol-configured": "Weak TLS/SSL protocol configured",
+    "session-state-cookie-insecure": "Session cookie security flag disabled",
 }
 _STATE_SEVERITY = {
     "nonce-counter-restart": "medium",
     "verification-state-overwritten": "medium",
     "rng-reseeded-deterministic": "low",
     "cipher-context-reinitialized": "low",
+    "key-lifecycle-static-secret": "high",
+    "key-lifecycle-overwritten": "medium",
+    "tls-verification-disabled": "high",
+    "tls-weak-protocol-configured": "medium",
+    "session-state-cookie-insecure": "medium",
 }
 
 

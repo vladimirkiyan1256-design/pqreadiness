@@ -1,7 +1,7 @@
 """§4.5: state analysis for Python crypto scenarios.
 
 Gradual, scenario-by-scenario state checks (ТЗ §4.5 says not to build a
-universal static analyser at once). Four states are modelled:
+universal static analyser at once). Seven states are modelled:
 
 - nonce counter: a function that starts a local counter from a fixed literal
   and feeds it to a cipher restarts the same nonce on every call;
@@ -11,7 +11,14 @@ universal static analyser at once). Four states are modelled:
   drops the state of the first initialisation;
 - verification state: a verification result stored in a variable that is
   overwritten before it is ever read, so the checked outcome never reaches
-  the decision.
+  the decision;
+- key lifecycle: a key-named variable holds a literal secret used in a
+  cryptographic call, or a freshly generated key is overwritten before it is
+  read;
+- TLS configuration: certificate/hostname verification disabled, or a weak
+  TLS/SSL protocol configured on a context or request;
+- session state: an insecure session-cookie flag (Secure/HttpOnly disabled or
+  SameSite=None) set in configuration.
 
 What static analysis cannot decide is stated, not guessed: a counter passed
 in as a parameter, a rotation policy held in configuration, and ordering
@@ -204,6 +211,202 @@ def _check_verification(fn, path: str, fid: str) -> list[StateFinding]:
     return found
 
 
+_KEY_NAME = re.compile(r"(?i)(key|secret|privkey|private_key|token)")
+_PUBLIC_KEY_NAME = re.compile(r"(?i)(public|pub_|pubkey|verify|_id\b)")
+_KEY_GENERATOR = re.compile(
+    r"(?i)(urandom|token_bytes|token_hex|get_random_bytes|generate_key|"
+    r"random_bytes|new_key|genkey|generate_)")
+_TLS_VERIFY_CONST = re.compile(r"(?i)(CERT_NONE|verify_none)")
+_WEAK_PROTOCOL = re.compile(
+    r"(?i)^(ssl\.)?(PROTOCOL_SSLv2|PROTOCOL_SSLv3|PROTOCOL_TLSv1|PROTOCOL_TLSv1_1|"
+    r"TLSVersion\.(SSLv3|TLSv1|TLSv1_1)|version\.(SSLv3|TLSv1|TLSv1_1))$")
+_SESSION_KEYS = {
+    "session_cookie_secure": "Secure",
+    "session_cookie_httponly": "HttpOnly",
+    "session_cookie_samesite": "SameSite",
+}
+
+
+def _literal_secret(node: ast.expr) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)) \
+        and len(node.value) >= 8
+
+
+def _crypto_call_uses(node: ast.AST, names: set[str]) -> bool:
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Call) and _CIPHER_CALL.search(_call_name(sub.func)):
+            arg_nodes: list[ast.expr] = [*sub.args,
+                                         *(kw.value for kw in sub.keywords)]
+            while arg_nodes:
+                arg = arg_nodes.pop()
+                for inner in ast.walk(arg):
+                    if isinstance(inner, ast.Name) and inner.id in names:
+                        return True
+    return False
+
+
+def _check_key_lifecycle(scope: ast.AST, path: str,
+                         fid: str | None) -> list[StateFinding]:
+    params = _args_of(scope) if isinstance(
+        scope, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
+    literals: dict[str, int] = {}
+    generated: dict[str, int] = {}
+    found: list[StateFinding] = []
+    for stmt in _walk_local(scope):
+        if not isinstance(stmt, ast.Assign):
+            continue
+        for target in stmt.targets:
+            if not isinstance(target, ast.Name):
+                continue
+            name = target.id
+            if name in params or _PUBLIC_KEY_NAME.search(name) or \
+                    not _KEY_NAME.search(name):
+                continue
+            if isinstance(stmt.value, ast.Call) and \
+                    _KEY_GENERATOR.search(_call_name(stmt.value.func)):
+                generated[name] = stmt.lineno
+                literals.pop(name, None)
+            elif name in generated:
+                found.append(StateFinding(
+                    rule="key-lifecycle-overwritten", file=path,
+                    line=stmt.lineno, function=fid,
+                    message=f"ключ {name!r}, сгенерированный в строке "
+                            f"{generated[name]}, перезаписан до использования",
+                ))
+                generated.pop(name, None)
+            elif _literal_secret(stmt.value):
+                literals[name] = stmt.lineno
+    for name, line in literals.items():
+        if _crypto_call_uses(scope, {name}):
+            found.append(StateFinding(
+                rule="key-lifecycle-static-secret", file=path, line=line,
+                function=fid,
+                message=f"секретный ключ {name!r} задан литералом и "
+                        f"передаётся в криптографический вызов",
+            ))
+    return found
+
+
+def _check_tls(tree: ast.AST, path: str, fid: str | None,
+               scope: ast.AST | None = None) -> list[StateFinding]:
+    found: list[StateFinding] = []
+    nodes = list(_walk_local(scope)) if scope is not None else list(ast.walk(tree))
+    for stmt in nodes:
+        if isinstance(stmt, ast.Assign):
+            for target in stmt.targets:
+                attr = target.attr if isinstance(target, ast.Attribute) else (
+                    target.id if isinstance(target, ast.Name) else "")
+                lowered = attr.lower()
+                value = stmt.value
+                if lowered == "verify_mode" and (
+                        _TLS_VERIFY_CONST.search(_call_name(value)) or
+                        (isinstance(value, ast.Constant) and value.value == 0)):
+                    found.append(StateFinding(
+                        rule="tls-verification-disabled", file=path,
+                        line=stmt.lineno, function=fid,
+                        message="verify_mode выставлен в CERT_NONE: "
+                                "сертификат сервера не проверяется",
+                    ))
+                elif lowered == "check_hostname" and \
+                        isinstance(value, ast.Constant) and value.value is False:
+                    found.append(StateFinding(
+                        rule="tls-verification-disabled", file=path,
+                        line=stmt.lineno, function=fid,
+                        message="check_hostname=False: имя хоста не проверяется",
+                    ))
+                elif lowered == "minimum_version" and \
+                        _WEAK_PROTOCOL.search(_call_name(value) or
+                                              (value.value if isinstance(value, ast.Constant)
+                                               and isinstance(value.value, str) else "")):
+                    found.append(StateFinding(
+                        rule="tls-weak-protocol-configured", file=path,
+                        line=stmt.lineno, function=fid,
+                        message="минимальная версия TLS ниже TLS 1.2",
+                    ))
+                elif lowered == "protocol" and \
+                        _WEAK_PROTOCOL.search(_call_name(value)):
+                    found.append(StateFinding(
+                        rule="tls-weak-protocol-configured", file=path,
+                        line=stmt.lineno, function=fid,
+                        message="настроен устаревший протокол SSL/TLS",
+                    ))
+        elif isinstance(stmt, ast.Call):
+            name = _call_name(stmt.func)
+            lowered = name.lower()
+            if any(kw.arg == "verify" and isinstance(kw.value, ast.Constant)
+                   and kw.value.value is False for kw in stmt.keywords):
+                found.append(StateFinding(
+                    rule="tls-verification-disabled", file=path,
+                    line=stmt.lineno, function=fid,
+                    message=f"вызов {name} отключает проверку TLS-сертификата "
+                            f"(verify=False)",
+                ))
+            if "_create_unverified_context" in name:
+                found.append(StateFinding(
+                    rule="tls-verification-disabled", file=path,
+                    line=stmt.lineno, function=fid,
+                    message="создан TLS-контекст без проверки сертификата",
+                ))
+            if any(isinstance(arg, (ast.Name, ast.Attribute)) and
+                   _WEAK_PROTOCOL.search(_call_name(arg))
+                   for arg in stmt.args):
+                found.append(StateFinding(
+                    rule="tls-weak-protocol-configured", file=path,
+                    line=stmt.lineno, function=fid,
+                    message=f"вызов {name} использует устаревший протокол SSL/TLS",
+                ))
+    return found
+
+
+def _session_key(node: ast.expr | None) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        key = node.value.lower()
+        if key in _SESSION_KEYS:
+            return key
+        cleaned = key.replace("-", "_")
+        if cleaned in _SESSION_KEYS:
+            return cleaned
+    return None
+
+
+def _check_session(tree: ast.AST, path: str, fid: str | None,
+                   scope: ast.AST | None = None) -> list[StateFinding]:
+    found: list[StateFinding] = []
+    nodes = list(_walk_local(scope)) if scope is not None else list(ast.walk(tree))
+    for stmt in nodes:
+        entries: list[tuple[str, ast.expr, int]] = []
+        if isinstance(stmt, ast.Assign):
+            for target in stmt.targets:
+                if isinstance(target, ast.Attribute):
+                    key = target.attr.lower()
+                    if key in _SESSION_KEYS:
+                        entries.append((key, stmt.value, stmt.lineno))
+                elif isinstance(target, ast.Subscript):
+                    key = _session_key(target.slice)
+                    if key:
+                        entries.append((key, stmt.value, stmt.lineno))
+        elif isinstance(stmt, ast.Call):
+            for kw in stmt.keywords:
+                if kw.arg and kw.arg.lower() in _SESSION_KEYS:
+                    entries.append((kw.arg.lower(), kw.value, stmt.lineno))
+        for key, value, line in entries:
+            flag = _SESSION_KEYS[key]
+            insecure = (key == "session_cookie_samesite" and
+                        isinstance(value, ast.Constant) and
+                        isinstance(value.value, str) and
+                        value.value.lower() == "none") or (
+                        key != "session_cookie_samesite" and
+                        isinstance(value, ast.Constant) and value.value is False)
+            if insecure:
+                found.append(StateFinding(
+                    rule="session-state-cookie-insecure", file=path, line=line,
+                    function=fid,
+                    message=f"флаг сессионной cookie {flag} небезопасен "
+                            f"({key} = {getattr(value, 'value', value)!r})",
+                ))
+    return found
+
+
 def analyze_file(path: Path, module_name: str) -> list[StateFinding]:
     try:
         text = path.read_text(encoding="utf-8")
@@ -211,12 +414,16 @@ def analyze_file(path: Path, module_name: str) -> list[StateFinding]:
     except (OSError, SyntaxError, UnicodeDecodeError):
         return []
     found = _check_rng(tree, str(path))
+    found += _check_tls(tree, str(path), None)
+    found += _check_session(tree, str(path), None)
+    found += _check_key_lifecycle(tree, str(path), None)
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             fid = f"{module_name}:{node.name}"
             found += _check_counter(node, str(path), fid)
             found += _check_context(node, str(path), fid)
             found += _check_verification(node, str(path), fid)
+            found += _check_key_lifecycle(node, str(path), fid)
     return found
 
 

@@ -66,8 +66,10 @@
 Оценка по четырём критериям ТЗ: реальное использование в криптографических проектах,
 существующая реализация, доступность tooling, возможность качественного теста.
 
-1. **C/C++ и Python** — Tier 1 уже есть; следующий шаг (§4.4) — field-sensitive
-   taint и sanitizer-модель поверх существующего call graph.
+1. **C/C++ и Python** — Tier 1 уже есть; для Python реализованы field-sensitive
+   taint, возврат taint через вызовы, sanitizer-модель и library models
+   (§5.4); для C/C++ межпроцедурный taint (call graph reach.py есть) —
+   следующий шаг.
 2. **Rust** — доминирует в zk-корпусе (`oss-reports/zk/*`: risc0, sp1, zkevm-circuits,
    zksync-era); tooling доступен, тесты — на реальных крейтах. Цель: поднять до
    Tier 1 через межмодульный граф (§7.2).
