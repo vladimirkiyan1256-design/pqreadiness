@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "c3f96bddad1dc9851bd25b1f771f1b2cd9f6c59e",
+    "project_commit": "ce078d8fef09574b76594540563ed1cbd0ffc2b8",
     "fresh_as_of": "2026-12-17",
     "config": {
       "profile": "enterprise",
@@ -121,20 +121,20 @@
       "high": 0,
       "medium": 0,
       "low": 0,
-      "info": 27
+      "info": 28
     },
     "by_surface": {
-      "source": 27
+      "source": 28
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 27,
+    "findings": 28,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 118,
+    "scanned_files": 120,
     "scanned_endpoints": 0,
     "excluded": 20,
     "errors": 0,
@@ -1032,6 +1032,67 @@
         "line_start": 453,
         "line_end": 453,
         "evidence": "prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),",
+        "related_locations": [],
+        "data_flow": {
+          "tainted": false,
+          "entry": "",
+          "targets": [],
+          "reachability": "unknown",
+          "unknown_reason": "",
+          "paths": [],
+          "complete": false
+        },
+        "attack_preconditions": [],
+        "impact": "No post-quantum exposure for this use today.",
+        "severity": "info",
+        "exploitability": "unknown",
+        "confidence": "unknown",
+        "verification_status": "not-verified",
+        "detection_method": "ast",
+        "references": [],
+        "remediation": "no change",
+        "validation": "",
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
+      }
+    },
+    {
+      "id": "PQ-ed9ee498f08dc7a1",
+      "asset_id": "source|pqreadiness/research/conflicts.py|SHA-256|82",
+      "algorithm": "SHA-256",
+      "family": "hash",
+      "primitive": "hash",
+      "parameter": "",
+      "surface": "source",
+      "location": "pqreadiness/research/conflicts.py",
+      "line": 82,
+      "category": "weak_primitive",
+      "usage_context": "hash",
+      "risk": "No post-quantum exposure for this use today.",
+      "severity": "info",
+      "quantum_vulnerable": false,
+      "deprecated": false,
+      "redesign": false,
+      "replacement": "no change",
+      "vendored": false,
+      "reachability": "unknown",
+      "reach_entry": "",
+      "tainted": false,
+      "snippet": "conflict_id = \"conf-\" + hashlib.sha256(seed.encode(\"utf-8\")).hexdigest()[:16]",
+      "finding": {
+        "id": "PQ-ed9ee498f08dc7a1",
+        "rule_id": "sha256",
+        "title": "SHA-256",
+        "category": "weak_primitive",
+        "algorithm": "SHA-256",
+        "surface": "source",
+        "language": "python",
+        "file": "pqreadiness/research/conflicts.py",
+        "line_start": 82,
+        "line_end": 82,
+        "evidence": "conflict_id = \"conf-\" + hashlib.sha256(seed.encode(\"utf-8\")).hexdigest()[:16]",
         "related_locations": [],
         "data_flow": {
           "tainted": false,
@@ -2036,10 +2097,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1336,
-        "edges": 2158,
-        "crypto_calls": 27,
-        "unresolved": 5272,
+        "functions": 1346,
+        "edges": 2167,
+        "crypto_calls": 28,
+        "unresolved": 5371,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -2082,7 +2143,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5272 вызовов не разрешено статически"
+      "call-graph: 5371 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2092,9 +2153,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 118,
+      "scanned": 120,
       "excluded": 20,
-      "skipped_tests": 91,
+      "skipped_tests": 92,
       "endpoints": 0,
       "tls_in_scope": []
     },
