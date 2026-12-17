@@ -54,6 +54,11 @@ _JS_IMPORT = re.compile(
     r"""(?m)^[ \t]*import[^\n]*?\bfrom[ \t]*["']([^"']+)["']"""
     r"""|require\(\s*["']([^"']+)["']\s*\)"""
     r"""|^[ \t]*import[ \t]*["']([^"']+)["']""")
+_PROTOCOL = re.compile(
+    r"\b(tls\.Config|ssl\.Context|SSLContext|https\.Server|IPsec|NOISE_[A-Za-z_]*"
+    r"|Noise_[A-Za-z_]*|SecureChannel|SSLSocket)\b")
+_CLASS = re.compile(r"(?m)^[ \t]*(?:public[ \t]+|export[ \t]+|abstract[ \t]+|final[ \t]+)*"
+                    r"class[ \t]+([A-Za-z_]\w*)")
 _URL = re.compile(r"https?://([A-Za-z0-9_.\-]+)")
 _HTTP_CLIENT = re.compile(
     r"\b(?:requests\.(?:get|post|put|delete)|http\.(?:Get|Post|NewRequest)"
@@ -80,6 +85,9 @@ class Edge:
     line: int | None = None
     detail: str = ""
     resolved: bool = True
+    confidence: float = 1.0
+    provenance: str = ""
+    evidence: str = ""
 
 
 @dataclass(frozen=True)
@@ -93,6 +101,8 @@ class FileFacts:
     functions: tuple[dict[str, Any], ...] = ()
     services: tuple[str, ...] = ()
     globals: tuple[dict[str, Any], ...] = ()
+    classes: tuple[str, ...] = ()
+    protocols: tuple[str, ...] = ()
 
 
 @dataclass
@@ -142,11 +152,15 @@ def load(path: str | Path) -> Graph:
             imports=tuple(facts.get("imports", ())),
             functions=tuple(facts.get("functions", ())),
             services=tuple(facts.get("services", ())),
-            globals=tuple(facts.get("globals", ())))
+            globals=tuple(facts.get("globals", ())),
+            classes=tuple(facts.get("classes", ())),
+            protocols=tuple(facts.get("protocols", ())))
     for node in document.get("nodes", []):
         graph.nodes[node["id"]] = Node(**node)
+    known = set(Edge.__dataclass_fields__)
     for edge in document.get("edges", []):
-        graph.edges.append(Edge(**edge))
+        graph.edges.append(Edge(**{key: value for key, value in edge.items()
+                                   if key in known}))
     return graph
 
 
@@ -307,6 +321,8 @@ def _facts(relative: str, text: str) -> FileFacts:
         functions=_functions(relative, family, text),
         services=tuple(sorted(hosts)),
         globals=_globals(text),
+        classes=tuple(sorted({match.group(1) for match in _CLASS.finditer(text)})),
+        protocols=tuple(sorted({match.group(1) for match in _PROTOCOL.finditer(text)})),
     )
 
 
@@ -497,11 +513,24 @@ def build(root: str | Path, previous: Graph | None = None,
                 imported.setdefault(relative, set()).add(target.removeprefix("file:"))
             graph.link(Edge(source=file_id, target=target, kind=item["kind"],
                             line=item["line"], detail=reason or item["raw"],
-                            resolved=not reason))
+                            resolved=not reason,
+                            confidence=0.95 if not reason else 0.5,
+                            provenance="import-statement",
+                            evidence=item["raw"]))
         for host in facts.services:
             service = graph.add(Node(id=f"service:{host}", kind="service", path=host))
             graph.link(Edge(source=file_id, target=service, kind="service-call",
-                            detail=host))
+                            detail=host, confidence=0.7, provenance="url-literal",
+                            evidence=host))
+        for protocol_name in facts.protocols:
+            protocol = graph.add(Node(id=f"protocol:{protocol_name}", kind="protocol",
+                                      path=protocol_name))
+            graph.link(Edge(source=file_id, target=protocol, kind="uses-protocol",
+                            detail=protocol_name, confidence=0.8,
+                            provenance="syntax-pattern", evidence=protocol_name))
+        for class_name in facts.classes:
+            graph.add(Node(id=f"class:{relative}:{class_name}", kind="class",
+                           language=facts.language, path=relative))
 
     # Calls are resolved after every file's imports are known: a bare name that
     # matches one file the caller never imports is a coincidence of naming, not
@@ -517,11 +546,15 @@ def build(root: str | Path, previous: Graph | None = None,
                 files = sorted({path for path, _ in targets})
                 if local:
                     graph.link(Edge(source=caller, target=local[0], kind="calls",
-                                    line=function["line"], detail=callee))
+                                    line=function["line"], detail=callee,
+                                    confidence=1.0, provenance="same-file-definition",
+                                    evidence=callee))
                 elif len(files) > 1:
                     graph.link(Edge(source=caller, target=f"fn:*:{callee}", kind="calls",
                                     line=function["line"], resolved=False,
-                                    detail="ambiguous: " + ", ".join(files)))
+                                    detail="ambiguous: " + ", ".join(files),
+                                    confidence=0.3, provenance="name-only",
+                                    evidence=callee))
                 elif files:
                     target_file = files[0]
                     joined = (target_file in imported.get(relative, set())
@@ -530,12 +563,16 @@ def build(root: str | Path, previous: Graph | None = None,
                     if joined:
                         node = next(node for path, node in targets if path == target_file)
                         graph.link(Edge(source=caller, target=node, kind="calls",
-                                        line=function["line"], detail=callee))
+                                        line=function["line"], detail=callee,
+                                        confidence=0.9, provenance="imported-call",
+                                        evidence=callee))
                     else:
                         graph.link(Edge(source=caller, target=f"fn:*:{callee}",
                                         kind="calls", line=function["line"], resolved=False,
                                         detail=f"name matches {target_file}, "
-                                               "which the caller does not import"))
+                                               "which the caller does not import",
+                                        confidence=0.2, provenance="name-only",
+                                        evidence=callee))
     return graph
 
 
@@ -582,8 +619,12 @@ def interaction(graph: Graph, assets: Iterable[Any]) -> list[Edge]:
                 continue
             for site, key in sorted(made):
                 for consumer_site, consumer_key in sorted(used):
+                    direct = consumer_file in imports.get(source_file, set())
                     edges.append(Edge(
                         source=site, target=consumer_site, kind="provides",
                         detail=f"{key} -> {consumer_key}",
-                        resolved=consumer_file in imports.get(source_file, set())))
+                        resolved=direct,
+                        confidence=0.8 if direct else 0.5,
+                        provenance="import-graph" if direct else "shared-package",
+                        evidence=f"{source_file} -> {consumer_file}"))
     return edges

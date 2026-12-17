@@ -9,7 +9,13 @@ scan uses:
 * ``verify-error-swallowed`` — a verification inside try whose except does
   nothing, so a failed check becomes a success path;
 * ``shared-cipher-state`` — a module-level cipher/context object used from more
-  than one function, the shape a state race needs (it is never claimed as one).
+  than one function, the shape a state race needs (it is never claimed as one);
+* ``shared-key-no-rotation`` — a module-level literal key shared by several
+  functions with no rotation/rekey function in the file;
+* ``shared-nonce-state`` — a module-level nonce/IV/counter used by several
+  functions that perform encryption;
+* ``session-not-invalidated`` — a session is created in the file and no
+  invalidation/expiry/revocation path exists anywhere in it.
 
 What static analysis cannot see is stated, not guessed: a session state machine
 whose transitions live in a framework, a rotation policy held in configuration,
@@ -29,7 +35,7 @@ _VERIFY = re.compile(
     r"\.verify\s*\(|\bverify\s*\(|\bverify_tag\s*\(|\bverifyTag\s*\(|compare_digest|"
     r"timingSafeEqual|ConstantTimeCompare|MessageDigest\.isEqual|\bcheckTag\s*\("
 )
-_AEAD = re.compile(r"\b(?:gcm|GCM|chacha20|ChaCha20|poly1305|Poly1305|aead|AEAD|ccm|CCM|"
+_AEAD = re.compile(r"\b(?:gcm|GCM|AESGCM|AESCCM|chacha20|ChaCha20|poly1305|Poly1305|aead|AEAD|ccm|CCM|"
                    r"ocb|OCB|seal\s*\(|open\s*\()")
 
 _CIPHER_KEY = re.compile(
@@ -57,6 +63,20 @@ _TRY = re.compile(r"(?m)^(?P<indent>[ \t]*)try\s*:")
 _EXCEPT = re.compile(r"(?m)^(?P<indent>[ \t]*)(?:except\b[^:\n]*|catch\s*\([^)\n]*\)|catch\b[^:\n]*):")
 _SWALLOW = re.compile(r"(?m)^[ \t]+(?:pass|continue|return\s+None|return\s+false|return\s+False|"
                       r"return\s*;|break)\s*$")
+_MODULE_CONST = re.compile(
+    r"(?m)^(?P<name>[A-Za-z_]\w*)\s*=\s*(?P<value>[^\n#]+)")
+_SECRET_NAME = re.compile(r"(?i)(?:^|_)(?:key|keys|secret|psk|kek|dek)(?:_|$)")
+_NONCE_NAME = re.compile(r"(?i)(?:^|_)(?:nonce|iv|counter|seq|sequence)(?:_|$)")
+_LITERAL = re.compile(r"""^(?:b["'][^"']+["']|bytes\.fromhex\(|bytearray\(|bytes\(|0x[0-9a-fA-F]+|\d+$)""")
+_ROTATION = re.compile(r"(?im)^[ \t]*(?:async[ \t]+)?def[ \t]+\w*(?:rotat|rekey|refresh|expire)\w*"
+                       r"|\b(?:rotate_key|rekey|rotate_secret|refresh_key)\s*\(")
+_SESSION_CREATE = re.compile(
+    r"(?i)\b(?:new_session|create_session|start_session|generate_session|session\s*=\s*"
+    r"(?:Session|new_session|create_session|uuid|secrets|sessions\.new)\w*|"
+    r"session\s*[:=]\s*[A-Za-z_]\w*\s*\()")
+_SESSION_END = re.compile(
+    r"(?i)\b(?:invalidate|expire|revoke|logout|end_session|close_session|destroy_session|"
+    r"delete_session|delete\s+\w*session\w*)\b")
 
 
 def _names(raw: str) -> set[str]:
@@ -179,6 +199,34 @@ def _shared_state(location: str, text: str, functions: list[dict[str, Any]]) -> 
     return found
 
 
+def _lifecycle(location: str, text: str, functions: list[dict[str, Any]]) -> list[tuple[str, int, str]]:
+    """Rotation, shared nonce state and session lifecycle checks (§8.3)."""
+    lines = text.splitlines()
+    found: list[tuple[str, int, str]] = []
+    rotation = bool(_ROTATION.search(text))
+    for match in _MODULE_CONST.finditer(text):
+        name = match.group("name")
+        if not _LITERAL.match(match.group("value").strip()):
+            continue
+        line_no = text.count("\n", 0, match.start()) + 1
+        pattern = re.compile(rf"\b{re.escape(name)}\b")
+        users = [function for function in functions
+                 if pattern.search("\n".join(_function_lines(lines, function)))]
+        if len(users) < 2:
+            continue
+        snippet = lines[line_no - 1].strip()
+        if _SECRET_NAME.search(name) and not rotation:
+            found.append(("shared-key-no-rotation", line_no, snippet))
+        elif _NONCE_NAME.search(name) and any(
+                _AEAD.search("\n".join(_function_lines(lines, function))) for function in users):
+            found.append(("shared-nonce-state", line_no, snippet))
+    if _SESSION_CREATE.search(text) and not _SESSION_END.search(text):
+        match = _SESSION_CREATE.search(text)
+        line_no = text.count("\n", 0, match.start()) + 1
+        found.append(("session-not-invalidated", line_no, lines[line_no - 1].strip()))
+    return found
+
+
 def scan_graph(graph: Graph, root: str | Path) -> list[tuple[str, str, int, str]]:
     """Sequence defects for one graph, as (rule key, location, line, snippet)."""
     base = Path(root)
@@ -193,6 +241,8 @@ def scan_graph(graph: Graph, root: str | Path) -> list[tuple[str, str, int, str]
             for key, line, snippet in _findings_for_function(relative, function, lines):
                 out.append((key, relative, line, snippet))
         for key, line, snippet in _shared_state(relative, text, facts.functions):
+            out.append((key, relative, line, snippet))
+        for key, line, snippet in _lifecycle(relative, text, facts.functions):
             out.append((key, relative, line, snippet))
     return out
 

@@ -134,6 +134,28 @@ def targets(graph: Graph) -> list[tuple[str, str, int, list[str]]]:
     return found
 
 
+def unsupported_targets(graph: Graph) -> list[dict[str, Any]]:
+    """Non-Python module interfaces that need a real isolated runner (§8.5)."""
+    found = []
+    for relative in sorted(graph.files):
+        facts = graph.files[relative]
+        if relative.endswith(".py") or not facts.functions:
+            continue
+        for function in facts.functions:
+            name = function["name"]
+            if name.startswith("_"):
+                continue
+            found.append({
+                "file": relative,
+                "language": facts.language,
+                "function": name,
+                "line": int(function["line"]),
+                "status": "unsupported",
+                "reason": f"no isolated runner for {facts.language}; only static graph evidence",
+            })
+    return found
+
+
 def plan(graph: Graph, root: str = "", *, mode: str = "static-only",
          max_targets: int = 8) -> list[Case]:
     config = mode_config(mode)
@@ -279,4 +301,5 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
         "planned": len(cases),
         "executed": executed,
         "results": results,
+        "unsupported": unsupported_targets(graph),
     }

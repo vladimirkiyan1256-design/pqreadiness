@@ -5,10 +5,10 @@
     "scanner": "pqreadiness",
     "scanner_version": "0.1.0",
     "rule_pack": "2026.12.1",
-    "rule_pack_hash": "eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a",
+    "rule_pack_hash": "1488208a83abdb346e79cb61de0ee4023a3586c9abcba60c6110ed4605388658",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "95f36e9eb9668c768aa99283d47d3bd5504dac61",
+    "project_commit": "3aa7914e9de89dce0780a1f9dcf0dece793d93a8",
     "fresh_as_of": "2026-12-17",
     "config": {
       "profile": "enterprise",
@@ -542,15 +542,82 @@
         "line_start": 34,
         "line_end": 34,
         "evidence": "return hashlib.sha256(canonical_json(value).encode(\"utf-8\")).hexdigest()",
-        "related_locations": [],
+        "related_locations": [
+          {
+            "file": "pqreadiness/policy.py",
+            "line": 430,
+            "function": "hash_policy",
+            "channel": "param",
+            "role": "flow"
+          },
+          {
+            "file": "pqreadiness/rulepack.py",
+            "line": 33,
+            "function": "canonical_hash",
+            "channel": "param",
+            "role": "flow"
+          },
+          {
+            "file": "pqreadiness/rulepack.py",
+            "line": 34,
+            "function": "canonical_hash",
+            "channel": "sink",
+            "role": "sink"
+          }
+        ],
         "data_flow": {
           "tainted": false,
           "entry": "",
           "targets": [],
           "reachability": "unknown",
           "unknown_reason": "",
-          "paths": [],
-          "complete": false
+          "paths": [
+            {
+              "material": "input",
+              "status": "confirmed",
+              "reason": "",
+              "sink_primitive": "hash",
+              "boundary": "",
+              "validation": "unvalidated",
+              "source": {
+                "file": "pqreadiness/policy.py",
+                "line": 430,
+                "function": "hash_policy",
+                "name": "payload",
+                "channel": "param"
+              },
+              "sink": {
+                "file": "pqreadiness/rulepack.py",
+                "line": 34,
+                "function": "canonical_hash",
+                "name": "value"
+              },
+              "steps": [
+                {
+                  "file": "pqreadiness/policy.py",
+                  "line": 430,
+                  "function": "hash_policy",
+                  "name": "payload",
+                  "channel": "param"
+                },
+                {
+                  "file": "pqreadiness/rulepack.py",
+                  "line": 33,
+                  "function": "canonical_hash",
+                  "name": "value",
+                  "channel": "param"
+                },
+                {
+                  "file": "pqreadiness/rulepack.py",
+                  "line": 34,
+                  "function": "canonical_hash",
+                  "name": "value",
+                  "channel": "sink"
+                }
+              ]
+            }
+          ],
+          "complete": true
         },
         "attack_preconditions": [],
         "impact": "No post-quantum exposure for this use today.",
@@ -564,7 +631,7 @@
         "validation": "",
         "tests": [],
         "reachability": "unknown",
-        "data_flow_status": "not_analyzed",
+        "data_flow_status": "confirmed_path",
         "analysis_completeness": "unknown"
       }
     },
@@ -725,15 +792,68 @@
         "line_start": 82,
         "line_end": 82,
         "evidence": "payload_hash = hashlib.sha256(body).hexdigest()",
-        "related_locations": [],
+        "related_locations": [
+          {
+            "file": "pqreadiness/cloud_live.py",
+            "line": 64,
+            "function": "aws_sigv4_headers",
+            "channel": "param",
+            "role": "flow"
+          },
+          {
+            "file": "pqreadiness/cloud_live.py",
+            "line": 82,
+            "function": "aws_sigv4_headers",
+            "channel": "sink",
+            "role": "sink"
+          }
+        ],
         "data_flow": {
           "tainted": false,
           "entry": "",
           "targets": [],
           "reachability": "unknown",
           "unknown_reason": "",
-          "paths": [],
-          "complete": false
+          "paths": [
+            {
+              "material": "input",
+              "status": "confirmed",
+              "reason": "",
+              "sink_primitive": "hash",
+              "boundary": "",
+              "validation": "unvalidated",
+              "source": {
+                "file": "pqreadiness/cloud_live.py",
+                "line": 64,
+                "function": "aws_sigv4_headers",
+                "name": "body",
+                "channel": "param"
+              },
+              "sink": {
+                "file": "pqreadiness/cloud_live.py",
+                "line": 82,
+                "function": "aws_sigv4_headers",
+                "name": "body"
+              },
+              "steps": [
+                {
+                  "file": "pqreadiness/cloud_live.py",
+                  "line": 64,
+                  "function": "aws_sigv4_headers",
+                  "name": "body",
+                  "channel": "param"
+                },
+                {
+                  "file": "pqreadiness/cloud_live.py",
+                  "line": 82,
+                  "function": "aws_sigv4_headers",
+                  "name": "body",
+                  "channel": "sink"
+                }
+              ]
+            }
+          ],
+          "complete": true
         },
         "attack_preconditions": [],
         "impact": "No post-quantum exposure for this use today.",
@@ -747,7 +867,7 @@
         "validation": "",
         "tests": [],
         "reachability": "unknown",
-        "data_flow_status": "not_analyzed",
+        "data_flow_status": "confirmed_path",
         "analysis_completeness": "unknown"
       }
     },
@@ -997,14 +1117,14 @@
     },
     {
       "id": "PQ-fab34beed4abcb7d",
-      "asset_id": "source|pqreadiness/xmodule/graph.py|SHA-256|302",
+      "asset_id": "source|pqreadiness/xmodule/graph.py|SHA-256|316",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/graph.py",
-      "line": 302,
+      "line": 316,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -1027,8 +1147,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/graph.py",
-        "line_start": 302,
-        "line_end": 302,
+        "line_start": 316,
+        "line_end": 316,
         "evidence": "digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),",
         "related_locations": [],
         "data_flow": {
@@ -1058,14 +1178,14 @@
     },
     {
       "id": "PQ-da9d5fc40ad038a4",
-      "asset_id": "source|pqreadiness/xmodule/graph.py|SHA-256|471",
+      "asset_id": "source|pqreadiness/xmodule/graph.py|SHA-256|487",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/graph.py",
-      "line": 471,
+      "line": 487,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -1088,8 +1208,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/graph.py",
-        "line_start": 471,
-        "line_end": 471,
+        "line_start": 487,
+        "line_end": 487,
         "evidence": "content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()",
         "related_locations": [],
         "data_flow": {
@@ -1242,14 +1362,14 @@
     },
     {
       "id": "PQ-feae9be00d0bf768",
-      "asset_id": "source|pqreadiness/xmodule/attack_paths.py|SHA-256|140",
+      "asset_id": "source|pqreadiness/xmodule/attack_paths.py|SHA-256|160",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/attack_paths.py",
-      "line": 140,
+      "line": 160,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -1272,8 +1392,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/attack_paths.py",
-        "line_start": 140,
-        "line_end": 140,
+        "line_start": 160,
+        "line_end": 160,
         "evidence": "chain_id = \"AP-\" + hashlib.sha256(",
         "related_locations": [],
         "data_flow": {
@@ -1303,14 +1423,14 @@
     },
     {
       "id": "PQ-3867f7a9c56ae192",
-      "asset_id": "source|pqreadiness/xmodule/fuzzing.py|SHA-256|152",
+      "asset_id": "source|pqreadiness/xmodule/fuzzing.py|SHA-256|174",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/fuzzing.py",
-      "line": 152,
+      "line": 174,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -1333,8 +1453,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/fuzzing.py",
-        "line_start": 152,
-        "line_end": 152,
+        "line_start": 174,
+        "line_end": 174,
         "evidence": "digest = hashlib.sha256(",
         "related_locations": [],
         "data_flow": {
@@ -1790,10 +1910,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1279,
-        "edges": 2042,
+        "functions": 1284,
+        "edges": 2057,
         "crypto_calls": 25,
-        "unresolved": 5009,
+        "unresolved": 5061,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -1836,7 +1956,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5009 вызовов не разрешено статически"
+      "call-graph: 5061 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -1848,7 +1968,7 @@
     "files": {
       "scanned": 117,
       "excluded": 17,
-      "skipped_tests": 87,
+      "skipped_tests": 88,
       "endpoints": 0,
       "tls_in_scope": []
     },

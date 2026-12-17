@@ -556,6 +556,27 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "race — it can only show the shared mutable object and its users, so treat the "
              "finding as a question about concurrency, not a proven defect.",
     ),
+    "shared-key-no-rotation": _a(
+        "shared-key-no-rotation", "Static key shared across functions without rotation",
+        "cipher", "misuse", "medium",
+        "Load the key from key management, scope it to one purpose, and rotate or rekey it",
+        note="A module-level literal key is used by two or more functions and the file has "
+             "no rotate/rekey/refresh path: every caller shares one long-lived secret (CWE-320).",
+    ),
+    "shared-nonce-state": _a(
+        "shared-nonce-state", "Module-level nonce or counter shared by encrypting functions",
+        "cipher", "misuse", "high",
+        "Generate a fresh random nonce per message or keep the counter per key and locked",
+        note="A module-level nonce/IV/counter constant is read by several encrypting functions, "
+             "so concurrent or repeated calls can reuse the same nonce (CWE-323, CWE-362).",
+    ),
+    "session-not-invalidated": _a(
+        "session-not-invalidated", "Session created without any invalidation path",
+        "mac", "misuse", "medium",
+        "Invalidate the session on logout, expire it on a timeout, and rotate its token",
+        note="The file creates a session but has no invalidate/expire/revoke/logout path: a "
+             "stolen token stays valid for its whole lifetime (CWE-613).",
+    ),
     "pbkdf2-low-iterations": _a(
         "pbkdf2-low-iterations", "PBKDF2 with a low iteration count", "kdf", "kdf", "high",
         "600 000 iterations for PBKDF2-HMAC-SHA256 (OWASP 2023), or Argon2id",
@@ -803,4 +824,7 @@ BUG_KEYS = frozenset({
     "key-reuse-across-primitives",
     "verify-error-swallowed",
     "shared-cipher-state",
+    "shared-key-no-rotation",
+    "shared-nonce-state",
+    "session-not-invalidated",
 })

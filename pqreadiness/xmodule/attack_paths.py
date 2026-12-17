@@ -137,6 +137,26 @@ def _chain(component: list[Mapping[str, Any]], ids: list[str], categories: list[
                 preconditions.append(str(item))
     score = min(10, sum(_CATEGORY_IMPACT[category] for category in categories))
     severity = _severity(score)
+    ordered = sorted(component, key=lambda item: (
+        str(_finding_file(item)), int(item.get("line") or item.get("line_start") or 0)))
+    sequence = [{
+        "finding_id": _finding_id(item, component.index(item)),
+        "file": _finding_file(item),
+        "line": item.get("line") or item.get("line_start"),
+        "categories": sorted(_categories(item)),
+    } for item in ordered]
+    links = []
+    for left, right in zip(sequence, sequence[1:]):
+        same_file = bool(left["file"]) and left["file"] == right["file"]
+        shared = set(left["categories"]) & set(right["categories"])
+        if same_file:
+            reason, confidence = "same-file-component", 0.6
+        elif shared:
+            reason, confidence = "shared-category", 0.5
+        else:
+            reason, confidence = "data-flow", 0.8
+        links.append({"from": left["finding_id"], "to": right["finding_id"],
+                      "reason": reason, "confidence": confidence})
     chain_id = "AP-" + hashlib.sha256(
         ("|".join(sorted(ids)) + ":" + ",".join(sorted(categories))).encode("utf-8")
     ).hexdigest()[:12]
@@ -161,6 +181,9 @@ def _chain(component: list[Mapping[str, Any]], ids: list[str], categories: list[
         "score": score,
         "categories": categories,
         "finding_ids": sorted(ids),
+        "finding_sequence": sequence,
+        "links": links,
+        "confidence": round(min((link["confidence"] for link in links), default=0.5), 2),
         "data_path": locations,
         "impact": hypothesis["potential_impact"],
         "preconditions": hypothesis["attack_preconditions"],
