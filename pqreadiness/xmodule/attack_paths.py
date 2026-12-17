@@ -371,23 +371,28 @@ def _chain(component: list[int], items: list[Mapping[str, Any]], ids: list[str],
     member_ids = {ids[index] for index in component}
     chain_links = [link for link in links
                    if link["from"] in member_ids and link["to"] in member_ids]
-    ordered_ids = _order_chain(member_ids, chain_links)
+    ordered_ids, cyclic = _order_chain(member_ids, chain_links)
     sequence = []
-    for finding_id in ordered_ids:
-        index = ids.index(finding_id)
-        finding = items[index]
-        sequence.append({
-            "finding_id": finding_id,
-            "file": _finding_file(finding),
-            "line": _finding_line(finding),
-            "categories": sorted(_categories(finding)),
-        })
+    if not cyclic:
+        for finding_id in ordered_ids:
+            index = ids.index(finding_id)
+            finding = items[index]
+            sequence.append({
+                "finding_id": finding_id,
+                "file": _finding_file(finding),
+                "line": _finding_line(finding),
+                "categories": sorted(_categories(finding)),
+            })
     chain_id = "AP-" + hashlib.sha256(
         ("|".join(sorted(member_ids)) + ":" + ",".join(categories)).encode("utf-8")
     ).hexdigest()[:12]
     impact_parts = [_CATEGORY_TEXT[cat] for cat in categories if cat in _CATEGORY_TEXT]
     description = "Цепочка по доказанным связям: " + (
         "; ".join(impact_parts) if impact_parts else "связанные находки")
+    if cyclic:
+        description = ("Циклическая группа связанных находок: линейная причинная "
+                       "последовательность не определена; " +
+                       ("; ".join(impact_parts) if impact_parts else "связанные находки"))
     hypothesis = {
         "hypothesis_id": chain_id,
         "title": "Attack path: " + (", ".join(categories) or "linked findings"),
@@ -414,18 +419,27 @@ def _chain(component: list[int], items: list[Mapping[str, Any]], ids: list[str],
         "categories": categories,
         "finding_ids": sorted(member_ids),
         "finding_sequence": sequence,
+        "cyclic": cyclic,
+        "sequence_status": "cyclic" if cyclic else "linear",
         "links": chain_links,
         "evidence_strength": round(
             min((link["evidence_strength"] for link in chain_links), default=0.0), 2),
         "evidence_strength_kind": "heuristic",
         "data_path": locations,
+        "description": description,
         "impact": hypothesis["potential_impact"],
         "preconditions": preconditions,
         "hypothesis": hypothesis,
     }
 
 
-def _order_chain(member_ids: set[str], links: list[dict[str, Any]]) -> list[str]:
+def _order_chain(member_ids: set[str],
+                 links: list[dict[str, Any]]) -> tuple[list[str], bool]:
+    """Return (topological order, has_cycle).
+
+    When the links form a cycle there is no linear causal order, so the
+    remaining nodes are not appended in alphabetical order to fake one.
+    """
     outgoing: dict[str, list[str]] = {item: [] for item in member_ids}
     indegree = {item: 0 for item in member_ids}
     for link in links:
@@ -442,8 +456,8 @@ def _order_chain(member_ids: set[str], links: list[dict[str, Any]]) -> list[str]
             if indegree[target] == 0:
                 ready.append(target)
                 ready.sort()
-    ordered += sorted(member_ids - set(ordered))
-    return ordered
+    cyclic = len(ordered) < len(member_ids)
+    return ordered, cyclic
 
 
 def discover(findings: Iterable[Mapping[str, Any]], *, root: str = ".",
@@ -512,9 +526,10 @@ def report_section(payload: Mapping[str, Any]) -> str:
         lines.append("Составных путей атаки не найдено.")
     else:
         for chain in chains:
+            cyclic = " [cyclic, linear sequence not defined]" if chain.get("cyclic") else ""
             lines.append(f"- {chain['id']} ({chain['severity']}): "
                          f"{', '.join(chain['finding_ids'])} — {chain['impact']} "
-                         f"[{chain['verification_status']}]")
+                         f"[{chain['verification_status']}]{cyclic}")
     related = payload.get("related") or []
     if related:
         lines += ["", "### Related Findings (эвристика, не пути атаки)", ""]

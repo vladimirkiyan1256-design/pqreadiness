@@ -505,3 +505,57 @@ def test_integration_invariants_clean_for_separated_keys(tmp_path):
     assert invariants["key_separation"] == []
     assert invariants["authentication_before_use"] == []
     assert invariants["state_transition_invariants"] == []
+
+
+def test_attack_paths_cycle_of_three_findings_is_marked_not_linear(tmp_path):
+    root = _tree(tmp_path, {"a.py": "a = 1\n", "b.py": "b = 2\n", "c.py": "c = 3\n"})
+    findings = [
+        _finding("F-1", "fixed IV nonce", "a.py", 1,
+                 state_transition=[{"finding_id": "F-2"}]),
+        _finding("F-2", "key reuse", "b.py", 1,
+                 state_transition=[{"finding_id": "F-3"}]),
+        _finding("F-3", "error swallow", "c.py", 1,
+                 state_transition=[{"finding_id": "F-1"}]),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    assert len(payload["chains"]) == 1
+    chain = payload["chains"][0]
+    assert sorted(chain["finding_ids"]) == ["F-1", "F-2", "F-3"]
+    assert chain["cyclic"] is True
+    assert chain["sequence_status"] == "cyclic"
+    assert chain["finding_sequence"] == []
+    assert "Циклическая" in chain["description"]
+    assert "[cyclic, linear sequence not defined]" in attack_paths.report_section(payload)
+
+
+def test_attack_paths_acyclic_chain_stays_linear(tmp_path):
+    root = _tree(tmp_path, {"a.py": "a = 1\n", "b.py": "b = 2\n"})
+    findings = [
+        _finding("F-1", "fixed IV nonce", "a.py", 1,
+                 state_transition=[{"finding_id": "F-2"}]),
+        _finding("F-2", "key reuse", "b.py", 1),
+    ]
+    payload = attack_paths.discover(findings, root=str(root))
+    chain = payload["chains"][0]
+    assert chain["cyclic"] is False
+    assert chain["sequence_status"] == "linear"
+    assert [step["finding_id"] for step in chain["finding_sequence"]] == ["F-1", "F-2"]
+
+
+def test_attack_paths_cycle_with_prefix_wrapper_is_marked_cyclic():
+    ordered, cyclic = attack_paths._order_chain(
+        {"F-0", "F-1", "F-2", "F-3"},
+        [{"from": "F-0", "to": "F-1"},
+         {"from": "F-1", "to": "F-2"},
+         {"from": "F-2", "to": "F-3"},
+         {"from": "F-3", "to": "F-1"}])
+    assert cyclic is True
+    assert ordered == ["F-0"]
+
+
+def test_attack_paths_order_chain_without_cycle_is_linear():
+    ordered, cyclic = attack_paths._order_chain(
+        {"F-1", "F-2"},
+        [{"from": "F-1", "to": "F-2"}])
+    assert cyclic is False
+    assert ordered == ["F-1", "F-2"]
