@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-17 06:52 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-17 07:22 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -41,9 +41,9 @@
 
 ### Волна 2 — код и конфигурация, 1–6 месяцев
 
-Замены локальные и проверяются обычными тестами: TLS certificate verification disabled, MAC verified with a key the signer does not use и Weak TLS/SSL protocol configured.
+Замены локальные и проверяются обычными тестами: MAC verified with a key the signer does not use, TLS certificate verification disabled и Weak TLS/SSL protocol configured.
 
-- Разобрать найденное в коде и конфигурациях: TLS certificate verification disabled, MAC verified with a key the signer does not use и Weak TLS/SSL protocol configured
+- Разобрать найденное в коде и конфигурациях: MAC verified with a key the signer does not use, TLS certificate verification disabled и Weak TLS/SSL protocol configured
 
 
 Как проверить, что проблема устранена: после исправлений перезапустите скан по тому же пути — `pqreadiness scan <путь> --out <каталог> --pdf`; в CI ставьте гейт `--fail-on C --fail-on-new high`, чтобы сборка падала при появлении новых находок уровня critical/high. Совпадение находок до и после видно по стабильным ID в `scan.json`.
@@ -164,7 +164,7 @@ message="verify_mode выставлен в CERT_NONE: "
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: 1985b6589f78 (2026-12-17).
+- Проект: `текущий каталог`; версия: 9c659cc70f45 (2026-12-17).
 - Набор правил: rule pack 2026.12.1, хеш правил `eb470ce7d03ea032249dbff3f92fcaa9a267cafd1cf937637ba8126a8644da6a`.
 - Конфигурация: хеш `1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6` (профиль, исключения, подавления, база данных).
 - Свежесть данных: 2026-12-17.
