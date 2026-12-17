@@ -36,21 +36,48 @@ def status_for(claim: str, outcome: str) -> str:
     return table.get(outcome, MANUAL)
 
 
+_RANK = {
+    CONFIRMED: 5,
+    REJECTED: 4,
+    MANUAL: 3,
+    UNDER_ANALYSIS: 2,
+    NOT_VERIFIED: 1,
+}
+
+
+def _record_status(record: dict[str, Any]) -> str:
+    claim = record.get("claim", "defect")
+    if claim not in ("defect", "reachability"):
+        return MANUAL
+    outcome = record.get("outcome")
+    if outcome not in ("reproduced", "not-reproduced", "reached", "not-reached",
+                       "timeout", "error", "inconclusive", "unsupported", "not-run"):
+        return MANUAL
+    method = record.get("method")
+    if outcome in ("reproduced", "not-reproduced") and method:
+        from .verification import methods
+        allowed = methods.get(str(method))
+        if allowed is None:
+            return MANUAL
+        if outcome == "reproduced" and not allowed.confirms:
+            return UNDER_ANALYSIS
+    if outcome == "not-run":
+        return NOT_VERIFIED
+    if claim == "reachability":
+        return MANUAL
+    return status_for(claim, outcome)
+
+
 def status(validation: Iterable[Any]) -> str:
     """The strongest status the recorded evidence supports.
 
-    A reproduced defect wins over everything; a refutation is reported only
-    when nothing was confirmed; failed or inconclusive tests ask for a human.
+    Every record is interpreted through its own claim and method: a
+    ``reproduced`` outcome confirms only a defect checked by a confirming
+    method, a reachability result is never a confirmed defect, and an unknown
+    claim, outcome or method asks for a human.
     """
     records = [item for item in validation or () if isinstance(item, dict)]
-    outcomes = [record.get("outcome") for record in records]
-    if "reproduced" in outcomes:
-        return CONFIRMED
-    if "not-reproduced" in outcomes:
-        return REJECTED
-    if any(outcome in ("reached", "timeout", "error", "inconclusive",
-                       "not-reached", "unsupported") for outcome in outcomes):
-        return MANUAL
-    if "not-run" in outcomes:
+    if not records:
         return NOT_VERIFIED
-    return NOT_VERIFIED
+    statuses = [_record_status(record) for record in records]
+    return max(statuses, key=lambda item: _RANK.get(item, 0))

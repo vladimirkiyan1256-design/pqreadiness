@@ -12,8 +12,9 @@ import re
 from pathlib import Path
 
 import pymupdf
+import pytest
 
-from pqreadiness import cli, score
+from pqreadiness import cli, harness, score
 from pqreadiness.canonical import canonical_scan
 from pqreadiness.cli import run_scan
 

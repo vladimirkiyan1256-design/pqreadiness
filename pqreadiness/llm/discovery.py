@@ -16,6 +16,7 @@ stores hashes and sizes — never the prompt, the response or any secret.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import os
 import time
@@ -341,10 +342,15 @@ def _check_budget(budget: Budget, tokens: int, usage: UsageTracker, *,
     if budget.max_attempts and usage.calls >= budget.max_attempts:
         raise LLMError(f"LLM attempt budget exceeded ({budget.max_attempts})",
                        retryable=False)
-    if tokens > budget.max_tokens:
-        raise LLMError(f"LLM token budget exceeded ({tokens} > {budget.max_tokens})",
-                       retryable=False)
-    if (prompt_price or completion_price) and budget.max_cost_usd > 0:
+    if tokens >= budget.max_tokens:
+        raise LLMError(f"LLM token budget exceeded ({tokens} >= {budget.max_tokens}): "
+                       "no tokens left for a response", retryable=False)
+    if budget.max_cost_usd > 0:
+        if prompt_price <= 0 and completion_price <= 0:
+            raise LLMError(
+                "LLM cost budget exceeded: the model price is unknown, so a "
+                "cost cap cannot be enforced; configure the price table or "
+                "cost_per_1k_tokens", retryable=False)
         cost = usage.cost_usd + tokens / 1000 * (prompt_price + completion_price)
         if cost > budget.max_cost_usd:
             raise LLMError(
@@ -352,11 +358,19 @@ def _check_budget(budget: Budget, tokens: int, usage: UsageTracker, *,
                 retryable=False)
 
 
+def _accepts_keyword(method: Callable[..., Any], name: str) -> bool:
+    try:
+        return name in inspect.signature(method).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 def _complete_with_retry(client: LLMClient, system: str, prompt: str, retries: int, *,
                          backoff: float = 0.5, max_backoff: float = 8.0,
                          sleep: Callable[[float], None] = time.sleep,
                          schema: dict | None = None, schema_name: str = "response",
-                         structured: bool = False, max_tries: int | None = None) -> tuple[str, int]:
+                         structured: bool = False, max_tries: int | None = None,
+                         max_output_tokens: int | None = None) -> tuple[str, int]:
     retries = max(0, min(int(retries), MAX_RETRIES))
     tries = retries + 1
     if max_tries is not None:
@@ -367,10 +381,17 @@ def _complete_with_retry(client: LLMClient, system: str, prompt: str, retries: i
         attempts = attempt + 1
         try:
             if structured and schema is not None:
-                return client.complete_structured(system, prompt, schema, schema_name), attempts
-            if structured:
-                return client.complete_structured(system, prompt), attempts
-            return client.complete(system, prompt), attempts
+                call = client.complete_structured
+                args = (system, prompt, schema, schema_name)
+            elif structured:
+                call = client.complete_structured
+                args = (system, prompt)
+            else:
+                call = client.complete
+                args = (system, prompt)
+            if max_output_tokens is not None and _accepts_keyword(call, "max_tokens"):
+                return call(*args, max_tokens=max_output_tokens), attempts
+            return call(*args), attempts
         except LLMError as exc:
             last = exc
             if not getattr(exc, "retryable", True) or attempt + 1 >= tries:
@@ -463,7 +484,8 @@ def run_mode(mode: str, context: ContextPack, client: LLMClient, *,
         raw, attempts = _complete_with_retry(
             client, system, prompt, retries, backoff=retry_backoff, sleep=sleep,
             schema=schema, schema_name=f"{mode}_reply", structured=structured,
-            max_tries=max_tries)
+            max_tries=max_tries,
+            max_output_tokens=max(1, settings.max_tokens - tokens))
     except LLMError as exc:
         entry.status = "error"
         entry.error = str(exc)
@@ -485,6 +507,12 @@ def run_mode(mode: str, context: ContextPack, client: LLMClient, *,
     entry.prompt_tokens = prompt_tokens
     entry.completion_tokens = completion_tokens
     budget_exceeded = False
+    actual_tokens = prompt_tokens + completion_tokens
+    if actual_tokens > settings.max_tokens:
+        budget_exceeded = True
+        result.errors.append(
+            f"LLM token budget exceeded after the call "
+            f"({actual_tokens} > {settings.max_tokens})")
     if settings.max_cost_usd > 0 and usage.cost_usd > settings.max_cost_usd:
         budget_exceeded = True
         result.errors.append(

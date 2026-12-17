@@ -386,18 +386,19 @@ def run_eval(set_path: str | Path, root: str | Path | None = None, *,
             evalset, project_root, client, allow_external=allow_external,
             budget=settings, retries=retries, retry_backoff=retry_backoff,
             sleep=sleep, usage=usage, audit=audit))
-    case_results = runs[0]
+    case_results = [item for run in runs for item in run]
     metrics = _aggregate(case_results, usage)
     repeatability = None
     if repeat > 1:
         identical = sum(
-            1 for first, again in zip(runs[0], runs[1])
-            if first["signature"] == again["signature"]
+            1 for index in range(len(runs[0]))
+            if all(run[index]["signature"] == runs[0][index]["signature"]
+                   for run in runs[1:])
         )
         repeatability = {
             "runs": repeat,
             "identical_cases": identical,
-            "rate": _ratio(identical, len(case_results)),
+            "rate": _ratio(identical, len(runs[0])),
         }
     replay = isinstance(client, ReplayClient)
     errored = metrics["cases_errored"]
@@ -435,8 +436,9 @@ def run_eval(set_path: str | Path, root: str | Path | None = None, *,
             "valid_hypothesis_rate = valid / (valid + rejected); unsupported_claim_rate "
             "is the rejected share — replies that cite invented files, lines, snippets "
             "or APIs are rejected before scoring.",
-            "latency_ms and cost_usd come from the shared usage tracker; cost uses the "
-            "configured cost_per_1k_tokens and reported or estimated token counts.",
+            "latency_ms and cost_usd come from the shared usage tracker over all repeats; "
+            "metrics cover every repeated case execution, so case counts and usage agree; "
+            "cost uses the configured cost_per_1k_tokens and reported or estimated tokens.",
             "A replay client returns prerecorded replies for deterministic CI runs; "
             "the same set can be run against a live provider.",
         ],

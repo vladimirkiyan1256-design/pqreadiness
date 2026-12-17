@@ -54,7 +54,8 @@ class OpenAICompatibleClient:
     last_usage: dict[str, int] | None = field(default=None, repr=False)
 
     def _request(self, system: str, prompt: str,
-                 response_format: dict[str, Any] | None) -> str:
+                 response_format: dict[str, Any] | None,
+                 max_tokens: int | None = None) -> str:
         if not self.api_key:
             raise LLMError("PQREADINESS_LLM_API_KEY is not set", retryable=False)
         body: dict[str, Any] = {
@@ -65,8 +66,11 @@ class OpenAICompatibleClient:
                 {"role": "user", "content": prompt},
             ],
         }
-        if self.max_output_tokens:
-            body["max_tokens"] = self.max_output_tokens
+        limit = self.max_output_tokens
+        if max_tokens is not None and max_tokens > 0:
+            limit = max_tokens if limit is None else min(limit, max_tokens)
+        if limit:
+            body["max_tokens"] = limit
         if response_format is not None:
             body["response_format"] = response_format
         request = urllib.request.Request(
@@ -112,13 +116,15 @@ class OpenAICompatibleClient:
             raise LLMError("unexpected response shape from model endpoint",
                            retryable=False) from exc
 
-    def complete(self, system: str, prompt: str) -> str:
+    def complete(self, system: str, prompt: str,
+                 max_tokens: int | None = None) -> str:
         response_format = {"type": "json_object"} if self.structured_output else None
-        return self._request(system, prompt, response_format)
+        return self._request(system, prompt, response_format, max_tokens)
 
     def complete_structured(self, system: str, prompt: str,
                             schema: dict[str, Any] | None = None,
-                            name: str = "response") -> str:
+                            name: str = "response",
+                            max_tokens: int | None = None) -> str:
         if schema is not None:
             response_format = {
                 "type": "json_schema",
@@ -126,7 +132,7 @@ class OpenAICompatibleClient:
             }
         else:
             response_format = {"type": "json_object"}
-        return self._request(system, prompt, response_format)
+        return self._request(system, prompt, response_format, max_tokens)
 
 
 def _env_float(name: str, default: float) -> float:

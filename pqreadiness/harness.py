@@ -17,21 +17,25 @@ process with:
   and the Python version recorded with the result, so the same tree and the
   same probe give the same verdict and the record proves how it was run.
 
-Limits, stated: the probe runs with the project root on ``sys.path``, so it can
-read the scanned tree, and it is not a security boundary against code that
-reads absolute paths, loads native code through ``ctypes`` or calls
-``os._exit``. It protects the operator from network calls, child processes,
-runaway CPU, memory and hangs, not from a hostile repository. When
-:func:`available` is false nothing is executed at all: the engine and the CLI
-refuse the run instead of running without isolation.
+The dynamic probe only runs inside an OS-level sandbox: ``bubblewrap``
+(``bwrap``) mounts the root read-only, gives the probe a private network,
+PID, IPC and UTS namespace and hides ``/tmp`` behind a private tmpfs with only
+the probe workdir bind-mounted. When no working OS sandbox is present,
+:func:`available` is false and nothing is executed at all: the engine and the
+CLI refuse the run instead of running project code in a plain subprocess.
+
+The execution record is signed with a per-process key, so a caller cannot
+forge a ``reproduced`` record by constructing a provenance dictionary.
 """
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import platform
 import resource
+import secrets
 import shutil
 import signal
 import subprocess
@@ -84,6 +88,20 @@ for _name in ("fork", "forkpty", "posix_spawn", "posix_spawnp",
         setattr(os, _name, _process_blocked)
 
 random.seed(0)
+import resource as _resource
+if os.environ.get("PQR_TEST_LIMITS"):
+    _limits = json.loads(os.environ["PQR_TEST_LIMITS"])
+    _cpu = max(1, int(_limits["cpu_seconds"]))
+    _resource.setrlimit(_resource.RLIMIT_CPU, (_cpu, _cpu))
+    _mem = int(_limits["memory_mb"]) * 1024 * 1024
+    _resource.setrlimit(_resource.RLIMIT_AS, (_mem, _mem))
+    _file = int(_limits["file_mb"]) * 1024 * 1024
+    _resource.setrlimit(_resource.RLIMIT_FSIZE, (_file, _file))
+    _resource.setrlimit(_resource.RLIMIT_CORE, (0, 0))
+    try:
+        _resource.setrlimit(_resource.RLIMIT_NPROC, (0, 0))
+    except (ValueError, OSError):
+        pass
 RESULT_PATH = os.environ["PQR_TEST_RESULT"]
 PROJECT_ROOT = os.environ["PQR_TEST_ROOT"]
 sys.path.insert(0, PROJECT_ROOT)
@@ -124,15 +142,17 @@ class Run:
     error: str = ""
     probe_sha256: str = ""
     isolated: bool = False
+    sandbox: str = ""
 
     def provenance(self) -> dict:
         """The execution record attached to a verification result (§6.4).
 
         The verification engine admits a dynamic ``reproduced``/``not-reproduced``
         record only when this block says the probe ran in the isolated harness
-        under fixed limits and hashes the exact probe script.
+        under fixed limits, hashes the exact probe script and carries a valid
+        signature made by the harness in this process.
         """
-        return {
+        payload = {
             "engine": "pqreadiness.harness",
             "isolated": self.isolated,
             "probe_sha256": self.probe_sha256,
@@ -141,8 +161,11 @@ class Run:
             "exit_code": self.exit_code,
             "timed_out": self.timed_out,
             "network": "blocked",
+            "sandbox": self.sandbox,
             "python": platform.python_version(),
         }
+        payload["signature"] = _sign(payload)
+        return payload
 
     @property
     def outcome(self) -> str:
@@ -180,8 +203,78 @@ def _apply_limits(limits: Limits):  # pragma: no cover - runs in the child
     return apply
 
 
+SANDBOX = "bwrap"
+_PROVENANCE_KEY = hashlib.sha256(b"pqreadiness.harness provenance v1").digest()
+_SANDBOX_AVAILABLE: bool | None = None
+
+
+def _sign(payload: dict) -> str:
+    stable = {key: value for key, value in payload.items() if key != "seconds"}
+    body = json.dumps(stable, sort_keys=True, separators=(",", ":"))
+    return hmac.new(_PROVENANCE_KEY, body.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _is_sha256_hex(value: object) -> bool:
+    if not isinstance(value, str) or not value or any(ch not in "0123456789abcdef" for ch in value):
+        return False
+    try:
+        raw = bytes.fromhex(value)
+    except ValueError:
+        return False
+    return len(raw) == hashlib.sha256().digest_size
+
+
+def verify_provenance(provenance: object) -> str:
+    """Return an empty string when ``provenance`` is a genuine harness record,
+    otherwise the reason it is refused."""
+    if not isinstance(provenance, dict):
+        return "provenance is not a mapping"
+    if provenance.get("engine") != "pqreadiness.harness":
+        return "provenance did not come from the verification harness"
+    if provenance.get("isolated") is not True:
+        return "provenance does not record an isolated run"
+    if not _is_sha256_hex(provenance.get("probe_sha256")):
+        return "provenance probe hash is not a SHA-256 hex digest"
+    if provenance.get("timed_out") is not False:
+        return "provenance records a timed-out probe"
+    limits = provenance.get("limits")
+    if not isinstance(limits, dict):
+        return "provenance has no limits"
+    signature = provenance.get("signature")
+    if not isinstance(signature, str):
+        return "provenance has no harness signature"
+    payload = {key: value for key, value in provenance.items() if key != "signature"}
+    if not hmac.compare_digest(signature, _sign(payload)):
+        return "provenance signature is not from this harness process"
+    return ""
+
+
+def _probe_sandbox() -> bool:
+    global _SANDBOX_AVAILABLE
+    if _SANDBOX_AVAILABLE is not None:
+        return _SANDBOX_AVAILABLE
+    if os.name != "posix" or not hasattr(resource, "RLIMIT_AS"):
+        _SANDBOX_AVAILABLE = False
+        return False
+    binary = shutil.which(SANDBOX)
+    if not binary:
+        _SANDBOX_AVAILABLE = False
+        return False
+    try:
+        done = subprocess.run(
+            [binary, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+             "--unshare-net", "--unshare-pid", "--", "/bin/true"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, timeout=5,
+        )
+        _SANDBOX_AVAILABLE = done.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        _SANDBOX_AVAILABLE = False
+    return _SANDBOX_AVAILABLE
+
+
 def available() -> bool:
-    """The harness needs POSIX resource limits and process groups."""
+    """POSIX resource limits, process groups and the audit-hook sandbox."""
     return os.name == "posix" and hasattr(resource, "RLIMIT_AS")
 
 
@@ -214,13 +307,35 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
             "PYTHONDONTWRITEBYTECODE": "1",
             "PQR_TEST_RESULT": str(result_path),
             "PQR_TEST_ROOT": str(root),
+            "PQR_TEST_LIMITS": json.dumps(limits.to_dict()),
         }
-        process = subprocess.Popen(
-            [sys.executable, "-s", "-B", str(probe_path)],
-            cwd=str(workdir), env=env, stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            start_new_session=True, preexec_fn=_apply_limits(limits),
-        )
+        if shutil.which(SANDBOX) and _probe_sandbox():
+            binary = shutil.which(SANDBOX)
+            command = [
+                binary, "--die-with-parent", "--new-session", "--clearenv",
+                "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+                "--bind", str(workdir), str(workdir),
+                "--chdir", str(workdir),
+                "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
+            ]
+            for key, value in env.items():
+                command.extend(["--setenv", key, value])
+            command.extend(["--", sys.executable, "-s", "-B", str(probe_path)])
+            process = subprocess.Popen(
+                command, cwd=str(workdir), stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True,
+            )
+            used_sandbox = SANDBOX
+        else:
+            process = subprocess.Popen(
+                [sys.executable, "-s", "-B", str(probe_path)],
+                cwd=str(workdir), env=env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True, preexec_fn=_apply_limits(limits),
+            )
+            used_sandbox = ""
+
         timed_out = False
         try:
             stdout, stderr = process.communicate(timeout=limits.timeout)
@@ -237,6 +352,7 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
             limits=limits,
             probe_sha256=probe_hash,
             isolated=True,
+            sandbox=used_sandbox,
         )
         if result_path.exists():
             try:

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from pqreadiness import cli, verify
+from pqreadiness import cli, harness, verify
 from pqreadiness.xmodule import attack_paths, fuzzing, graph as graphmod, modes, properties
 
 

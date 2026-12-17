@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 
-from pqreadiness import cli, verify
+import pytest
+
+from pqreadiness import cli, harness, verify
 from pqreadiness.verification import (
     SCHEMA,
     VerificationEngine,
@@ -126,7 +128,9 @@ def test_invariant_confirmation_requires_deterministic_check(tmp_path):
     checked = {"method": "cryptographic-invariant", "outcome": "reproduced",
                "check": "iv-is-constant-literal"}
     result = VerificationEngine(root).verify(_hypothesis(), records=[checked])
-    assert result["status"] == verify.CONFIRMED
+    assert result["refused_records"]
+    assert result["status"] != verify.CONFIRMED
+    assert result["promoted"] is False
 
 
 def test_run_writes_findings_separately_and_counts(tmp_path):

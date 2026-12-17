@@ -262,6 +262,39 @@ def test_cost_limit_and_usage_use_reported_tokens(tmp_path):
     assert len(client.calls) == 1
 
 
+def test_cost_limit_refuses_call_when_price_is_unknown(tmp_path):
+    root = _project(tmp_path)
+    pack = build_context(root, "crypto.py", line=5)
+    client = FakeClient(_reply())
+    budget = Budget(max_calls=5, max_cost_usd=0.01, cost_per_1k_tokens=0.0)
+    with pytest.raises(LLMError, match="price is unknown"):
+        run_mode("discovery", pack, client, root=root, budget=budget)
+    assert client.calls == []
+
+
+def test_response_cap_is_passed_and_actual_tokens_are_checked(tmp_path):
+    root = _project(tmp_path)
+    pack = build_context(root, "crypto.py", line=5)
+
+    class CappedClient(FakeClient):
+        def __init__(self, reply="", **kwargs):
+            super().__init__(reply, **kwargs)
+            self.limits = []
+
+        def complete(self, system, prompt, max_tokens=None):
+            self.limits.append(max_tokens)
+            return super().complete(system, prompt)
+
+    client = CappedClient(_reply())
+    client.last_usage = {"prompt_tokens": 100, "completion_tokens": 950}
+    budget = Budget(max_calls=5, max_tokens=1000)
+    result = run_mode("discovery", pack, client, root=root, budget=budget)
+    assert result.audit.status == "budget-exceeded"
+    assert any("token budget exceeded after the call" in error
+               for error in result.errors)
+    assert client.limits and 0 < client.limits[0] <= 1000
+
+
 def test_prompt_version_and_trace_are_recorded(tmp_path):
     root = _project(tmp_path)
     pack = build_context(root, "crypto.py", line=5)
@@ -352,15 +385,15 @@ def test_eval_set_metrics_on_bundled_fixture():
     assert report["schema"] == EVAL_REPORT_SCHEMA
     assert report["client"]["replay"] is True
     assert report["prompt_versions"] == PROMPT_VERSIONS
-    assert metrics["cases_total"] == 4
-    assert metrics["cases_correct"] == 4
+    assert metrics["cases_total"] == 8
+    assert metrics["cases_correct"] == 8
     assert metrics["accuracy"] == 1.0
     assert metrics["precision"] == 1.0
     assert metrics["recall"] == 1.0
     assert (metrics["true_positives"], metrics["false_positives"],
-            metrics["false_negatives"]) == (2, 0, 0)
-    assert metrics["valid_hypotheses"] == 2
-    assert metrics["rejected_hypotheses"] == 1
+            metrics["false_negatives"]) == (4, 0, 0)
+    assert metrics["valid_hypotheses"] == 4
+    assert metrics["rejected_hypotheses"] == 2
     assert metrics["valid_hypothesis_rate"] == pytest.approx(2 / 3, abs=1e-4)
     assert metrics["unsupported_claim_rate"] == pytest.approx(1 / 3, abs=1e-4)
     assert metrics["evidence_location_accuracy"] == 1.0
@@ -432,7 +465,7 @@ def test_cli_llm_eval_writes_json_and_markdown(tmp_path, capsys):
     assert report["metrics"]["accuracy"] == 1.0
     assert report["repeatability"]["rate"] == 1.0
     assert "Precision" in md.read_text(encoding="utf-8")
-    assert "4/4 cases correct" in capsys.readouterr().out
+    assert "8/8 cases correct" in capsys.readouterr().out
 
 
 def test_cli_scan_llm_budget_flag_is_passed(tmp_path, monkeypatch):

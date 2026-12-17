@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from pqreadiness import cli, harness, verify
 from pqreadiness.verification import (
     VerificationEngine,
@@ -62,12 +64,28 @@ def test_forged_or_incomplete_provenance_is_refused():
          "timed_out": True, "probe_sha256": "0" * 64},
         {"engine": "pqreadiness.harness", "isolated": True, "limits": good_limits,
          "timed_out": False, "probe_sha256": "short"},
+        {"engine": "pqreadiness.harness", "isolated": True, "limits": good_limits,
+         "timed_out": False, "probe_sha256": "a" * 64, "sandbox": "bwrap",
+         "network": "blocked", "signature": "0" * 64},
     ]
     for prov in cases:
         record, reason = normalize_record({"method": "unit-test", "outcome": "reproduced",
                                            "harness": prov})
         assert record is None
         assert reason
+
+
+def test_status_aggregation_respects_claim_and_method():
+    assert verify.status([{"claim": "reachability", "outcome": "reproduced",
+                           "method": "unit-test"}]) != verify.CONFIRMED
+    assert verify.status([{"claim": "defect", "outcome": "reproduced",
+                           "method": "static-review"}]) != verify.CONFIRMED
+    assert verify.status([{"claim": "defect", "outcome": "reproduced",
+                           "method": "unit-test"}]) == verify.CONFIRMED
+    forged = {"method": "cryptographic-invariant", "outcome": "reproduced",
+              "check": "anything"}
+    record, reason = normalize_record(forged)
+    assert record is None and "внутренней" in reason
 
 
 def test_engine_probe_record_carries_harness_provenance_and_confirms(tmp_path):

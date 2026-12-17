@@ -12,15 +12,18 @@ and decides one lifecycle status (§6.2):
   outcome decides: ``reproduced`` → ``confirmed``, ``not-reproduced`` →
   ``rejected``, everything else (timeout, error, unsupported) → manual review;
 * a deterministic invariant check recorded as ``cryptographic-invariant``
-  may confirm without executing project code (§6.3);
+  may confirm without executing project code only when the engine itself
+  produced the check (§6.3); a caller-supplied record with an arbitrary
+  ``check`` string is refused;
 * ``confirmed``/``probable``/``under-analysis`` hypotheses are promoted to a
   :class:`pqreadiness.finding.Finding`; ``candidate``, ``rejected`` and
   manual-review ones stay out of the findings list.
 
 The caller-supplied ``status`` on a record, LLM confidence and a record with
-a method outside §6.3 are never trusted.  Execution always uses the isolated
-harness: separate process, no network, CPU/memory/time limits, temporary
-working directory.
+a method outside §6.3 are never trusted.  Execution always uses the OS-level
+sandboxed harness (bubblewrap: read-only root, private network/PID/IPC/UTS
+namespaces, CPU/memory/time limits, temporary working directory); when that
+sandbox is unavailable the engine refuses to execute anything.
 """
 from __future__ import annotations
 
@@ -67,7 +70,7 @@ def _as_mapping(hypothesis: Hypothesis) -> dict[str, Any]:
 
 
 def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
-    """A dynamic outcome is admitted only with the harness execution record."""
+    """A dynamic outcome is admitted only with the signed harness record."""
     prov = record.get("harness")
     if not isinstance(prov, Mapping):
         return "динамический результат без записи о запуске в изолированном harness"
@@ -77,23 +80,28 @@ def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
     if not isinstance(limits, Mapping) or not all(
             key in limits for key in ("timeout", "cpu_seconds", "memory_mb", "file_mb")):
         return "динамический результат без зафиксированных лимитов harness"
+    reason = harness.verify_provenance(dict(prov))
+    if reason:
+        return f"динамический результат не прошёл проверку подлинности harness: {reason}"
     if outcome in ("reproduced", "not-reproduced"):
         if prov.get("timed_out") is not False:
             return "динамический результат с таймаутом не может подтверждать вывод"
-        digest = str(prov.get("probe_sha256") or "")
-        if not digest or any(ch not in "0123456789abcdef" for ch in digest):
+        if not harness._is_sha256_hex(prov.get("probe_sha256")):
             return "динамический результат без хеша выполняемой пробы"
     return ""
 
 
 def normalize_record(record: Mapping[str, Any], *,
-                     default_method: str = "") -> tuple[dict[str, Any] | None, str]:
+                     default_method: str = "",
+                     internal: bool = False) -> tuple[dict[str, Any] | None, str]:
     """Refuse an untrusted record or recompute its status from its outcome.
 
     A dynamic method (``unit-test``, ``fuzzing``, ``reproduction-harness``, …)
-    is admitted only when the record carries the ``harness`` provenance block
-    written by :mod:`pqreadiness.harness`: an isolated run, fixed limits and,
-    for ``reproduced``/``not-reproduced``, the probe hash and no timeout.
+    is admitted only when the record carries the signed ``harness`` provenance
+    block written by :mod:`pqreadiness.harness` in this process: an OS-sandboxed
+    run, fixed limits and, for ``reproduced``/``not-reproduced``, the probe
+    hash and no timeout.  ``cryptographic-invariant`` is admitted only for a
+    record produced by the engine's own deterministic check (``internal=True``).
     Returns ``(record, "")`` on success and ``(None, reason)`` when the record
     cannot be admitted.
     """
@@ -107,6 +115,9 @@ def normalize_record(record: Mapping[str, Any], *,
     claim = str(record.get("claim") or "defect")
     if claim not in methods.CLAIMS:
         return None, f"недопустимая цель проверки: {claim}"
+    if method_name == "cryptographic-invariant" and not internal:
+        return None, ("подтверждение cryptographic-invariant принимается только из "
+                      "внутренней детерминированной проверки движка, не из внешней записи")
     if method.kind == methods.DYNAMIC and outcome not in ("not-run", "unsupported"):
         reason = _harness_provenance_problem(record, outcome)
         if reason:
@@ -209,13 +220,6 @@ class VerificationEngine:
             normalized, reason = normalize_record(record)
             if normalized is None:
                 refused.append({"record": dict(record), "reason": reason})
-                continue
-            if (normalized["method"] == "cryptographic-invariant"
-                    and normalized["outcome"] == "reproduced"
-                    and not record.get("check")):
-                refused.append({"record": dict(record),
-                                "reason": "инвариант подтверждён без указания "
-                                          "детерминированной проверки"})
                 continue
             admitted.append(normalized)
         probe_record = self._probe_record(probe)

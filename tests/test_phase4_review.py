@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 
-from pqreadiness import verify
+import pytest
+
+from pqreadiness import harness, verify
 from pqreadiness.cli import run_scan
 from pqreadiness.xmodule import (attack_paths, flow, graph as graphmod, integration,
                                  modes, properties, sequence)
