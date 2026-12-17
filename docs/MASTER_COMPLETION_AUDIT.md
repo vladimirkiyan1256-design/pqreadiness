@@ -293,6 +293,49 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
 - `tests/test_phase4_review.py` — регрессионные positive/negative тесты по
   всем пунктам.
 
+## 10. Phase 6 — LLM Discovery (§5, выполнено)
+
+- `llm/client.py`: классификация ошибок (`LLMError.retryable`,
+  `retry_after`, HTTP 429/5xx и таймаут — повторяемые, 4xx и не-JSON — нет),
+  `complete_structured` с `response_format` (`json_schema` / `json_object`),
+  `last_usage` из ответа endpoint, `PQREADINESS_LLM_TIMEOUT` и
+  `PQREADINESS_LLM_STRUCTURED_OUTPUT`.
+- `llm/discovery.py`: `PROMPT_VERSIONS` для трёх режимов; промпт-версия,
+  `structured`, `duration_ms`, токены и число попыток в каждой записи audit
+  log; общий `UsageTracker` (вызовы, токены, стоимость, задержка) с
+  проверкой бюджета по вызовам и стоимости суммарно за прогон; ретраи с
+  экспоненциальным backoff и учётом `Retry-After`, без повтора
+  не-повторяемых ошибок; structured output используется, только если клиент
+  его поддерживает, иначе обычный `complete`.
+- `llm/pipeline.py` и `cli.py`: `hypotheses.json` содержит `prompt_versions`,
+  `usage`, `budget`; у `scan --llm` флаги `--llm-max-calls`,
+  `--llm-max-tokens`, `--llm-max-cost-usd`, `--llm-cost-per-1k-tokens`,
+  `--llm-retries`.
+- `llm/evals.py`, `tests/fixtures/llm_eval/`, `pqreadiness llm-eval`: набор
+  кейсов (2 дефекта, безопасный код, выдуманное evidence), replay-клиент для
+  детерминированного CI и метрики accuracy/precision/recall/F1,
+  valid_hypothesis_rate, unsupported_claim_rate, evidence_location_accuracy,
+  latency, tokens, cost, repeatability; отчёт JSON + Markdown.
+- `tests/test_phase6_llm.py` — регрессионные тесты на всё перечисленное;
+  `docs/llm-discovery.md` — описание и ограничения eval-набора.
+
+### 10.1. Уточнения по ревью Phase 6
+
+- `UsageTracker`: `runs` — логические вызовы (`Budget.max_calls`), `calls` —
+  фактические попытки с ретраями; `Budget.max_attempts` ограничивает попытки,
+  ретраи ограничены 10; `max_attempts` и `max_cost_usd` проверяются до вызова,
+  превышение стоимости после вызова фиксируется в `errors` и audit
+  (`budget-exceeded`).
+- Стоимость: раздельные цены prompt/completion (`prompt_cost_per_1k`,
+  `completion_cost_per_1k`), таблица моделей `PQREADINESS_LLM_PRICES` с
+  совпадением по имени/префиксу, общая ставка как fallback; в отчёт — `model`
+  и `prices`.
+- Eval: ошибка кейса больше не считается правильным ответом (`status: error`,
+  `cases_errored`, общий `status: ok/partial/error`, CLI возвращает 1 при
+  `error`); replay-клиент хранит очередь ответов на `(file, line)`, сообщает
+  `replays_planned/used/unused` и перематывается при `--repeat`; в отчёт
+  добавлены `usage` и основание расчёта стоимости.
+
 ## 11. Phase 7 — Verification Engine (§6)
 
 - `harness.py`: probe hash (SHA-256 скрипта), признак `isolated`, Python
@@ -305,7 +348,7 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
 - `verification/engine.py`: динамическая запись (`unit-test`, `fuzzing`,
   `property-based-test`, `reproduction-harness`, …) допускается только с
   блоком `harness` (`engine`, `isolated: true`, полные `limits`; для
-  `reproduced`/`not-reproduced` — `timed_out: false` и 64-символьный
+  `reproduced`/`not-reproduced` — `timed_out: false` и hex-хеш
   `probe_sha256`). Вызов движка без доступного harness не исполняет пробу:
   запись `unsupported` с причиной отказа, `execution` в выводе показывает
   `requested`/`performed`/`refusal`/`isolation`. `confirmed` — только из

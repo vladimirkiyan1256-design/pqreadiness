@@ -341,6 +341,8 @@ pqreadiness memory --target ./src --vendors                      # только 
 export PQREADINESS_LLM_API_KEY=...      # ключ, формат OpenAI chat-completions
 export PQREADINESS_LLM_BASE_URL=...     # по умолчанию api.openai.com/v1
 export PQREADINESS_LLM_MODEL=...        # по умолчанию gpt-4o-mini
+export PQREADINESS_LLM_TIMEOUT=30       # таймаут запроса, секунды
+export PQREADINESS_LLM_STRUCTURED_OUTPUT=1   # просить ответ в JSON / JSON-схеме
 pqreadiness agent ./src --explain --out out/
 ```
 
@@ -451,7 +453,7 @@ Taint-анализ (§4.4) — в `pqreadiness/detect/py_taint.py`: источн
 
 Анализ состояний (§4.5) — в `pqreadiness/detect/py_state.py`: перезапуск счётчика nonce из фиксированного литерала, детерминированный seed RNG, повторная инициализация контекста шифра и перезапись результата проверки до чтения; проверяется по одному сценарию за раз, неразрешимое (политики ротации в конфигурации, порядок потоков) не угадывается.
 
-LLM Discovery Engine (§5) — `pqreadiness/llm/context.py`, `hypothesis.py`, `discovery.py`: ограниченный контекст с бюджетом и управляемым расширением (участок, AST, соседи, вызовы, data-flow, импорты, библиотеки, крипто-активы, находки детекторов, нормативные требования, advisories), секреты маскируются, код обёрнут как недоверенные данные; три режима (`explain`, `deep`, `discovery`); строгая JSON-схема гипотезы и проверка утверждений по репозиторию (файлы, строки, функции, API, ссылки с источником, evidence); статус всегда `unverified`, модель не может поставить `confirmed`; внешний провайдер только с явным согласием, бюджеты токенов/стоимости, ретраи, audit log без промптов и секретов; patch suggestion помечается предложением и не применяется.
+LLM Discovery Engine (§5) — `pqreadiness/llm/context.py`, `hypothesis.py`, `discovery.py`: ограниченный контекст с бюджетом и управляемым расширением (участок, AST, соседи, вызовы, data-flow, импорты, библиотеки, крипто-активы, находки детекторов, нормативные требования, advisories), секреты маскируются, код обёрнут как недоверенные данные; три режима (`explain`, `deep`, `discovery`); строгая JSON-схема гипотезы и проверка утверждений по репозиторию (файлы, строки, функции, API, ссылки с источником, evidence); статус всегда `unverified`, модель не может поставить `confirmed`; внешний провайдер только с явным согласием; бюджеты токенов/стоимости/вызовов считаются суммарно за прогон (`--llm-max-calls`, `--llm-max-tokens`, `--llm-max-cost-usd`, `--llm-cost-per-1k-tokens`), ретраи с backoff только для повторяемых ошибок (429/5xx/таймаут), `PQREADINESS_LLM_TIMEOUT`, `PQREADINESS_LLM_STRUCTURED_OUTPUT` (JSON/JSON-схема); в audit log пишутся версия промпта, длительность, токены и попытки, без промптов и секретов; patch suggestion помечается предложением и не применяется. Eval-набор с метриками accuracy/latency/cost и replay-клиентом — `pqreadiness llm-eval tests/fixtures/llm_eval/cases.json`, подробности в `docs/llm-discovery.md`.
 
 ## Межмодульный анализ и проверяющие тесты
 

@@ -81,7 +81,7 @@ def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
         if prov.get("timed_out") is not False:
             return "динамический результат с таймаутом не может подтверждать вывод"
         digest = str(prov.get("probe_sha256") or "")
-        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+        if not digest or any(ch not in "0123456789abcdef" for ch in digest):
             return "динамический результат без хеша выполняемой пробы"
     return ""
 

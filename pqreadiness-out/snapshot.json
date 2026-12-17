@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-17 18:38 UTC",
+  "created": "2026-12-17 18:40 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -97,7 +97,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/llm/discovery.py",
-      "line": 227,
+      "line": 453,
       "severity": "info"
     },
     "b9f6a666ef8164ca997c14cc9b8162da#0": {

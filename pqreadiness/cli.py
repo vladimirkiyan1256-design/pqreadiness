@@ -426,6 +426,47 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--llm-allow-external", action="store_true",
                       help="consent to sending masked context to an external LLM endpoint; "
                            "a local endpoint is always allowed")
+    scan.add_argument("--llm-max-calls", type=int, default=None, metavar="N",
+                      help="maximum model calls across all sites (default: one per site, "
+                           "at most 8)")
+    scan.add_argument("--llm-max-tokens", type=int, default=8000, metavar="N",
+                      help="maximum estimated tokens per model call (default: 8000)")
+    scan.add_argument("--llm-max-cost-usd", type=float, default=0.0, metavar="USD",
+                      help="maximum estimated cost in USD per scan; 0 disables the limit")
+    scan.add_argument("--llm-cost-per-1k-tokens", type=float, default=0.0, metavar="USD",
+                      help="flat price per 1000 tokens for the cost limit and usage report")
+    scan.add_argument("--llm-prompt-cost-per-1k-tokens", type=float, default=0.0, metavar="USD",
+                      help="prompt-token price per 1000 tokens (overrides the flat price)")
+    scan.add_argument("--llm-completion-cost-per-1k-tokens", type=float, default=0.0,
+                      metavar="USD",
+                      help="completion-token price per 1000 tokens (overrides the flat price)")
+    scan.add_argument("--llm-max-attempts", type=int, default=0, metavar="N",
+                      help="maximum HTTP attempts including retries; 0 = unlimited")
+    scan.add_argument("--llm-retries", type=int, default=1, metavar="N",
+                      help="retry attempts for transient model errors (default: 1)")
+
+    llm_eval = sub.add_parser(
+        "llm-eval",
+        help="§5.11 evaluate LLM discovery on a fixed set: accuracy, latency, cost")
+    llm_eval.add_argument("cases", help="eval set JSON (see tests/fixtures/llm_eval/cases.json)")
+    llm_eval.add_argument("--root", help="project root (default: `project` next to the set)")
+    llm_eval.add_argument("--out", default="llm-eval.json", help="JSON report to write")
+    llm_eval.add_argument("--markdown", help="also write a markdown report to this path")
+    llm_eval.add_argument("--client", choices=["auto", "replay", "env"], default="auto",
+                          help="auto: recorded replies when every case has one, otherwise "
+                               "PQREADINESS_LLM_* endpoint")
+    llm_eval.add_argument("--allow-external", action="store_true",
+                          help="consent to an external LLM endpoint")
+    llm_eval.add_argument("--repeat", type=int, default=1,
+                          help="run the set N times and report repeatability (default: 1)")
+    llm_eval.add_argument("--cost-per-1k-tokens", type=float, default=None, metavar="USD",
+                          help="flat price per 1000 tokens for the cost metric")
+    llm_eval.add_argument("--prompt-cost-per-1k-tokens", type=float, default=None, metavar="USD",
+                          help="prompt-token price per 1000 tokens")
+    llm_eval.add_argument("--completion-cost-per-1k-tokens", type=float, default=None,
+                          metavar="USD", help="completion-token price per 1000 tokens")
+    llm_eval.add_argument("--retries", type=int, default=1, metavar="N",
+                          help="retry attempts for transient model errors (default: 1)")
 
     baseline = sub.add_parser("baseline", help="record current findings as a baseline file")
     baseline.add_argument("paths", nargs="+", help="files or directories to scan")
@@ -747,6 +788,49 @@ def run_verify_command(args) -> int:
           f"{len(payload['findings'])} promoted finding(s), mode {payload['mode']}"
           + (f" ({counts})" if counts else ""))
     return 0
+
+
+def run_llm_eval_command(args) -> int:
+    from .llm.client import client_from_env
+    from .llm.evals import load_eval_set, replay_client_for, report_to_markdown, run_eval
+
+    try:
+        evalset = load_eval_set(args.cases)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    client = None
+    if args.client == "replay":
+        client = replay_client_for(evalset)
+        if client is None:
+            print("error: --client replay needs a recorded `reply` for every case",
+                  file=sys.stderr)
+            return 2
+    elif args.client == "env":
+        client = client_from_env()
+        if client is None:
+            print("error: PQREADINESS_LLM_API_KEY is not set", file=sys.stderr)
+            return 2
+    try:
+        report = run_eval(
+            args.cases, args.root, client=client, allow_external=args.allow_external,
+            retries=args.retries, repeat=args.repeat,
+            cost_per_1k_tokens=args.cost_per_1k_tokens,
+            prompt_cost_per_1k=args.prompt_cost_per_1k_tokens,
+            completion_cost_per_1k=args.completion_cost_per_1k_tokens)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    Path(args.out).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                              encoding="utf-8")
+    if args.markdown:
+        Path(args.markdown).write_text(report_to_markdown(report), encoding="utf-8")
+    metrics = report["metrics"]
+    print(f"{args.out}: {metrics['cases_correct']}/{metrics['cases_total']} cases correct, "
+          f"precision {metrics['precision']}, recall {metrics['recall']}, "
+          f"latency {metrics['latency_ms_avg_per_case']} ms/case, "
+          f"cost ${metrics['cost_usd']:.6f}, status {report['status']}")
+    return 1 if report["status"] == "error" else 0
 
 
 def run_agent_command(args) -> int:
@@ -1134,6 +1218,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "xmodule":
         return run_xmodule_command(args)
 
+    if args.command == "llm-eval":
+        return run_llm_eval_command(args)
+
     if args.command != "scan":
         parser.print_help()
         return 2
@@ -1278,12 +1365,27 @@ def main(argv: list[str] | None = None) -> int:
                                 timestamp=getattr(args, "timestamp", None))
 
     if args.llm:
-        from .llm import client_from_env
+        from .llm import Budget, client_from_env
         from .llm.pipeline import run_llm_discovery
 
+        budget = None
+        if (args.llm_max_calls is not None or args.llm_max_tokens != 8000
+                or args.llm_max_cost_usd or args.llm_cost_per_1k_tokens
+                or args.llm_prompt_cost_per_1k_tokens
+                or args.llm_completion_cost_per_1k_tokens or args.llm_max_attempts):
+            budget = Budget(
+                max_calls=args.llm_max_calls if args.llm_max_calls is not None else 8,
+                max_tokens=args.llm_max_tokens,
+                max_cost_usd=args.llm_max_cost_usd,
+                cost_per_1k_tokens=args.llm_cost_per_1k_tokens,
+                prompt_cost_per_1k=args.llm_prompt_cost_per_1k_tokens,
+                completion_cost_per_1k=args.llm_completion_cost_per_1k_tokens,
+                max_attempts=args.llm_max_attempts,
+            )
         discovery = run_llm_discovery(
             result, args.paths, out_dir, target, client=client_from_env(),
-            allow_external=args.llm_allow_external)
+            allow_external=args.llm_allow_external, budget=budget,
+            retries=args.llm_retries)
         written["hypotheses.json"] = out_dir / "hypotheses.json"
         print(f"LLM discovery: {discovery['status']} — "
               f"{len(discovery['hypotheses'])} unverified hypothesis(es) in hypotheses.json",
