@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
+from .. import timestamps
 from ..findings import (
     INVENTORY_LIMIT,
     PROBLEM_LIMIT,
@@ -571,8 +570,8 @@ def _changes_block(doc, changes, usable: float) -> None:
 
 def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: TtfFont,
                context: list | None = None, compliance: bool = False, scope=None,
-               changes=None) -> bytes:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+               changes=None, timestamp: str | None = None) -> bytes:
+    stamp = timestamps.human(timestamp)
     doc = Document(font)
     usable = PAGE_SIZE[0] - 2 * MARGIN
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-16 18:36 UTC",
+  "created": "2026-12-17 00:08 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -9,6 +9,13 @@
   "profile": "enterprise",
   "zk_curve_count": 0,
   "findings": {
+    "5fb129f121076e8ad4c62598681e7c16#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/cbom.py",
+      "line": 132,
+      "severity": "info"
+    },
     "79fbc79b889c927a0a95383d0512fe77#0": {
       "algorithm": "SHA-1",
       "surface": "source",
@@ -62,7 +69,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/vex.py",
-      "line": 24,
+      "line": 166,
       "severity": "info"
     },
     "ee1abf358bd0cc104880239ab30febde#0": {

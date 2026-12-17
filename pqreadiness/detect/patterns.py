@@ -265,6 +265,11 @@ def _weak_digest(match: re.Match[str]) -> list[AlgorithmInfo]:
     return [a for a in (algorithm_by_name("md5" if "md5" in text else "sha1"),) if a]
 
 
+def _py_ecc_curve(match: re.Match[str]) -> list[AlgorithmInfo]:
+    key = "bls12-381" if "bls" in match.group(0).lower() else "bn254"
+    return [a for a in (registry.lookup(key),) if a]
+
+
 def _pairing_curve(match: re.Match[str]) -> list[AlgorithmInfo]:
     text = match.group(0).lower().replace("-", "_")
     key = "bls12-381" if "381" in text or "bls12" in text or text.startswith("blst") else "bn254"
@@ -484,6 +489,14 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], Resolver]] = [
         frozenset({"php", "rb", "pl"}),
         re.compile(r'\b(md5|sha1)\s*\('),
         lambda m: [a for a in (algorithm_by_name(m.group(1)),) if a],
+    ),
+    (
+        frozenset({"py"}),
+        re.compile(
+            r'\bpy_ecc\.(?:bls(?:12_381)?|optimized_bls12_381|bn128|bn254|optimized_bn128|alt_bn128)\b'
+            r'|\bfrom\s+py_ecc\.(?:bls(?:12_381)?|optimized_bls12_381|bn128|bn254|optimized_bn128|alt_bn128)\b'
+        ),
+        _py_ecc_curve,
     ),
     (
         frozenset({"py"}),

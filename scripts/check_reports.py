@@ -516,10 +516,12 @@ def _metrics_cbom(data: dict) -> dict:
 
 
 def _metrics_vex(data: dict) -> dict:
-    # suppressed findings become not_affected statements: they are not findings
-    # in the other formats, so they must not be counted as a mismatch.
-    return {"findings": sum(1 for s in (data.get("statements") or [])
-                            if s.get("status") != "not_affected")}
+    # suppressed findings become not_affected (with justification) or
+    # under_investigation (with status_notes): they are not findings in the
+    # other formats, so they must not be counted as a mismatch.
+    return {"findings": sum(
+        1 for s in (data.get("statements") or [])
+        if s.get("status") != "not_affected" and "status_notes" not in s)}
 
 
 def _metrics_markdown(text: str) -> dict:
