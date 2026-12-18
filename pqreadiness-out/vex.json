@@ -2,13 +2,29 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-18T16:26:32Z",
+  "timestamp": "2026-12-18T16:42:10Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
     "version": "0.1.0"
   },
   "statements": [
+    {
+      "@id": "urn:uuid:ebc5a982-6f3f-e2c4-60bb-750c920000aa",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-0cb553e484c6cbe2"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
     {
       "@id": "urn:uuid:07a76829-cd40-9888-eb21-b5fc1593c746",
       "vulnerability": {
@@ -266,10 +282,58 @@
       "status": "under_investigation"
     },
     {
+      "@id": "urn:uuid:5fe7f695-e4dd-5d7b-0c50-c903d3648170",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-29855ac459d1997c"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
       "@id": "urn:uuid:7115318a-d2d0-053f-d704-849316272302",
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-ce876a7d4eca9686"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:384f8b82-d6db-8c1b-88d7-49d3cf97b2f9",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-590c653282a775d2"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8e4116aa-be15-8c38-cdbe-36fa9fc41ce6",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e6ae91389ac98c2a"
       },
       "products": [
         {
