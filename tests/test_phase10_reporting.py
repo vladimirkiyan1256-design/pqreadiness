@@ -73,6 +73,24 @@ def test_status_classes_are_not_conflated():
     assert by_id2["F-2"]["location"] == "c.py:4"
 
 
+def test_hypothesis_card_ignores_caller_claimed_status():
+    result = _scan_result()
+    claimed = {"hypothesis_id": "H-1", "title": "caller says confirmed",
+               "verification_status": verify.CONFIRMED}
+    rejected = {"hypothesis_id": "H-3", "title": "caller says rejected",
+                "verification_status": verify.REJECTED}
+    cards = reporting.build_cards(
+        result, hypotheses=[claimed, rejected],
+        verification={"hypotheses": [{"hypothesis_id": "H-3", "status": verify.REJECTED,
+                                      "reason": "no sink on the path"}]},
+    )
+    by_id = {card["id"]: card for card in cards}
+    assert by_id["H-1"]["status_class"] == "ai_hypothesis"
+    assert by_id["H-1"]["verification_status"] == "not-verified"
+    assert by_id["H-3"]["status_class"] == "ai_hypothesis"
+    assert by_id["H-3"]["verification_status"] == verify.REJECTED
+
+
 def test_cards_mask_secrets_in_evidence():
     result = ScanResult(scanned_files=1)
     result.add(CryptoAsset(
@@ -110,8 +128,7 @@ def test_markdown_and_html_distinguish_the_four_classes():
 
 
 def test_pdf_contains_cards_section():
-    if find_default_font() is None:
-        pytest.skip("no Cyrillic font installed")
+    assert find_default_font() is not None
     result = _scan_result()
     cards = reporting.build_cards(result)
     pdf = render(result, score(result), target="demo", font_path=None, cards=cards)

@@ -1339,7 +1339,13 @@ li {{ overflow-wrap:anywhere; }}
 .sev-critical {{ color:var(--sev-critical); font-weight:600; }} .sev-high {{ color:var(--sev-high); font-weight:600; }}
 .sev-medium {{ color:var(--sev-medium); }} .sev-low {{ color:var(--muted); }}
 article {{ border-left:3px solid var(--line); padding:2px 0 2px 16px; margin:18px 0; }}
-article h3 {{ margin:0 0 8px; }} article h3 code {{ font-size:15px; word-break:break-all; }}
+article h3 {{ margin:0 0 8px; overflow-wrap:anywhere; }}
+article h3 code {{ font-size:15px; word-break:break-all; }}
+.vulnerability-cards {{ overflow-wrap:anywhere; }}
+.vulnerability-cards article {{ min-width:0; max-width:100%; }}
+.vuln-card dl {{ margin:0; }}
+.vuln-card dt {{ font-size:13px; color:var(--muted); font-weight:600; margin-top:8px; }}
+.vuln-card dd {{ margin:2px 0 0; min-width:0; max-width:100%; overflow-wrap:anywhere; word-break:break-word; }}
 .place {{ margin:12px 0 16px; }} .place h4 {{ margin:0 0 4px; font-size:14px; }}
 .place p {{ margin:4px 0; font-size:14px; }}
 pre {{ margin:6px 0; padding:10px 12px; background:rgba(127,127,127,.10); border-radius:6px;
