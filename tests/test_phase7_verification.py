@@ -356,13 +356,15 @@ def test_sandbox_cannot_read_forbidden_host_paths(tmp_path):
         except OSError:
             pass
     try:
-        checks = "; ".join(
+        checks = ", ".join(
             f"'{name}': pathlib.Path({str(path)!r}).exists()"
             for name, path in secrets.items()
         )
+        if checks:
+            checks += ", "
         probe = (
             "import os, pathlib, sys\n"
-            "visible = {" + checks + ", 'shadow': pathlib.Path('/etc/shadow').exists()}\n"
+            "visible = {" + checks + "'shadow': pathlib.Path('/etc/shadow').exists()}\n"
             "leaked = [k for k, v in visible.items() if v]\n"
             "runtime_ok = sys.version_info[:2] >= (3, 8)\n"
             "project_ok = pathlib.Path(os.environ['PQR_TEST_ROOT'], 'cipher.py').is_file()\n"
