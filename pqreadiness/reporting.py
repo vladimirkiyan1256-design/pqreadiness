@@ -71,6 +71,13 @@ SECTION_TITLES = (
 
 _LLM_MARKERS = ("hypothesis", "llm", "ai-discovery")
 
+_SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+
+
+def _card_order(card: Mapping[str, Any]) -> tuple[int, str]:
+    rank = _SEVERITY_ORDER.get(str(card.get("severity") or "").strip().lower(), 5)
+    return (rank, str(card.get("id") or ""))
+
 
 def _text(value: Any) -> str:
     if value is None:
@@ -359,7 +366,7 @@ def build_cards(result, *, dependency_findings: Iterable[Any] = (),
         if not raw.get("description"):
             card["description"] = _text(raw.get("rationale") or raw.get("claim") or raw.get("title"))
         _add(card)
-    return cards
+    return sorted(cards, key=_card_order)
 
 
 def build_sections(cards: list[Mapping[str, Any]], *, result=None,
