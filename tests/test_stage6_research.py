@@ -15,9 +15,12 @@ TEXT = (
 
 
 def _source(sid="nist-sp-800-38d", source_type="nist", content=TEXT):
+    url = ("https://www.rfc-editor.org/rfc/rfc5116" if source_type == "rfc"
+           else "https://nvlpubs.nist.gov/38d")
+    publisher = "IETF" if source_type == "rfc" else "NIST"
     return {
-        "source_id": sid, "title": "Block Cipher Modes", "url": "https://example.test/38d",
-        "publisher": "NIST", "source_type": source_type, "published_at": "2007-11-01",
+        "source_id": sid, "title": "Block Cipher Modes", "url": url,
+        "publisher": publisher, "source_type": source_type, "published_at": "2007-11-01",
         "updated_at": "2007-11-01", "version": "1.0", "retrieved_at": "2026-12-16",
         "related_algorithms": ["AES-GCM"], "related_vulnerability_classes": ["static-iv"],
         "content": content,
@@ -37,7 +40,7 @@ def _proposal(sid="nist-sp-800-38d"):
         "known_vulnerable_patterns": ["cipher = AES.new(key, AES.MODE_GCM, nonce=b'0'*12)"],
         "known_safe_patterns": ["nonce = os.urandom(12)"],
         "mitigations": ["generate a fresh random nonce"],
-        "references": ["https://example.test/38d"],
+        "references": ["https://nvlpubs.nist.gov/38d"],
         "evidence": [{"quote": "nonce reuse with a static IV breaks confidentiality"}],
     }
 
@@ -47,8 +50,8 @@ def test_ingestion_keeps_provenance_and_checksum():
     by_id = {item["source_id"]: item for item in result["sources"]}
     assert by_id["nist-sp-800-38d"]["checksum"].startswith("sha256:")
     assert by_id["nist-sp-800-38d"]["trust_status"] == "authoritative"
-    assert by_id["nist-sp-800-38d"]["trust_rank"] > by_id["rfc-5116"]["trust_rank"] or \
-        by_id["rfc-5116"]["trust_rank"] == by_id["nist-sp-800-38d"]["trust_rank"]
+    assert by_id["rfc-5116"]["trust_status"] == "authoritative"
+    assert by_id["nist-sp-800-38d"]["trust_rank"] == by_id["rfc-5116"]["trust_rank"] == 5
     for field in sources.REQUIRED_FIELDS:
         assert field in by_id["nist-sp-800-38d"]
 
@@ -123,11 +126,14 @@ def test_review_gate_requires_order_reviewer_and_evidence():
     with pytest.raises(ValueError):
         gate.advance(db, cid, "benchmark", reviewer="bob", note="ran")
     gate.advance(db, cid, "benchmark", reviewer="bob", note="benchmark passed",
-                 evidence={"passed": True})
+                 evidence={"passed": True, "benchmark_id": "bench-1",
+                           "cases_total": 4, "cases_passed": 4,
+                           "false_positives": 0, "false_negatives": 0})
     with pytest.raises(ValueError):
         gate.advance(db, cid, "regression_tests", reviewer="carol", note="ran")
     gate.advance(db, cid, "regression_tests", reviewer="carol", note="tests green",
-                 evidence={"passed": True})
+                 evidence={"passed": True, "suite": "crypto",
+                           "tests_total": 8, "tests_passed": 8, "tests_failed": 0})
     gate.advance(db, cid, "approved_rule_pack", reviewer="dave", note="approved")
     pack = gate.export_rule_pack(db)
     assert len(pack["approved"]) == 1
@@ -161,8 +167,12 @@ def test_cli_research_pipeline_grounded_and_gated(tmp_path):
                   "approved_rule_pack"):
         cmd = ["research", "review", "--db", str(db), "--id", cid,
                "--stage", stage, "--reviewer", "alice", "--note", "checked"]
-        if stage in ("benchmark", "regression_tests"):
-            cmd += ["--evidence", '{"passed": true}']
+        if stage == "benchmark":
+            cmd += ["--evidence", json.dumps({"passed": True, "benchmark_id": "b1",
+                "cases_total": 4, "cases_passed": 4, "false_positives": 0, "false_negatives": 0})]
+        if stage == "regression_tests":
+            cmd += ["--evidence", json.dumps({"passed": True, "suite": "s",
+                "tests_total": 4, "tests_passed": 4, "tests_failed": 0})]
         assert cli.main(cmd) == 0
     out = tmp_path / "rulepack.json"
     assert cli.main(["research", "export", "--db", str(db), "--output", str(out)]) == 0

@@ -9,11 +9,48 @@ or an operator decides which hosts are contacted.
 """
 from __future__ import annotations
 
+import ipaddress
+import socket
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
+from urllib.parse import urlsplit
 
 from . import sources
+
+DEFAULT_MAX_BYTES = 10 * 1024 * 1024
+DEFAULT_MAX_REDIRECTS = 3
+ALLOWED_CONTENT_TYPES = (
+    "text/plain", "text/markdown", "text/html", "application/xhtml+xml",
+    "application/pdf", "application/json", "application/xml", "text/xml",
+)
+
+
+def check_resolved_addresses(host: str, addresses: Iterable[str]) -> None:
+    """Network adapter check against DNS rebinding (§8.2).
+
+    An adapter that resolves the host must pass every resolved IP here before
+    connecting: loopback, private, link-local, reserved and unspecified
+    addresses are refused even when the hostname itself looked public.
+    """
+    checked = ""
+    for raw in addresses:
+        try:
+            address = ipaddress.ip_address(str(raw).split("%")[0])
+        except ValueError as exc:
+            raise ValueError(f"{host}: resolved address {raw!r} is not valid") from exc
+        candidates = [address]
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+            candidates.append(address.ipv4_mapped)
+        for candidate in candidates:
+            if (candidate.is_private or candidate.is_loopback or candidate.is_link_local
+                    or candidate.is_reserved or candidate.is_multicast
+                    or candidate.is_unspecified or not candidate.is_global):
+                raise ValueError(
+                    f"{host}: resolved address {candidate} is not a public destination")
+        checked = host
+    if not checked:
+        raise ValueError(f"{host}: host did not resolve to any address")
 
 
 def _now() -> str:
@@ -98,14 +135,54 @@ def from_directory(directory: str | Path, *, pattern: str = "*",
     return records
 
 
+def _check_content_type(source_id: str, content_type: Any) -> None:
+    if not content_type:
+        return
+    declared = str(content_type).split(";")[0].strip().lower()
+    if declared and declared not in ALLOWED_CONTENT_TYPES:
+        raise ValueError(f"{source_id}: content type {declared!r} is not allowed")
+
+
+def _validate_fetch_target(url: str, *, allowed_schemes: Iterable[str],
+                           allowed_hosts: Iterable[str] | None,
+                           allowed_ports: Iterable[int]) -> str:
+    return sources.validate_url(url, allowed_schemes=allowed_schemes,
+                                allowed_hosts=allowed_hosts,
+                                allowed_ports=allowed_ports)
+
+
 def from_url(entry: Mapping[str, Any], *,
-             fetch: Callable[[str], Any] | None = None) -> dict[str, Any]:
+             fetch: Callable[[str], Any] | None = None,
+             max_bytes: int = DEFAULT_MAX_BYTES,
+             max_redirects: int = DEFAULT_MAX_REDIRECTS,
+             allowed_schemes: Iterable[str] = ("https",),
+             allowed_hosts: Iterable[str] | None = None,
+             allowed_ports: Iterable[int] = (443,),
+             resolver: Callable[[str], Iterable[str]] | None = None
+             ) -> dict[str, Any]:
+    """Turn an explicitly fetched URL into a source record.
+
+    The URL is validated before the fetch (HTTPS by default, no loopback /
+    private / link-local / internal hosts, no credentials, allowed port and
+    host only) and every reported redirect target is validated again with at
+    most ``max_redirects`` hops.  When a ``resolver`` is supplied every
+    resolved address is checked against DNS rebinding; a network adapter that
+    performs its own DNS and connection must call
+    :func:`check_resolved_addresses` itself.  Downloaded data is capped at
+    ``max_bytes``, the content type is checked against an allowlist, and the
+    checksum is verified when one was declared.
+    """
     source_id = str(entry.get("source_id") or "").strip()
     url = str(entry.get("url") or "").strip()
     if not source_id:
         raise ValueError("source_id is required")
     if not url:
         raise ValueError(f"{source_id}: url is required")
+    _validate_fetch_target(url, allowed_schemes=allowed_schemes,
+                           allowed_hosts=allowed_hosts, allowed_ports=allowed_ports)
+    if resolver is not None:
+        host = urlsplit(url).hostname or ""
+        check_resolved_addresses(host, resolver(host))
     if fetch is None:
         raise ValueError("an explicit fetch callable is required: "
                          "the connector never uses the network implicitly")
@@ -116,17 +193,47 @@ def from_url(entry: Mapping[str, Any], *,
         raw = fetched.get("content", fetched.get("body"))
     else:
         raw = fetched
+    redirects = extra.get("redirects") or extra.get("history") or ()
+    if isinstance(redirects, (str, bytes)):
+        raise ValueError(f"{source_id}: redirect chain must be a sequence")
+    redirects = list(redirects)
+    if len(redirects) > max_redirects:
+        raise ValueError(f"{source_id}: too many redirects ({len(redirects)} > {max_redirects})")
+    targets: list[str] = []
+    for hop in redirects:
+        target = hop.get("url") if isinstance(hop, Mapping) else str(hop)
+        targets.append(str(target))
+    final_url = extra.get("final_url") or extra.get("url")
+    if final_url and str(final_url) != url:
+        targets.append(str(final_url))
+    for target in targets:
+        _validate_fetch_target(target, allowed_schemes=allowed_schemes,
+                               allowed_hosts=allowed_hosts,
+                               allowed_ports=allowed_ports)
+        if resolver is not None:
+            host = urlsplit(target).hostname or ""
+            check_resolved_addresses(host, resolver(host))
+    headers = extra.get("headers") if isinstance(extra.get("headers"), Mapping) else {}
+    content_type = extra.get("content_type") or headers.get("content-type") or headers.get("Content-Type")
+    _check_content_type(source_id, content_type)
+    declared_length = extra.get("content_length")
+    if isinstance(declared_length, int) and declared_length > max_bytes:
+        raise ValueError(f"{source_id}: content length {declared_length} exceeds limit {max_bytes}")
     if isinstance(raw, str):
         data = raw.encode("utf-8")
     elif isinstance(raw, (bytes, bytearray)):
         data = bytes(raw)
     else:
         raise ValueError(f"{source_id}: fetcher returned no content")
+    if len(data) > max_bytes:
+        raise ValueError(f"{source_id}: fetched content ({len(data)} bytes) exceeds limit {max_bytes}")
     expected = str(extra.get("checksum") or entry.get("checksum") or "")
     computed = sources.checksum(data)
     if expected and expected != computed:
         raise ValueError(f"{source_id}: checksum does not match fetched content")
     meta = dict(entry)
+    if final_url and not meta.get("url"):
+        meta["url"] = str(final_url)
     for key in ("title", "publisher", "source_type", "version",
                 "published_at", "updated_at", "retrieved_at"):
         if extra.get(key) and not meta.get(key):
@@ -135,5 +242,6 @@ def from_url(entry: Mapping[str, Any], *,
 
 
 def from_urls(entries: Iterable[Mapping[str, Any]], *,
-              fetch: Callable[[str], Any] | None = None) -> list[dict[str, Any]]:
-    return [from_url(entry, fetch=fetch) for entry in entries]
+              fetch: Callable[[str], Any] | None = None,
+              **kwargs: Any) -> list[dict[str, Any]]:
+    return [from_url(entry, fetch=fetch, **kwargs) for entry in entries]

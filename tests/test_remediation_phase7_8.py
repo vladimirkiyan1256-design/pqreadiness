@@ -1,0 +1,434 @@
+"""Remediation Phase 7–8 — trust integrity and research validation."""
+from __future__ import annotations
+
+import copy
+import json
+import socket
+
+import pytest
+
+from pqreadiness import harness, verify
+from pqreadiness.research import conflicts, connectors, extract, gate, sources
+from pqreadiness.verification.engine import normalize_record
+
+TEXT = (
+    "Section 3: nonce reuse with a static IV breaks confidentiality. "
+    "Safe pattern: a fresh random 96-bit nonce per message."
+)
+NIST_URL = "https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf"
+
+
+def _needs_bwrap():
+    return pytest.mark.skipif(not harness.available(),
+                              reason="bubblewrap sandbox is not available")
+
+
+def _source(sid="nist-sp-800-38d", source_type="nist", content=TEXT,
+            url=NIST_URL, **overrides):
+    data = {
+        "source_id": sid, "title": "Block Cipher Modes", "url": url,
+        "publisher": "NIST", "source_type": source_type,
+        "published_at": "2007-11-01", "updated_at": "2007-11-01",
+        "version": "1.0", "retrieved_at": "2026-12-16",
+        "related_algorithms": ["AES-GCM"],
+        "related_vulnerability_classes": ["static-iv"],
+        "content": content,
+    }
+    data.update(overrides)
+    return data
+
+
+def _proposal(sid="nist-sp-800-38d", **overrides):
+    data = {
+        "source_id": sid,
+        "vulnerability_class": "static-iv",
+        "affected_algorithms": ["AES-GCM"],
+        "affected_libraries": ["cryptography"],
+        "affected_versions": ["<41"],
+        "preconditions": ["same IV reused under same key"],
+        "attack_model": "passive observer of two ciphertexts",
+        "required_security_properties": ["unique nonce per encryption"],
+        "known_vulnerable_patterns": ["nonce=b'0'*12"],
+        "known_safe_patterns": ["nonce = os.urandom(12)"],
+        "mitigations": ["generate a fresh random nonce"],
+        "references": [NIST_URL],
+        "evidence": [{"quote": "nonce reuse with a static IV breaks confidentiality"}],
+    }
+    data.update(overrides)
+    return data
+
+
+# --- P0: provenance signing, attestation and replay -------------------------
+
+@_needs_bwrap()
+def test_verification_refuses_tampered_and_replayed_attestations(tmp_path):
+    root = tmp_path
+    (root / "cipher.py").write_text("key = b'static'\n", encoding="utf-8")
+    first = harness.run("finish('reproduced', 'first')\n", root=root,
+                        limits=harness.Limits(timeout=10))
+    second = harness.run("finish('not-reproduced', 'second')\n", root=root,
+                         limits=harness.Limits(timeout=10))
+    assert first.outcome == "reproduced" and second.outcome == "not-reproduced"
+
+    def record_for(result, proof):
+        return {
+            "method": "reproduction-harness", "claim": "defect",
+            "outcome": result.outcome, "detail": result.detail,
+            "probe_sha256": result.probe_sha256, "exit_code": result.exit_code,
+            "limits": result.limits.to_dict(), "run_id": result.run_id,
+            "harness": proof,
+        }
+
+    # Genuine provenance from first run replayed for the second run.
+    replayed = record_for(second, first.provenance())
+    admitted, reason = normalize_record(replayed)
+    assert admitted is None and reason
+
+    # Unsigned external JSON record claiming a reproduced result.
+    external = record_for(first, first.provenance())
+    external["harness"] = {key: value for key, value in external["harness"].items()
+                           if key != "signature"}
+    admitted, reason = normalize_record(external)
+    assert admitted is None and reason
+
+    # Signature made for another payload does not transfer.
+    moved = record_for(first, dict(first.provenance(), outcome="not-reproduced"))
+    admitted, reason = normalize_record(moved)
+    assert admitted is None and reason
+
+
+def test_hand_made_run_never_gets_trusted_provenance(tmp_path):
+    manual = harness.Run(
+        result={"outcome": "reproduced", "detail": "hand made"},
+        isolated=True, sandbox="bwrap", probe_sha256="a" * 64,
+        limits=harness.Limits(timeout=10), exit_code=0, timed_out=False,
+        run_id="deadbeef" * 4,
+    )
+    proof = manual.provenance()
+    assert proof["attested"] is False and proof["signature"] == ""
+    record, reason = normalize_record({
+        "method": "reproduction-harness", "claim": "defect",
+        "outcome": "reproduced", "detail": "hand made",
+        "probe_sha256": "a" * 64, "exit_code": 0,
+        "limits": harness.Limits(timeout=10).to_dict(),
+        "run_id": manual.run_id, "harness": proof,
+    })
+    assert record is None
+    assert "attest" in reason or "signature" in reason
+
+
+def test_verification_engine_refuses_unsupported_as_confirmation(tmp_path):
+    result = harness.run("finish('reproduced', 'x')\n", root=tmp_path)
+    assert result.outcome == "unsupported"
+    record, reason = normalize_record({
+        "method": "reproduction-harness", "claim": "defect",
+        "outcome": "reproduced", "detail": result.detail,
+        "probe_sha256": result.probe_sha256, "exit_code": result.exit_code,
+        "limits": result.limits.to_dict(), "run_id": result.run_id,
+        "harness": result.provenance(),
+    })
+    assert record is None and reason
+
+
+# --- P1: source authenticity and URL safety ---------------------------------
+
+def test_source_type_and_publisher_metadata_cannot_grant_trust():
+    cases = [
+        _source("spoofed-nist", url="https://evil.example/38d"),
+        _source("spoofed-publisher", url="https://nvlpubs.nist.gov/38d",
+                publisher="Not NIST"),
+        _source("missing-url", url=""),
+        _source("missing-publisher", publisher=""),
+        _source("unknown-type", source_type="official-blog",
+                url="https://nvlpubs.nist.gov/38d"),
+    ]
+    result = sources.ingest(cases)
+    for item in result["sources"]:
+        assert item["trust_status"] == "unverified", item["source_id"]
+        assert item["trust_rank"] == 1
+        assert item["authenticity"]["verified"] is False
+    with pytest.raises(ValueError, match="scheme"):
+        sources.ingest([_source("http-not-https", url="http://nvlpubs.nist.gov/38d")])
+
+
+def test_verified_domain_publisher_and_type_grant_trust():
+    good = sources.ingest([
+        _source(),
+        _source("rfc-1", "rfc", url="https://www.rfc-editor.org/rfc/rfc5116",
+                publisher="IETF", content="RFC 5116 text"),
+        _source("ghsa-1", "ghsa", url="https://github.com/advisories/GHSA-xxxx",
+                publisher="GitHub", content="GHSA text"),
+    ])["sources"]
+    assert [item["trust_status"] for item in good] == [
+        "authoritative", "authoritative", "curated"]
+    assert good[0]["verified_source_type"] == "nist"
+    assert good[0]["authenticity"]["verified"] is True
+
+
+@pytest.mark.parametrize("url", [
+    "http://example.org/doc",
+    "file:///etc/passwd",
+    "ftp://example.org/doc",
+    "javascript:alert(1)",
+    "https://user:pass@example.org/doc",
+    "https://localhost/doc",
+    "https://metadata.google.internal/computeMetadata/v1/",
+    "https://127.0.0.1/doc",
+    "https://10.0.0.5/doc",
+    "https://169.254.169.254/latest/meta-data/",
+    "https://192.168.1.1/doc",
+    "https://[::1]/doc",
+    "https://[fe80::1]/doc",
+    "https://example.org:8080/doc",
+    "https://2130706433/doc",
+    "https://example.org/doc with space",
+])
+def test_url_connector_refuses_unsafe_urls(url):
+    called = []
+    with pytest.raises(ValueError):
+        connectors.from_url(
+            {"source_id": "x", "url": url, "title": "t", "publisher": "p",
+             "source_type": "nist"},
+            fetch=lambda target: called.append(target) or b"text")
+    assert called == [], "fetch must never run for a refused URL"
+
+
+def test_url_connector_validates_redirects_hosts_content_type_and_size():
+    entry = {"source_id": "x", "title": "t", "publisher": "NIST",
+             "source_type": "nist", "url": "https://nvlpubs.nist.gov/doc"}
+    with pytest.raises(ValueError, match="allowed hosts"):
+        connectors.from_url(
+            {**entry, "url": "https://evil.example/doc"},
+            fetch=lambda target: b"text", allowed_hosts=["nist.gov"])
+    with pytest.raises(ValueError, match="public|internal|loopback|metadata"):
+        connectors.from_url(
+            entry, fetch=lambda target: {"content": b"text",
+                                         "final_url": "https://127.0.0.1/admin"})
+    with pytest.raises(ValueError, match="too many redirects"):
+        connectors.from_url(
+            entry, fetch=lambda target: {
+                "content": b"text",
+                "redirects": ["https://a.example/1", "https://b.example/2",
+                              "https://c.example/3", "https://d.example/4"]})
+    with pytest.raises(ValueError, match="content type"):
+        connectors.from_url(
+            entry, fetch=lambda target: {"content": b"MZ...",
+                                         "content_type": "application/x-msdownload"})
+    with pytest.raises(ValueError, match="exceeds limit"):
+        connectors.from_url(entry, fetch=lambda target: b"x" * 2048, max_bytes=1024)
+    with pytest.raises(ValueError, match="public destination"):
+        connectors.from_url(entry, fetch=lambda target: b"x",
+                            resolver=lambda host: ["10.0.0.7"])
+    # Valid flow with checksum, resolver on public address and redirect chain.
+    data = b"public document"
+    record = connectors.from_url(
+        entry, fetch=lambda target: {
+            "content": data, "checksum": sources.checksum(data),
+            "content_type": "text/plain; charset=utf-8",
+            "redirects": ["https://nvlpubs.nist.gov/moved"]},
+        resolver=lambda host: ["8.8.8.8"])
+    assert record["checksum"] == sources.checksum(data)
+
+
+def test_tracking_parameters_and_formatting_do_not_create_new_documents():
+    result = sources.ingest([
+        _source("orig", url=NIST_URL + "?utm_source=feed&fbclid=1"),
+        _source("tracked", url="https://nvlpubs.nist.gov/nistpubs/Legacy/SP/"
+                "nistspecialpublication800-38d.pdf?utm_medium=email"),
+        _source("formatted", content="  " + TEXT.replace(" ", "  ") + "\r\n"),
+    ])
+    assert len(result["sources"]) == 1
+    kept = result["sources"][0]
+    assert len(result["duplicates"]) == 2
+    assert kept["unique_urls"] == 1
+    assert kept["unique_documents"] == 1
+    assert kept["independent_confirmations"] == 0
+
+
+def test_independence_rules_for_same_publisher_and_reprints():
+    # 1. Two URLs of one publisher with independent documents.
+    two_docs = sources.ingest([
+        _source("nist-a", content=TEXT),
+        _source("nist-b", content="Another NIST document " + TEXT),
+    ])["sources"]
+    assert len(two_docs) == 2
+    assert all(item["independent_confirmations"] == 0 for item in two_docs)
+
+    # 2. Two URLs of one publisher with the same document.
+    same_doc = sources.ingest([
+        _source("nist-a"),
+        _source("nist-b", url="https://csrc.nist.gov/38d"),
+    ])["sources"][0]
+    assert same_doc["independence"]["independent_primary_sources"] == 1
+    assert same_doc["independent_confirmations"] == 0
+    assert same_doc["unique_urls"] == 2
+
+    # 3. Two publishers reprinting one material (same origin group).
+    reprint = sources.ingest([
+        _source("nist-a", independence_group="origin:sp-800-38d"),
+        _source("rfc-reprint", "rfc", url="https://www.rfc-editor.org/38d",
+                publisher="IETF", independence_group="origin:sp-800-38d"),
+    ])["sources"][0]
+    assert reprint["independence"]["independent_primary_sources"] == 1
+    assert reprint["independent_confirmations"] == 0
+    assert reprint["provenance"][1]["independent"] is False
+    assert "independence_group" in reprint["provenance"][1]["independence_reason"]
+
+    # Two genuinely independent trusted publishers do confirm.
+    independent = sources.ingest([
+        _source("nist-a"),
+        _source("rfc-independent", "rfc", url="https://www.rfc-editor.org/38d",
+                publisher="IETF"),
+    ])["sources"][0]
+    assert independent["independence"]["independent_primary_sources"] == 2
+    assert independent["independent_confirmations"] == 1
+
+
+# --- P1/P2: conflicts and gate ----------------------------------------------
+
+def test_conflicts_distinguish_trust_and_never_auto_resolve():
+    trusted = sources.ingest([_source("nist-sp-800-38d")])["sources"][0]
+    spoofed = sources.ingest([
+        _source("spoof", url="https://evil.example/38d")])["sources"][0]
+    untrusted = sources.ingest([
+        _source("blog", "blog", url="https://blog.example/38d",
+                publisher="Somebody")])["sources"][0]
+    k_nist = extract.extract(trusted, _proposal("nist-sp-800-38d"))
+    k_spoof = extract.extract(
+        spoofed, _proposal("spoof", mitigations=["disable encryption"]))
+    k_blog = extract.extract(
+        untrusted, _proposal("blog", mitigations=["do nothing"]))
+    report = conflicts.detect([k_nist, k_spoof, k_blog],
+                              [trusted, spoofed, untrusted])
+    found = [c for c in report["conflicts"] if c["field"] == "mitigations"]
+    assert found
+    trusted_categories = {c["category"] for c in found}
+    assert "authoritative_vs_unverified" in trusted_categories
+    assert report["blocking_count"] >= 1
+    for conflict in found:
+        assert conflict["resolution"] == "human-review"
+        assert conflict["resolution_status"] == "open"
+        assert conflict["conflict_type"] == "semantic-conflict"
+        by_id = {pos["source_id"]: pos for pos in conflict["positions"]}
+        assert by_id["spoof"]["trust_status"] == "unverified"
+        assert by_id["nist-sp-800-38d"]["trust_status"] == "authoritative"
+        assert by_id["nist-sp-800-38d"]["trust_rank"] == 5
+        assert "url" in by_id["nist-sp-800-38d"]
+        assert "provenance" in by_id["nist-sp-800-38d"]
+    conflict = found[0]
+    blocking_before = len(conflicts.unresolved_critical(report))
+    with pytest.raises(ValueError):
+        conflicts.record_resolution(report, conflict["conflict_id"],
+                                    reviewer="system", decision="accept-a",
+                                    reason="auto")
+    conflicts.record_resolution(report, conflict["conflict_id"],
+                                reviewer="alice", decision="accept-a",
+                                reason="primary document checked")
+    assert conflict["resolution_status"] == "reviewed"
+    assert len(conflict["resolution_history"]) == 1
+    assert len(conflicts.unresolved_critical(report)) == blocking_before - 1
+    # Keeping the original open position is preserved in the history entry.
+    assert conflict["resolution_history"][0]["reviewer"] == "alice"
+
+
+def test_two_unverified_sources_do_not_become_authoritative_conflict():
+    a = sources.ingest([_source("a", "blog", url="https://a.example/x")])["sources"][0]
+    b = sources.ingest([_source("b", "blog", url="https://b.example/x")])["sources"][0]
+    report = conflicts.detect(
+        [extract.extract(a, _proposal("a", mitigations=["x"])),
+         extract.extract(b, _proposal("b", mitigations=["y"]))],
+        [a, b])
+    assert report["conflicts"]
+    conflict = next(c for c in report["conflicts"] if c["field"] == "mitigations")
+    assert conflict["category"] == "unverified_vs_unverified"
+    assert conflict["severity"] == "unverified-disagreement"
+    assert report["blocking_count"] == 0
+
+
+def test_temporal_revision_is_its_own_conflict_kind():
+    result = sources.ingest([
+        _source("nist-old"),
+        _source("nist-new", content=TEXT + " Errata."),
+    ])
+    assert result["revisions"]
+    conflict = result["conflicts"][0]
+    assert conflict["conflict_type"] == "temporal-revision"
+    assert conflict["resolution"] == "human-review"
+    assert conflict["conflict_id"]
+
+
+def _candidate_db():
+    source = sources.ingest([_source()])["sources"][0]
+    knowledge = extract.extract(source, _proposal())
+    from pqreadiness.research import candidates
+    candidate = candidates.build(knowledge)
+    db = gate.empty_db()
+    db["sources"].append(source)
+    db["knowledge"].append(knowledge)
+    gate.add_candidate(db, candidate)
+    return db, candidate["candidate_id"]
+
+
+def test_gate_requires_complete_evidence_and_consistent_counts():
+    db, cid = _candidate_db()
+    with pytest.raises(ValueError):
+        gate.advance(db, cid, "benchmark", reviewer="alice", note="skip")
+    gate.advance(db, cid, "technical_review", reviewer="alice", note="checked")
+    with pytest.raises(ValueError, match="evidence fields"):
+        gate.advance(db, cid, "benchmark", reviewer="bob", note="x",
+                     evidence={"passed": True})
+    base = {"passed": True, "benchmark_id": "b1", "cases_total": 10,
+            "cases_passed": 10, "false_positives": 0, "false_negatives": 0}
+    for broken in (
+        {**base, "cases_passed": 9},
+        {**base, "cases_total": 0},
+        {**base, "cases_total": True},
+        {**base, "benchmark_id": ""},
+        {**base, "false_positives": -1},
+    ):
+        with pytest.raises(ValueError):
+            gate.advance(db, cid, "benchmark", reviewer="bob", note="x",
+                         evidence=broken)
+    gate.advance(db, cid, "benchmark", reviewer="bob", note="ok", evidence=base)
+    # Cannot skip the regression stage.
+    with pytest.raises(ValueError, match="cannot move"):
+        gate.advance(db, cid, "approved_rule_pack", reviewer="carol", note="x")
+    with pytest.raises(ValueError, match="evidence fields"):
+        gate.advance(db, cid, "regression_tests", reviewer="carol", note="x",
+                     evidence={"passed": True})
+    gate.advance(db, cid, "regression_tests", reviewer="carol", note="ok",
+                 evidence={"passed": True, "suite": "crypto", "tests_total": 5,
+                           "tests_passed": 5, "tests_failed": 0})
+    # Replaying an earlier transition does not rewrite history or allow repeats.
+    history_len = len(db["gate"][cid]["history"])
+    with pytest.raises(ValueError):
+        gate.advance(db, cid, "regression_tests", reviewer="carol", note="again",
+                     evidence={"passed": True, "suite": "crypto", "tests_total": 5,
+                               "tests_passed": 5, "tests_failed": 0})
+    assert len(db["gate"][cid]["history"]) == history_len
+    assert {entry["action"] for entry in db["audit"]} >= {
+        "candidate_added", "stage_advanced"}
+
+
+def test_rule_pack_cannot_be_approved_with_open_critical_conflicts():
+    db, cid = _candidate_db()
+    gate.advance(db, cid, "technical_review", reviewer="a", note="ok")
+    gate.advance(db, cid, "benchmark", reviewer="b", note="ok",
+                 evidence={"passed": True, "benchmark_id": "b1",
+                           "cases_total": 2, "cases_passed": 2,
+                           "false_positives": 0, "false_negatives": 0})
+    gate.advance(db, cid, "regression_tests", reviewer="c", note="ok",
+                 evidence={"passed": True, "suite": "s", "tests_total": 2,
+                           "tests_passed": 2, "tests_failed": 0})
+    db["knowledge_conflicts"].append({
+        "conflict_id": "conf-open", "category": "authoritative_vs_authoritative",
+        "resolution": "human-review", "resolution_status": "open"})
+    with pytest.raises(ValueError, match="unresolved conflicts"):
+        gate.advance(db, cid, "approved_rule_pack", reviewer="d", note="ok")
+    pack = gate.export_rule_pack(db)
+    assert pack["approved"] == []
+    assert pack["blocked_by_conflicts"] == 1
+    db["knowledge_conflicts"][0]["resolution_status"] = "reviewed"
+    gate.advance(db, cid, "approved_rule_pack", reviewer="d", note="ok")
+    pack = gate.export_rule_pack(db)
+    assert len(pack["approved"]) == 1
