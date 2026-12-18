@@ -1,8 +1,8 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-18 13:09 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-18 13:17 UTC. Инструмент: pqreadiness.
 
-Источник: /vercel/sandbox/repo
+Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
 ## Сводка
 
