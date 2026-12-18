@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "4704ff2190f877d406ef71dfa882c3cc34871b90",
+    "project_commit": "92951903c3789f61e3e7baf0105a5c44da1064e9",
     "fresh_as_of": "2026-12-18",
     "config": {
       "profile": "enterprise",
@@ -134,7 +134,7 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 121,
+    "scanned_files": 120,
     "scanned_endpoints": 0,
     "excluded": 20,
     "errors": 0,
@@ -2402,10 +2402,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1408,
-        "edges": 2277,
+        "functions": 1399,
+        "edges": 2242,
         "crypto_calls": 33,
-        "unresolved": 5652,
+        "unresolved": 5616,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2452,7 +2452,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5652 вызовов не разрешено статически"
+      "call-graph: 5616 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2462,7 +2462,7 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 121,
+      "scanned": 120,
       "excluded": 20,
       "skipped_tests": 93,
       "endpoints": 0,
@@ -2504,7 +2504,7 @@
     },
     "base": {
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
-      "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
+      "path": "/tmp/rb2/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
       "age_days": 10,
       "freshness": "fresh"
