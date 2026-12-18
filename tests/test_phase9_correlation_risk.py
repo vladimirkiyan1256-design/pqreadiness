@@ -292,27 +292,75 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
             started_at=harness._now_utc(),
         )
 
+    originals = None
     try:
-        run, provenance_for_run, verify = harness._make_authority(_fake_probe)
-        originals = (harness.run, harness.verify_provenance)
-        harness.run, harness.verify_provenance = run, verify
-        result = harness.run("finish('reproduced', 'fixed iv')\n", root=tmp_path,
-                             limits=harness.Limits(timeout=10))
+        if harness.available():
+            result = harness.run("finish('reproduced', 'fixed iv')\n",
+                                 root=tmp_path,
+                                 limits=harness.Limits(timeout=10))
+            provenance = result.provenance()
+        else:
+            run, provenance_for_run, verify = harness._make_authority(_fake_probe)
+            originals = (harness.run, harness.verify_provenance)
+            harness.run, harness.verify_provenance = run, verify
+            result = harness.run("finish('reproduced', 'fixed iv')\n",
+                                 root=tmp_path,
+                                 limits=harness.Limits(timeout=10))
+            provenance = provenance_for_run(result)
         assert result.isolated is True
 
         finding = _finding("F-1", "uses random for key")
         finding["verification_status"] = "confirmed"
         finding["tests"] = [{"method": "unit-test", "outcome": result.outcome,
                              "probe_sha256": result.probe_sha256,
-                             "harness": provenance_for_run(result)}]
+                             "harness": provenance}]
         item = risk.assess(finding)
         assert item["status"] == "confirmed"
         assert item["confirmed"] is True
 
-        forged = dict(finding["tests"][0]["harness"])
+        forged = dict(provenance)
         forged["signature"] = "0" * 64
         finding["tests"] = [{"method": "unit-test", "outcome": "reproduced",
                              "probe_sha256": result.probe_sha256, "harness": forged}]
         assert risk.assess(finding)["status"] == "potential"
     finally:
-        harness.run, harness.verify_provenance = originals
+        if originals is not None:
+            harness.run, harness.verify_provenance = originals
+
+
+def _root_chain(findings, sequence, status=None, members=None):
+    finding_ids = members or [f["id"] for f in findings]
+    chain = {
+        "id": "AP-root", "finding_ids": finding_ids,
+        "finding_sequence": [{"finding_id": fid} for fid in sequence],
+        "links": [{"from": finding_ids[0], "to": finding_ids[1],
+                   "reason": "data-flow"}],
+        "evidence_strength": 0.9, "verification_status": "candidate",
+    }
+    if status is not None:
+        chain["sequence_status"] = status
+    payload = correlation.discover(findings, {"chains": [chain]})
+    return payload["hypotheses"][0]
+
+
+def test_correlation_root_cause_requires_linear_complete_unique_sequence():
+    findings = [_finding("F-1", "uses random"), _finding("F-2", "static IV"),
+                _finding("F-3", "uses random")]
+    for status in (None, "unknown"):
+        hyp = _root_chain(findings, ["F-1", "F-2"], status=status,
+                          members=["F-1", "F-2"])
+        assert hyp["root_cause"]["finding_id"] is None
+        assert hyp["root_cause"]["determined"] is False
+        assert hyp["attack_path"]["sequence_status"] == "unknown"
+
+    incomplete = _root_chain(findings, ["F-1", "F-2"], status="linear")
+    assert incomplete["root_cause"]["finding_id"] is None
+    assert incomplete["root_cause"]["determined"] is False
+
+    duplicate = _root_chain(findings[:2], ["F-1", "F-1"], status="linear")
+    assert duplicate["root_cause"]["finding_id"] is None
+    assert duplicate["root_cause"]["determined"] is False
+
+    linear = _root_chain(findings, ["F-1", "F-2", "F-3"], status="linear")
+    assert linear["root_cause"]["finding_id"] == "F-1"
+    assert linear["root_cause"]["determined"] is True

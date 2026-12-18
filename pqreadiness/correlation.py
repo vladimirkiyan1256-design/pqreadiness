@@ -52,8 +52,8 @@ def _undefined_root_cause(members: list[tuple[str, Mapping[str, Any]]]) -> dict[
         "defect_class": "unknown",
         "violated_property": "",
         "determined": False,
-        "explanation": "доказанная последовательность звеньев отсутствует, "
-                       "причинный корень не определяется",
+        "explanation": "доказанная линейная последовательность звеньев "
+                       "отсутствует, причинный корень не определяется",
     }
 
 
@@ -73,6 +73,7 @@ def _root_cause(members: list[tuple[str, Mapping[str, Any]]],
         "finding_id": root_id,
         "defect_class": klass,
         "violated_property": rubric["violated_property"],
+        "determined": True,
         "explanation": "первое в доказанной последовательности звено, класс "
                        "дефекта которого обычно порождает остальные",
     }
@@ -104,10 +105,12 @@ def discover(findings: list[Mapping[str, Any]],
         if len(member_ids) < 2:
             continue
         members = [(fid, by_id[fid]) for fid in member_ids]
-        ordered = [step["finding_id"] for step in chain.get("finding_sequence") or []
-                   if step.get("finding_id") in by_id]
-        cyclic = (chain.get("sequence_status") == "cyclic"
-                  or chain.get("cyclic") is True)
+        status = str(chain.get("sequence_status") or "unknown")
+        raw_sequence = [step.get("finding_id")
+                        for step in chain.get("finding_sequence") or []
+                        if isinstance(step, Mapping)]
+        ordered = [fid for fid in raw_sequence if fid in by_id]
+        cyclic = status == "cyclic" or chain.get("cyclic") is True
         fingerprint = hashlib.sha256("|".join(sorted(member_ids)).encode("utf-8")).hexdigest()[:12]
         if fingerprint in seen_members:
             suppressed.append({
@@ -117,7 +120,13 @@ def discover(findings: list[Mapping[str, Any]],
             })
             continue
         seen_members[fingerprint] = "COR-" + fingerprint
-        root = (_undefined_root_cause(members) if cyclic or len(ordered) < 2
+        complete = (status == "linear"
+                    and len(raw_sequence) == len(member_ids)
+                    and len(ordered) == len(raw_sequence)
+                    and len(set(ordered)) == len(ordered)
+                    and set(ordered) == set(member_ids)
+                    and len(ordered) >= 2)
+        root = (_undefined_root_cause(members) if cyclic or not complete
                 else _root_cause(members, ordered))
         from . import risk
 
@@ -140,7 +149,7 @@ def discover(findings: list[Mapping[str, Any]],
                         "участников; общего межклассового score нет (§10.2)",
             },
             "attack_path": {
-                "sequence_status": chain.get("sequence_status") or "linear",
+                "sequence_status": status,
                 "sequence": ordered,
                 "links": chain.get("links") or [],
                 "evidence_strength": chain.get("evidence_strength"),

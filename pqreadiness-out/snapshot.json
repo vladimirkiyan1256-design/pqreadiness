@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-18 18:16 UTC",
+  "created": "2026-12-18 18:43 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -97,7 +97,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/correlation.py",
-      "line": 111,
+      "line": 114,
       "severity": "info"
     },
     "ee1abf358bd0cc104880239ab30febde#0": {

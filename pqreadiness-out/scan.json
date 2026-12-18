@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "f7bcbd10d06890bf19048599298ef182b1c7a23b",
+    "project_commit": "892c42fed204dc55c0e81e888e47c494983f3b99",
     "fresh_as_of": "2026-12-18",
     "config": {
       "profile": "enterprise",
@@ -944,14 +944,14 @@
     },
     {
       "id": "PQ-aeb0543468f2927e",
-      "asset_id": "source|pqreadiness/correlation.py|SHA-256|111",
+      "asset_id": "source|pqreadiness/correlation.py|SHA-256|114",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/correlation.py",
-      "line": 111,
+      "line": 114,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -974,8 +974,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/correlation.py",
-        "line_start": 111,
-        "line_end": 111,
+        "line_start": 114,
+        "line_end": 114,
         "evidence": "fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]",
         "related_locations": [],
         "data_flow": {
@@ -2466,7 +2466,7 @@
         "functions": 1419,
         "edges": 2287,
         "crypto_calls": 34,
-        "unresolved": 5708,
+        "unresolved": 5707,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2512,7 +2512,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5708 вызовов не разрешено статически"
+      "call-graph: 5707 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
