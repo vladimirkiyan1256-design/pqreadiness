@@ -8,8 +8,8 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "a7b59dcc99ffd38c52a12fdb2b4f0ce9c4ae567d",
-    "fresh_as_of": "2026-12-17",
+    "project_commit": "3595c7ca65d8e58b69d03bd9b63099bce50d8b1c",
+    "fresh_as_of": "2026-12-18",
     "config": {
       "profile": "enterprise",
       "exclusions": [],
@@ -2161,7 +2161,7 @@
         "functions": 1350,
         "edges": 2173,
         "crypto_calls": 29,
-        "unresolved": 5397,
+        "unresolved": 5399,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -2204,7 +2204,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5397 вызовов не разрешено статически"
+      "call-graph: 5399 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2258,7 +2258,7 @@
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
       "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
-      "age_days": 9,
+      "age_days": 10,
       "freshness": "fresh"
     },
     "limits": {

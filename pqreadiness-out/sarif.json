@@ -968,8 +968,8 @@
           "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "a7b59dcc99ffd38c52a12fdb2b4f0ce9c4ae567d",
-          "fresh_as_of": "2026-12-17",
+          "project_commit": "3595c7ca65d8e58b69d03bd9b63099bce50d8b1c",
+          "fresh_as_of": "2026-12-18",
           "config": {
             "profile": "enterprise",
             "exclusions": [],
