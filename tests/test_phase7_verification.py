@@ -383,6 +383,97 @@ def test_sandbox_cannot_read_forbidden_host_paths(tmp_path):
                 pass
 
 
+def test_artificial_run_cannot_produce_attested_provenance(tmp_path):
+    fake = harness.Run(
+        result={"outcome": "reproduced", "detail": "probe claims to be from the harness"},
+        isolated=True, sandbox="bwrap", probe_sha256="a" * 64,
+        limits=harness.Limits(timeout=10), exit_code=0,
+        timed_out=False, run_id="f" * 32,
+    )
+    proof = fake.provenance()
+    assert proof["attested"] is False
+    assert proof["signature"] == ""
+    record, reason = normalize_record({
+        "method": "reproduction-harness", "claim": "defect",
+        "outcome": "reproduced", "detail": proof["detail"],
+        "probe_sha256": proof["probe_sha256"], "exit_code": 0,
+        "limits": proof["limits"], "run_id": proof["run_id"],
+        "harness": proof,
+    })
+    assert record is None
+    assert reason
+
+
+def test_provenance_signing_key_is_not_exposed_in_payload():
+    proof = harness.Run().provenance()
+    serialized = json.dumps(proof)
+    assert not any(name in proof for name in ("usign", "key", "secret"))
+    assert not hasattr(harness, "_SIGNING_KEY")
+    assert not hasattr(harness, "_ATTESTATION_KEY")
+    assert not hasattr(harness, "_ISSUED_ATTESTATIONS")
+    assert not hasattr(harness, "_issue_attestation")
+
+
+@requires_sandbox
+def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
+    root = _root(tmp_path)
+    result = harness.run("finish('not-reproduced', 'x')\n", root=root,
+                         limits=harness.Limits(timeout=10))
+    assert result.outcome == "not-reproduced", result.detail
+    proof = result.provenance()
+    assert proof["attested"] is True
+    assert proof["signature"]
+    assert proof["outcome"] == result.outcome
+    assert proof["detail"] == result.detail
+    assert proof["probe_sha256"] == result.probe_sha256
+    assert proof["result_sha256"]
+    base_record = {
+        "method": "reproduction-harness", "claim": "defect",
+        "outcome": result.outcome, "detail": result.detail,
+        "probe_sha256": result.probe_sha256, "exit_code": result.exit_code,
+        "limits": harness.Limits(timeout=10).to_dict(),
+        "run_id": result.run_id, "harness": proof,
+    }
+    admitted, reason = normalize_record(base_record)
+    assert admitted is not None, reason
+
+    # The signed outcome cannot be flipped in the record.
+    flipped = dict(base_record, outcome="reproduced")
+    admitted, reason = normalize_record(flipped)
+    assert admitted is None
+    assert "outcome" in reason
+
+    # Changing signed fields breaks the signature or the sealed snapshot.
+    for field_name, value in (
+        ("outcome", "reproduced"),
+        ("detail", "rewritten"),
+        ("probe_sha256", "b" * 64),
+        ("limits", {**proof["limits"], "timeout": 999}),
+    ):
+        tampered = dict(proof)
+        tampered[field_name] = value
+        admitted, reason = normalize_record(dict(base_record, harness=tampered))
+        assert admitted is None, field_name
+        assert reason
+
+    # A genuine record from another run cannot be replayed with this record.
+    other = harness.run("finish('reproduced', 'y')\n", root=root,
+                        limits=harness.Limits(timeout=10))
+    replay = dict(base_record, outcome=other.outcome, detail=other.detail,
+                  probe_sha256=other.probe_sha256, run_id=other.run_id,
+                  harness=other.provenance())
+    admitted, reason = normalize_record(dict(replay, outcome="reproduced",
+                                             harness=proof))
+    assert admitted is None
+    assert reason
+
+    # Mutating a Run's result after execution invalidates its attestation.
+    result.result = {"outcome": "reproduced", "detail": "rewritten"}
+    changed = result.provenance()
+    assert changed["signature"] == ""
+    assert changed["attested"] is False
+
+
 def test_static_run_reports_execution_not_performed(tmp_path):
     root = _root(tmp_path)
     payload = run_verification([_hypothesis()], root)

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import importlib.metadata
 import json
 import os
 import platform
@@ -46,8 +47,17 @@ import sysconfig
 import sys
 import tempfile
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
+
+PROVENANCE_PROTOCOL = "pqreadiness-provenance/2"
+HARNESS_ID = "pqreadiness.harness"
+try:
+    HARNESS_VERSION = importlib.metadata.version("pqreadiness")
+except importlib.metadata.PackageNotFoundError:  # pragma: no cover
+    HARNESS_VERSION = "0.0.0"
 
 DEFAULT_TIMEOUT = 10.0
 DEFAULT_CPU_SECONDS = 5
@@ -148,29 +158,23 @@ class Run:
     isolated: bool = False
     sandbox: str = ""
     unsupported: str = ""
+    run_id: str = ""
+    started_at: str = ""
+    finished_at: str = ""
+    result_sha256: str = ""
+    _attestation: str = field(default="", repr=False, compare=False)
 
     def provenance(self) -> dict:
-        """The execution record attached to a verification result (§6.4).
+        """The signed execution record attached to a verification result (§6.4).
 
-        The verification engine admits a dynamic ``reproduced``/``not-reproduced``
-        record only when this block says the probe ran in the isolated harness
-        under fixed limits, hashes the exact probe script and carries a valid
-        signature made by the harness in this process.
+        Only a ``Run`` produced by :func:`run` carries an attestation issued
+        after a real execution; a hand-constructed ``Run(isolated=True, ...)``
+        gets an unsigned record that every verifier refuses.  The signed
+        payload covers the outcome, detail, probe hash, run id, exit code,
+        limits, sandbox, timestamps and the result digest, so changing any of
+        them invalidates the signature.
         """
-        payload = {
-            "engine": "pqreadiness.harness",
-            "isolated": self.isolated,
-            "probe_sha256": self.probe_sha256,
-            "limits": self.limits.to_dict(),
-            "seconds": self.seconds,
-            "exit_code": self.exit_code,
-            "timed_out": self.timed_out,
-            "network": "blocked" if self.isolated else "none",
-            "sandbox": self.sandbox,
-            "python": platform.python_version(),
-        }
-        payload["signature"] = _sign(payload)
-        return payload
+        return _provenance_for_run(self)
 
     @property
     def outcome(self) -> str:
@@ -195,14 +199,46 @@ class Run:
 
 
 SANDBOX = "bwrap"
-_PROVENANCE_KEY = secrets.token_bytes(32)
 _SANDBOX_AVAILABLE: bool | None = None
 
 
-def _sign(payload: dict) -> str:
-    stable = {key: value for key, value in payload.items() if key != "seconds"}
-    body = json.dumps(stable, sort_keys=True, separators=(",", ":"))
-    return hmac.new(_PROVENANCE_KEY, body.encode("utf-8"), hashlib.sha256).hexdigest()
+def _now_utc() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _canonical(payload: dict) -> str:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=True, allow_nan=False)
+
+
+def _result_digest(result: dict | None) -> str:
+    if result is None:
+        return ""
+    return hashlib.sha256(_canonical(result).encode("utf-8")).hexdigest()
+
+
+def _provenance_payload(run: "Run") -> dict:
+    return {
+        "engine": HARNESS_ID,
+        "protocol": PROVENANCE_PROTOCOL,
+        "harness_id": HARNESS_ID,
+        "harness_version": HARNESS_VERSION,
+        "isolated": run.isolated,
+        "probe_sha256": run.probe_sha256,
+        "limits": run.limits.to_dict(),
+        "seconds": run.seconds,
+        "exit_code": run.exit_code,
+        "timed_out": run.timed_out,
+        "network": "blocked" if run.isolated else "none",
+        "sandbox": run.sandbox,
+        "python": platform.python_version(),
+        "outcome": run.outcome,
+        "detail": run.detail,
+        "run_id": run.run_id,
+        "started_at": run.started_at,
+        "finished_at": run.finished_at,
+        "result_sha256": run.result_sha256,
+    }
 
 
 def _is_sha256_hex(value: object) -> bool:
@@ -215,13 +251,35 @@ def _is_sha256_hex(value: object) -> bool:
     return len(raw) == hashlib.sha256().digest_size
 
 
-def verify_provenance(provenance: object) -> str:
+def _verify_provenance_impl(provenance: object, *, signing_key: bytes,
+                            issued: Mapping[str, str],
+                            expected_outcome: str | None = None,
+                            expected_probe_sha256: str | None = None,
+                            expected_exit_code: int | None = None,
+                            expected_run_id: str | None = None,
+                            expected_limits: dict | None = None,
+                            expected_detail: str | None = None) -> str:
     """Return an empty string when ``provenance`` is a genuine harness record,
-    otherwise the reason it is refused."""
+    otherwise the reason it is refused.
+
+    A record is admitted only when its signature covers the whole payload,
+    the run id was sealed by a real sandbox execution in this process, the
+    payload equals the sealed snapshot of that run, and every expectation
+    passed by the caller (outcome, probe hash, exit code, run id, limits,
+    detail) matches.
+    """
     if not isinstance(provenance, dict):
         return "provenance is not a mapping"
-    if provenance.get("engine") != "pqreadiness.harness":
+    if provenance.get("engine") != HARNESS_ID:
         return "provenance did not come from the verification harness"
+    if provenance.get("protocol") != PROVENANCE_PROTOCOL:
+        return "provenance protocol version is not supported"
+    if provenance.get("harness_id") != HARNESS_ID:
+        return "provenance harness id is not recognised"
+    if provenance.get("harness_version") != HARNESS_VERSION:
+        return "provenance harness version is not this harness"
+    if provenance.get("attested") is not True:
+        return "provenance has no harness attestation (Run was not produced by harness.run)"
     if provenance.get("isolated") is not True:
         return "provenance does not record an isolated run"
     if provenance.get("sandbox") != SANDBOX:
@@ -233,12 +291,45 @@ def verify_provenance(provenance: object) -> str:
     limits = provenance.get("limits")
     if not isinstance(limits, dict):
         return "provenance has no limits"
+    run_id = provenance.get("run_id")
+    if not isinstance(run_id, str) or not run_id:
+        return "provenance has no run id"
+    for field_name in ("outcome", "detail", "started_at", "finished_at",
+                       "result_sha256", "probe_sha256"):
+        if not isinstance(provenance.get(field_name), str):
+            return f"provenance has no signed {field_name}"
     signature = provenance.get("signature")
-    if not isinstance(signature, str):
+    if not isinstance(signature, str) or not signature:
         return "provenance has no harness signature"
     payload = {key: value for key, value in provenance.items() if key != "signature"}
-    if not hmac.compare_digest(signature, _sign(payload)):
+    try:
+        body = _canonical(payload)
+    except (TypeError, ValueError):
+        return "provenance payload is not canonical JSON"
+    expected_signature = hmac.new(signing_key, body.encode("utf-8"),
+                                  hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, expected_signature):
         return "provenance signature is not from this harness process"
+    sealed_snapshot = issued.get(run_id)
+    if sealed_snapshot is None:
+        return "provenance run id was not issued by harness.run in this process"
+    sealed = {key: value for key, value in payload.items() if key != "attested"}
+    if _canonical(sealed) != sealed_snapshot:
+        return "provenance payload does not match the attested run (tampered or replayed)"
+    if expected_outcome is not None and provenance.get("outcome") != expected_outcome:
+        return "provenance outcome does not match the recorded outcome"
+    if expected_probe_sha256 is not None and \
+            provenance.get("probe_sha256") != expected_probe_sha256:
+        return "provenance probe hash does not match the record probe hash"
+    if expected_exit_code is not None and \
+            provenance.get("exit_code") != expected_exit_code:
+        return "provenance exit code does not match the record exit code"
+    if expected_run_id is not None and provenance.get("run_id") != expected_run_id:
+        return "provenance run id does not match the record run id"
+    if expected_limits is not None and provenance.get("limits") != expected_limits:
+        return "provenance limits do not match the record limits"
+    if expected_detail is not None and provenance.get("detail") != expected_detail:
+        return "provenance detail does not match the record detail"
     return ""
 
 
@@ -363,20 +454,20 @@ _UNAVAILABLE = ("изолированный harness недоступен: bubble
                 "или проверка OS-песочницы не пройдена; проба не запускалась")
 
 
-def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
-    """Run one probe against ``root`` and return its result.
-
-    The probe is ``PREAMBLE`` followed by ``script``; it must report through
-    ``finish()``.  A probe that prints instead, crashes or overruns the limits
-    yields ``ok=False`` with the reason, never a silent pass.
-    """
+def _execute_probe(script: str, *, root: str | Path,
+                   limits: Limits | None = None) -> Run:
+    """Launch one probe in the OS sandbox and return the unsealed record."""
     limits = limits or Limits()
     root = Path(root).resolve()
     probe_hash = hashlib.sha256(script.encode("utf-8")).hexdigest()
+    started_at = _now_utc()
     binary = shutil.which(SANDBOX)
     if not binary or not available():
-        return Run(limits=limits, probe_sha256=probe_hash,
-                   isolated=False, sandbox="", unsupported=_UNAVAILABLE)
+        return Run(
+            limits=limits, probe_sha256=probe_hash, isolated=False, sandbox="",
+            unsupported=_UNAVAILABLE, run_id=secrets.token_hex(16),
+            started_at=started_at,
+        )
     workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-test-"))
     result_path = workdir / "result.json"
     probe_path = workdir / "probe.py"
@@ -437,6 +528,8 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
             probe_sha256=probe_hash,
             isolated=True,
             sandbox=SANDBOX,
+            run_id=secrets.token_hex(16),
+            started_at=started_at,
         )
         if result_path.exists():
             try:
@@ -449,8 +542,10 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
                        and finished.outcome in ("reproduced", "not-reproduced"))
         return finished
     except OSError as exc:
-        return Run(seconds=round(time.monotonic() - started, 3), limits=limits,
-                   probe_sha256=probe_hash, error=f"cannot start the probe: {exc}")
+        return Run(
+            seconds=round(time.monotonic() - started, 3), limits=limits,
+            probe_sha256=probe_hash, error=f"cannot start the probe: {exc}",
+            run_id=secrets.token_hex(16), started_at=started_at)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
@@ -460,3 +555,86 @@ def _kill(process: subprocess.Popen) -> None:
         os.killpg(os.getpgid(process.pid), signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         process.kill()
+
+
+def _make_authority(execute_probe):
+    """Build the per-process attestation authority as a closed capability.
+
+    The two keys and the issued-run registry live only in this closure; no
+    module-level function can seal an arbitrary ``Run``.  Sealing happens
+    solely inside :func:`run`, after ``execute_probe`` launched ``bwrap``.
+    """
+    attestation_key = secrets.token_bytes(32)
+    signing_key = secrets.token_bytes(32)
+    issued: dict[str, str] = {}
+
+    def seal(finished: Run) -> Run:
+        if not finished.run_id:
+            finished.run_id = secrets.token_hex(16)
+        if not finished.started_at:
+            finished.started_at = _now_utc()
+        if not finished.finished_at:
+            finished.finished_at = _now_utc()
+        finished.result_sha256 = _result_digest(finished.result)
+        body = _canonical(_provenance_payload(finished))
+        finished._attestation = hmac.new(
+            attestation_key, body.encode("utf-8"), hashlib.sha256).hexdigest()
+        issued[finished.run_id] = body
+        return finished
+
+    def provenance(run: Run) -> dict:
+        payload = _provenance_payload(run)
+        body = _canonical(payload)
+        expected = hmac.new(attestation_key, body.encode("utf-8"),
+                            hashlib.sha256).hexdigest()
+        if (not run._attestation
+                or not hmac.compare_digest(run._attestation, expected)
+                or issued.get(run.run_id) != body):
+            payload["signature"] = ""
+            payload["attested"] = False
+            return payload
+        payload["attested"] = True
+        stable = {key: value for key, value in payload.items()
+                  if key != "signature"}
+        payload["signature"] = hmac.new(
+            signing_key, _canonical(stable).encode("utf-8"),
+            hashlib.sha256).hexdigest()
+        return payload
+
+    def verify_provenance(provenance: object, *,
+                          expected_outcome: str | None = None,
+                          expected_probe_sha256: str | None = None,
+                          expected_exit_code: int | None = None,
+                          expected_run_id: str | None = None,
+                          expected_limits: dict | None = None,
+                          expected_detail: str | None = None) -> str:
+        """Return an empty string when ``provenance`` is a genuine harness
+        record, otherwise the reason it is refused."""
+        return _verify_provenance_impl(
+            provenance, signing_key=signing_key, issued=issued,
+            expected_outcome=expected_outcome,
+            expected_probe_sha256=expected_probe_sha256,
+            expected_exit_code=expected_exit_code,
+            expected_run_id=expected_run_id,
+            expected_limits=expected_limits,
+            expected_detail=expected_detail,
+        )
+
+    def run(script: str, *, root: str | Path,
+            limits: Limits | None = None) -> Run:
+        """Run one probe against ``root`` and return its attributed result.
+
+        The probe is ``PREAMBLE`` followed by ``script``; it must report
+        through ``finish()``.  A probe that prints instead, crashes or
+        overruns the limits yields ``ok=False`` with the reason, never a
+        silent pass.  Only a record from a real sandbox run is sealed.
+        """
+        finished = execute_probe(script, root=root, limits=limits)
+        if finished.isolated:
+            return seal(finished)
+        return finished
+
+    return run, provenance, verify_provenance
+
+
+run, _provenance_for_run, verify_provenance = _make_authority(_execute_probe)

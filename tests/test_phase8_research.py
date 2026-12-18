@@ -21,8 +21,23 @@ TEXT = (
 )
 
 
+def _benchmark_evidence(**overrides):
+    data = {"passed": True, "benchmark_id": "bench-static-iv",
+            "cases_total": 20, "cases_passed": 20,
+            "false_positives": 0, "false_negatives": 0}
+    data.update(overrides)
+    return data
+
+
+def _regression_evidence(**overrides):
+    data = {"passed": True, "suite": "tests/crypto",
+            "tests_total": 40, "tests_passed": 40, "tests_failed": 0}
+    data.update(overrides)
+    return data
+
+
 def _source(sid="nist-sp-800-38d", source_type="nist", content=TEXT,
-            url="https://example.test/38d", **overrides):
+            url="https://nvlpubs.nist.gov/38d", **overrides):
     data = {
         "source_id": sid, "title": "Block Cipher Modes", "url": url,
         "publisher": "NIST", "source_type": source_type,
@@ -61,7 +76,7 @@ def test_file_connector_builds_provenance_and_checksum(tmp_path):
     path.write_text(TEXT, encoding="utf-8")
     record = connectors.from_file(
         path, source_id="nist-sp-800-38d", publisher="NIST",
-        source_type="nist", url="https://example.test/38d",
+        source_type="nist", url="https://nvlpubs.nist.gov/38d",
         related_algorithms=["AES-GCM"],
         related_vulnerability_classes=["static-iv"])
     item = sources.ingest([record])["sources"][0]
@@ -121,18 +136,20 @@ def test_url_connector_requires_explicit_fetcher_and_verifies_checksum():
     fetched_urls = []
 
     def fetch(url):
-        fetched_urls.append(url)
+        fetched_urls.append(str(url))
         return TEXT.encode("utf-8")
 
-    record = connectors.from_url(entry, fetch=fetch)
+    transport = connectors.MockTransport(fetch)
+    public = lambda host: ["8.8.8.8"]
+    record = connectors.from_url(entry, transport=transport, allow_test_transport=True, resolver=public)
     assert fetched_urls == ["https://example.test/5116"]
     assert record["checksum"] == sources.checksum(TEXT.encode("utf-8"))
     with pytest.raises(ValueError) as excinfo:
         connectors.from_url(entry)
-    assert "explicit fetch" in str(excinfo.value)
+    assert "explicit Transport" in str(excinfo.value)
     bad = dict(entry, checksum="sha256:" + "0" * 64)
     with pytest.raises(ValueError):
-        connectors.from_url(bad, fetch=fetch)
+        connectors.from_url(bad, transport=transport, allow_test_transport=True, resolver=public)
 
 
 def test_identical_content_under_new_id_is_deduplicated():
@@ -174,7 +191,7 @@ def test_dedup_keeps_provenance_of_every_independent_source():
         _source("mirror-copy", "blog", url="https://mirror.test/38d",
                 publisher="Blog", published_at="2026-01-01",
                 updated_at="2026-02-01", retrieved_at="2026-12-17"),
-        _source("mirror-copy-2", "rfc", url="https://rfc-editor.test/38d",
+        _source("mirror-copy-2", "rfc", url="https://www.rfc-editor.org/38d",
                 publisher="IETF"),
     ])
     kept = result["sources"][0]
@@ -189,8 +206,12 @@ def test_dedup_keeps_provenance_of_every_independent_source():
     assert (mirror["published_at"], mirror["updated_at"]) == ("2026-01-01", "2026-02-01")
     assert mirror["url"] == "https://mirror.test/38d"
     assert prov[2]["publisher"] == "IETF"
-    # distinct publishers (NIST vs Blog vs IETF) confirm independently
-    assert kept["independent_confirmations"] == 2
+    # Only the two trusted, distinct-publisher sources confirm independently;
+    # the unverified blog copy does not.
+    assert prov[1]["independent"] is False
+    assert prov[2]["independent"] is True
+    assert kept["independent_confirmations"] == 1
+    assert kept["independence"]["independent_primary_sources"] == 2
     assert len(result["sources"]) == 1 and result["conflicts"] == []
 
 
@@ -248,9 +269,9 @@ def test_review_gate_refuses_automated_reviewer_and_exports_provenance():
         gate.advance(db, cid, "technical_review", reviewer="system", note="auto")
     gate.advance(db, cid, "technical_review", reviewer="alice", note="checked")
     gate.advance(db, cid, "benchmark", reviewer="bob", note="passed",
-                 evidence={"passed": True})
+                 evidence=_benchmark_evidence())
     gate.advance(db, cid, "regression_tests", reviewer="carol", note="green",
-                 evidence={"passed": True})
+                 evidence=_regression_evidence())
     gate.advance(db, cid, "approved_rule_pack", reviewer="dave", note="approved")
     pack = gate.export_rule_pack(db)
     provenance = pack["approved"][0]["source_provenance"]
@@ -277,13 +298,13 @@ def test_gate_requires_passed_exactly_true():
             gate.advance(db, cid, "benchmark", reviewer="bob", note="bad",
                          evidence=bad)
     gate.advance(db, cid, "benchmark", reviewer="bob", note="passed",
-                 evidence={"passed": True})
+                 evidence=_benchmark_evidence())
     for bad in ("false", "true", 1, ""):
         with pytest.raises(ValueError, match="exactly True"):
             gate.advance(db, cid, "regression_tests", reviewer="bob", note="bad",
-                         evidence={"passed": bad})
+                         evidence={**_regression_evidence(), "passed": bad})
     gate.advance(db, cid, "regression_tests", reviewer="bob", note="passed",
-                 evidence={"passed": True})
+                 evidence=_regression_evidence())
 
 
 def test_cli_ingest_files_and_conflicts(tmp_path, capsys):
