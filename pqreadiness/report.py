@@ -730,7 +730,7 @@ def strengths_rows(result: ScanResult) -> list[tuple[str, object]]:
 
 def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 context: list | None = None, compliance: bool = False, scope=None,
-                changes=None, timestamp: str | None = None) -> str:
+                changes=None, timestamp: str | None = None, cards=None) -> str:
     stamp = timestamps.human(timestamp)
     origin = repo_origin(target)
     bounty = getattr(score, "profile", "") == "bounty"
@@ -905,6 +905,10 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         "- Код в каталогах vendor/ и third_party/ помечен как вендорный: он есть в инвентаре, "
         "но не снижает оценку — его чинят обновлением зависимости, а не правкой у себя.",
     ]
+    if cards:
+        from .reporting import cards_markdown
+
+        lines += ["", cards_markdown(cards)]
     if result.errors:
         lines += ["", "## Ошибки и пропуски", ""]
         lines += [f"- {error}" for error in result.errors]
@@ -1196,9 +1200,17 @@ def _bounty_scope_html(score: ScoreReport) -> str:
     return _md_block_html("Область bounty-оценки", _bounty_scope_md(score))
 
 
+def _cards_html(cards) -> str:
+    if not cards:
+        return ""
+    from .reporting import cards_html
+
+    return cards_html(cards)
+
+
 def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             context: list | None = None, compliance: bool = False, scope=None,
-            changes=None, timestamp: str | None = None) -> str:
+            changes=None, timestamp: str | None = None, cards=None) -> str:
     stamp = timestamps.human(timestamp)
     bounty = getattr(score, "profile", "") == "bounty"
     origin = repo_origin(target)
@@ -1383,6 +1395,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {first_note}
 {_filter_bar(result)}
 {first_html}
+{_cards_html(cards)}
 <h2>Проблемные места</h2>
 <p class="meta">{"Баги реализации: файл, строка, фрагмент кода и замена." if bounty else "Файл, строка, фрагмент кода и замена — по убыванию риска."}</p>
 {_places_html(result, BUG_KEYS if bounty else None)}

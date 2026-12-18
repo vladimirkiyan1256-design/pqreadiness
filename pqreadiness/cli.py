@@ -174,9 +174,12 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                   snapshot_path: Path | None = None,
                   changes=None, profile: str = "enterprise",
                   verify_git: bool = False,
-                  timestamp: str | None = None) -> dict[str, Path]:
+                  timestamp: str | None = None,
+                  analysis: dict | None = None,
+                  cards=None) -> dict[str, Path]:
     from . import changes as _changes
     from . import deps as _deps
+    from . import reporting
 
     check = _deps.collect(result, dataset, snapshot_path=snapshot_path,
                           verify_git=verify_git) \
@@ -196,6 +199,21 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                                        scope_name=getattr(scope, "name", "") or "",
                                        fresh_as_of=timestamps.date(moment))
     context = build_context(result, dataset, dep_findings)
+    analysis = analysis or {}
+    if cards is None:
+        cards = reporting.build_cards(
+            result, dependency_findings=dep_findings or [],
+            findings=analysis.get("findings") or (),
+            hypotheses=analysis.get("hypotheses") or (),
+            verification=analysis.get("verification"),
+            risk=analysis.get("risk"),
+        )
+    sections = reporting.build_sections(
+        cards, result=result, verification=analysis.get("verification"),
+        attack_paths=analysis.get("attack_paths"),
+        correlation=analysis.get("correlation"), risk=analysis.get("risk"),
+        research=analysis.get("research"),
+        profile=profile, target=target)
     out_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
     current = _changes.build(result, report, dep_findings, created=stamp, target=target)
@@ -209,18 +227,24 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                                              dependency_findings=dep_findings),
                                  indent=2, ensure_ascii=False),
         "scan.json": json.dumps(canonical_scan(result, report, target=target,
-                                               dependency_findings=dep_findings),
+                                               dependency_findings=dep_findings,
+                                               cards=cards, sections=sections),
                                 indent=2, ensure_ascii=False),
         "vex.json": to_vex_json(build_vex_scan(result, report, target=target,
                                                dependency_findings=dep_findings,
                                                timestamp=moment)),
         "report.md": to_markdown(result, report, target=target, context=context,
                                  compliance=compliance, scope=scope, changes=diff,
-                                 timestamp=moment),
+                                 timestamp=moment, cards=cards),
         "report.html": to_html(result, report, target=target, context=context,
                                compliance=compliance, scope=scope, changes=diff,
-                               timestamp=moment),
+                               timestamp=moment, cards=cards),
     }
+    for name in ("attack_paths", "correlation", "risk", "verification", "hypotheses",
+                 "research"):
+        if analysis.get(name) is not None:
+            payloads[f"analysis-{name.replace('_', '-')}.json"] = json.dumps(
+                analysis[name], indent=2, ensure_ascii=False, default=str)
     for name, content in payloads.items():
         path = out_dir / name
         path.write_text(content, encoding="utf-8")
@@ -230,7 +254,7 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
 
         pdf_bytes = render(result, report, target=target, font_path=pdf_font, context=context,
                            compliance=compliance, scope=scope, changes=diff,
-                           timestamp=moment)
+                           timestamp=moment, cards=cards)
         path = out_dir / "report.pdf"
         path.write_bytes(pdf_bytes)
         written["report.pdf"] = path
@@ -444,6 +468,19 @@ def build_parser() -> argparse.ArgumentParser:
                       help="maximum HTTP attempts including retries; 0 = unlimited")
     scan.add_argument("--llm-retries", type=int, default=1, metavar="N",
                       help="retry attempts for transient model errors (default: 1)")
+    scan.add_argument("--deep", action="store_true",
+                      help="§12 extended analysis: attack paths, correlation hypotheses and "
+                           "per-class risk over the scan findings")
+    scan.add_argument("--verify", action="store_true",
+                      help="§6 verify hypotheses with the Verification Engine (static-only) and "
+                           "promote only evidence-backed hypotheses into report cards")
+    scan.add_argument("--hypotheses", metavar="FILE",
+                      help="hypotheses.json for --verify (default: <out>/hypotheses.json)")
+    scan.add_argument("--research", action="store_true",
+                      help="§8 load the local research database and attach only its approved "
+                           "rule pack; no network access and no code execution")
+    scan.add_argument("--research-db", metavar="FILE",
+                      help="local research database JSON for --research")
 
     llm_eval = sub.add_parser(
         "llm-eval",
@@ -522,6 +559,15 @@ def build_parser() -> argparse.ArgumentParser:
     research_parser.add_argument("--reviewer", help="human reviewer name")
     research_parser.add_argument("--note", help="review note")
     research_parser.add_argument("--evidence", help="JSON evidence for benchmark/regression")
+
+    benchmark_parser = sub.add_parser(
+        "benchmark", help="§14.3 benchmark report: detection and LLM metrics with "
+                          "dataset and methodology context")
+    benchmark_parser.add_argument("--cases", required=True, metavar="FILE",
+                                  help="benchmark cases JSON ({dataset, methodology, cases})")
+    benchmark_parser.add_argument("--out", metavar="FILE", help="write the report JSON here")
+    benchmark_parser.add_argument("--json", action="store_true",
+                                  help="print the JSON report instead of Markdown")
 
     verify_parser = sub.add_parser(
         "verify",
@@ -1301,6 +1347,22 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "llm-eval":
         return run_llm_eval_command(args)
 
+    if args.command == "benchmark":
+        from . import benchmark
+
+        try:
+            report = benchmark.run(args.cases)
+            text = json.dumps(report, indent=2, ensure_ascii=False) if args.json \
+                else benchmark.render_markdown(report)
+        except ValueError as exc:
+            print(f"error: benchmark: {exc}", file=sys.stderr)
+            return 2
+        if args.out:
+            Path(args.out).write_text(
+                json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(text)
+        return 0
+
     if args.command != "scan":
         parser.print_help()
         return 2
@@ -1328,6 +1390,23 @@ def main(argv: list[str] | None = None) -> int:
         if args.fail_on_new is None and policy.fail_on_new:
             args.fail_on_new = policy.fail_on_new
     args.profile = args.profile or "enterprise"
+    settings = (policy.settings if policy is not None else {}) or {}
+    analyzers = set(settings.get("analyzers") or ())
+    if "deep" in analyzers:
+        args.deep = True
+    out_dir = Path(args.out)
+    if "verification" in analyzers:
+        if args.hypotheses or (out_dir / "hypotheses.json").exists():
+            args.verify = True
+        else:
+            print("warning: policy analyzer verification needs hypotheses "
+                  "(run --llm or pass --hypotheses); skipped", file=sys.stderr)
+    research_cfg = settings.get("research") or {}
+    if "research" in analyzers and not args.research and research_cfg.get("db"):
+        args.research = True
+        args.research_db = args.research_db or str(research_cfg["db"])
+    if args.research and not args.research_db and research_cfg.get("db"):
+        args.research_db = str(research_cfg["db"])
 
     endpoints = [parse_endpoint(value) for value in args.tls]
     baseline = None
@@ -1423,27 +1502,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.fail_on_new:
         print("error: --fail-on-new needs --compare", file=sys.stderr)
         return 2
-    try:
-        written = write_outputs(result, out_dir, target, pdf=args.pdf, pdf_font=args.pdf_font,
-                                dataset=dataset, compliance=args.requirements, scope=scope,
-                                dep_findings=dep_findings,
-                                dependencies_checked=dep_check.checked,
-                                dependency_base=deps.describe_base(dep_check),
-                                snapshot_path=cve_base_path(args),
-                                changes=diff, profile=args.profile,
-                                verify_git=getattr(args, "verify_git_deps", False),
-                                timestamp=getattr(args, "timestamp", None))
-    except FileNotFoundError as exc:
-        print(f"error: dataset: {exc}", file=sys.stderr)
-        return 2
-    except FontError as exc:
-        print(f"warning: pdf not generated: {exc}", file=sys.stderr)
-        written = write_outputs(result, out_dir, target, dataset=dataset,
-                                compliance=args.requirements, scope=scope, changes=diff,
-                                profile=args.profile,
-                                verify_git=getattr(args, "verify_git_deps", False),
-                                timestamp=getattr(args, "timestamp", None))
 
+    analysis: dict = {}
+    llm_summary = None
     if args.llm:
         from .llm import Budget, client_from_env
         from .llm.pipeline import run_llm_discovery
@@ -1462,16 +1523,112 @@ def main(argv: list[str] | None = None) -> int:
                 completion_cost_per_1k=args.llm_completion_cost_per_1k_tokens,
                 max_attempts=args.llm_max_attempts,
             )
+        out_dir.mkdir(parents=True, exist_ok=True)
         discovery = run_llm_discovery(
             result, args.paths, out_dir, target, client=client_from_env(),
             allow_external=args.llm_allow_external, budget=budget,
             retries=args.llm_retries)
+        llm_summary = discovery
+
+    if args.deep:
+        from . import correlation as _correlation
+        from . import risk as _risk
+        from .xmodule import attack_paths as _attack_paths
+
+        doc = canonical_scan(result, report, target=target,
+                             dependency_findings=dep_findings)
+        records = list(doc.get("findings") or []) + list(doc.get("dependencies") or [])
+        try:
+            paths = _attack_paths.discover(records, root=args.paths[0])
+            analysis["attack_paths"] = paths
+            analysis["correlation"] = _correlation.discover(records, paths)
+            analysis["risk"] = _risk.assess_all(records)
+        except (ValueError, KeyError, TypeError) as exc:
+            print(f"warning: deep analysis: {exc}", file=sys.stderr)
+
+    if args.verify:
+        from .verification import load_hypotheses, run_verification
+
+        hyp_path = Path(args.hypotheses) if args.hypotheses else out_dir / "hypotheses.json"
+        if not hyp_path.exists():
+            print(f"error: --verify: hypotheses file not found: {hyp_path} "
+                  "(pass --hypotheses FILE or run with --llm)", file=sys.stderr)
+            return 2
+        try:
+            hypotheses = load_hypotheses(hyp_path)
+        except (OSError, ValueError) as exc:
+            print(f"error: hypotheses {hyp_path}: {exc}", file=sys.stderr)
+            return 2
+        analysis["hypotheses"] = hypotheses
+        analysis["verification"] = run_verification(hypotheses, args.paths[0], execute=False)
+        analysis["findings"] = list(analysis["verification"].get("findings") or [])
+
+    if args.research or args.research_db:
+        from .research import gate as _research_gate
+
+        if not args.research_db:
+            print("error: --research needs --research-db FILE (local research database)",
+                  file=sys.stderr)
+            return 2
+        try:
+            db = _research_gate.load(args.research_db)
+            pack = _research_gate.export_rule_pack(db)
+        except (OSError, ValueError) as exc:
+            print(f"error: research {args.research_db}: {exc}", file=sys.stderr)
+            return 2
+        analysis["research"] = {
+            "db": str(args.research_db),
+            "approved": len(pack.get("approved") or []),
+            "withheld": pack.get("withheld", 0),
+            "network": False,
+            "rulepack": pack,
+        }
+
+    try:
+        written = write_outputs(result, out_dir, target, pdf=args.pdf, pdf_font=args.pdf_font,
+                                dataset=dataset, compliance=args.requirements, scope=scope,
+                                dep_findings=dep_findings,
+                                dependencies_checked=dep_check.checked,
+                                dependency_base=deps.describe_base(dep_check),
+                                snapshot_path=cve_base_path(args),
+                                changes=diff, profile=args.profile,
+                                verify_git=getattr(args, "verify_git_deps", False),
+                                timestamp=getattr(args, "timestamp", None),
+                                analysis=analysis)
+    except FileNotFoundError as exc:
+        print(f"error: dataset: {exc}", file=sys.stderr)
+        return 2
+    except FontError as exc:
+        print(f"warning: pdf not generated: {exc}", file=sys.stderr)
+        written = write_outputs(result, out_dir, target, dataset=dataset,
+                                compliance=args.requirements, scope=scope, changes=diff,
+                                profile=args.profile,
+                                verify_git=getattr(args, "verify_git_deps", False),
+                                timestamp=getattr(args, "timestamp", None),
+                                analysis=analysis)
+
+    if llm_summary is not None:
         written["hypotheses.json"] = out_dir / "hypotheses.json"
-        print(f"LLM discovery: {discovery['status']} — "
-              f"{len(discovery['hypotheses'])} unverified hypothesis(es) in hypotheses.json",
+        print(f"LLM discovery: {llm_summary['status']} — "
+              f"{len(llm_summary['hypotheses'])} unverified hypothesis(es) in hypotheses.json",
               file=sys.stderr)
-        for message in discovery["errors"]:
+        for message in llm_summary["errors"]:
             print(f"  warning: {message}", file=sys.stderr)
+    if args.verify:
+        counts = ", ".join(f"{name} {count}"
+                           for name, count in sorted(analysis["verification"]["counts"].items()))
+        print(f"verification: {len(analysis['verification']['hypotheses'])} hypothesis(es), "
+              f"{len(analysis['findings'])} promoted finding(s), mode "
+              f"{analysis['verification']['mode']}" + (f" ({counts})" if counts else ""),
+              file=sys.stderr)
+    if args.deep and analysis.get("attack_paths") is not None:
+        print(f"deep analysis: {len(analysis['attack_paths'].get('chains') or [])} attack "
+              f"chain(s), {len((analysis.get('correlation') or {}).get('hypotheses') or [])} "
+              f"correlation hypothesis(es)", file=sys.stderr)
+    if args.research or args.research_db:
+        research = analysis.get("research") or {}
+        print(f"research: approved {research.get('approved', 0)}, "
+              f"withheld {research.get('withheld', 0)}", file=sys.stderr)
 
     if args.git_history:
         from .git import GitError, history_report, is_repo

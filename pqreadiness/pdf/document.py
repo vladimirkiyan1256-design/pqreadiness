@@ -568,9 +568,43 @@ def _changes_block(doc, changes, usable: float) -> None:
     doc.gap(14)
 
 
+def _cards_pdf(doc: "Document", cards, font: TtfFont, usable: float) -> None:
+    from ..reporting import STATUS_CLASS_RU
+
+    if not cards:
+        return
+    doc.gap(16)
+    doc.text("Карточки уязвимостей", 11.0)
+    doc.gap(2)
+    doc.text("Подтверждённый дефект, вероятный дефект, гипотеза AI и криптографическая "
+             "рекомендация различаются классом и статусом проверки.", 8.5, color=GRAY,
+             width=usable)
+    doc.gap(6)
+    for card in cards[:40]:
+        doc._room(LINE * 3)
+        status = str(card.get("status_class") or "")
+        title = f"{card.get('id')} — {card.get('title')} "
+        title += f"[{STATUS_CLASS_RU.get(status, status)}]"
+        doc.text(_clip_tail(font, title, 9.0, usable), 9.0)
+        doc.text(_clip_tail(
+            font,
+            f"{card.get('severity')} · проверка: {card.get('verification_status')} · "
+            f"{card.get('location') or card.get('affected_component') or ''}",
+            8.0, usable), 8.0, color=GRAY)
+        for key in ("description", "remediation"):
+            value = str(card.get(key) or "").strip()
+            if value:
+                doc.text(_clip_tail(font, value, 8.0, usable - 8), 8.0, x=MARGIN + 8,
+                         width=usable - 12)
+        doc.gap(5)
+    if len(cards) > 40:
+        doc.text(f"Показаны первые 40 из {len(cards)} карточек; полный перечень — в scan.json.",
+                 8.0, color=GRAY)
+
+
 def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: TtfFont,
                context: list | None = None, compliance: bool = False, scope=None,
-               changes=None, timestamp: str | None = None) -> bytes:
+               changes=None, timestamp: str | None = None, cards=None) -> bytes:
     stamp = timestamps.human(timestamp)
     doc = Document(font)
     usable = PAGE_SIZE[0] - 2 * MARGIN
@@ -783,6 +817,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     if compliance:
         _compliance_pdf(doc, result, font, usable, scope)
     _passport_pdf(doc, result, report, target, usable)
+    _cards_pdf(doc, cards, font, usable)
 
     doc.gap(16)
     doc.text("Полный инвентарь", 11.0)

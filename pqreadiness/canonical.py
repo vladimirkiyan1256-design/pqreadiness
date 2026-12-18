@@ -157,10 +157,11 @@ def _scope(result: ScanResult, report) -> dict:
 
 
 def canonical_scan(result: ScanResult, report, *, target: str = "",
-                   dependency_findings=None) -> dict[str, Any]:
+                   dependency_findings=None, cards=None,
+                   sections=None) -> dict[str, Any]:
     findings = _unique([_asset(record) for record in result.findings])
     deps = _unique([_dependency(finding) for finding in (dependency_findings or [])])
-    return {
+    document = {
         "schema": SCAN_SCHEMA,
         "target": target,
         "manifest": result.manifest,
@@ -199,6 +200,13 @@ def canonical_scan(result: ScanResult, report, *, target: str = "",
         "errors": list(result.errors),
         "warnings": list(result.warnings),
     }
+    if cards is not None:
+        from . import reporting
+
+        document["reporting_schema"] = reporting.SCHEMA
+        document["vulnerability_cards"] = reporting.export_cards(cards)
+        document["report_sections"] = list(sections or ())
+    return document
 
 
 def summary_lines(scan: dict) -> dict[str, int]:
