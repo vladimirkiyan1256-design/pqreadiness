@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-18 10:03 UTC",
+  "created": "2026-12-18 16:26 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -84,6 +84,13 @@
       "surface": "source",
       "location": "pqreadiness/vex.py",
       "line": 166,
+      "severity": "info"
+    },
+    "126592ff23701a64d436fd7e3c53bd6e#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/correlation.py",
+      "line": 98,
       "severity": "info"
     },
     "ee1abf358bd0cc104880239ab30febde#0": {

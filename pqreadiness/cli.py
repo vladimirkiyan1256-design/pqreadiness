@@ -640,6 +640,7 @@ def run_graph_command(args) -> int:
 
 def run_xmodule_command(args) -> int:
     from .xmodule import attack_paths, fuzzing, graph as graphmod, modes, properties
+    from . import correlation as correl, risk as riskmod
 
     try:
         config_mode = modes.mode_config(args.mode)
@@ -667,11 +668,15 @@ def run_xmodule_command(args) -> int:
         "properties": properties.run(graph, str(root), mode=args.mode),
         "attack_paths": attack_paths.discover(findings, root=str(root)),
     }
+    payload["correlation"] = correl.discover(findings, payload["attack_paths"])
+    payload["risk"] = riskmod.assess_all(findings)
     Path(args.out).write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
                               encoding="utf-8")
     print(f"{args.out}: mode {args.mode}, fuzz planned {payload['fuzzing']['planned']}, "
           f"properties {payload['properties']['planned']}, "
-          f"attack paths {len(payload['attack_paths']['chains'])}")
+          f"attack paths {len(payload['attack_paths']['chains'])}, "
+          f"correlations {len(payload['correlation']['hypotheses'])}, "
+          f"risk assessed {len(payload['risk']['assessments'])}")
     return 0
 
 
