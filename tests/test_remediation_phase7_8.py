@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import socket
 
@@ -243,8 +244,26 @@ def test_url_connector_refuses_unsafe_urls(url):
         connectors.from_url(
             {"source_id": "x", "url": url, "title": "t", "publisher": "p",
              "source_type": "nist"},
-            fetch=lambda target: called.append(target) or b"text")
+            fetch=connectors.pinned_fetcher(
+                lambda target: called.append(target) or b"text"))
     assert called == [], "fetch must never run for a refused URL"
+
+
+def test_url_connector_refuses_unmarked_fetcher():
+    """API-level guarantee: only a pinned fetcher may be plugged in."""
+    entry = {"source_id": "x", "title": "t", "publisher": "NIST",
+             "source_type": "nist", "url": "https://a.example/doc"}
+
+    def unmarked(target):  # re-resolves the hostname: loses the pin
+        return b"text"
+
+    with pytest.raises(ValueError, match="pinned fetcher"):
+        connectors.from_url(entry, fetch=unmarked,
+                            resolver=lambda host: ["8.8.8.8"])
+    marked = connectors.pinned_fetcher(unmarked)
+    record = connectors.from_url(entry, fetch=marked,
+                                 resolver=lambda host: ["8.8.8.8"])
+    assert record["checksum"] == sources.checksum(b"text")
 
 
 def test_url_connector_validates_redirects_hosts_content_type_and_size():
@@ -254,38 +273,44 @@ def test_url_connector_validates_redirects_hosts_content_type_and_size():
     with pytest.raises(ValueError, match="allowed hosts"):
         connectors.from_url(
             {**entry, "url": "https://evil.example/doc"},
-            fetch=lambda target: b"text", allowed_hosts=["nist.gov"],
+            fetch=connectors.pinned_fetcher(lambda target: b"text"),
+            allowed_hosts=["nist.gov"],
             resolver=public)
     with pytest.raises(ValueError, match="public|internal|loopback|metadata"):
         connectors.from_url(
-            entry, fetch=lambda target: {"content": b"text",
-                                         "final_url": "https://127.0.0.1/admin"},
+            entry, fetch=connectors.pinned_fetcher(
+                lambda target: {"content": b"text",
+                                "final_url": "https://127.0.0.1/admin"}),
             resolver=public)
     with pytest.raises(ValueError, match="too many redirects"):
         connectors.from_url(
-            entry, fetch=lambda target: {
+            entry, fetch=connectors.pinned_fetcher(lambda target: {
                 "content": b"text",
                 "redirects": ["https://a.example/1", "https://b.example/2",
-                              "https://c.example/3", "https://d.example/4"]},
+                              "https://c.example/3", "https://d.example/4"]}),
             resolver=public)
     with pytest.raises(ValueError, match="content type"):
         connectors.from_url(
-            entry, fetch=lambda target: {"content": b"MZ...",
-                                         "content_type": "application/x-msdownload"},
+            entry, fetch=connectors.pinned_fetcher(
+                lambda target: {"content": b"MZ...",
+                                "content_type": "application/x-msdownload"}),
             resolver=public)
     with pytest.raises(ValueError, match="exceeds limit"):
-        connectors.from_url(entry, fetch=lambda target: b"x" * 2048,
-                            max_bytes=1024, resolver=public)
+        connectors.from_url(entry, max_bytes=1024,
+                            fetch=connectors.pinned_fetcher(
+                                lambda target: b"x" * 2048),
+                            resolver=public)
     with pytest.raises(ValueError, match="public destination"):
-        connectors.from_url(entry, fetch=lambda target: b"x",
-                            resolver=lambda host: ["10.0.0.7"])
+        connectors.from_url(entry, resolver=lambda host: ["10.0.0.7"],
+                            fetch=connectors.pinned_fetcher(
+                                lambda target: b"x"))
     # Valid flow with checksum, resolver on public address and redirect chain.
     data = b"public document"
     record = connectors.from_url(
-        entry, fetch=lambda target: {
+        entry, fetch=connectors.pinned_fetcher(lambda target: {
             "content": data, "checksum": sources.checksum(data),
             "content_type": "text/plain; charset=utf-8",
-            "redirects": ["https://nvlpubs.nist.gov/moved"]},
+            "redirects": ["https://nvlpubs.nist.gov/moved"]}),
         resolver=lambda host: ["8.8.8.8"])
     assert record["checksum"] == sources.checksum(data)
 
@@ -306,6 +331,8 @@ def test_url_connector_pins_validated_address_and_redirects_before_connecting():
         if len(fetched) == 1:
             return {"status": 302, "location": "https://b.example/moved"}
         return {"content": b"public document", "content_type": "text/plain"}
+
+    fetch = connectors.pinned_fetcher(fetch)
 
     record = connectors.from_url(entry, fetch=fetch, resolver=resolver)
     assert record["checksum"] == sources.checksum(b"public document")
@@ -328,6 +355,8 @@ def test_url_connector_refuses_redirect_to_private_ip_before_request():
         calls.append((target.host, target.address))
         return {"status": 302, "location": "https://b.example/admin"}
 
+    fetch = connectors.pinned_fetcher(fetch)
+
     with pytest.raises(ValueError, match="public destination"):
         connectors.from_url(entry, fetch=fetch, resolver=resolver)
     assert calls == [("a.example", "8.8.8.8")]
@@ -339,7 +368,8 @@ def test_url_connector_refuses_when_any_resolved_address_is_private():
     called = []
     with pytest.raises(ValueError, match="public destination"):
         connectors.from_url(
-            entry, fetch=lambda target: called.append(target) or b"x",
+            entry, fetch=connectors.pinned_fetcher(
+                lambda target: called.append(target) or b"x"),
             resolver=lambda host: ["8.8.8.8", "10.0.0.5"])
     assert called == []
 
@@ -549,6 +579,41 @@ def test_gate_detects_tampered_or_truncated_history_and_audit(tmp_path):
     path.write_text(json.dumps(tampered_file), encoding="utf-8")
     with pytest.raises(ValueError, match="audit"):
         gate.load(path)
+
+
+def test_external_anchor_detects_full_consistent_rewrite(tmp_path):
+    """A consistent re-chain passes verify_audit_chain but fails the anchor."""
+    db, cid = _candidate_db()
+    gate.advance(db, cid, "technical_review", reviewer="alice", note="ok")
+    anchor = gate.external_anchor(db)
+    assert anchor["audit_count"] == str(len(db["audit"]))
+    assert anchor["audit_head"] == db["audit_head"]
+    gate.verify_external_anchor(db, **anchor)
+
+    forged = copy.deepcopy(db)
+    forged["audit"][0]["note"] = "rewritten consistently"
+    forged["audit_count"] = 0
+    forged["audit_head"] = gate.GENESIS_HASH
+    previous = gate.GENESIS_HASH
+    for seq, entry in enumerate(forged["audit"], 1):
+        entry["seq"] = seq
+        entry["prev_hash"] = previous
+        payload = json.dumps(
+            {key: value for key, value in entry.items() if key != "hash"},
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        entry["hash"] = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        previous = entry["hash"]
+    forged["audit_head"] = previous
+    forged["audit_count"] = len(forged["audit"])
+
+    gate.verify_audit_chain(forged)  # the re-chain itself is consistent
+    with pytest.raises(ValueError, match="externally anchored"):
+        gate.verify_external_anchor(forged, **anchor)
+
+    db2, cid2 = _candidate_db()
+    gate.advance(db2, cid2, "technical_review", reviewer="bob", note="later")
+    with pytest.raises(ValueError, match="externally anchored"):
+        gate.verify_external_anchor(db2, **anchor)
 
 
 def test_gate_requires_complete_evidence_and_consistent_counts():

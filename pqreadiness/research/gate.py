@@ -5,6 +5,12 @@ Approved Rule Pack.  A candidate moves one stage at a time, every move needs
 a named human reviewer and a note, benchmark and regression stages additionally
 need a passing result.  Only candidates that reached ``approved_rule_pack``
 are exported; the gate never approves anything by itself.
+
+The audit log is tamper-evident, not immutable: it is a hash chain verified on
+every load, save and export, so any edit, reorder, truncation or extension of
+the stored file is detected.  It does not prevent a writer with access to the
+file from rewriting the whole history consistently; that guarantee requires an
+external anchor (see :func:`external_anchor`).
 """
 from __future__ import annotations
 
@@ -37,6 +43,35 @@ EVIDENCE_SCHEMA: dict[str, dict[str, Any]] = {
 }
 
 
+def external_anchor(db: Mapping[str, Any]) -> dict[str, str]:
+    """Return the values to record outside the database file.
+
+    Publishing ``audit_count`` and ``audit_head`` to an external store (an
+    append-only log, a signed release note, a WORM bucket) makes a full
+    consistent rewrite detectable: :func:`verify_audit_chain` alone cannot,
+    because a writer who controls the file can re-chain the whole history.
+    """
+    verify_audit_chain(db)
+    return {"audit_count": str(db["audit_count"]),
+            "audit_head": db["audit_head"]}
+
+
+def verify_external_anchor(db: Mapping[str, Any], *,
+                           audit_count: str, audit_head: str) -> None:
+    """Verify ``db`` against previously published :func:`external_anchor` values.
+
+    Raises ValueError when the database's audit log does not match the anchored
+    state, so a full rewrite or a truncation-with-rechain is rejected.
+    """
+    verify_audit_chain(db)
+    if str(db["audit_count"]) != str(audit_count) or \
+            db["audit_head"] != audit_head:
+        raise ValueError(
+            "audit log does not match the externally anchored state "
+            f"(anchored count={audit_count} head={audit_head}, "
+            f"actual count={db['audit_count']} head={db['audit_head']})")
+
+
 def empty_db() -> dict[str, Any]:
     return {"schema": SCHEMA, "sources": [], "knowledge": [], "candidates": [],
             "gate": {}, "duplicates": [], "revisions": [], "conflicts": [],
@@ -64,7 +99,12 @@ def _audit(db: dict[str, Any], action: str, **details: Any) -> None:
 
 
 def verify_audit_chain(db: Mapping[str, Any]) -> None:
-    """Raise ValueError if the audit log was edited, reordered or truncated."""
+    """Raise ValueError if the audit log was edited, reordered or truncated.
+
+    This is a tamper-evidence check, not an immutability guarantee: a full
+    consistent rewrite is detectable only against an externally anchored head
+    (:func:`external_anchor`).
+    """
     audit = db.get("audit")
     if not isinstance(audit, list):
         raise ValueError("audit log is missing or not a list")

@@ -75,6 +75,17 @@ class PinnedURL(str):
         return obj
 
 
+def pinned_fetcher(func: Callable[[PinnedURL], Any]) -> Callable[[PinnedURL], Any]:
+    """Mark ``func`` as a fetcher that honours the pin in a :class:`PinnedURL`.
+
+    :func:`from_url` refuses any fetch callable without this marker, so a
+    callback that silently re-resolves the hostname (and loses the DNS
+    rebinding protection) cannot be plugged in by mistake.
+    """
+    func.pinned_safe = True  # type: ignore[attr-defined]
+    return func
+
+
 def _system_addresses(host: str, port: int) -> list[str]:
     infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     result: list[str] = []
@@ -131,6 +142,7 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
 
 
+@pinned_fetcher
 def fetch_pinned(target: PinnedURL, *, timeout: float = 30.0,
                  max_bytes: int = DEFAULT_MAX_BYTES) -> dict[str, Any]:
     """Perform ONE HTTP(S) request to the validated IP in ``target``.
@@ -307,6 +319,11 @@ def from_url(entry: Mapping[str, Any], *,
     if fetch is None:
         raise ValueError("an explicit fetch callable is required: "
                          "the connector never uses the network implicitly")
+    if not getattr(fetch, "pinned_safe", False):
+        raise ValueError(
+            "fetch must be a pinned fetcher: it has to connect to the "
+            "validated address in PinnedURL and keep host for Host/SNI; "
+            "wrap it with connectors.pinned_fetcher")
     current_url = url
     extra: Mapping[str, Any] = {}
     raw: Any = None

@@ -139,6 +139,7 @@ def test_url_connector_requires_explicit_fetcher_and_verifies_checksum():
         fetched_urls.append(url)
         return TEXT.encode("utf-8")
 
+    fetch = connectors.pinned_fetcher(fetch)
     public = lambda host: ["8.8.8.8"]
     record = connectors.from_url(entry, fetch=fetch, resolver=public)
     assert fetched_urls == ["https://example.test/5116"]
