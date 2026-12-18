@@ -452,3 +452,30 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
   блокировка rule pack); `tests/test_phase7_verification.py`,
   `tests/test_phase8_research.py`, `tests/test_stage6_research.py`
   обновлены под новые правила доверия и evidence.
+
+## 14. Phase 11 — Final Integration Test (§17–§18)
+
+PR #53 (Phase 10) слит в `integration/proof-merge-v4` (merge-коммит
+`b34dd751847b14dbcb2ee4f6992bd0ebe0f368c1`).
+
+- `pqreadiness/cli.py` — в `scan --verify --deep` этапы идут в порядке
+  LLM → Verification → Correlation/Risk → Reports: блок `--deep` перенесён
+  после `--verify`, а записи для корреляции и риска включают найденные
+  верификатором (`analysis["findings"]`), поэтому подтверждённые находки
+  попадают в корреляцию, оценку риска и карточки одного прогона.
+- `tests/test_phase11_final_integration.py` — один сквозной прогон CLI
+  (`scan --llm --verify --deep --pdf`) на фиксированном git-репозитории
+  (фикстура `tests/fixtures/integration_smoke`) проверяет всю цепочку
+  Repository → Detection → Semantic → Cross-Module → LLM → Verification →
+  Correlation → Risk → Reports и согласованность форматов:
+  * один commit (`manifest.project_commit`, свойства SARIF/CBOM, паспорт
+    Markdown/HTML/PDF);
+  * одинаковые идентификаторы находок в `scan.json`, `sarif.json`,
+    `vex.json` и координаты в `cbom.json`;
+  * все карточки и 14 разделов `report_sections` доходят до JSON, Markdown,
+    HTML и PDF; гипотезы LLM остаются `ai_hypothesis` без подтверждения
+    движком;
+  * оценки риска и корреляции покрывают ровно находки прогона плюс
+    зависимости;
+  * отдельная регрессия: находка, подтверждённая верификатором, видна и в
+    `analysis-risk.json`, и в `analysis-correlation.json`.

@@ -1530,22 +1530,6 @@ def main(argv: list[str] | None = None) -> int:
             retries=args.llm_retries)
         llm_summary = discovery
 
-    if args.deep:
-        from . import correlation as _correlation
-        from . import risk as _risk
-        from .xmodule import attack_paths as _attack_paths
-
-        doc = canonical_scan(result, report, target=target,
-                             dependency_findings=dep_findings)
-        records = list(doc.get("findings") or []) + list(doc.get("dependencies") or [])
-        try:
-            paths = _attack_paths.discover(records, root=args.paths[0])
-            analysis["attack_paths"] = paths
-            analysis["correlation"] = _correlation.discover(records, paths)
-            analysis["risk"] = _risk.assess_all(records)
-        except (ValueError, KeyError, TypeError) as exc:
-            print(f"warning: deep analysis: {exc}", file=sys.stderr)
-
     if args.verify:
         from .verification import load_hypotheses, run_verification
 
@@ -1562,6 +1546,23 @@ def main(argv: list[str] | None = None) -> int:
         analysis["hypotheses"] = hypotheses
         analysis["verification"] = run_verification(hypotheses, args.paths[0], execute=False)
         analysis["findings"] = list(analysis["verification"].get("findings") or [])
+
+    if args.deep:
+        from . import correlation as _correlation
+        from . import risk as _risk
+        from .xmodule import attack_paths as _attack_paths
+
+        doc = canonical_scan(result, report, target=target,
+                             dependency_findings=dep_findings)
+        records = (list(doc.get("findings") or []) + list(doc.get("dependencies") or [])
+                   + list(analysis.get("findings") or []))
+        try:
+            paths = _attack_paths.discover(records, root=args.paths[0])
+            analysis["attack_paths"] = paths
+            analysis["correlation"] = _correlation.discover(records, paths)
+            analysis["risk"] = _risk.assess_all(records)
+        except (ValueError, KeyError, TypeError) as exc:
+            print(f"warning: deep analysis: {exc}", file=sys.stderr)
 
     if args.research or args.research_db:
         from .research import gate as _research_gate
