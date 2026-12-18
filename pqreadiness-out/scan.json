@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "3595c7ca65d8e58b69d03bd9b63099bce50d8b1c",
+    "project_commit": "ca36ef48ccb3a16e72968e7cc1846d531da16c7e",
     "fresh_as_of": "2026-12-18",
     "config": {
       "profile": "enterprise",
@@ -143,14 +143,14 @@
   "findings": [
     {
       "id": "PQ-402be6b1e4abd053",
-      "asset_id": "source|pqreadiness/harness.py|SHA-256|211",
+      "asset_id": "source|pqreadiness/harness.py|SHA-256|215",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 211,
+      "line": 215,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -173,8 +173,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/harness.py",
-        "line_start": 211,
-        "line_end": 211,
+        "line_start": 215,
+        "line_end": 215,
         "evidence": "return len(raw) == hashlib.sha256().digest_size",
         "related_locations": [],
         "data_flow": {
@@ -204,14 +204,14 @@
     },
     {
       "id": "PQ-50a041d89874f663",
-      "asset_id": "source|pqreadiness/harness.py|SHA-256|285",
+      "asset_id": "source|pqreadiness/harness.py|SHA-256|375",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 285,
+      "line": 375,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -234,8 +234,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/harness.py",
-        "line_start": 285,
-        "line_end": 285,
+        "line_start": 375,
+        "line_end": 375,
         "evidence": "probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()",
         "related_locations": [],
         "data_flow": {
@@ -2158,10 +2158,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1350,
-        "edges": 2173,
+        "functions": 1353,
+        "edges": 2177,
         "crypto_calls": 29,
-        "unresolved": 5399,
+        "unresolved": 5420,
         "limitations": [
           "method close not found on _Text",
           "method feed not found on TextExtractor",
@@ -2204,7 +2204,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5399 вызовов не разрешено статически"
+      "call-graph: 5420 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },

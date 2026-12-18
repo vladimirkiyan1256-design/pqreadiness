@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-18 00:09 UTC",
+  "created": "2026-12-18 10:03 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -13,14 +13,14 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 211,
+      "line": 215,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 285,
+      "line": 375,
       "severity": "info"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
