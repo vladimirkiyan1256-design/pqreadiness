@@ -139,7 +139,8 @@ def test_url_connector_requires_explicit_fetcher_and_verifies_checksum():
         fetched_urls.append(url)
         return TEXT.encode("utf-8")
 
-    record = connectors.from_url(entry, fetch=fetch)
+    public = lambda host: ["8.8.8.8"]
+    record = connectors.from_url(entry, fetch=fetch, resolver=public)
     assert fetched_urls == ["https://example.test/5116"]
     assert record["checksum"] == sources.checksum(TEXT.encode("utf-8"))
     with pytest.raises(ValueError) as excinfo:
@@ -147,7 +148,7 @@ def test_url_connector_requires_explicit_fetcher_and_verifies_checksum():
     assert "explicit fetch" in str(excinfo.value)
     bad = dict(entry, checksum="sha256:" + "0" * 64)
     with pytest.raises(ValueError):
-        connectors.from_url(bad, fetch=fetch)
+        connectors.from_url(bad, fetch=fetch, resolver=public)
 
 
 def test_identical_content_under_new_id_is_deduplicated():

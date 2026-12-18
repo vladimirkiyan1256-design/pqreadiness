@@ -8,11 +8,14 @@ are exported; the gate never approves anything by itself.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Mapping
 
 from .candidates import REQUIRED, validate_candidate
+
+GENESIS_HASH = "0" * 64
 
 STAGES = (
     "research", "candidate", "technical_review", "benchmark",
@@ -37,11 +40,90 @@ EVIDENCE_SCHEMA: dict[str, dict[str, Any]] = {
 def empty_db() -> dict[str, Any]:
     return {"schema": SCHEMA, "sources": [], "knowledge": [], "candidates": [],
             "gate": {}, "duplicates": [], "revisions": [], "conflicts": [],
-            "knowledge_conflicts": [], "audit": []}
+            "knowledge_conflicts": [], "audit": [],
+            "audit_count": 0, "audit_head": GENESIS_HASH}
+
+
+def _entry_hash(entry: Mapping[str, Any]) -> str:
+    body = {key: value for key, value in entry.items() if key != "hash"}
+    encoded = json.dumps(body, sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=False, default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _audit(db: dict[str, Any], action: str, **details: Any) -> None:
-    db.setdefault("audit", []).append({"action": action, **details})
+    verify_audit_chain(db)
+    audit = db.setdefault("audit", [])
+    previous = audit[-1]["hash"] if audit else GENESIS_HASH
+    entry: dict[str, Any] = {"seq": len(audit) + 1, "action": action, **details}
+    entry["prev_hash"] = previous
+    entry["hash"] = _entry_hash(entry)
+    audit.append(entry)
+    db["audit_count"] = len(audit)
+    db["audit_head"] = entry["hash"]
+
+
+def verify_audit_chain(db: Mapping[str, Any]) -> None:
+    """Raise ValueError if the audit log was edited, reordered or truncated."""
+    audit = db.get("audit")
+    if not isinstance(audit, list):
+        raise ValueError("audit log is missing or not a list")
+    previous = GENESIS_HASH
+    for index, entry in enumerate(audit, 1):
+        if not isinstance(entry, Mapping):
+            raise ValueError(f"audit entry {index} is not a mapping")
+        if entry.get("seq") != index:
+            raise ValueError(f"audit entry {index} has a wrong sequence number")
+        if entry.get("prev_hash") != previous:
+            raise ValueError(f"audit entry {index} breaks the hash chain")
+        if entry.get("hash") != _entry_hash(entry):
+            raise ValueError(f"audit entry {index} was modified")
+        previous = entry["hash"]
+    if db.get("audit_count") != len(audit):
+        raise ValueError("audit log was truncated or extended (entry count mismatch)")
+    if db.get("audit_head") != previous:
+        raise ValueError("audit log head does not match the hash chain")
+
+
+def _append_history(entry: dict[str, Any], record: Mapping[str, Any]) -> None:
+    history = entry.setdefault("history", [])
+    previous = history[-1]["hash"] if history else GENESIS_HASH
+    item: dict[str, Any] = {"seq": len(history) + 1, **record}
+    item["prev_hash"] = previous
+    item["hash"] = _entry_hash(item)
+    history.append(item)
+
+
+def verify_db(db: Mapping[str, Any]) -> None:
+    """Verify the audit log and every candidate review history chain."""
+    verify_audit_chain(db)
+    gate_map = db.get("gate") or {}
+    if not isinstance(gate_map, Mapping):
+        raise ValueError("gate section is not a mapping")
+    for candidate_id, entry in gate_map.items():
+        if not isinstance(entry, Mapping):
+            raise ValueError(f"gate entry for {candidate_id!r} is not a mapping")
+        history = entry.get("history")
+        if not isinstance(history, list) or not history:
+            raise ValueError(f"gate history for {candidate_id!r} is missing")
+        previous = GENESIS_HASH
+        for index, item in enumerate(history, 1):
+            if not isinstance(item, Mapping):
+                raise ValueError(
+                    f"gate history for {candidate_id!r} entry {index} is not a mapping")
+            if item.get("seq") != index:
+                raise ValueError(
+                    f"gate history for {candidate_id!r} entry {index} has a wrong sequence number")
+            if item.get("prev_hash") != previous:
+                raise ValueError(
+                    f"gate history for {candidate_id!r} entry {index} breaks the hash chain")
+            if item.get("hash") != _entry_hash(item):
+                raise ValueError(
+                    f"gate history for {candidate_id!r} entry {index} was modified")
+            previous = item["hash"]
+        if history[-1].get("stage") != entry.get("stage"):
+            raise ValueError(
+                f"gate history for {candidate_id!r} does not match its current stage")
 
 
 def _validate_evidence(stage: str, evidence: Any) -> dict[str, Any]:
@@ -109,15 +191,18 @@ def load(path: str | Path) -> dict[str, Any]:
         raise ValueError("not a pqreadiness research database")
     for key, default in empty_db().items():
         payload.setdefault(key, default)
+    verify_db(payload)
     return payload
 
 
 def save(path: str | Path, db: Mapping[str, Any]) -> None:
+    verify_db(db)
     Path(path).write_text(json.dumps(db, indent=2, ensure_ascii=False) + "\n",
                           encoding="utf-8")
 
 
 def add_candidate(db: dict[str, Any], candidate: Mapping[str, Any]) -> dict[str, Any]:
+    verify_db(db)
     problems = validate_candidate(candidate)
     if problems:
         raise ValueError("invalid candidate: " + "; ".join(problems))
@@ -128,19 +213,24 @@ def add_candidate(db: dict[str, Any], candidate: Mapping[str, Any]) -> dict[str,
     stored["review_stage"] = "candidate"
     stored["review_status"] = "candidate"
     db["candidates"].append(stored)
-    db.setdefault("gate", {})[candidate_id] = {
+    gate_entry: dict[str, Any] = {
         "stage": "candidate",
         "status": "candidate",
-        "history": [{"stage": "candidate", "reviewer": "system",
-                     "note": "candidate generated from research", "evidence": {}}],
+        "history": [],
     }
-    _audit(db, "candidate_added", candidate_id=candidate_id)
+    _append_history(gate_entry, {
+        "stage": "candidate", "reviewer": "system",
+        "note": "candidate generated from research", "evidence": {}})
+    db.setdefault("gate", {})[candidate_id] = gate_entry
+    _audit(db, "candidate_added", candidate_id=candidate_id,
+           history_hash=gate_entry["history"][-1]["hash"])
     return stored
 
 
 def advance(db: dict[str, Any], candidate_id: str, stage: str, *,
             reviewer: str, note: str,
             evidence: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    verify_db(db)
     if candidate_id not in db["gate"]:
         raise ValueError(f"unknown candidate: {candidate_id}")
     if not str(reviewer).strip() or not str(note).strip():
@@ -175,21 +265,23 @@ def advance(db: dict[str, Any], candidate_id: str, stage: str, *,
                 "cannot approve a rule pack while unresolved conflicts remain: "
                 + ", ".join(str(item.get("conflict_id") or item.get("url") or "conflict")
                             for item in blocking))
+    _append_history(entry, {"stage": stage, "reviewer": str(reviewer),
+                            "note": str(note), "evidence": evidence})
     entry["stage"] = stage
     entry["status"] = stage
-    entry["history"].append({"stage": stage, "reviewer": str(reviewer),
-                             "note": str(note), "evidence": evidence})
     for item in db["candidates"]:
         if item.get("candidate_id") == candidate_id:
             item["review_stage"] = stage
             item["review_status"] = stage
     _audit(db, "stage_advanced", candidate_id=candidate_id, stage=stage,
-           reviewer=str(reviewer), note=str(note), evidence=evidence)
+           reviewer=str(reviewer), note=str(note), evidence=evidence,
+           history_hash=entry["history"][-1]["hash"])
     return entry
 
 
 def export_rule_pack(db: Mapping[str, Any]) -> dict[str, Any]:
     """Only approved candidates leave the gate; everything else is withheld."""
+    verify_db(db)
     approved = []
     withheld = 0
     source_index = {

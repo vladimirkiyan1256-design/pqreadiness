@@ -408,10 +408,10 @@ def test_provenance_signing_key_is_not_exposed_in_payload():
     proof = harness.Run().provenance()
     serialized = json.dumps(proof)
     assert not any(name in proof for name in ("usign", "key", "secret"))
-    assert len(harness._SIGNING_KEY) == 32
-    assert harness._SIGNING_KEY != harness._ATTESTATION_KEY
-    assert harness._SIGNING_KEY.hex() not in serialized
-    assert harness._ATTESTATION_KEY.hex() not in serialized
+    assert not hasattr(harness, "_SIGNING_KEY")
+    assert not hasattr(harness, "_ATTESTATION_KEY")
+    assert not hasattr(harness, "_ISSUED_ATTESTATIONS")
+    assert not hasattr(harness, "_issue_attestation")
 
 
 @requires_sandbox

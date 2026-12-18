@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:389f5b8e-eef3-5977-b327-839113e544df",
+  "serialNumber": "urn:uuid:51956816-0680-59c7-ad28-29c188fa1d3f",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T11:06:20Z",
+    "timestamp": "2026-12-18T12:32:15Z",
     "tools": {
       "components": [
         {
@@ -22,7 +22,7 @@
   "components": [
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:43997959-2d6a-595e-a73d-2c436b80f25b",
+      "bom-ref": "urn:uuid:6e4a1095-5eda-5136-9271-ccb3eab62d05",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -35,7 +35,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 229,
+            "line": 217,
             "additionalContext": "return hashlib.sha256(_canonical(result).encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -43,7 +43,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:f495d781-f3d8-5fb9-a02e-6030241da74e",
+      "bom-ref": "urn:uuid:923e07ff-bcc2-5a99-9325-263810bf9ebd",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -56,7 +56,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 288,
+            "line": 251,
             "additionalContext": "return len(raw) == hashlib.sha256().digest_size"
           }
         ]
@@ -64,7 +64,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:23bed282-ab93-5dc2-8b82-cc9235021151",
+      "bom-ref": "urn:uuid:61724e24-ac8e-553d-af4b-c32bbeaec71f",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -77,7 +77,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 500,
+            "line": 462,
             "additionalContext": "probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -358,7 +358,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:fcc8e9af-064e-5413-b08c-1e545b542332",
+      "bom-ref": "urn:uuid:86042b18-e207-51a5-92a5-8d578bd3f1ec",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -371,7 +371,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/research/sources.py",
-            "line": 209,
+            "line": 247,
             "additionalContext": "return \"doc:\" + hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -379,7 +379,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1004d52b-46f1-5949-bd25-8a08c3a3237c",
+      "bom-ref": "urn:uuid:cb22d6bd-8c68-5320-8b3d-ab33c118df2f",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -392,7 +392,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/research/sources.py",
-            "line": 270,
+            "line": 310,
             "additionalContext": "return \"sha256:\" + hashlib.sha256(content).hexdigest()"
           }
         ]
@@ -400,7 +400,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:46060295-933d-5d01-a838-0b4e39e45584",
+      "bom-ref": "urn:uuid:3e9cccc6-59d2-5b84-a74c-4e71b15bcf9a",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -413,7 +413,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/research/sources.py",
-            "line": 517,
+            "line": 557,
             "additionalContext": "\"conflict_id\": \"conf-\" + hashlib.sha256("
           }
         ]
@@ -421,7 +421,28 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:dc597aa8-35f8-5516-9c0e-0bb8ee39433b",
+      "bom-ref": "urn:uuid:1b3bd3ed-5f1d-542c-8088-b722328c2883",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 128
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/research/gate.py",
+            "line": 51,
+            "additionalContext": "return hashlib.sha256(encoded).hexdigest()"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:df1ddf11-b2ce-5d18-92a0-1c1b3afc19a2",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -442,7 +463,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:f245b321-6723-552d-846e-be15818c7303",
+      "bom-ref": "urn:uuid:03c5fabe-6518-5cf4-b966-1d81495dfec0",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -463,7 +484,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:a9d7a7f5-d3a9-5110-af20-7787f428f8b9",
+      "bom-ref": "urn:uuid:379f5816-5ab9-5dad-b79f-0bc7cf22a6cb",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -484,7 +505,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:13a71e00-bf15-5a4c-966d-d7815f7b0d3b",
+      "bom-ref": "urn:uuid:c1eb10e7-67a7-520c-aab7-f6da43ae181c",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -505,7 +526,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:cb8c8a86-6d57-5f1b-a5a3-e1d62ed339e1",
+      "bom-ref": "urn:uuid:df8375a8-74d7-5392-b9e1-48bdeec33607",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -526,7 +547,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:4f6c2cee-db66-5807-aaf9-93044d2d297a",
+      "bom-ref": "urn:uuid:58cc2a54-514c-5b37-810b-296b9bd5a340",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -547,7 +568,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e4935836-6db8-5e60-89ce-d5fc1f7d4f01",
+      "bom-ref": "urn:uuid:54d0c5e0-36bb-530a-8d29-3bec2852ddbc",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -568,7 +589,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:b6403bee-c09a-5a0c-8559-6781043297da",
+      "bom-ref": "urn:uuid:1be185b0-ec09-533d-a1e6-8287f13fc40f",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -589,7 +610,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1838676c-92d1-5c87-b138-7180472ade25",
+      "bom-ref": "urn:uuid:9e81b523-360f-5d83-8c16-09b202e0141b",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -610,7 +631,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:b3d6d3d5-5dbc-53ae-ac34-e794bc22b947",
+      "bom-ref": "urn:uuid:e1feb8f2-8006-5ce4-b967-f72c8f33ec00",
       "name": "SHA-1",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -631,7 +652,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1056334d-abe1-5b4a-be64-00c50ca83b35",
+      "bom-ref": "urn:uuid:235b650c-3ba7-57be-8a36-b7ea5b5bb83b",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -652,7 +673,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:34e93a94-c4e8-5f2f-8c84-11102465a5aa",
+      "bom-ref": "urn:uuid:daccd9e1-0fbf-5369-9fb3-aa12d14f514b",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -673,7 +694,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:b53a9370-e62d-560d-8eee-656bb5b0b098",
+      "bom-ref": "urn:uuid:8351881c-a502-583b-b1b1-d4032c089579",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -940,7 +961,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "9c1a0b431f00c7b0e64cfb7ee38ddfe3bba9fd07"
+      "value": "cddd8cfdf78c5eda89f0e443cb991255ad23ef61"
     },
     {
       "name": "pqreadiness:fresh_as_of",

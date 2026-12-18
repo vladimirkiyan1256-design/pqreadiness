@@ -48,52 +48,90 @@ UNKNOWN_TRUST = ("unverified", 1)
 TRUST_RULES: dict[str, dict[str, Any]] = {
     "nist": {
         "domains": ("nist.gov",),
-        "publisher": re.compile(r"(?i)\bnist\b|national institute of standards"),
+        "publishers": (
+            "nist",
+            "national institute of standards and technology",
+            "national institute of standards",
+        ),
     },
     "rfc": {
         "domains": ("rfc-editor.org", "ietf.org"),
-        "publisher": re.compile(r"(?i)\b(?:ietf|iab|rfc editor|internet architecture board)\b"),
+        "publishers": (
+            "ietf",
+            "iab",
+            "rfc editor",
+            "internet architecture board",
+            "internet engineering task force",
+        ),
     },
     "ietf": {
         "domains": ("ietf.org",),
-        "publisher": re.compile(r"(?i)\b(?:ietf|internet engineering task force)\b"),
+        "publishers": ("ietf", "internet engineering task force"),
     },
     "cisa": {
         "domains": ("cisa.gov",),
-        "publisher": re.compile(r"(?i)\bcisa\b|cybersecurity and infrastructure"),
+        "publishers": (
+            "cisa",
+            "cybersecurity and infrastructure security agency",
+            "cybersecurity and infrastructure",
+        ),
     },
     "cve": {
         "domains": ("nvd.nist.gov", "cve.org", "cve.mitre.org"),
-        "publisher": re.compile(r"(?i)\b(?:nist|mitre|cve)\b"),
+        "publishers": (
+            "nist",
+            "national institute of standards and technology",
+            "mitre",
+            "the mitre corporation",
+            "cve",
+            "cve program",
+        ),
     },
     "ghsa": {
         "domains": ("github.com",),
         "path_prefix": "/advisories",
-        "publisher": re.compile(r"(?i)\bgithub\b"),
+        "publishers": (
+            "github",
+            "github inc",
+            "github security advisories",
+        ),
     },
     "eprint": {
         "domains": ("eprint.iacr.org",),
-        "publisher": re.compile(r"(?i)\biacr\b|eprint"),
+        "publishers": (
+            "iacr",
+            "international association for cryptologic research",
+            "eprint",
+            "cryptology eprint archive",
+        ),
     },
     "publication": {
         "domains": ("doi.org", "ieeexplore.ieee.org", "dl.acm.org",
                     "link.springer.com", "sciencedirect.com", "arxiv.org"),
-        "publisher": re.compile(r"\S"),
+        "publishers": None,
     },
     "advisory": {
         "domains": ("cisa.gov", "github.com", "nvd.nist.gov",
                     "msrc.microsoft.com", "cisco.com", "fortinet.com",
                     "paloaltonetworks.com"),
-        "publisher": re.compile(r"\S"),
+        "publishers": None,
     },
     "library-doc": {
         "domains": ("docs.python.org", "readthedocs.io", "readthedocs.org",
                     "docs.rs", "developer.mozilla.org", "go.dev", "pkg.go.dev",
                     "docs.oracle.com", "learn.microsoft.com",
                     "docs.openssl.org", "wiki.openssl.org"),
-        "publisher": re.compile(r"\S"),
+        "publishers": None,
     },
 }
+
+_PUBLISHER_PUNCT = re.compile(r"[.,;:]+(?=\s|$)")
+
+
+def _normalise_publisher(name: str) -> str:
+    text = unicodedata.normalize("NFKC", str(name or "")).casefold()
+    text = re.sub(r"\s+", " ", text).strip()
+    return _PUBLISHER_PUNCT.sub("", text).strip()
 
 _TRACKING_PARAMS = {
     "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
@@ -252,10 +290,12 @@ def _verified_trust(source_type: str, publisher: str, url: str) -> dict[str, Any
         result["authenticity"]["reason"] = (
             f"path {parts.path!r} does not match claimed source_type {claimed!r}")
         return result
-    if not rule["publisher"].search(pub):
-        result["authenticity"]["reason"] = (
-            f"publisher {pub!r} does not match claimed source_type {claimed!r}")
-        return result
+    allowed_publishers = rule.get("publishers")
+    if allowed_publishers is not None:
+        if _normalise_publisher(pub) not in allowed_publishers:
+            result["authenticity"]["reason"] = (
+                f"publisher {pub!r} does not match claimed source_type {claimed!r}")
+            return result
     status, rank = SOURCE_TRUST[claimed]
     result.update({
         "verified_source_type": claimed,

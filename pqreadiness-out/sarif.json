@@ -73,7 +73,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 229
+                  "startLine": 217
                 }
               }
             }
@@ -104,7 +104,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 288
+                  "startLine": 251
                 }
               }
             }
@@ -135,7 +135,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 500
+                  "startLine": 462
                 }
               }
             }
@@ -569,7 +569,7 @@
                   "uri": "pqreadiness/research/sources.py"
                 },
                 "region": {
-                  "startLine": 209
+                  "startLine": 247
                 }
               }
             }
@@ -600,7 +600,7 @@
                   "uri": "pqreadiness/research/sources.py"
                 },
                 "region": {
-                  "startLine": 270
+                  "startLine": 310
                 }
               }
             }
@@ -631,7 +631,7 @@
                   "uri": "pqreadiness/research/sources.py"
                 },
                 "region": {
-                  "startLine": 517
+                  "startLine": 557
                 }
               }
             }
@@ -641,6 +641,37 @@
           },
           "properties": {
             "finding_id": "PQ-590c653282a775d2",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(encoded).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/research/gate.py"
+                },
+                "region": {
+                  "startLine": 51
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e6ae91389ac98c2a"
+          },
+          "properties": {
+            "finding_id": "PQ-e6ae91389ac98c2a",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -1061,7 +1092,7 @@
           "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "9c1a0b431f00c7b0e64cfb7ee38ddfe3bba9fd07",
+          "project_commit": "cddd8cfdf78c5eda89f0e443cb991255ad23ef61",
           "fresh_as_of": "2026-12-18",
           "config": {
             "profile": "enterprise",

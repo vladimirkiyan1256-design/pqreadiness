@@ -117,7 +117,33 @@ def test_hand_made_run_never_gets_trusted_provenance(tmp_path):
     assert "attest" in reason or "signature" in reason
 
 
-def test_verification_engine_refuses_unsupported_as_confirmation(tmp_path):
+def test_attestation_cannot_be_issued_outside_run():
+    manual = harness.Run(
+        result={"outcome": "reproduced", "detail": "hand made"},
+        isolated=True, sandbox="bwrap", probe_sha256="a" * 64,
+        limits=harness.Limits(timeout=10), exit_code=0, timed_out=False,
+        run_id="feedface" * 4,
+    )
+    assert not hasattr(harness, "_issue_attestation")
+    assert not hasattr(harness, "_SIGNING_KEY")
+    assert not hasattr(harness, "_ATTESTATION_KEY")
+    assert not hasattr(harness, "_ISSUED_ATTESTATIONS")
+    for name in dir(harness):
+        candidate = getattr(harness, name)
+        if name in ("Run",) or not callable(candidate):
+            continue
+        try:
+            candidate(manual)
+        except TypeError:
+            continue
+        except Exception:
+            continue
+    assert manual.provenance()["attested"] is False
+    assert harness.verify_provenance(manual.provenance()) != ""
+
+
+def test_verification_engine_refuses_unsupported_as_confirmation(tmp_path, monkeypatch):
+    monkeypatch.setattr(harness, "_SANDBOX_AVAILABLE", False)
     result = harness.run("finish('reproduced', 'x')\n", root=tmp_path)
     assert result.outcome == "unsupported"
     record, reason = normalize_record({
@@ -131,6 +157,34 @@ def test_verification_engine_refuses_unsupported_as_confirmation(tmp_path):
 
 
 # --- P1: source authenticity and URL safety ---------------------------------
+
+@pytest.mark.parametrize("publisher", [
+    "Not NIST",
+    "NIST impersonator",
+    "NIST, but not really",
+    "Not IETF",
+    "Not MITRE",
+])
+def test_publisher_identity_requires_exact_name(publisher):
+    item = sources.ingest([_source(
+        "spoofed-publisher", url="https://www.nist.gov/publications/sp800-38d",
+        publisher=publisher)])["sources"][0]
+    assert item["trust_status"] == "unverified"
+    assert item["authenticity"]["verified"] is False
+
+
+@pytest.mark.parametrize("publisher", [
+    "NIST",
+    "National Institute of Standards and Technology",
+    "nist",
+])
+def test_publisher_identity_accepts_official_name(publisher):
+    item = sources.ingest([_source(
+        "official-nist", url="https://www.nist.gov/publications/sp800-38d",
+        publisher=publisher)])["sources"][0]
+    assert item["trust_status"] == "authoritative"
+    assert item["authenticity"]["verified"] is True
+
 
 def test_source_type_and_publisher_metadata_cannot_grant_trust():
     cases = [
@@ -196,26 +250,32 @@ def test_url_connector_refuses_unsafe_urls(url):
 def test_url_connector_validates_redirects_hosts_content_type_and_size():
     entry = {"source_id": "x", "title": "t", "publisher": "NIST",
              "source_type": "nist", "url": "https://nvlpubs.nist.gov/doc"}
+    public = lambda host: ["8.8.8.8"]
     with pytest.raises(ValueError, match="allowed hosts"):
         connectors.from_url(
             {**entry, "url": "https://evil.example/doc"},
-            fetch=lambda target: b"text", allowed_hosts=["nist.gov"])
+            fetch=lambda target: b"text", allowed_hosts=["nist.gov"],
+            resolver=public)
     with pytest.raises(ValueError, match="public|internal|loopback|metadata"):
         connectors.from_url(
             entry, fetch=lambda target: {"content": b"text",
-                                         "final_url": "https://127.0.0.1/admin"})
+                                         "final_url": "https://127.0.0.1/admin"},
+            resolver=public)
     with pytest.raises(ValueError, match="too many redirects"):
         connectors.from_url(
             entry, fetch=lambda target: {
                 "content": b"text",
                 "redirects": ["https://a.example/1", "https://b.example/2",
-                              "https://c.example/3", "https://d.example/4"]})
+                              "https://c.example/3", "https://d.example/4"]},
+            resolver=public)
     with pytest.raises(ValueError, match="content type"):
         connectors.from_url(
             entry, fetch=lambda target: {"content": b"MZ...",
-                                         "content_type": "application/x-msdownload"})
+                                         "content_type": "application/x-msdownload"},
+            resolver=public)
     with pytest.raises(ValueError, match="exceeds limit"):
-        connectors.from_url(entry, fetch=lambda target: b"x" * 2048, max_bytes=1024)
+        connectors.from_url(entry, fetch=lambda target: b"x" * 2048,
+                            max_bytes=1024, resolver=public)
     with pytest.raises(ValueError, match="public destination"):
         connectors.from_url(entry, fetch=lambda target: b"x",
                             resolver=lambda host: ["10.0.0.7"])
@@ -228,6 +288,87 @@ def test_url_connector_validates_redirects_hosts_content_type_and_size():
             "redirects": ["https://nvlpubs.nist.gov/moved"]},
         resolver=lambda host: ["8.8.8.8"])
     assert record["checksum"] == sources.checksum(data)
+
+
+def test_url_connector_pins_validated_address_and_redirects_before_connecting():
+    entry = {"source_id": "x", "title": "t", "publisher": "NIST",
+             "source_type": "nist", "url": "https://a.example/doc"}
+    resolved = []
+
+    def resolver(host):
+        resolved.append(host)
+        return {"a.example": ["8.8.8.8"], "b.example": ["1.1.1.1"]}[host]
+
+    fetched = []
+
+    def fetch(target):
+        fetched.append((str(target), target.host, target.address))
+        if len(fetched) == 1:
+            return {"status": 302, "location": "https://b.example/moved"}
+        return {"content": b"public document", "content_type": "text/plain"}
+
+    record = connectors.from_url(entry, fetch=fetch, resolver=resolver)
+    assert record["checksum"] == sources.checksum(b"public document")
+    assert resolved == ["a.example", "b.example"]
+    assert fetched == [
+        ("https://a.example/doc", "a.example", "8.8.8.8"),
+        ("https://b.example/moved", "b.example", "1.1.1.1"),
+    ]
+
+
+def test_url_connector_refuses_redirect_to_private_ip_before_request():
+    entry = {"source_id": "x", "title": "t", "publisher": "NIST",
+             "source_type": "nist", "url": "https://a.example/doc"}
+    calls = []
+
+    def resolver(host):
+        return ["8.8.8.8"] if host == "a.example" else ["127.0.0.1"]
+
+    def fetch(target):
+        calls.append((target.host, target.address))
+        return {"status": 302, "location": "https://b.example/admin"}
+
+    with pytest.raises(ValueError, match="public destination"):
+        connectors.from_url(entry, fetch=fetch, resolver=resolver)
+    assert calls == [("a.example", "8.8.8.8")]
+
+
+def test_url_connector_refuses_when_any_resolved_address_is_private():
+    entry = {"source_id": "x", "title": "t", "publisher": "NIST",
+             "source_type": "nist", "url": "https://a.example/doc"}
+    called = []
+    with pytest.raises(ValueError, match="public destination"):
+        connectors.from_url(
+            entry, fetch=lambda target: called.append(target) or b"x",
+            resolver=lambda host: ["8.8.8.8", "10.0.0.5"])
+    assert called == []
+
+
+def test_fetch_pinned_connects_to_ip_with_host_sni(monkeypatch):
+    seen = {}
+
+    class FakeSocket:
+        pass
+
+    class FakeContext:
+        def wrap_socket(self, sock, server_hostname=None):
+            seen["sni"] = server_hostname
+            return sock
+
+    def fake_create_connection(address, timeout=None, source_address=None):
+        seen["address"] = address
+        return FakeSocket()
+
+    monkeypatch.setattr(connectors.socket, "create_connection", fake_create_connection)
+    target = connectors.PinnedURL(
+        "https://nist.example/doc", host="nist.example", port=443,
+        address="8.8.8.8")
+    conn = connectors._PinnedHTTPSConnection("nist.example", 443, "8.8.8.8")
+    conn._context = FakeContext()
+    conn.connect()
+    assert seen == {"address": ("8.8.8.8", 443), "sni": "nist.example"}
+    with pytest.raises(ValueError, match="PinnedURL"):
+        connectors.fetch_pinned("https://nist.example/doc")
 
 
 def test_tracking_parameters_and_formatting_do_not_create_new_documents():
@@ -367,6 +508,47 @@ def _candidate_db():
     db["knowledge"].append(knowledge)
     gate.add_candidate(db, candidate)
     return db, candidate["candidate_id"]
+
+
+def test_gate_detects_tampered_or_truncated_history_and_audit(tmp_path):
+    db, cid = _candidate_db()
+    gate.advance(db, cid, "technical_review", reviewer="alice", note="ok")
+    gate.save(tmp_path / "db.json", db)
+    assert gate.load(tmp_path / "db.json")["audit_head"] == db["audit_head"]
+    assert [entry["seq"] for entry in db["audit"]] == list(range(1, len(db["audit"]) + 1))
+    assert db["audit"][1]["prev_hash"] == db["audit"][0]["hash"]
+
+    edited = copy.deepcopy(db)
+    edited["audit"][0]["action"] = "tampered"
+    with pytest.raises(ValueError, match="audit"):
+        gate.verify_db(edited)
+
+    deleted = copy.deepcopy(db)
+    del deleted["audit"][0]
+    with pytest.raises(ValueError, match="audit"):
+        gate.verify_db(deleted)
+
+    truncated_audit = copy.deepcopy(db)
+    truncated_audit["audit"].pop()
+    with pytest.raises(ValueError, match="audit"):
+        gate.verify_db(truncated_audit)
+
+    history = copy.deepcopy(db)
+    history["gate"][cid]["history"][0]["note"] = "rewritten"
+    with pytest.raises(ValueError, match="gate history"):
+        gate.verify_db(history)
+
+    truncated = copy.deepcopy(db)
+    truncated["gate"][cid]["history"].pop()
+    with pytest.raises(ValueError, match="gate history"):
+        gate.verify_db(truncated)
+
+    tampered_file = copy.deepcopy(db)
+    tampered_file["audit"][0]["reviewer"] = "forged"
+    path = tmp_path / "tampered.json"
+    path.write_text(json.dumps(tampered_file), encoding="utf-8")
+    with pytest.raises(ValueError, match="audit"):
+        gate.load(path)
 
 
 def test_gate_requires_complete_evidence_and_consistent_counts():
