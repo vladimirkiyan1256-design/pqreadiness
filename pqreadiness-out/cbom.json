@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:51956816-0680-59c7-ad28-29c188fa1d3f",
+  "serialNumber": "urn:uuid:1426f22f-2ebf-55a6-a242-4f4a3cb06acc",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T12:32:15Z",
+    "timestamp": "2026-12-18T12:53:12Z",
     "tools": {
       "components": [
         {
@@ -421,7 +421,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1b3bd3ed-5f1d-542c-8088-b722328c2883",
+      "bom-ref": "urn:uuid:2cc14e23-7d3b-5eb1-b035-cb2791340fb5",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -434,7 +434,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/research/gate.py",
-            "line": 51,
+            "line": 86,
             "additionalContext": "return hashlib.sha256(encoded).hexdigest()"
           }
         ]
@@ -961,7 +961,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "cddd8cfdf78c5eda89f0e443cb991255ad23ef61"
+      "value": "4704ff2190f877d406ef71dfa882c3cc34871b90"
     },
     {
       "name": "pqreadiness:fresh_as_of",

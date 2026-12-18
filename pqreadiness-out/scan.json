@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "cddd8cfdf78c5eda89f0e443cb991255ad23ef61",
+    "project_commit": "4704ff2190f877d406ef71dfa882c3cc34871b90",
     "fresh_as_of": "2026-12-18",
     "config": {
       "profile": "enterprise",
@@ -1426,14 +1426,14 @@
     },
     {
       "id": "PQ-e6ae91389ac98c2a",
-      "asset_id": "source|pqreadiness/research/gate.py|SHA-256|51",
+      "asset_id": "source|pqreadiness/research/gate.py|SHA-256|86",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/research/gate.py",
-      "line": 51,
+      "line": 86,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -1456,8 +1456,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/research/gate.py",
-        "line_start": 51,
-        "line_end": 51,
+        "line_start": 86,
+        "line_end": 86,
         "evidence": "return hashlib.sha256(encoded).hexdigest()",
         "related_locations": [],
         "data_flow": {
@@ -2402,8 +2402,8 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1405,
-        "edges": 2275,
+        "functions": 1408,
+        "edges": 2277,
         "crypto_calls": 33,
         "unresolved": 5652,
         "limitations": [

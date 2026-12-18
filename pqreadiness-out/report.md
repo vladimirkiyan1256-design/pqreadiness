@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-18 12:32 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-18 12:53 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -57,7 +57,7 @@
 | код | pqreadiness/memory.py | 54 | SHA-256 | информационно |
 | код | pqreadiness/memory.py | 62 | SHA-256 | информационно |
 | код | pqreadiness/research/conflicts.py | 162 | SHA-256 | информационно |
-| код | pqreadiness/research/gate.py | 51 | SHA-256 | информационно |
+| код | pqreadiness/research/gate.py | 86 | SHA-256 | информационно |
 | код | pqreadiness/research/sources.py | 247 | SHA-256 | информационно |
 | код | pqreadiness/research/sources.py | 310 | SHA-256 | информационно |
 | код | pqreadiness/research/sources.py | 557 | SHA-256 | информационно |
@@ -87,7 +87,7 @@
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: cddd8cfdf78c (2026-12-18).
+- Проект: `текущий каталог`; версия: 4704ff2190f8 (2026-12-18).
 - Набор правил: rule pack 2026.12.1, хеш правил `33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe`.
 - Конфигурация: хеш `1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6` (профиль, исключения, подавления, база данных).
 - Свежесть данных: 2026-12-18.

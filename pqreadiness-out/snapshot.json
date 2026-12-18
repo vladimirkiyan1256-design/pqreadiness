@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-18 12:32 UTC",
+  "created": "2026-12-18 12:53 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -146,7 +146,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/research/gate.py",
-      "line": 51,
+      "line": 86,
       "severity": "info"
     },
     "e63a5e4e8e7afbae3b6144b2e2eb404d#0": {
