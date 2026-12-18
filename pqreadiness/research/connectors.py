@@ -179,14 +179,14 @@ def fetch_pinned(target: PinnedURL, *, timeout: float = 30.0,
 class Transport(ABC):
     """Trusted network transport used by :func:`from_url`.
 
-    :func:`from_url` accepts only a :class:`Transport` subclass instance, never
-    a bare callback: a plain function cannot be declared safe by an attribute.
-    The trust boundary is the class itself — :class:`NetworkTransport` is the
-    production transport and is the only one that opens sockets, connecting
-    to :attr:`PinnedURL.address` with ``host`` kept for Host/SNI/certificate
-    checks.  Any other subclass is by definition trusted code chosen by the
-    caller; such a transport must honour the same pin contract and is
-    responsible for its own enforcement.
+    :func:`from_url` dispatches on the exact concrete class, never on a bare
+    callback and never on inherited attributes: only :class:`NetworkTransport`
+    is accepted in production (it is the only one that opens sockets,
+    connecting to :attr:`PinnedURL.address` with ``host`` kept for
+    Host/SNI/certificate checks).  :class:`MockTransport` is refused unless
+    the caller passes ``allow_test_transport=True``.  Any other subclass is
+    rejected with ``unsupported transport type``: a ``test_only`` attribute
+    does not grant trust.
     """
 
     test_only = False
@@ -328,6 +328,7 @@ def _validate_fetch_target(url: str, *, allowed_schemes: Iterable[str],
 
 def from_url(entry: Mapping[str, Any], *,
              transport: Transport | None = None,
+             allow_test_transport: bool = False,
              max_bytes: int = DEFAULT_MAX_BYTES,
              max_redirects: int = DEFAULT_MAX_REDIRECTS,
              allowed_schemes: Iterable[str] = ("https",),
@@ -364,6 +365,20 @@ def from_url(entry: Mapping[str, Any], *,
         raise ValueError(
             "transport must be a connectors.Transport (NetworkTransport in "
             "production, MockTransport in tests), not a bare callable")
+    transport_type = type(transport)
+    if transport_type is NetworkTransport:
+        pass
+    elif transport_type is MockTransport:
+        if not allow_test_transport:
+            raise ValueError(
+                "MockTransport is a test-only transport and is refused by "
+                "default; pass allow_test_transport=True explicitly in tests")
+    else:
+        raise ValueError(
+            f"unsupported transport type {transport_type.__name__}: only "
+            "NetworkTransport is allowed in production (MockTransport "
+            "requires allow_test_transport=True in tests); test_only "
+            "attributes do not grant trust")
     current_url = url
     extra: Mapping[str, Any] = {}
     raw: Any = None

@@ -56,8 +56,81 @@ def test_from_url_admits_only_transport_objects():
     assert connectors.MockTransport.test_only is True
     transport = connectors.MockTransport(lambda target: b"text")
     record = connectors.from_url(ENTRY, transport=transport,
+                                 allow_test_transport=True,
                                  resolver=lambda host: ["8.8.8.8"])
     assert record["checksum"] and len(transport.calls) == 1
+
+
+def test_mock_transport_is_refused_without_explicit_permission():
+    transport = connectors.MockTransport(lambda target: b"text")
+    with pytest.raises(ValueError, match="test-only transport"):
+        connectors.from_url(ENTRY, transport=transport,
+                            resolver=lambda host: ["8.8.8.8"])
+    assert transport.calls == []
+
+
+def test_mock_transport_works_with_allow_test_transport_true():
+    transport = connectors.MockTransport(lambda target: b"text")
+    record = connectors.from_url(ENTRY, transport=transport,
+                                 allow_test_transport=True,
+                                 resolver=lambda host: ["8.8.8.8"])
+    assert record["checksum"]
+    assert len(transport.calls) == 1
+
+
+def test_network_transport_is_allowed_without_extra_permission():
+    # NetworkTransport passes the type check and reaches URL validation,
+    # which refuses a private destination before any socket is opened.
+    with pytest.raises(ValueError, match="public destination"):
+        connectors.from_url(ENTRY, transport=connectors.NetworkTransport(),
+                            resolver=lambda host: ["127.0.0.1"])
+
+
+def test_custom_class_with_test_only_false_gets_no_trust():
+    class Custom(connectors.Transport):
+        test_only = False
+
+        def fetch(self, target, *, max_bytes=connectors.DEFAULT_MAX_BYTES):
+            return b"text"
+
+    with pytest.raises(ValueError, match="unsupported transport type"):
+        connectors.from_url(ENTRY, transport=Custom(),
+                            resolver=lambda host: ["8.8.8.8"])
+
+
+def test_custom_class_with_test_only_true_cannot_bypass_check():
+    class Custom(connectors.Transport):
+        test_only = True
+
+        def fetch(self, target, *, max_bytes=connectors.DEFAULT_MAX_BYTES):
+            return b"text"
+
+    with pytest.raises(ValueError, match="unsupported transport type"):
+        connectors.from_url(ENTRY, transport=Custom(),
+                            allow_test_transport=True,
+                            resolver=lambda host: ["8.8.8.8"])
+
+
+def test_none_and_plain_function_transports_are_still_refused():
+    with pytest.raises(ValueError, match="explicit Transport"):
+        connectors.from_url(ENTRY, resolver=lambda host: ["8.8.8.8"])
+    with pytest.raises(ValueError, match="not a bare callable"):
+        connectors.from_url(ENTRY, transport=lambda target: b"text",
+                            allow_test_transport=True,
+                            resolver=lambda host: ["8.8.8.8"])
+
+
+def test_production_pipeline_never_allows_test_transport():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "pqreadiness"
+    offenders = []
+    for path in root.rglob("*.py"):
+        if path.name == "connectors.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "allow_test_transport" in text or "MockTransport" in text:
+            offenders.append(str(path.relative_to(root)))
+    assert offenders == []
 
 
 def test_pinned_url_is_immutable():
@@ -195,7 +268,8 @@ def test_redirect_hops_are_pinned_before_each_request():
         return {"content": b"public document", "content_type": "text/plain"}
 
     transport = connectors.MockTransport(respond)
-    record = connectors.from_url(ENTRY, transport=transport, resolver=resolver)
+    record = connectors.from_url(ENTRY, transport=transport,
+                                 allow_test_transport=True, resolver=resolver)
     assert record["checksum"]
     assert resolved == ["a.example", "b.example"]
     assert [(str(t), t.host, t.address) for t in transport.calls] == [
@@ -212,7 +286,8 @@ def test_redirect_to_private_address_is_never_sent_to_transport():
         return ["8.8.8.8"] if host == "a.example" else ["127.0.0.1"]
 
     with pytest.raises(ValueError, match="public destination"):
-        connectors.from_url(ENTRY, transport=transport, resolver=resolver)
+        connectors.from_url(ENTRY, transport=transport,
+                            allow_test_transport=True, resolver=resolver)
     assert [(t.host, t.address) for t in transport.calls] == [("a.example", "8.8.8.8")]
 
 
@@ -220,6 +295,7 @@ def test_any_private_resolved_address_blocks_before_transport():
     transport = connectors.MockTransport(lambda target: b"x")
     with pytest.raises(ValueError, match="public destination"):
         connectors.from_url(ENTRY, transport=transport,
+                            allow_test_transport=True,
                             resolver=lambda host: ["8.8.8.8", "10.0.0.5"])
     assert transport.calls == []
 

@@ -141,7 +141,7 @@ def test_url_connector_requires_explicit_fetcher_and_verifies_checksum():
 
     transport = connectors.MockTransport(fetch)
     public = lambda host: ["8.8.8.8"]
-    record = connectors.from_url(entry, transport=transport, resolver=public)
+    record = connectors.from_url(entry, transport=transport, allow_test_transport=True, resolver=public)
     assert fetched_urls == ["https://example.test/5116"]
     assert record["checksum"] == sources.checksum(TEXT.encode("utf-8"))
     with pytest.raises(ValueError) as excinfo:
@@ -149,7 +149,7 @@ def test_url_connector_requires_explicit_fetcher_and_verifies_checksum():
     assert "explicit Transport" in str(excinfo.value)
     bad = dict(entry, checksum="sha256:" + "0" * 64)
     with pytest.raises(ValueError):
-        connectors.from_url(bad, transport=transport, resolver=public)
+        connectors.from_url(bad, transport=transport, allow_test_transport=True, resolver=public)
 
 
 def test_identical_content_under_new_id_is_deduplicated():
