@@ -730,7 +730,7 @@ def strengths_rows(result: ScanResult) -> list[tuple[str, object]]:
 
 def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 context: list | None = None, compliance: bool = False, scope=None,
-                changes=None, timestamp: str | None = None) -> str:
+                changes=None, timestamp: str | None = None, cards=None) -> str:
     stamp = timestamps.human(timestamp)
     origin = repo_origin(target)
     bounty = getattr(score, "profile", "") == "bounty"
@@ -905,6 +905,10 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         "- Код в каталогах vendor/ и third_party/ помечен как вендорный: он есть в инвентаре, "
         "но не снижает оценку — его чинят обновлением зависимости, а не правкой у себя.",
     ]
+    if cards:
+        from .reporting import cards_markdown
+
+        lines += ["", cards_markdown(cards)]
     if result.errors:
         lines += ["", "## Ошибки и пропуски", ""]
         lines += [f"- {error}" for error in result.errors]
@@ -1196,9 +1200,17 @@ def _bounty_scope_html(score: ScoreReport) -> str:
     return _md_block_html("Область bounty-оценки", _bounty_scope_md(score))
 
 
+def _cards_html(cards) -> str:
+    if not cards:
+        return ""
+    from .reporting import cards_html
+
+    return cards_html(cards)
+
+
 def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             context: list | None = None, compliance: bool = False, scope=None,
-            changes=None, timestamp: str | None = None) -> str:
+            changes=None, timestamp: str | None = None, cards=None) -> str:
     stamp = timestamps.human(timestamp)
     bounty = getattr(score, "profile", "") == "bounty"
     origin = repo_origin(target)
@@ -1327,7 +1339,13 @@ li {{ overflow-wrap:anywhere; }}
 .sev-critical {{ color:var(--sev-critical); font-weight:600; }} .sev-high {{ color:var(--sev-high); font-weight:600; }}
 .sev-medium {{ color:var(--sev-medium); }} .sev-low {{ color:var(--muted); }}
 article {{ border-left:3px solid var(--line); padding:2px 0 2px 16px; margin:18px 0; }}
-article h3 {{ margin:0 0 8px; }} article h3 code {{ font-size:15px; word-break:break-all; }}
+article h3 {{ margin:0 0 8px; overflow-wrap:anywhere; }}
+article h3 code {{ font-size:15px; word-break:break-all; }}
+.vulnerability-cards {{ overflow-wrap:anywhere; }}
+.vulnerability-cards article {{ min-width:0; max-width:100%; }}
+.vuln-card dl {{ margin:0; }}
+.vuln-card dt {{ font-size:13px; color:var(--muted); font-weight:600; margin-top:8px; }}
+.vuln-card dd {{ margin:2px 0 0; min-width:0; max-width:100%; overflow-wrap:anywhere; word-break:break-word; }}
 .place {{ margin:12px 0 16px; }} .place h4 {{ margin:0 0 4px; font-size:14px; }}
 .place p {{ margin:4px 0; font-size:14px; }}
 pre {{ margin:6px 0; padding:10px 12px; background:rgba(127,127,127,.10); border-radius:6px;
@@ -1383,6 +1401,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {first_note}
 {_filter_bar(result)}
 {first_html}
+{_cards_html(cards)}
 <h2>Проблемные места</h2>
 <p class="meta">{"Баги реализации: файл, строка, фрагмент кода и замена." if bounty else "Файл, строка, фрагмент кода и замена — по убыванию риска."}</p>
 {_places_html(result, BUG_KEYS if bounty else None)}

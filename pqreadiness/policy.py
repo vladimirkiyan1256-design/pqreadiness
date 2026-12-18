@@ -28,8 +28,15 @@ FILENAMES = (".pqreadiness.yaml", ".pqreadiness.yml", ".pqreadiness.json")
 
 TOP_KEYS = {
     "version", "profile", "fail_on", "fail_on_pq", "fail_on_new", "exclude",
-    "suppressions", "rules",
+    "suppressions", "rules", "analyzers", "languages", "library_profiles",
+    "llm", "verification", "research", "confidence",
 }
+ANALYZERS = ("static", "semantic", "deep", "llm", "verification", "research")
+LLM_KEYS = {"provider", "mode", "model", "endpoint", "max_tokens", "max_cost_usd",
+            "timeout", "retries", "allow_external"}
+VERIFICATION_KEYS = {"policy", "test_assisted"}
+RESEARCH_KEYS = {"db", "corpus_version", "rule_pack_version"}
+CONFIDENCE_KEYS = {"low", "medium", "high"}
 SUPPRESSION_KEYS = {"id", "fingerprint", "rule", "path", "reason", "expires"}
 RULE_KEYS = {"id", "algorithm", "pattern", "languages", "reason"}
 SECRET_KEYS = {"token", "password", "secret", "api_key", "apikey", "private_key",
@@ -106,6 +113,7 @@ class Policy:
     rules: list[ProjectRule] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     source_hash: str = ""
+    settings: dict = field(default_factory=dict)
 
     @property
     def active(self) -> list[Suppression]:
@@ -405,6 +413,8 @@ def load_policy(path: str | Path, *, today: datetime.date | None = None) -> Poli
                 continue
             rules.append(rule)
 
+    settings = _settings(payload, errors)
+
     from .excludes import matches
 
     for suppression in suppressions:
@@ -423,8 +433,111 @@ def load_policy(path: str | Path, *, today: datetime.date | None = None) -> Poli
         fail_on_new=fail_on_new,
         exclude=exclude, suppressions=suppressions, rules=rules,
         warnings=warnings, source_hash=hash_policy(payload),
+        settings=settings,
     )
     return policy
+
+
+def _settings(payload: dict, errors: list[str]) -> dict:
+    """The §12 analyzer/LLM/verification/research/confidence configuration."""
+    out: dict[str, Any] = {}
+    analyzers = payload.get("analyzers")
+    if analyzers is not None:
+        if not isinstance(analyzers, list) or not all(isinstance(item, str) for item in analyzers):
+            errors.append("analyzers: must be a list of names "
+                          f"({', '.join(ANALYZERS)})")
+        else:
+            unknown = sorted(set(analyzers) - set(ANALYZERS))
+            if unknown:
+                errors.append(f"analyzers: unknown analyzer(s) {', '.join(unknown)}")
+            else:
+                out["analyzers"] = list(dict.fromkeys(analyzers))
+    languages = payload.get("languages")
+    if languages is not None:
+        if not isinstance(languages, list) or not all(
+                isinstance(item, str) and item.strip() for item in languages):
+            errors.append("languages: must be a list of non-empty language names")
+        else:
+            out["languages"] = [item.strip().lower() for item in languages]
+    library_profiles = payload.get("library_profiles")
+    if library_profiles is not None:
+        if not isinstance(library_profiles, (list, dict)):
+            errors.append("library_profiles: must be a list or a mapping")
+        else:
+            out["library_profiles"] = library_profiles
+    llm = payload.get("llm")
+    if llm is not None:
+        if not isinstance(llm, dict):
+            errors.append("llm: must be a mapping")
+        else:
+            unknown = sorted(set(llm) - LLM_KEYS)
+            if unknown:
+                errors.append(f"llm: unknown keys {', '.join(unknown)}")
+            mode = llm.get("mode")
+            if mode is not None and mode not in ("local", "external"):
+                errors.append("llm.mode: must be local or external")
+            if mode == "external" and llm.get("allow_external") is not True:
+                errors.append("llm.mode: external requires allow_external: true "
+                              "(explicit consent to send data out)")
+            for key in ("max_tokens", "retries"):
+                value = llm.get(key)
+                if value is not None and (not isinstance(value, int) or isinstance(value, bool)
+                                          or value < 0):
+                    errors.append(f"llm.{key}: must be a non-negative integer")
+            for key in ("max_cost_usd", "timeout"):
+                value = llm.get(key)
+                if value is not None and (not isinstance(value, (int, float))
+                                          or isinstance(value, bool) or value < 0):
+                    errors.append(f"llm.{key}: must be a non-negative number")
+            out["llm"] = dict(llm)
+    verification = payload.get("verification")
+    if verification is not None:
+        if not isinstance(verification, dict):
+            errors.append("verification: must be a mapping")
+        else:
+            unknown = sorted(set(verification) - VERIFICATION_KEYS)
+            if unknown:
+                errors.append(f"verification: unknown keys {', '.join(unknown)}")
+            policy_mode = verification.get("policy")
+            if policy_mode is not None and policy_mode not in ("static-only", "test-assisted"):
+                errors.append("verification.policy: must be static-only or test-assisted")
+            if policy_mode == "test-assisted" and verification.get("test_assisted") is not True:
+                errors.append("verification.policy: test-assisted requires "
+                              "test_assisted: true (explicit consent to run probes)")
+            out["verification"] = dict(verification)
+    research = payload.get("research")
+    if research is not None:
+        if not isinstance(research, dict):
+            errors.append("research: must be a mapping")
+        else:
+            unknown = sorted(set(research) - RESEARCH_KEYS)
+            if unknown:
+                errors.append(f"research: unknown keys {', '.join(unknown)}")
+            out["research"] = dict(research)
+    confidence = payload.get("confidence")
+    if confidence is not None:
+        if not isinstance(confidence, dict):
+            errors.append("confidence: must be a mapping")
+        else:
+            unknown = sorted(set(confidence) - CONFIDENCE_KEYS)
+            if unknown:
+                errors.append(f"confidence: unknown keys {', '.join(unknown)}")
+            values = {}
+            for key in ("low", "medium", "high"):
+                value = confidence.get(key)
+                if value is None:
+                    continue
+                if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                        or not 0.0 <= float(value) <= 1.0):
+                    errors.append(f"confidence.{key}: must be a number between 0 and 1")
+                else:
+                    values[key] = float(value)
+            if all(key in values for key in ("low", "medium", "high")) and not (
+                    values["low"] <= values["medium"] <= values["high"]):
+                errors.append("confidence: thresholds must satisfy low <= medium <= high")
+            if values:
+                out["confidence"] = values
+    return out
 
 
 def hash_policy(payload: dict) -> str:

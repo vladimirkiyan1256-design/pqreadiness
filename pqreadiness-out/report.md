@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-18 19:04 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-18 21:18 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -10,12 +10,12 @@
 - Готовность к постквантовой миграции: A (100.0 из 100) — квантово-уязвимые, но рабочие сегодня алгоритмы
 - Найдено активов: 34 (критично 0, высоких 0, средних 0, низких 0)
 - Квантово-уязвимых: 0; устаревших: 3
-- Просканировано файлов: 122; эндпоинтов: 0
+- Просканировано файлов: 124; эндпоинтов: 0
 - По категориям: weak_primitive 34
 - По контексту использования: хеширование 34
 - Зависимостей в манифестах: 8 — уязвимых версий не найдено (сверено по: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей)
 - Подавлено по базе исключений: 5
-- Пропущено тестовых файлов (юнит-тесты, по умолчанию): 95
+- Пропущено тестовых файлов (юнит-тесты, по умолчанию): 96
 - Исключено по умолчанию: 20 файлов (тестовые корпуса, примеры и бенчмарки по умолчанию)
 
 ## Что делать в первую очередь
@@ -80,7 +80,7 @@
 | код | scripts/collect_crypto_corpus.py | 451 | SHA-256 | информационно |
 ## Охват и свежесть
 
-- Статус проверки: полный. Файлов просмотрено 122, исключено 20, тестовых пропущено 95.
+- Статус проверки: полный. Файлов просмотрено 124, исключено 20, тестовых пропущено 96.
 - База: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей, 2026-12-08 (свежая).
 - Учтено в оценке: 34 активов на поверхности source; TLS-эндпоинтов проверено 0.
 - Подавлено настройкой: 5 активов; причины и сроки — в политике проекта.
@@ -88,7 +88,7 @@
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: 34ec2727d802 (2026-12-18).
+- Проект: `текущий каталог`; версия: e7788b820233 (2026-12-18).
 - Набор правил: rule pack 2026.12.1, хеш правил `33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe`.
 - Конфигурация: хеш `1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6` (профиль, исключения, подавления, база данных).
 - Свежесть данных: 2026-12-18.
@@ -111,3 +111,538 @@
 - Не проверяются: ключевой материал, HSM, прошивки устройств, трафик внутри шифрованных каналов.
 - Отсутствие находки не доказывает отсутствие проблемы: правила покрывают известные API и шаблоны.
 - Код в каталогах vendor/ и third_party/ помечен как вендорный: он есть в инвентаре, но не снижает оценку — его чинят обновлением зависимости, а не правкой у себя.
+
+## Карточки уязвимостей
+
+Классы: подтверждённый дефект, вероятный дефект, гипотеза AI, криптографическая рекомендация.
+
+### PQ-06095c1a7593af5b — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/waivers.py:20
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+### PQ-0cb553e484c6cbe2 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/harness.py:217
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return hashlib.sha256(_canonical(result).encode("utf-8")).hexdigest()
+
+### PQ-18f9d98e80e8bc45 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/memory.py:54
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+### PQ-2826a33a8528f80e — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/identity.py:31
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return "PQ-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+### PQ-29855ac459d1997c — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/research/sources.py:247
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return "doc:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+### PQ-2e07491cd6794de9 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/xmodule/properties.py:136
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return hashlib.sha256(":".join(parts).encode()).hexdigest()[:12]
+
+### PQ-3571a0c0fb73286c — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/cbom.py:132
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** digest = hashlib.sha256(payload).hexdigest()
+
+### PQ-3750a7504f802849 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** scripts/build_crypto_corpus_v2.py:875
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+
+### PQ-3867f7a9c56ae192 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/xmodule/fuzzing.py:175
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** digest = hashlib.sha256(
+
+### PQ-3c5034e9c000187f — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/memory.py:62
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+
+### PQ-402be6b1e4abd053 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/harness.py:251
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return len(raw) == hashlib.sha256().digest_size
+
+### PQ-50a041d89874f663 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/harness.py:462
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** probe_hash = hashlib.sha256(script.encode("utf-8")).hexdigest()
+
+### PQ-54d7fd8a21423ca7 — SHA-1
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-1
+- **Расположение:** pqreadiness/collect.py:211
+- **Описание:** SHA-1
+- **Техническое объяснение:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Почему это проблема безопасности:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Потенциальное влияние:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Рекомендации по исправлению:** SHA-256 or SHA-3
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + ".json")
+
+### PQ-590c653282a775d2 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/research/sources.py:557
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** "conflict_id": "conf-" + hashlib.sha256(
+
+### PQ-5e75a29d90f62c36 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/xmodule/properties.py:164
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** digest = hashlib.sha256(
+
+### PQ-62a09a140e771a2d — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/xmodule/integration.py:174
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** identifier = hashlib.sha256(
+
+### PQ-66fad923feed4071 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/cloud_live.py:82
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** payload_hash = hashlib.sha256(body).hexdigest()
+- **Связанные участки кода:** pqreadiness/cloud_live.py:64; pqreadiness/cloud_live.py:82
+
+### PQ-7cdfd9af35135bfa — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/rulepack.py:34
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+- **Связанные участки кода:** pqreadiness/policy.py:543; pqreadiness/rulepack.py:33; pqreadiness/rulepack.py:34
+
+### PQ-7f5a6be79fff0c02 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/llm/discovery.py:474
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+
+### PQ-854bdd4309bbf70d — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** scripts/collect_crypto_corpus.py:451
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** doc["sha256"] = hashlib.sha256(doc["text"].encode("utf-8")).hexdigest()
+
+### PQ-a9b8f8e021b2510a — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/vex.py:166
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** digest = hashlib.sha256(f"{scan_target}|{finding_id}".encode("utf-8")).hexdigest()
+
+### PQ-ad074decc2943295 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** scripts/build_crypto_corpus_v2.py:1113
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** doc["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+### PQ-aeb0543468f2927e — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/correlation.py:114
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** fingerprint = hashlib.sha256("|".join(sorted(member_ids)).encode("utf-8")).hexdigest()[:12]
+
+### PQ-b54b8fdb1e1fca1b — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/cloud_live.py:108
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** hashlib.sha256(canonical_request.encode("utf-8")).hexdigest(),
+
+### PQ-ce876a7d4eca9686 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/research/sources.py:310
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return "sha256:" + hashlib.sha256(content).hexdigest()
+
+### PQ-ce8932b9de2776e6 — SHA-1
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-1
+- **Расположение:** pqreadiness/bankdata.py:332
+- **Описание:** SHA-1
+- **Техническое объяснение:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Почему это проблема безопасности:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Потенциальное влияние:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Рекомендации по исправлению:** SHA-256 or SHA-3
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** digest = hashlib.sha1(usedforsecurity=False)
+
+### PQ-cfced637ae303a0d — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** scripts/build_corpus_citations.py:110
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** digest = hashlib.sha256(corpus_path.read_bytes()).hexdigest()[:16]
+
+### PQ-da9d5fc40ad038a4 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/xmodule/graph.py:488
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** content_hash = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
+
+### PQ-e6ae91389ac98c2a — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/research/gate.py:86
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** return hashlib.sha256(encoded).hexdigest()
+
+### PQ-ed9ee498f08dc7a1 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/research/conflicts.py:162
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** conflict_id = "conf-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16]
+
+### PQ-edc860963a287671 — SHA-1
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-1
+- **Расположение:** scripts/build_crypto_corpus_v2.py:758
+- **Описание:** SHA-1
+- **Техническое объяснение:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Почему это проблема безопасности:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Потенциальное влияние:** SHA-1 is deprecated by its own ecosystem and fails current policy.
+- **Рекомендации по исправлению:** SHA-256 or SHA-3
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** hashlib.sha1("\n".join(block_text(b) for b in run).encode(),
+
+### PQ-fab34beed4abcb7d — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/xmodule/graph.py:317
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** digest=hashlib.sha256(text.encode("utf-8", "replace")).hexdigest(),
+
+### PQ-feae9be00d0bf768 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/xmodule/attack_paths.py:386
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** chain_id = "AP-" + hashlib.sha256(
+

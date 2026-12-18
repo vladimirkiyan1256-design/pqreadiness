@@ -1,0 +1,192 @@
+"""Benchmark reporting (§14.3).
+
+A benchmark result is published only together with the dataset it ran on and
+the methodology that produced the labels: percentages without that context are
+refused.  Every ratio with a zero denominator is ``None`` (rendered as
+``n/a``), never silently ``0.0``.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+SCHEMA = "pqreadiness-benchmark/1"
+
+
+def _ratio(numerator: int | float, denominator: int | float) -> float | None:
+    if not denominator:
+        return None
+    return round(float(numerator) / float(denominator), 4)
+
+
+def _mean(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return round(sum(values) / len(values), 4)
+
+
+def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
+             methodology: str = "", corpus_version: str = "",
+             rule_pack_version: str = "") -> dict[str, Any]:
+    items = [dict(case) for case in cases]
+    tp = fp = fn = tn = 0
+    times: list[float] = []
+    detected = 0
+    verified_cases = 0
+    confirmed = 0
+    by_detector: dict[str, dict[str, int]] = {}
+    llm = {"total": 0, "valid": 0, "with_evidence": 0, "unsupported": 0,
+           "verified": 0, "tokens": [], "cost": []}
+    for case in items:
+        expected = bool(case.get("expected"))
+        marked = case.get("detected")
+        if marked is None:
+            marked = bool(case.get("findings") or case.get("hypotheses"))
+        marked = bool(marked)
+        if expected and marked:
+            tp += 1
+        elif expected and not marked:
+            fn += 1
+        elif not expected and marked:
+            fp += 1
+        else:
+            tn += 1
+        if marked:
+            detected += 1
+        if case.get("verified") is not None:
+            verified_cases += 1
+            if case.get("verified"):
+                confirmed += 1
+        if case.get("time_s") is not None:
+            try:
+                times.append(float(case["time_s"]))
+            except (TypeError, ValueError):
+                pass
+        detector = str(case.get("detector") or "static")
+        bucket = by_detector.setdefault(detector, {"tp": 0, "fp": 0, "fn": 0, "tn": 0})
+        key = "tp" if expected and marked else "fn" if expected else "fp" if marked else "tn"
+        bucket[key] += 1
+        if case.get("llm") is not None or detector == "llm":
+            info = dict(case.get("llm") or case)
+            llm["total"] += 1
+            if info.get("valid_hypothesis", marked):
+                llm["valid"] += 1
+            if info.get("evidence_correct"):
+                llm["with_evidence"] += 1
+            if info.get("unsupported_claim"):
+                llm["unsupported"] += 1
+            if info.get("verified"):
+                llm["verified"] += 1
+            for field, target in (("tokens", "tokens"), ("cost_usd", "cost")):
+                value = info.get(field)
+                if value is not None:
+                    try:
+                        target.append(float(value))
+                    except (TypeError, ValueError):
+                        pass
+    total_expected = tp + fn
+    return {
+        "schema": SCHEMA,
+        "dataset": dataset,
+        "methodology": methodology,
+        "corpus_version": corpus_version,
+        "rule_pack_version": rule_pack_version,
+        "cases": len(items),
+        "counts": {"tp": tp, "fp": fp, "fn": fn, "tn": tn},
+        "metrics": {
+            "precision": _ratio(tp, tp + fp),
+            "recall": _ratio(tp, total_expected),
+            "f1": (_ratio(2 * tp, 2 * tp + fp + fn)
+                   if 2 * tp + fp + fn else None),
+            "coverage": _ratio(detected, len(items)),
+            "verification_rate": _ratio(confirmed, verified_cases),
+            "avg_time_s": _mean(times),
+        },
+        "by_detector": {
+            name: {"counts": counts,
+                   "precision": _ratio(counts["tp"], counts["tp"] + counts["fp"]),
+                   "recall": _ratio(counts["tp"], counts["tp"] + counts["fn"])}
+            for name, counts in sorted(by_detector.items())
+        },
+        "llm": {
+            "cases": llm["total"],
+            "valid_hypothesis_rate": _ratio(llm["valid"], llm["total"]),
+            "evidence_accuracy": _ratio(llm["with_evidence"], llm["total"]),
+            "unsupported_claim_rate": _ratio(llm["unsupported"], llm["total"]),
+            "verification_success_rate": _ratio(llm["verified"], llm["total"]),
+            "avg_tokens": _mean(llm["tokens"]),
+            "cost_per_repo": _mean(llm["cost"]),
+        },
+    }
+
+
+def load_cases(path: str | Path) -> dict[str, Any]:
+    target = Path(path)
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{target}: cannot read benchmark cases ({exc})") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("cases"), list):
+        raise ValueError(f"{target}: expected an object with a 'cases' list")
+    return payload
+
+
+def require_publication_context(report: Mapping[str, Any]) -> None:
+    missing = [key for key in ("dataset", "methodology")
+               if not str(report.get(key) or "").strip()]
+    if missing:
+        raise ValueError("benchmark report cannot be published without "
+                         + ", ".join(missing))
+
+
+def _fmt(value: Any) -> str:
+    if value is None:
+        return "n/a"
+    if isinstance(value, float):
+        return f"{value:.4f}".rstrip("0").rstrip(".")
+    return str(value)
+
+
+def render_markdown(report: Mapping[str, Any]) -> str:
+    require_publication_context(report)
+    lines = [
+        "# Benchmark report",
+        "",
+        f"- Dataset: {report['dataset']}",
+        f"- Methodology: {report['methodology']}",
+    ]
+    for key in ("corpus_version", "rule_pack_version"):
+        if report.get(key):
+            lines.append(f"- {key.replace('_', ' ').capitalize()}: {report[key]}")
+    lines += ["", f"Cases: {report.get('cases', 0)}", "", "## Detection quality", "",
+              "| Metric | Value |", "| --- | --- |"]
+    for name, value in (report.get("metrics") or {}).items():
+        lines.append(f"| {name} | {_fmt(value)} |")
+    counts = report.get("counts") or {}
+    lines += ["", "| TP | FP | FN | TN |", "| --- | --- | --- | --- |",
+              f"| {counts.get('tp', 0)} | {counts.get('fp', 0)} | "
+              f"{counts.get('fn', 0)} | {counts.get('tn', 0)} |"]
+    detectors = report.get("by_detector") or {}
+    if detectors:
+        lines += ["", "## By detector", "", "| Detector | Precision | Recall |", "| --- | --- | --- |"]
+        for name, item in detectors.items():
+            lines.append(f"| {name} | {_fmt(item.get('precision'))} | "
+                         f"{_fmt(item.get('recall'))} |")
+    llm = report.get("llm") or {}
+    if llm.get("cases"):
+        lines += ["", "## LLM metrics", "", "| Metric | Value |", "| --- | --- |"]
+        for name, value in llm.items():
+            if name != "cases":
+                lines.append(f"| {name} | {_fmt(value)} |")
+    return "\n".join(lines) + "\n"
+
+
+def run(path: str | Path) -> dict[str, Any]:
+    payload = load_cases(path)
+    report = evaluate(payload["cases"], dataset=str(payload.get("dataset") or ""),
+                      methodology=str(payload.get("methodology") or ""),
+                      corpus_version=str(payload.get("corpus_version") or ""),
+                      rule_pack_version=str(payload.get("rule_pack_version") or ""))
+    require_publication_context(report)
+    return report

@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "34ec2727d802b8c12addd495c98b264c3098855c",
+    "project_commit": "e7788b820233ebb4d388459ae71aee02d0171437",
     "fresh_as_of": "2026-12-18",
     "config": {
       "profile": "enterprise",
@@ -134,7 +134,7 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 122,
+    "scanned_files": 124,
     "scanned_endpoints": 0,
     "excluded": 20,
     "errors": 0,
@@ -728,7 +728,7 @@
         "related_locations": [
           {
             "file": "pqreadiness/policy.py",
-            "line": 430,
+            "line": 543,
             "function": "hash_policy",
             "channel": "param",
             "role": "flow"
@@ -766,7 +766,7 @@
               "parsing": "none",
               "source": {
                 "file": "pqreadiness/policy.py",
-                "line": 430,
+                "line": 543,
                 "function": "hash_policy",
                 "name": "payload",
                 "channel": "param"
@@ -780,7 +780,7 @@
               "steps": [
                 {
                   "file": "pqreadiness/policy.py",
-                  "line": 430,
+                  "line": 543,
                   "function": "hash_policy",
                   "name": "payload",
                   "channel": "param"
@@ -2463,10 +2463,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1419,
-        "edges": 2287,
+        "functions": 1449,
+        "edges": 2384,
         "crypto_calls": 34,
-        "unresolved": 5707,
+        "unresolved": 6055,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2512,7 +2512,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5707 вызовов не разрешено статически"
+      "call-graph: 6055 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2522,9 +2522,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 122,
+      "scanned": 124,
       "excluded": 20,
-      "skipped_tests": 95,
+      "skipped_tests": 96,
       "endpoints": 0,
       "tls_in_scope": []
     },
@@ -2564,7 +2564,7 @@
     },
     "base": {
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
-      "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
+      "path": "/tmp/clonetest/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
       "age_days": 10,
       "freshness": "fresh"
@@ -2582,5 +2582,940 @@
     "packages": 0
   },
   "errors": [],
-  "warnings": []
+  "warnings": [],
+  "reporting_schema": "pqreadiness-reporting/2",
+  "vulnerability_cards": [
+    {
+      "id": "PQ-06095c1a7593af5b",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/waivers.py:20",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-0cb553e484c6cbe2",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/harness.py:217",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return hashlib.sha256(_canonical(result).encode(\"utf-8\")).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-18f9d98e80e8bc45",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/memory.py:54",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-2826a33a8528f80e",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/identity.py:31",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return \"PQ-\" + hashlib.sha256(payload.encode(\"utf-8\")).hexdigest()[:16]"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-29855ac459d1997c",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/research/sources.py:247",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return \"doc:\" + hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-2e07491cd6794de9",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/xmodule/properties.py:136",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return hashlib.sha256(\":\".join(parts).encode()).hexdigest()[:12]"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-3571a0c0fb73286c",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/cbom.py:132",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "digest = hashlib.sha256(payload).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-3750a7504f802849",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "scripts/build_crypto_corpus_v2.py:875",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "\"sha256\": hashlib.sha256(text.encode(\"utf-8\")).hexdigest(),"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-3867f7a9c56ae192",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/xmodule/fuzzing.py:175",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "digest = hashlib.sha256("
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-3c5034e9c000187f",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/memory.py:62",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return hashlib.sha256(value.encode(\"utf-8\")).hexdigest()[:16]"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-402be6b1e4abd053",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/harness.py:251",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return len(raw) == hashlib.sha256().digest_size"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-50a041d89874f663",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/harness.py:462",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-54d7fd8a21423ca7",
+      "title": "SHA-1",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-1",
+      "location": "pqreadiness/collect.py:211",
+      "description": "SHA-1",
+      "technical_explanation": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "why_security_issue": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "attack_preconditions": [],
+      "potential_impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "evidence": [
+        "return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + \".json\")"
+      ],
+      "related_locations": [],
+      "remediation": "SHA-256 or SHA-3",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-590c653282a775d2",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/research/sources.py:557",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "\"conflict_id\": \"conf-\" + hashlib.sha256("
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-5e75a29d90f62c36",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/xmodule/properties.py:164",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "digest = hashlib.sha256("
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-62a09a140e771a2d",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/xmodule/integration.py:174",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "identifier = hashlib.sha256("
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-66fad923feed4071",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/cloud_live.py:82",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "payload_hash = hashlib.sha256(body).hexdigest()"
+      ],
+      "related_locations": [
+        "pqreadiness/cloud_live.py:64",
+        "pqreadiness/cloud_live.py:82"
+      ],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-7cdfd9af35135bfa",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/rulepack.py:34",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return hashlib.sha256(canonical_json(value).encode(\"utf-8\")).hexdigest()"
+      ],
+      "related_locations": [
+        "pqreadiness/policy.py:543",
+        "pqreadiness/rulepack.py:33",
+        "pqreadiness/rulepack.py:34"
+      ],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-7f5a6be79fff0c02",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/llm/discovery.py:474",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-854bdd4309bbf70d",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "scripts/collect_crypto_corpus.py:451",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "doc[\"sha256\"] = hashlib.sha256(doc[\"text\"].encode(\"utf-8\")).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-a9b8f8e021b2510a",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/vex.py:166",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-ad074decc2943295",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "scripts/build_crypto_corpus_v2.py:1113",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "doc[\"sha256\"] = hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-aeb0543468f2927e",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/correlation.py:114",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-b54b8fdb1e1fca1b",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/cloud_live.py:108",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-ce876a7d4eca9686",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/research/sources.py:310",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return \"sha256:\" + hashlib.sha256(content).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-ce8932b9de2776e6",
+      "title": "SHA-1",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-1",
+      "location": "pqreadiness/bankdata.py:332",
+      "description": "SHA-1",
+      "technical_explanation": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "why_security_issue": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "attack_preconditions": [],
+      "potential_impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "evidence": [
+        "digest = hashlib.sha1(usedforsecurity=False)"
+      ],
+      "related_locations": [],
+      "remediation": "SHA-256 or SHA-3",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-cfced637ae303a0d",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "scripts/build_corpus_citations.py:110",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "digest = hashlib.sha256(corpus_path.read_bytes()).hexdigest()[:16]"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-da9d5fc40ad038a4",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/xmodule/graph.py:488",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-e6ae91389ac98c2a",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/research/gate.py:86",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "return hashlib.sha256(encoded).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-ed9ee498f08dc7a1",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/research/conflicts.py:162",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "conflict_id = \"conf-\" + hashlib.sha256(seed.encode(\"utf-8\")).hexdigest()[:16]"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-edc860963a287671",
+      "title": "SHA-1",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-1",
+      "location": "scripts/build_crypto_corpus_v2.py:758",
+      "description": "SHA-1",
+      "technical_explanation": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "why_security_issue": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "attack_preconditions": [],
+      "potential_impact": "SHA-1 is deprecated by its own ecosystem and fails current policy.",
+      "evidence": [
+        "hashlib.sha1(\"\\n\".join(block_text(b) for b in run).encode(),"
+      ],
+      "related_locations": [],
+      "remediation": "SHA-256 or SHA-3",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-fab34beed4abcb7d",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/xmodule/graph.py:317",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-feae9be00d0bf768",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/xmodule/attack_paths.py:386",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "chain_id = \"AP-\" + hashlib.sha256("
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    }
+  ],
+  "report_sections": [
+    {
+      "id": "executive_summary",
+      "title": "Краткое резюме",
+      "items": [
+        "Карточек уязвимостей: 33 (подтверждено 0, вероятных 0, гипотез AI 0, рекомендаций 33).",
+        "Цель: ."
+      ]
+    },
+    {
+      "id": "scope",
+      "title": "Область анализа",
+      "items": [
+        "Цель сканирования: .."
+      ]
+    },
+    {
+      "id": "methodology",
+      "title": "Методика",
+      "items": [
+        "Статический анализ криптографических примитивов и реализации; необязательные модули: deep-анализ путей атаки и корреляции, проверка гипотез движком Verification Engine, локальная research-база."
+      ]
+    },
+    {
+      "id": "limitations",
+      "title": "Ограничения анализа",
+      "items": [
+        "Результат показывает области риска, а не гарантирует отсутствие уязвимостей.",
+        "Динамическое подтверждение возможно только в изолированном harness; без него дефект остаётся вероятным.",
+        "Гипотезы AI не считаются подтверждёнными без подтверждения Verification Engine."
+      ]
+    },
+    {
+      "id": "confirmed_vulnerabilities",
+      "title": "Подтверждённые дефекты",
+      "items": [
+        "Нет подтверждённых дефектов."
+      ]
+    },
+    {
+      "id": "probable_vulnerabilities",
+      "title": "Вероятные дефекты",
+      "items": [
+        "Нет вероятных дефектов."
+      ]
+    },
+    {
+      "id": "ai_hypotheses",
+      "title": "Выявленные гипотезы AI",
+      "items": [
+        "Гипотез AI нет."
+      ]
+    },
+    {
+      "id": "manual_review",
+      "title": "Требует ручной проверки",
+      "items": [
+        "PQ-06095c1a7593af5b: SHA-256",
+        "PQ-0cb553e484c6cbe2: SHA-256",
+        "PQ-18f9d98e80e8bc45: SHA-256",
+        "PQ-2826a33a8528f80e: SHA-256",
+        "PQ-29855ac459d1997c: SHA-256",
+        "PQ-2e07491cd6794de9: SHA-256",
+        "PQ-3571a0c0fb73286c: SHA-256",
+        "PQ-3750a7504f802849: SHA-256",
+        "PQ-3867f7a9c56ae192: SHA-256",
+        "PQ-3c5034e9c000187f: SHA-256",
+        "PQ-402be6b1e4abd053: SHA-256",
+        "PQ-50a041d89874f663: SHA-256",
+        "PQ-54d7fd8a21423ca7: SHA-1",
+        "PQ-590c653282a775d2: SHA-256",
+        "PQ-5e75a29d90f62c36: SHA-256",
+        "PQ-62a09a140e771a2d: SHA-256",
+        "PQ-66fad923feed4071: SHA-256",
+        "PQ-7cdfd9af35135bfa: SHA-256",
+        "PQ-7f5a6be79fff0c02: SHA-256",
+        "PQ-854bdd4309bbf70d: SHA-256",
+        "PQ-a9b8f8e021b2510a: SHA-256",
+        "PQ-ad074decc2943295: SHA-256",
+        "PQ-aeb0543468f2927e: SHA-256",
+        "PQ-b54b8fdb1e1fca1b: SHA-256",
+        "PQ-ce876a7d4eca9686: SHA-256",
+        "PQ-ce8932b9de2776e6: SHA-1",
+        "PQ-cfced637ae303a0d: SHA-256",
+        "PQ-da9d5fc40ad038a4: SHA-256",
+        "PQ-e6ae91389ac98c2a: SHA-256",
+        "PQ-ed9ee498f08dc7a1: SHA-256",
+        "PQ-edc860963a287671: SHA-1",
+        "PQ-fab34beed4abcb7d: SHA-256",
+        "PQ-feae9be00d0bf768: SHA-256"
+      ]
+    },
+    {
+      "id": "attack_paths",
+      "title": "Пути атаки",
+      "items": [
+        "Пути атаки не строились или не найдены."
+      ]
+    },
+    {
+      "id": "exploitability",
+      "title": "Анализ эксплуатируемости",
+      "items": [
+        "Оценка эксплуатируемости не запрашивалась."
+      ]
+    },
+    {
+      "id": "remediation_plan",
+      "title": "План устранения",
+      "items": [
+        "PQ-06095c1a7593af5b: no change",
+        "PQ-0cb553e484c6cbe2: no change",
+        "PQ-18f9d98e80e8bc45: no change",
+        "PQ-2826a33a8528f80e: no change",
+        "PQ-29855ac459d1997c: no change",
+        "PQ-2e07491cd6794de9: no change",
+        "PQ-3571a0c0fb73286c: no change",
+        "PQ-3750a7504f802849: no change",
+        "PQ-3867f7a9c56ae192: no change",
+        "PQ-3c5034e9c000187f: no change",
+        "PQ-402be6b1e4abd053: no change",
+        "PQ-50a041d89874f663: no change",
+        "PQ-54d7fd8a21423ca7: SHA-256 or SHA-3",
+        "PQ-590c653282a775d2: no change",
+        "PQ-5e75a29d90f62c36: no change",
+        "PQ-62a09a140e771a2d: no change",
+        "PQ-66fad923feed4071: no change",
+        "PQ-7cdfd9af35135bfa: no change",
+        "PQ-7f5a6be79fff0c02: no change",
+        "PQ-854bdd4309bbf70d: no change",
+        "PQ-a9b8f8e021b2510a: no change",
+        "PQ-ad074decc2943295: no change",
+        "PQ-aeb0543468f2927e: no change",
+        "PQ-b54b8fdb1e1fca1b: no change",
+        "PQ-ce876a7d4eca9686: no change",
+        "PQ-ce8932b9de2776e6: SHA-256 or SHA-3",
+        "PQ-cfced637ae303a0d: no change",
+        "PQ-da9d5fc40ad038a4: no change",
+        "PQ-e6ae91389ac98c2a: no change",
+        "PQ-ed9ee498f08dc7a1: no change",
+        "PQ-edc860963a287671: SHA-256 or SHA-3",
+        "PQ-fab34beed4abcb7d: no change",
+        "PQ-feae9be00d0bf768: no change"
+      ]
+    },
+    {
+      "id": "validation_recommendations",
+      "title": "Рекомендации по проверке",
+      "items": [
+        "PQ-06095c1a7593af5b: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-0cb553e484c6cbe2: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-18f9d98e80e8bc45: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-2826a33a8528f80e: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-29855ac459d1997c: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-2e07491cd6794de9: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-3571a0c0fb73286c: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-3750a7504f802849: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-3867f7a9c56ae192: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-3c5034e9c000187f: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-402be6b1e4abd053: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-50a041d89874f663: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-54d7fd8a21423ca7: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-590c653282a775d2: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-5e75a29d90f62c36: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-62a09a140e771a2d: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-66fad923feed4071: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-7cdfd9af35135bfa: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-7f5a6be79fff0c02: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-854bdd4309bbf70d: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-a9b8f8e021b2510a: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-ad074decc2943295: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-aeb0543468f2927e: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-b54b8fdb1e1fca1b: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-ce876a7d4eca9686: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-ce8932b9de2776e6: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-cfced637ae303a0d: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-da9d5fc40ad038a4: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-e6ae91389ac98c2a: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-ed9ee498f08dc7a1: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-edc860963a287671: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-fab34beed4abcb7d: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-feae9be00d0bf768: Повторить проверку в изолированном harness и приложить результат подтверждающего теста."
+      ]
+    },
+    {
+      "id": "technical_references",
+      "title": "Технические источники",
+      "items": [
+        "Технические источники не указаны."
+      ]
+    },
+    {
+      "id": "appendix",
+      "title": "Приложение: криптографический профиль",
+      "items": [
+        "Профиль: enterprise."
+      ]
+    }
+  ]
 }
