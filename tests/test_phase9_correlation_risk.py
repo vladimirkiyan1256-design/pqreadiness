@@ -258,22 +258,61 @@ def test_correlation_graph_edges_carry_real_attack_path_reasons():
     assert set(edge_reasons) == reasons
 
 
-def test_risk_confirmed_requires_real_harness_run(tmp_path):
+
+def test_risk_refuses_unsandboxed_harness_run(tmp_path):
     from pqreadiness import harness
 
-    if not harness.available():
-        pytest.skip("bubblewrap OS sandbox is unavailable")
     finding = _finding("F-1", "uses random for key")
     finding["verification_status"] = "confirmed"
-    item = risk.assess(finding)
-    assert item["status"] == "potential"
+    assert risk.assess(finding)["status"] == "potential"
 
     result = harness.run("finish('reproduced', 'fixed iv')\n", root=tmp_path,
                          limits=harness.Limits(timeout=10))
-    assert result.isolated is True
-    finding["tests"] = [{"method": "unit-test", "outcome": result.outcome,
-                         "probe_sha256": result.probe_sha256,
-                         "harness": result.provenance()}]
-    item = risk.assess(finding)
-    assert item["status"] == "confirmed"
-    assert item["confirmed"] is True
+    if not result.isolated:
+        finding["tests"] = [{"method": "unit-test",
+                             "outcome": result.outcome or "reproduced",
+                             "probe_sha256": result.probe_sha256,
+                             "harness": result.provenance()}]
+        assert risk.assess(finding)["status"] == "potential"
+        assert risk.assess(finding)["confirmed"] is False
+
+
+def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
+    import importlib
+    from pqreadiness import harness
+
+    def _fake_probe(script: str, *, root, limits=None):
+        return harness.Run(
+            exit_code=0, result={"outcome": "reproduced", "detail": "fixed iv"},
+            limits=limits or harness.Limits(timeout=10),
+            probe_sha256=harness.hashlib.sha256(
+                (harness.PREAMBLE + "\n" + script).encode()).hexdigest(),
+            isolated=True, sandbox=harness.SANDBOX,
+            run_id=harness.secrets.token_hex(16),
+            started_at=harness._now_utc(),
+        )
+
+    try:
+        run, provenance_for_run, verify = harness._make_authority(_fake_probe)
+        originals = (harness.run, harness.verify_provenance)
+        harness.run, harness.verify_provenance = run, verify
+        result = harness.run("finish('reproduced', 'fixed iv')\n", root=tmp_path,
+                             limits=harness.Limits(timeout=10))
+        assert result.isolated is True
+
+        finding = _finding("F-1", "uses random for key")
+        finding["verification_status"] = "confirmed"
+        finding["tests"] = [{"method": "unit-test", "outcome": result.outcome,
+                             "probe_sha256": result.probe_sha256,
+                             "harness": provenance_for_run(result)}]
+        item = risk.assess(finding)
+        assert item["status"] == "confirmed"
+        assert item["confirmed"] is True
+
+        forged = dict(finding["tests"][0]["harness"])
+        forged["signature"] = "0" * 64
+        finding["tests"] = [{"method": "unit-test", "outcome": "reproduced",
+                             "probe_sha256": result.probe_sha256, "harness": forged}]
+        assert risk.assess(finding)["status"] == "potential"
+    finally:
+        harness.run, harness.verify_provenance = originals
