@@ -209,8 +209,8 @@ def test_correlation_cyclic_chain_has_no_fabricated_root_cause():
     assert hyp["member_ids"] == ["F-1", "F-2", "F-3"]
     assert len(hyp["members"]) == 3
     assert len(payload["graph"]["edges"]) == 3
-    assert len(payload["originals_preserved"] if isinstance(
-        payload["originals_preserved"], list) else findings) == 3
+    assert payload["originals_preserved"] == 3
+    assert payload["finding_ids"] == ["F-1", "F-2", "F-3"]
     text = correlation.report_section(payload)
     assert "корень не определён" in text
     assert "None" not in text
@@ -230,3 +230,50 @@ def test_correlation_preserves_link_reason_as_graph_edge_kind():
     payload = correlation.discover(findings, {"chains": [chain]})
     kinds = {edge["kind"] for edge in payload["graph"]["edges"]}
     assert kinds == set(reasons)
+
+
+def test_correlation_graph_edges_carry_real_attack_path_reasons():
+    from pqreadiness.xmodule import attack_paths
+
+    findings = [
+        _finding("F-1", "uses random for key", file="src/a.py", line=10),
+        _finding("F-2", "static IV", file="src/b.py", line=20),
+        _finding("F-3", "uses random for nonce", file="src/c.py", line=30),
+    ]
+    for finding in findings:
+        finding["finding"] = {"data_flow": {"paths": [{
+            "source": {"file": "src/a.py", "line": 10, "name": "key"},
+            "sink": {"file": "src/b.py", "line": 20, "name": "seal"},
+            "steps": [{"file": "src/c.py", "line": 30, "name": "step"}],
+        }]}}
+    chains = attack_paths.discover(findings, root=".")
+    assert chains["chains"], "expected a real proven chain"
+    reasons = {link["reason"] for chain in chains["chains"]
+               for link in chain["links"]}
+    assert reasons <= {"data-flow", "call-graph", "state-transition",
+                       "operation-sequence"}
+    payload = correlation.discover(findings, chains)
+    edge_reasons = [edge["kind"] for edge in payload["graph"]["edges"]]
+    assert edge_reasons, "correlation graph must keep the real link reasons"
+    assert set(edge_reasons) == reasons
+
+
+def test_risk_confirmed_requires_real_harness_run(tmp_path):
+    from pqreadiness import harness
+
+    if not harness.available():
+        pytest.skip("bubblewrap OS sandbox is unavailable")
+    finding = _finding("F-1", "uses random for key")
+    finding["verification_status"] = "confirmed"
+    item = risk.assess(finding)
+    assert item["status"] == "potential"
+
+    result = harness.run("finish('reproduced', 'fixed iv')\n", root=tmp_path,
+                         limits=harness.Limits(timeout=10))
+    assert result.isolated is True
+    finding["tests"] = [{"method": "unit-test", "outcome": result.outcome,
+                         "probe_sha256": result.probe_sha256,
+                         "harness": result.provenance()}]
+    item = risk.assess(finding)
+    assert item["status"] == "confirmed"
+    assert item["confirmed"] is True

@@ -52,8 +52,8 @@ def _undefined_root_cause(members: list[tuple[str, Mapping[str, Any]]]) -> dict[
         "defect_class": "unknown",
         "violated_property": "",
         "determined": False,
-        "explanation": "циклическая цепочка: причинный корень не определён, "
-                       "порядок звеньев не установлен",
+        "explanation": "доказанная последовательность звеньев отсутствует, "
+                       "причинный корень не определяется",
     }
 
 
@@ -95,6 +95,8 @@ def discover(findings: list[Mapping[str, Any]],
     hypotheses: list[dict[str, Any]] = []
     suppressed: list[dict[str, Any]] = []
     seen_members: dict[str, str] = {}
+    members_all = [(_fid(finding, index), finding)
+                   for index, finding in enumerate(findings)]
 
     for chain in chains:
         member_ids = [fid for fid in chain.get("finding_ids") or []
@@ -106,8 +108,6 @@ def discover(findings: list[Mapping[str, Any]],
                    if step.get("finding_id") in by_id]
         cyclic = (chain.get("sequence_status") == "cyclic"
                   or chain.get("cyclic") is True)
-        if not ordered and not cyclic:
-            ordered = sorted(member_ids)
         fingerprint = hashlib.sha256("|".join(sorted(member_ids)).encode("utf-8")).hexdigest()[:12]
         if fingerprint in seen_members:
             suppressed.append({
@@ -117,7 +117,7 @@ def discover(findings: list[Mapping[str, Any]],
             })
             continue
         seen_members[fingerprint] = "COR-" + fingerprint
-        root = (_undefined_root_cause(members) if cyclic or not ordered
+        root = (_undefined_root_cause(members) if cyclic or len(ordered) < 2
                 else _root_cause(members, ordered))
         from . import risk
 
@@ -159,8 +159,8 @@ def discover(findings: list[Mapping[str, Any]],
             })
 
     linked = {edge["from"] for edge in graph_edges} | {edge["to"] for edge in graph_edges}
-    return {
-        "schema": SCHEMA,
+    all_ids = [fid for fid, _ in members_all]
+    return {        "schema": SCHEMA,
         "section": "correlation",
         "graph": {
             "nodes": sorted(fid for fid in by_id if fid in linked),
@@ -169,7 +169,8 @@ def discover(findings: list[Mapping[str, Any]],
         },
         "hypotheses": hypotheses,
         "duplicates_suppressed": suppressed,
-        "originals_preserved": len(findings),
+        "originals_preserved": len(members_all),
+        "finding_ids": all_ids,
         "note": "корреляция строится только по доказанным связям путей атаки; "
                 "каждая исходная находка остаётся открытой со своими "
                 "доказательствами (§9.2); эвристические совпадения гипотезами "
