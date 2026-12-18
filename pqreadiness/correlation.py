@@ -46,6 +46,17 @@ def _member_view(finding: Mapping[str, Any], finding_id: str) -> dict[str, Any]:
     }
 
 
+def _undefined_root_cause(members: list[tuple[str, Mapping[str, Any]]]) -> dict[str, Any]:
+    return {
+        "finding_id": None,
+        "defect_class": "unknown",
+        "violated_property": "",
+        "determined": False,
+        "explanation": "циклическая цепочка: причинный корень не определён, "
+                       "порядок звеньев не установлен",
+    }
+
+
 def _root_cause(members: list[tuple[str, Mapping[str, Any]]],
                 ordered: list[str]) -> dict[str, Any]:
     from . import risk
@@ -93,8 +104,10 @@ def discover(findings: list[Mapping[str, Any]],
         members = [(fid, by_id[fid]) for fid in member_ids]
         ordered = [step["finding_id"] for step in chain.get("finding_sequence") or []
                    if step.get("finding_id") in by_id]
-        if not ordered:
-            ordered = sorted(member_ids)  # cyclic group: no fake order claimed
+        cyclic = (chain.get("sequence_status") == "cyclic"
+                  or chain.get("cyclic") is True)
+        if not ordered and not cyclic:
+            ordered = sorted(member_ids)
         fingerprint = hashlib.sha256("|".join(sorted(member_ids)).encode("utf-8")).hexdigest()[:12]
         if fingerprint in seen_members:
             suppressed.append({
@@ -104,7 +117,8 @@ def discover(findings: list[Mapping[str, Any]],
             })
             continue
         seen_members[fingerprint] = "COR-" + fingerprint
-        root = _root_cause(members, ordered)
+        root = (_undefined_root_cause(members) if cyclic or not ordered
+                else _root_cause(members, ordered))
         from . import risk
 
         properties: list[str] = []
@@ -140,7 +154,7 @@ def discover(findings: list[Mapping[str, Any]],
         for link in chain.get("links") or []:
             graph_edges.append({
                 "from": link.get("from"), "to": link.get("to"),
-                "kind": link.get("kind") or "proven",
+                "kind": (link.get("reason") or link.get("kind") or "unknown"),
                 "correlation_id": "COR-" + fingerprint,
             })
 
@@ -171,8 +185,9 @@ def report_section(payload: Mapping[str, Any]) -> str:
     else:
         for item in hypotheses:
             root = item["root_cause"]
+            root_label = root["finding_id"] if root.get("finding_id") else "не определён"
             lines.append(
-                f"- {item['id']} ({item['severity']}): корень {root['finding_id']} "
+                f"- {item['id']} ({item['severity']}): корень {root_label} "
                 f"[{root['defect_class']}] — {', '.join(item['member_ids'])}; "
                 f"путь {item['attack_path']['sequence_status']} "
                 f"[{item['verification_status']}]")

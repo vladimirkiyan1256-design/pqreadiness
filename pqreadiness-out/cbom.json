@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:1b210d36-7486-5837-a6a1-e90b07dd59ad",
+  "serialNumber": "urn:uuid:d061eb7b-6084-5466-a30b-3ad72b875fa0",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T17:01:21Z",
+    "timestamp": "2026-12-18T17:33:25Z",
     "tools": {
       "components": [
         {
@@ -274,7 +274,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e4ea8d26-9c13-5202-8afe-1f9d0538a5dc",
+      "bom-ref": "urn:uuid:224e43ec-6ac5-5083-be26-cac170e20083",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -287,7 +287,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/correlation.py",
-            "line": 98,
+            "line": 111,
             "additionalContext": "fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]"
           }
         ]
@@ -982,7 +982,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "4ce01f199d1b126feda2c5a84fcc5e4c79ac3864"
+      "value": "c35ed632b4d55e1a83354dcbd37f66e74599f69b"
     },
     {
       "name": "pqreadiness:fresh_as_of",

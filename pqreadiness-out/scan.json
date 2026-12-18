@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "4ce01f199d1b126feda2c5a84fcc5e4c79ac3864",
+    "project_commit": "c35ed632b4d55e1a83354dcbd37f66e74599f69b",
     "fresh_as_of": "2026-12-18",
     "config": {
       "profile": "enterprise",
@@ -944,14 +944,14 @@
     },
     {
       "id": "PQ-aeb0543468f2927e",
-      "asset_id": "source|pqreadiness/correlation.py|SHA-256|98",
+      "asset_id": "source|pqreadiness/correlation.py|SHA-256|111",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/correlation.py",
-      "line": 98,
+      "line": 111,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -974,8 +974,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/correlation.py",
-        "line_start": 98,
-        "line_end": 98,
+        "line_start": 111,
+        "line_end": 111,
         "evidence": "fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]",
         "related_locations": [],
         "data_flow": {
@@ -2463,10 +2463,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1417,
-        "edges": 2283,
+        "functions": 1419,
+        "edges": 2286,
         "crypto_calls": 34,
-        "unresolved": 5700,
+        "unresolved": 5708,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2512,7 +2512,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5700 вызовов не разрешено статически"
+      "call-graph: 5708 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },

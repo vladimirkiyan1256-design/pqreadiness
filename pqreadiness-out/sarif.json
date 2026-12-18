@@ -445,7 +445,7 @@
                   "uri": "pqreadiness/correlation.py"
                 },
                 "region": {
-                  "startLine": 98
+                  "startLine": 111
                 }
               }
             }
@@ -1123,7 +1123,7 @@
           "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "4ce01f199d1b126feda2c5a84fcc5e4c79ac3864",
+          "project_commit": "c35ed632b4d55e1a83354dcbd37f66e74599f69b",
           "fresh_as_of": "2026-12-18",
           "config": {
             "profile": "enterprise",

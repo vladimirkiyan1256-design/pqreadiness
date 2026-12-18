@@ -119,3 +119,114 @@ def test_report_section_lists_suppressed_duplicates():
         "hypotheses": [], "duplicates_suppressed": [{"duplicate_of": "COR-1"}],
     })
     assert "подавлено: 1" in text
+
+
+@pytest.mark.parametrize("status", ["confirmed", "rejected"])
+def test_risk_does_not_trust_bare_verification_status(status: str):
+    finding = _finding("F-1", "uses random for key")
+    finding["verification_status"] = status
+    item = risk.assess(finding)
+    assert item["status"] == "potential"
+    assert item["confirmed"] is False
+    assert item["status"] != "rejected"
+
+
+def test_risk_does_not_trust_nested_verification_status_or_forged_provenance():
+    finding = _finding("F-1", "uses random for key")
+    finding["verification_status"] = "confirmed"
+    finding["finding"] = {"verification_status": "confirmed"}
+    finding["tests"] = [{
+        "method": "unit-test", "outcome": "reproduced",
+        "harness": {"run_id": "run-1", "probe_sha256": "0" * 64,
+                    "signature": "0" * 64},
+    }]
+    item = risk.assess(finding)
+    assert item["status"] == "potential"
+    assert item["confirmed"] is False
+
+
+def test_risk_accepts_confirmed_only_with_verified_provenance(monkeypatch):
+    from pqreadiness import verify
+    from pqreadiness.verification import engine
+
+    monkeypatch.setattr(
+        engine, "normalize_record",
+        lambda record: ({"status": verify.CONFIRMED, "method": "unit-test",
+                         "outcome": "reproduced"}, ""),
+    )
+    finding = _finding("F-1", "uses random for key")
+    finding["verification_status"] = "confirmed"
+    finding["tests"] = [{"method": "unit-test", "outcome": "reproduced",
+                         "harness": {"run_id": "run-1"}}]
+    item = risk.assess(finding)
+    assert item["status"] == "confirmed"
+    assert item["confirmed"] is True
+
+
+@pytest.mark.parametrize("text", [
+    "PBKDF2-HMAC-SHA1 with 1000 iterations",
+    "bcrypt cost 4",
+    "scrypt N=1024 r=8 p=1",
+    "Argon2 with weak parameters",
+    "insecure KDF configuration",
+    "KDF with low iterations",
+])
+def test_risk_weak_kdf_positive(text: str):
+    finding = {"id": "F-1", "rule": "demo-rule", "title": text, "snippet": text}
+    assert risk.defect_class(finding) == "weak_kdf"
+
+
+@pytest.mark.parametrize("text", [
+    "Argon2id time=3 memory=65536 parallelism=4",
+    "scrypt N=32768 r=8 p=1",
+    "bcrypt cost=12",
+    "PBKDF2-HMAC-SHA256 with 600000 iterations",
+    "uses PBKDF2 for key derivation",
+    "Argon2id key derivation",
+])
+def test_risk_weak_kdf_negative(text: str):
+    finding = {"id": "F-1", "rule": "demo-rule", "title": text, "snippet": text}
+    assert risk.defect_class(finding) != "weak_kdf"
+
+
+def test_correlation_cyclic_chain_has_no_fabricated_root_cause():
+    findings = [_finding("F-1", "uses random"), _finding("F-2", "static IV"),
+                _finding("F-3", "uses random")]
+    chain = {
+        "id": "AP-cycle", "severity": "medium", "impact": "cycle",
+        "finding_ids": ["F-1", "F-2", "F-3"], "finding_sequence": [],
+        "sequence_status": "cyclic", "cyclic": True, "links": [
+            {"from": "F-1", "to": "F-2", "reason": "call-graph"},
+            {"from": "F-2", "to": "F-3", "reason": "state-transition"},
+            {"from": "F-3", "to": "F-1", "reason": "operation-sequence"},
+        ],
+        "evidence_strength": 0.7, "verification_status": "candidate",
+    }
+    payload = correlation.discover(findings, {"chains": [chain]})
+    hyp = payload["hypotheses"][0]
+    assert hyp["root_cause"]["finding_id"] is None
+    assert hyp["root_cause"]["determined"] is False
+    assert hyp["member_ids"] == ["F-1", "F-2", "F-3"]
+    assert len(hyp["members"]) == 3
+    assert len(payload["graph"]["edges"]) == 3
+    assert len(payload["originals_preserved"] if isinstance(
+        payload["originals_preserved"], list) else findings) == 3
+    text = correlation.report_section(payload)
+    assert "корень не определён" in text
+    assert "None" not in text
+
+
+def test_correlation_preserves_link_reason_as_graph_edge_kind():
+    findings = [_finding("F-1", "uses random"), _finding("F-2", "static IV")]
+    reasons = ["data-flow", "call-graph", "state-transition", "operation-sequence"]
+    chain = {
+        "id": "AP-links", "finding_ids": ["F-1", "F-2"],
+        "finding_sequence": [{"finding_id": "F-1"}, {"finding_id": "F-2"}],
+        "sequence_status": "linear",
+        "links": [{"from": "F-1", "to": "F-2", "reason": reason}
+                  for reason in reasons],
+        "evidence_strength": 0.9, "verification_status": "candidate",
+    }
+    payload = correlation.discover(findings, {"chains": [chain]})
+    kinds = {edge["kind"] for edge in payload["graph"]["edges"]}
+    assert kinds == set(reasons)

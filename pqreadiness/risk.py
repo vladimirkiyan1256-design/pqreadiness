@@ -114,8 +114,19 @@ _CLASS_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("key_reuse", re.compile(r"(?i)key.?reuse|reused.?key|same.?key|shared.?key|"
                              r"static.?key|hardcoded.?key")),
     ("ecb_mode", re.compile(r"(?i)\becb\b")),
-    ("weak_kdf", re.compile(r"(?i)\bkdf\b|pbkdf|scrypt|bcrypt|argon|"
-                            r"short.?password|low.?iteration")),
+    ("weak_kdf", re.compile(
+        r"(?i)"
+        r"\b(?:weak|insecure|unsafe|broken|poor|inadequate|insufficient|low)\b"
+        r"[^.\n]{0,40}\b(?:kdf|key.?derivation|pbkdf2?|scrypt|bcrypt|argon2?)\b"
+        r"|\b(?:kdf|key.?derivation|pbkdf2?|scrypt|bcrypt|argon2?)\b"
+        r"[^.\n]{0,40}\b(?:weak|insecure|unsafe|broken|poor|inadequate|"
+        r"insufficient|misconfigur\w*)\b"
+        r"|\b(?:short|weak|low[- ]entropy|small).{0,10}password\b"
+        r"|\b(?:low|insufficient|too few)\s*(?:iteration|round)s?\b"
+        r"|\b(?:1000|[1-9]\d{0,2})\s*(?:iterations?|rounds?)\b"
+        r"|\b(?:iterations?|rounds?)\s*[:=]?\s*(?:1000|[1-9]\d{0,2})\b"
+        r"|\bcost\s*[:=]?\s*(?:[1-9]|10)\b"
+        r"|\bn\s*[:=]\s*(?:[1-9]\d{0,2}|1024)\b")),
     ("certificate_validation", re.compile(r"(?i)certificate.?valid|verify.?cert|"
                                           r"cert.?verify|no.?verify|insecure.?cert")),
     ("signature_verification", re.compile(r"(?i)signature.?verif|verify.?signature|"
@@ -168,12 +179,50 @@ def rubric_for(klass: str) -> dict[str, Any]:
     return _RUBRICS.get(klass, _RUBRICS["unknown"])
 
 
+def _trusted_status(finding: Mapping[str, Any]) -> str:
+    """Recompute confirmed/rejected only from records the engine admits.
+
+    Every candidate record goes through ``normalize_record``: a dynamic record
+    is accepted only with valid harness provenance signed in this process, and
+    static records never produce confirmed/rejected.  A forged block in input
+    JSON fails the signature check and is ignored.
+    """
+    from . import verify
+    from .verification import engine
+
+    statuses: list[str] = []
+    for source in (finding, _finding_inner(finding)):
+        for key in ("tests", "records"):
+            value = source.get(key)
+            if not isinstance(value, (list, tuple)):
+                continue
+            for record in value:
+                if not isinstance(record, Mapping):
+                    continue
+                normalized, _reason = engine.normalize_record(record)
+                if normalized is None:
+                    continue
+                status = str(normalized.get("status") or "")
+                if status in (verify.CONFIRMED, verify.REJECTED):
+                    statuses.append(status)
+    if not statuses:
+        return ""
+    return max(statuses, key=lambda value: verify._RANK.get(value, 0))
+
+
 def _status(finding: Mapping[str, Any]) -> str:
     inner = _finding_inner(finding)
+    declared = ""
     for value in (finding.get("verification_status"), inner.get("verification_status")):
         if isinstance(value, str) and value.strip():
-            return value.strip().lower()
-    return ""
+            declared = value.strip().lower()
+            break
+    trusted = _trusted_status(finding)
+    if trusted:
+        return trusted
+    if declared in _CONFIRMED_STATUSES or declared in _REFUTED_STATUSES:
+        return "unverified"
+    return declared
 
 
 def _preconditions(finding: Mapping[str, Any]) -> list[str]:
