@@ -803,10 +803,17 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     else:
         doc.text("Активы не найдены.", 9.0, color=GRAY)
 
-    doc.gap(10)
-    doc.rule()
-    doc.text("Оценка детерминированная. Отсутствие находки не доказывает отсутствие проблемы.",
-             7.5, color=GRAY)
+    closing = "Оценка детерминированная. Отсутствие находки не доказывает отсутствие проблемы."
+    closing_lines = wrap_text(doc.font, closing, 7.5, usable)
+    if doc.y - (10 + 2 * LINE) < MARGIN + 24 and len(closing_lines) == 1:
+        saved_y = doc.y
+        doc.y = MARGIN + 12
+        doc.draw(closing_lines[0], 7.5, MARGIN, color=GRAY)
+        doc.y = saved_y
+    else:
+        doc.gap(10)
+        doc.rule()
+        doc.text(closing, 7.5, color=GRAY)
     _grades_page(doc, report, usable)
 
     total_pages = len(doc.pages)
