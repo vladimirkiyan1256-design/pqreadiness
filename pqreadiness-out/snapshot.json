@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-18 10:03 UTC",
+  "created": "2026-12-18 11:06 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -13,14 +13,21 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 215,
+      "line": 229,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 375,
+      "line": 288,
+      "severity": "info"
+    },
+    "575deca54f5f5fcb28e84b5ec0f8eabb#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 500,
       "severity": "info"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
@@ -111,14 +118,28 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/research/conflicts.py",
-      "line": 82,
+      "line": 162,
       "severity": "info"
     },
     "b9f6a666ef8164ca997c14cc9b8162da#0": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/research/sources.py",
-      "line": 43,
+      "line": 209,
+      "severity": "info"
+    },
+    "b9f6a666ef8164ca997c14cc9b8162da#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/research/sources.py",
+      "line": 270,
+      "severity": "info"
+    },
+    "b9f6a666ef8164ca997c14cc9b8162da#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/research/sources.py",
+      "line": 517,
       "severity": "info"
     },
     "e63a5e4e8e7afbae3b6144b2e2eb404d#0": {

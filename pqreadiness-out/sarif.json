@@ -64,6 +64,37 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(_canonical(result).encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/harness.py"
+                },
+                "region": {
+                  "startLine": 229
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-0cb553e484c6cbe2"
+          },
+          "properties": {
+            "finding_id": "PQ-0cb553e484c6cbe2",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
             "text": "SHA-256 on source surface: return len(raw) == hashlib.sha256().digest_size"
           },
           "locations": [
@@ -73,7 +104,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 215
+                  "startLine": 288
                 }
               }
             }
@@ -104,7 +135,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 375
+                  "startLine": 500
                 }
               }
             }
@@ -507,7 +538,7 @@
                   "uri": "pqreadiness/research/conflicts.py"
                 },
                 "region": {
-                  "startLine": 82
+                  "startLine": 162
                 }
               }
             }
@@ -529,6 +560,37 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
+            "text": "SHA-256 on source surface: return \"doc:\" + hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/research/sources.py"
+                },
+                "region": {
+                  "startLine": 209
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-29855ac459d1997c"
+          },
+          "properties": {
+            "finding_id": "PQ-29855ac459d1997c",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
             "text": "SHA-256 on source surface: return \"sha256:\" + hashlib.sha256(content).hexdigest()"
           },
           "locations": [
@@ -538,7 +600,7 @@
                   "uri": "pqreadiness/research/sources.py"
                 },
                 "region": {
-                  "startLine": 43
+                  "startLine": 270
                 }
               }
             }
@@ -548,6 +610,37 @@
           },
           "properties": {
             "finding_id": "PQ-ce876a7d4eca9686",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: \"conflict_id\": \"conf-\" + hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/research/sources.py"
+                },
+                "region": {
+                  "startLine": 517
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-590c653282a775d2"
+          },
+          "properties": {
+            "finding_id": "PQ-590c653282a775d2",
             "surface": "source",
             "replacement": "no change",
             "severity": "info",
@@ -968,7 +1061,7 @@
           "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "ca36ef48ccb3a16e72968e7cc1846d531da16c7e",
+          "project_commit": "9c1a0b431f00c7b0e64cfb7ee38ddfe3bba9fd07",
           "fresh_as_of": "2026-12-18",
           "config": {
             "profile": "enterprise",
