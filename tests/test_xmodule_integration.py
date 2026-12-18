@@ -61,6 +61,13 @@ def _run(tmp_path, source: str, material: str = "nonce", limits=None) -> list[di
     return asset.validation
 
 
+requires_sandbox = pytest.mark.skipif(
+    not harness.available(),
+    reason="bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported",
+)
+
+
+@requires_sandbox
 def test_a_static_iv_is_reproduced_by_running_the_function(tmp_path):
     records = _run(tmp_path, FIXED_IV)
     assert len(records) == 1
@@ -71,6 +78,7 @@ def test_a_static_iv_is_reproduced_by_running_the_function(tmp_path):
     assert record["limits"]["timeout"] == harness.DEFAULT_TIMEOUT
 
 
+@requires_sandbox
 def test_a_fresh_iv_is_refuted_and_the_value_never_reaches_the_record(tmp_path):
     records = _run(tmp_path, FRESH_IV)
     record = records[0]
@@ -91,6 +99,7 @@ def test_a_non_python_path_is_unsupported_and_runs_nothing(tmp_path):
     assert record["status"] == "needs-manual-review"
 
 
+@requires_sandbox
 def test_a_function_that_rejects_the_synthesised_arguments_is_an_error(tmp_path):
     source = ("def seal(key, data):\n"
               "    iv = key.no_such_method()\n"
@@ -114,6 +123,7 @@ def test_static_only_mode_plans_but_does_not_execute(tmp_path):
 # --- the harness itself (§6.4) -------------------------------------------
 
 
+@requires_sandbox
 def test_the_probe_runs_offline(tmp_path):
     script = (
         "import socket\n"
@@ -129,6 +139,7 @@ def test_the_probe_runs_offline(tmp_path):
     assert "NetworkBlocked" in result.detail
 
 
+@requires_sandbox
 def test_a_relative_write_lands_in_a_temporary_directory_and_is_removed(tmp_path):
     script = (
         "open('leak.txt', 'w').write('x')\n"
@@ -142,6 +153,7 @@ def test_a_relative_write_lands_in_a_temporary_directory_and_is_removed(tmp_path
     assert not result.detail or not __import__("os").path.exists(result.detail)
 
 
+@requires_sandbox
 def test_the_shell_environment_does_not_reach_the_probe(tmp_path, monkeypatch):
     monkeypatch.setenv("PQR_SECRET_TOKEN", "do-not-leak")
     script = (
@@ -152,6 +164,7 @@ def test_the_shell_environment_does_not_reach_the_probe(tmp_path, monkeypatch):
     assert result.outcome == "not-reproduced"
 
 
+@requires_sandbox
 def test_an_endless_probe_is_killed_at_the_wall_clock_limit(tmp_path):
     started = time.monotonic()
     result = harness.run("while True:\n    pass\n", root=tmp_path,
@@ -161,6 +174,7 @@ def test_an_endless_probe_is_killed_at_the_wall_clock_limit(tmp_path):
     assert time.monotonic() - started < 5
 
 
+@requires_sandbox
 def test_a_probe_without_a_result_is_not_a_pass(tmp_path):
     result = harness.run("print('hello')\n", root=tmp_path,
                          limits=harness.Limits(timeout=5))
@@ -203,6 +217,7 @@ def test_a_nonce_that_arrives_as_a_parameter_is_not_called_a_reused_nonce(tmp_pa
     assert tests[0].claim == "reachability"
 
 
+@requires_sandbox
 def test_a_scan_with_generated_tests_reports_the_evidence(tmp_path):
     from pqreadiness.cli import run_scan, write_outputs
 
@@ -226,6 +241,7 @@ def test_a_scan_with_generated_tests_reports_the_evidence(tmp_path):
     assert "криптографический вызов достигнут" in report
 
 
+@requires_sandbox
 def test_a_static_nonce_is_confirmed_end_to_end(tmp_path):
     from pqreadiness.cli import run_scan
     from pqreadiness.finding import finding
@@ -277,6 +293,7 @@ def test_the_long_hypothesis_wraps_instead_of_widening_the_table():
     assert re.search(r"table\.validation td:last-child[^}]*white-space:nowrap", page)
 
 
+@requires_sandbox
 def test_the_probe_runs_with_the_fixed_hash_seed(tmp_path):
     run = harness.run("import sys\nfinish('reproduced', str(sys.flags.hash_randomization))",
                       root=tmp_path)

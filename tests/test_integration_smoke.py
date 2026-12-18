@@ -12,8 +12,9 @@ import re
 from pathlib import Path
 
 import pymupdf
+import pytest
 
-from pqreadiness import cli, score
+from pqreadiness import cli, harness, score
 from pqreadiness.canonical import canonical_scan
 from pqreadiness.cli import run_scan
 
@@ -153,6 +154,13 @@ def _cli_scan(out: Path) -> int:
     ])
 
 
+requires_sandbox = pytest.mark.skipif(
+    not harness.available(),
+    reason="bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported",
+)
+
+
+@requires_sandbox
 def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr("pqreadiness.llm.client_from_env", lambda: _FakeClient())
 

@@ -43,11 +43,27 @@ def checksum(content: bytes) -> str:
     return "sha256:" + hashlib.sha256(content).hexdigest()
 
 
-def ingest(records: Iterable[Mapping[str, Any]], *, now: str | None = None) -> dict[str, Any]:
-    """Validate raw source records; content bytes are hashed when provided."""
+def ingest(records: Iterable[Mapping[str, Any]], *, now: str | None = None,
+           deduplicate: bool = True) -> dict[str, Any]:
+    """Validate raw source records; content bytes are hashed when provided.
+
+    Identical content under another source id is listed in ``duplicates`` and
+    kept once, keeping a single content/checksum but the provenance of every
+    independent source (publisher, type, trust, URL and dates) in the kept
+    record's ``provenance`` list; a duplicate from a different URL counts as
+    an independent confirmation.  The same URL with changed content is kept as
+    a new revision and flagged in ``conflicts`` for human review (§8.2).
+    """
     moment = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    provenance_fields = ("source_id", "title", "url", "publisher", "source_type",
+                         "version", "published_at", "updated_at", "retrieved_at")
     sources: list[dict[str, Any]] = []
+    duplicates: list[dict[str, Any]] = []
+    revisions: list[dict[str, Any]] = []
+    conflicts: list[dict[str, Any]] = []
     seen: set[str] = set()
+    by_checksum: dict[str, str] = {}
+    by_url: dict[str, tuple[str, str]] = {}
     for raw in records:
         item = dict(raw)
         source_id = str(item.get("source_id") or "").strip()
@@ -79,5 +95,63 @@ def ingest(records: Iterable[Mapping[str, Any]], *, now: str | None = None) -> d
         missing = [field for field in REQUIRED_FIELDS if field not in item]
         if missing:
             raise ValueError(f"{source_id}: missing fields: {', '.join(missing)}")
+        if deduplicate and computed in by_checksum:
+            kept = sources[by_checksum[computed]]
+            prov = {field: item.get(field) for field in provenance_fields}
+            prov["trust_status"] = trust["trust_status"]
+            prov["trust_rank"] = trust["trust_rank"]
+            kept.setdefault("provenance", [{
+                field: kept.get(field) for field in provenance_fields
+            } | {
+                "trust_status": kept.get("trust_status"),
+                "trust_rank": kept.get("trust_rank"),
+            }])
+            url_now = str(item.get("url") or "").strip()
+            publisher_now = str(item.get("publisher") or "").strip().lower()
+            publishers = {str(p.get("publisher") or "").strip().lower()
+                          for p in kept["provenance"] if p.get("publisher")}
+            independent = bool(publisher_now and publisher_now not in publishers)
+            kept["provenance"].append(prov)
+            if url_now and url_now not in by_url:
+                by_url[url_now] = (source_id, computed)
+            if independent:
+                kept["independent_confirmations"] = int(
+                    kept.get("independent_confirmations") or 0) + 1
+            duplicates.append({
+                "source_id": source_id,
+                "duplicate_of": by_checksum[computed],
+                "checksum": computed,
+                "url": str(item.get("url") or ""),
+                "independent": independent,
+            })
+            continue
+        item["provenance"] = [{
+            field: item.get(field) for field in provenance_fields
+        } | {"trust_status": trust["trust_status"], "trust_rank": trust["trust_rank"]}]
+        item["independent_confirmations"] = 0
+        by_checksum[computed] = len(sources)
+        url = str(item.get("url") or "").strip()
+        if url and url in by_url:
+            previous_id, previous_checksum = by_url[url]
+            if previous_checksum != computed:
+                revisions.append({
+                    "source_id": source_id,
+                    "supersedes": previous_id,
+                    "url": url,
+                    "previous_checksum": previous_checksum,
+                    "checksum": computed,
+                })
+                conflicts.append({
+                    "kind": "source-revision-or-conflict",
+                    "url": url,
+                    "source_ids": [previous_id, source_id],
+                    "checksums": [previous_checksum, computed],
+                    "resolution": "human-review",
+                })
+            by_url[url] = (source_id, computed)
+        elif url:
+            by_url[url] = (source_id, computed)
         sources.append(item)
-    return {"schema": "pqreadiness-research/1", "sources": sources}
+    return {"schema": "pqreadiness-research/1", "sources": sources,
+            "duplicates": duplicates, "revisions": revisions,
+            "conflicts": conflicts}

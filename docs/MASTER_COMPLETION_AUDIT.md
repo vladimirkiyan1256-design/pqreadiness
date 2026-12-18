@@ -292,3 +292,97 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
   указано, что harness — лимитируемый подпроцесс, не OS-sandbox.
 - `tests/test_phase4_review.py` — регрессионные positive/negative тесты по
   всем пунктам.
+
+## 10. Phase 6 — LLM Discovery (§5, выполнено)
+
+- `llm/client.py`: классификация ошибок (`LLMError.retryable`,
+  `retry_after`, HTTP 429/5xx и таймаут — повторяемые, 4xx и не-JSON — нет),
+  `complete_structured` с `response_format` (`json_schema` / `json_object`),
+  `last_usage` из ответа endpoint, `PQREADINESS_LLM_TIMEOUT` и
+  `PQREADINESS_LLM_STRUCTURED_OUTPUT`.
+- `llm/discovery.py`: `PROMPT_VERSIONS` для трёх режимов; промпт-версия,
+  `structured`, `duration_ms`, токены и число попыток в каждой записи audit
+  log; общий `UsageTracker` (вызовы, токены, стоимость, задержка) с
+  проверкой бюджета по вызовам и стоимости суммарно за прогон; ретраи с
+  экспоненциальным backoff и учётом `Retry-After`, без повтора
+  не-повторяемых ошибок; structured output используется, только если клиент
+  его поддерживает, иначе обычный `complete`.
+- `llm/pipeline.py` и `cli.py`: `hypotheses.json` содержит `prompt_versions`,
+  `usage`, `budget`; у `scan --llm` флаги `--llm-max-calls`,
+  `--llm-max-tokens`, `--llm-max-cost-usd`, `--llm-cost-per-1k-tokens`,
+  `--llm-retries`.
+- `llm/evals.py`, `tests/fixtures/llm_eval/`, `pqreadiness llm-eval`: набор
+  кейсов (2 дефекта, безопасный код, выдуманное evidence), replay-клиент для
+  детерминированного CI и метрики accuracy/precision/recall/F1,
+  valid_hypothesis_rate, unsupported_claim_rate, evidence_location_accuracy,
+  latency, tokens, cost, repeatability; отчёт JSON + Markdown.
+- `tests/test_phase6_llm.py` — регрессионные тесты на всё перечисленное;
+  `docs/llm-discovery.md` — описание и ограничения eval-набора.
+
+### 10.1. Уточнения по ревью Phase 6
+
+- `UsageTracker`: `runs` — логические вызовы (`Budget.max_calls`), `calls` —
+  фактические попытки с ретраями; `Budget.max_attempts` ограничивает попытки,
+  ретраи ограничены 10; `max_attempts` и `max_cost_usd` проверяются до вызова,
+  превышение стоимости после вызова фиксируется в `errors` и audit
+  (`budget-exceeded`).
+- Стоимость: раздельные цены prompt/completion (`prompt_cost_per_1k`,
+  `completion_cost_per_1k`), таблица моделей `PQREADINESS_LLM_PRICES` с
+  совпадением по имени/префиксу, общая ставка как fallback; в отчёт — `model`
+  и `prices`.
+- Eval: ошибка кейса больше не считается правильным ответом (`status: error`,
+  `cases_errored`, общий `status: ok/partial/error`, CLI возвращает 1 при
+  `error`); replay-клиент хранит очередь ответов на `(file, line)`, сообщает
+  `replays_planned/used/unused` и перематывается при `--repeat`; в отчёт
+  добавлены `usage` и основание расчёта стоимости.
+
+## 11. Phase 7 — Verification Engine (§6)
+
+- `harness.py`: probe hash (SHA-256 скрипта), признак `isolated`, Python
+  version и лимиты в `Run.provenance()`; preamble дополнительно блокирует
+  `sendto`/`sendmsg`/`bind`/`listen`, `subprocess.Popen`, `os.system`/
+  `popen`/`fork`/`posix_spawn`/`exec*` (`ProcessBlocked`). Явные
+  ограничения: абсолютные пути, `ctypes` и `os._exit` не изолируются —
+  это не OS-sandbox, а защита оператора от сети, процессов, CPU, памяти и
+  зависаний.
+- `verification/engine.py`: динамическая запись (`unit-test`, `fuzzing`,
+  `property-based-test`, `reproduction-harness`, …) допускается только с
+  блоком `harness` (`engine`, `isolated: true`, полные `limits`; для
+  `reproduced`/`not-reproduced` — `timed_out: false` и hex-хеш
+  `probe_sha256`). Вызов движка без доступного harness не исполняет пробу:
+  запись `unsupported` с причиной отказа, `execution` в выводе показывает
+  `requested`/`performed`/`refusal`/`isolation`. `confirmed` — только из
+  движка и только по исполненному в harness доказательству или
+  детерминированному инварианту.
+- `xmodule/fuzzing.py`, `properties.py`, `integration.py`: в записи
+  добавляются `harness` provenance и `probe_sha256`, поэтому их
+  подтверждения проходят ту же проверку.
+- `cli.py verify --test-assisted`: при недоступном harness завершает работу
+  с кодом 2 и явным сообщением, файл отчёта не пишется.
+- `tests/test_phase7_verification.py` — регрессионные тесты: отказ
+  поддельным/неполным provenance, provenance реальной пробы, отказ движка
+  и CLI без изоляции, блокировка сети/процессов, воспроизводимость
+  `probe_sha256`.
+
+## 12. Phase 8 — Crypto Research Intelligence (§8)
+
+- `research/connectors.py` — коннекторы источников: `from_file`,
+  `from_directory` (детерминированный порядок), `from_url`/`from_urls` с
+  обязательным явным `fetch` (сеть не используется неявно) и проверкой
+  ожидаемой суммы; каждый источник получает provenance, checksum и
+  trust-класс через `sources.ingest`.
+- `research/sources.py` — дедупликация одинакового содержимого под разными
+  `source_id` (`duplicates`), ревизии того же URL с изменённым содержимым
+  (`revisions`) и конфликт `source-revision-or-conflict` с
+  `resolution: human-review`.
+- `research/conflicts.py` — конфликтный анализ знаний по классу уязвимости
+  и алгоритмам: расхождения в `attack_model`, `mitigations`,
+  `known_safe_patterns`, `required_security_properties` перечисляются с
+  позициями, trust-рангами и `resolution: human-review`; автоматического
+  разрешения нет.
+- `research/gate.py` — автоматический ревьюер (`system`/`auto`) запрещён на
+  стадии ревью; выгрузка одобренного правила добавляет
+  `source_provenance` (checksum, trust, даты, версия).
+- `cli.py research ingest-files|conflicts` — загрузка файла/каталога,
+  отчёт о конфликтах, статус с их количеством.
+- `tests/test_phase8_research.py` — 9 регрессионных тестов.

@@ -7,7 +7,8 @@ oversized inputs — run as single calls and as repeated call sequences.
 
 Modes (§7.10): ``static-only`` only plans cases and stores them in the corpus
 without executing anything; ``test-assisted``/``generated-tests`` execute each
-case once in the resource-limited subprocess (not an OS sandbox); ``deep-testing`` repeats the corpus and adds
+case once in the bubblewrap OS sandbox; without it probes are refused as
+``unsupported`` and never executed; ``deep-testing`` repeats the corpus and adds
 longer inputs.  The corpus is deterministic (fixed seed, stable case ids) and
 written as JSONL so a failure can be reproduced by its ``case_id``.
 
@@ -270,6 +271,8 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
                 "detail": run_result.detail,
                 "limits": run_result.limits.to_dict(),
                 "seconds": run_result.seconds,
+                "probe_sha256": run_result.probe_sha256,
+                "harness": run_result.provenance(),
             })
         else:
             records.append({

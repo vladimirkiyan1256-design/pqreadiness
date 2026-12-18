@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 
-from pqreadiness import verify
+import pytest
+
+from pqreadiness import harness, verify
 from pqreadiness.cli import run_scan
 from pqreadiness.xmodule import (attack_paths, flow, graph as graphmod, integration,
                                  modes, properties, sequence)
@@ -371,6 +373,13 @@ def test_protocol_level_is_marked_heuristic_not_understood(tmp_path):
     assert details["protocol"]["understands_protocol"] is False
 
 
+requires_sandbox = pytest.mark.skipif(
+    not harness.available(),
+    reason="bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported",
+)
+
+
+@requires_sandbox
 def test_properties_signature_domain_transcript_serialization(tmp_path):
     root = _tree(tmp_path, {"crypto.py": (
         "import hashlib\nimport hmac\nimport json\n\n"
@@ -401,6 +410,7 @@ def test_properties_signature_domain_transcript_serialization(tmp_path):
     assert by_kind["domain-separation"] == {verify.REJECTED}
 
 
+@requires_sandbox
 def test_properties_signature_verification_catches_accept_everything(tmp_path):
     root = _tree(tmp_path, {"crypto.py": (
         "def sign(key, message):\n"
@@ -449,6 +459,7 @@ def test_flow_same_names_do_not_create_paths_and_crypto_validation_is_positive(t
     assert flow.validation_kinds_of("verify_signature") == {"crypto"}
 
 
+@requires_sandbox
 def test_properties_signature_rejects_invalid_key_case(tmp_path):
     root = _tree(tmp_path, {"crypto.py": (
         "import hashlib\nimport hmac\n\n"
@@ -466,6 +477,7 @@ def test_properties_signature_rejects_invalid_key_case(tmp_path):
                and item["status"] == verify.CONFIRMED for item in payload["results"])
 
 
+@requires_sandbox
 def test_properties_domain_separation_and_transcript_negative_cases(tmp_path):
     root = _tree(tmp_path, {"crypto.py": (
         "import hashlib\n\n"

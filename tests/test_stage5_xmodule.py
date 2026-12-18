@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from pqreadiness import cli, verify
+from pqreadiness import cli, harness, verify
 from pqreadiness.xmodule import attack_paths, fuzzing, graph as graphmod, modes, properties
 
 
@@ -92,6 +92,13 @@ def test_fuzz_plan_is_deterministic_and_static_only_does_not_execute(tmp_path):
     assert json.loads(lines[0])["case_id"] == first[0].case_id
 
 
+requires_sandbox = pytest.mark.skipif(
+    not harness.available(),
+    reason="bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported",
+)
+
+
+@requires_sandbox
 def test_fuzz_executes_in_harness_and_weak_key_is_reproduced(tmp_path):
     root = _project(tmp_path, {"api.py": FILE_API, "caller.py": FILE_CALLER})
     graph = graphmod.build(root)
@@ -113,6 +120,7 @@ def test_deep_testing_repeats_corpus(tmp_path):
     assert len(deep) >= 3 * len(base)
 
 
+@requires_sandbox
 def test_round_trip_property_and_nonce_uniqueness(tmp_path):
     root = _project(tmp_path, {"crypto.py": FILE_CRYPTO, "caller.py": "import crypto\n"})
     graph = graphmod.build(root)
