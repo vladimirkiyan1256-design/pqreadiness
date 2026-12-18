@@ -17,10 +17,12 @@ process with:
   and the Python version recorded with the result, so the same tree and the
   same probe give the same verdict and the record proves how it was run.
 
-The dynamic probe only runs inside an OS-level sandbox: ``bubblewrap``
-(``bwrap``) mounts the root read-only, gives the probe a private network,
-PID, IPC and UTS namespace and hides ``/tmp`` behind a private tmpfs with only
-the probe workdir bind-mounted. When no working OS sandbox is present,
+* a minimal read-only filesystem: only the Python runtime, system libraries
+  and the probe root are mounted, so home directories, SSH keys, credentials
+  and the rest of the host stay invisible to the probe;
+* a private network, PID, IPC and UTS namespace, and ``/tmp`` hidden behind a
+  private tmpfs with only the probe workdir bind-mounted.
+  When no working OS sandbox is present,
 :func:`available` is false and nothing is executed at all: the engine and the
 CLI refuse the run instead of running project code in a plain subprocess.
 
@@ -38,7 +40,9 @@ import resource
 import secrets
 import shutil
 import signal
+import site
 import subprocess
+import sysconfig
 import sys
 import tempfile
 import time
@@ -238,6 +242,84 @@ def verify_provenance(provenance: object) -> str:
     return ""
 
 
+def _runtime_binds() -> list[Path]:
+    """Host paths the probe runtime needs read-only inside the sandbox."""
+    paths: dict[str, Path] = {}
+    executable = Path(sys.executable).resolve()
+    paths[str(executable)] = executable
+    interpreter = executable.parent / ("python%d.%d" % sys.version_info[:2])
+    if interpreter.exists():
+        paths[str(interpreter)] = interpreter
+    stdlib = Path(sysconfig.get_path("stdlib")).resolve()
+    paths[str(stdlib)] = stdlib
+    platstdlib = Path(sysconfig.get_path("platstdlib") or stdlib).resolve()
+    paths[str(platstdlib)] = platstdlib
+    purelib = Path(sysconfig.get_path("purelib")).resolve()
+    paths[str(purelib)] = purelib
+    for entry in site.getsitepackages():
+        paths[str(Path(entry).resolve())] = Path(entry).resolve()
+    for parent in (stdlib, purelib):
+        candidate = parent.parent / "lib-dynload"
+        if candidate.exists():
+            paths[str(candidate.resolve())] = candidate.resolve()
+    for name in ("lib", "lib64", "bin", "usr/lib", "usr/lib64", "usr/bin"):
+        candidate = Path("/" + name)
+        if candidate.is_dir() and not candidate.is_symlink():
+            paths[str(candidate)] = candidate
+    # Debian/Ubuntu keep the dynamic loader reachable through /lib and /lib64
+    # symlinks into /usr; bwrap resolves the symlink on the host, but execvp of
+    # a binary under /usr fails unless both the merged-/usr tree and the loader
+    # symlink path exist inside the sandbox.
+    symlink_paths: set[str] = set()
+    for name in ("lib", "lib64", "bin"):
+        candidate = Path("/" + name)
+        if candidate.is_symlink() and candidate.exists():
+            target = candidate.resolve()
+            # Keep the symlink path itself as well as its target: the dynamic
+            # loader is reached through /lib64/ld-linux-x86-64.so.2, and bwrap
+            # resolves the symlink on the host, so the path must be bound under
+            # its own name for execvp inside the sandbox to find it.
+            symlink_paths.add(str(candidate))
+            paths[str(target)] = target
+    for name in ("etc/ld.so.cache", "etc/ld.so.conf", "etc/ld.so.conf.d",
+                 "etc/localtime", "etc/nsswitch.conf", "etc/hosts",
+                 "etc/passwd", "etc/group", "etc/resolv.conf",
+                 "etc/ssl", "etc/pki", "etc/ca-certificates"):
+        candidate = Path("/" + name)
+        if candidate.exists():
+            paths[str(candidate)] = candidate
+    ordered: list[Path] = []
+    for path in sorted(paths.values(), key=lambda p: (len(p.parts), str(p))):
+        if any(path == kept or path.is_relative_to(kept) for kept in ordered):
+            continue
+        ordered.append(path)
+    for name in symlink_paths:
+        if Path(name) not in ordered:
+            ordered.append(Path(name))
+    return ordered
+
+
+def _runtime_python() -> str:
+    """Interpreter path that stays readable inside the minimal sandbox."""
+    executable = Path(sys.executable).resolve()
+    if executable.parts[:2] == ("/", "usr") and executable.exists():
+        return str(executable)
+    host_python = Path("/usr/bin/python3")
+    if host_python.exists():
+        return str(host_python)
+    return str(executable)
+
+
+_RUNTIME_BINDS: list[Path] | None = None
+
+
+def _runspace_binds() -> list[Path]:
+    global _RUNTIME_BINDS
+    if _RUNTIME_BINDS is None:
+        _RUNTIME_BINDS = _runtime_binds()
+    return _RUNTIME_BINDS
+
+
 def _probe_sandbox() -> bool:
     global _SANDBOX_AVAILABLE
     if _SANDBOX_AVAILABLE is not None:
@@ -250,12 +332,20 @@ def _probe_sandbox() -> bool:
         _SANDBOX_AVAILABLE = False
         return False
     try:
+        command = [
+            binary, "--die-with-parent", "--new-session", "--clearenv",
+            "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+        ]
+        for src in _runspace_binds():
+            command.extend(["--ro-bind", str(src), str(src)])
+        command.extend(["--unshare-net", "--unshare-pid",
+                        "--unshare-ipc", "--unshare-uts",
+                        "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin",
+                        "--", _runtime_python(), "-c",
+                        "import sys, tempfile, json, hashlib, subprocess;"
+                        " assert not subprocess.run(['true']).returncode"])
         done = subprocess.run(
-            [binary, "--die-with-parent", "--new-session", "--clearenv",
-             "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-             "--tmpfs", "/tmp", "--unshare-net", "--unshare-pid",
-             "--unshare-ipc", "--unshare-uts", "--", "/bin/true"],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, timeout=5,
         )
         _SANDBOX_AVAILABLE = done.returncode == 0
@@ -293,6 +383,7 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
     started = time.monotonic()
     try:
         probe_path.write_text(PREAMBLE + "\n" + script, encoding="utf-8")
+        python = _runtime_python()
         env = {
             "PATH": "/usr/local/bin:/usr/bin:/bin",
             "HOME": str(workdir),
@@ -307,9 +398,12 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
         }
         command = [
             binary, "--die-with-parent", "--new-session", "--clearenv",
-            "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+            "--dev", "/dev", "--proc", "/proc",
             "--tmpfs", "/tmp",
         ]
+        for src in _RUNTIME_BINDS:
+            if src.exists():
+                command.extend(["--ro-bind", str(src), str(src)])
         if root != Path("/") and workdir not in root.parents and root != workdir:
             command.extend(["--ro-bind", str(root), str(root)])
         command.extend([
@@ -319,7 +413,7 @@ def run(script: str, *, root: str | Path, limits: Limits | None = None) -> Run:
         ])
         for key, value in env.items():
             command.extend(["--setenv", key, value])
-        command.extend(["--", sys.executable, "-s", "-B", str(probe_path)])
+        command.extend(["--", python, "-s", "-B", str(probe_path)])
         process = subprocess.Popen(
             command, cwd=str(workdir), stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -239,6 +240,57 @@ def test_bwrap_probe_failure_probe_code_is_not_executed(tmp_path, monkeypatch):
     assert not marker.exists()
 
 
+def test_bwrap_command_never_mounts_root(tmp_path, monkeypatch):
+    """The sandbox must expose a minimal runtime, never the whole host /."""
+    seen = {}
+    root = _root(tmp_path)
+
+    class _Ok:
+        returncode = 0
+
+    def _run(command, **kwargs):
+        seen["command"] = command
+        return _Ok()
+
+    monkeypatch.setattr(harness, "_SANDBOX_AVAILABLE", None)
+    monkeypatch.setattr(harness.shutil, "which", lambda name: "/usr/bin/bwrap")
+    monkeypatch.setattr(harness.subprocess, "run", _run)
+    harness._RUNTIME_BINDS = None
+    assert harness.available() is True
+    command = seen["command"]
+    for flag, target in zip(command, command[1:]):
+        if flag == "--ro-bind":
+            assert target != "/", "bwrap mounts the whole host filesystem"
+    assert "--ro-bind" in command
+    for flag in ("--unshare-net", "--unshare-pid", "--unshare-ipc",
+                 "--unshare-uts", "--clearenv"):
+        assert flag in command
+    # run() builds the same command shape: probe root read-only, workdir
+    # writable, and no "/" bind anywhere.
+    seen.clear()
+
+    def _popen(command, **kwargs):
+        seen["command"] = command
+        raise AssertionError("stop before executing probe in test")
+
+    monkeypatch.setattr(harness.subprocess, "Popen", _popen)
+    with pytest.raises(AssertionError):
+        harness.run("finish('reproduced', 'x')\n", root=root,
+                    limits=harness.Limits(timeout=10))
+    command = seen["command"]
+    for flag, target in zip(command, command[1:]):
+        if flag == "--ro-bind":
+            assert target != "/"
+    binds = dict(zip(command, command[1:]))
+    ro_targets = [command[i + 1] for i, flag in enumerate(command)
+                  if flag == "--ro-bind"]
+    assert str(root) in ro_targets
+    assert "/" not in ro_targets
+    writable = [command[i + 2] for i, flag in enumerate(command)
+                if flag == "--bind"]
+    assert str(root) not in writable
+
+
 def test_fallback_never_creates_confirming_provenance(tmp_path, monkeypatch):
     root = _root(tmp_path)
     monkeypatch.setattr(harness, "available", lambda: False)
@@ -285,6 +337,48 @@ def test_probe_root_under_tmp_is_readable_inside_sandbox(tmp_path):
     result = harness.run(probe, root=root, limits=harness.Limits(timeout=10))
     assert result.outcome == "reproduced", result.detail
     assert result.isolated is True
+
+
+@requires_sandbox
+def test_sandbox_cannot_read_forbidden_host_paths(tmp_path):
+    """With a real bwrap the probe must not read host secrets, but must
+    read the probe root and use the Python runtime."""
+    root = _root(tmp_path)
+    secrets = {}
+    for name, rel in (
+        ("home", Path.home() / "pqreadiness-canary.txt"),
+        ("ssh", Path.home() / ".ssh" / "pqreadiness-canary-key"),
+    ):
+        try:
+            rel.parent.mkdir(parents=True, exist_ok=True)
+            rel.write_text("pqreadiness-canary", encoding="utf-8")
+            secrets[name] = rel
+        except OSError:
+            pass
+    try:
+        checks = "; ".join(
+            f"'{name}': pathlib.Path({str(path)!r}).exists()"
+            for name, path in secrets.items()
+        )
+        probe = (
+            "import os, pathlib, sys\n"
+            "visible = {" + checks + ", 'shadow': pathlib.Path('/etc/shadow').exists()}\n"
+            "leaked = [k for k, v in visible.items() if v]\n"
+            "runtime_ok = sys.version_info[:2] >= (3, 8)\n"
+            "project_ok = pathlib.Path(os.environ['PQR_TEST_ROOT'], 'cipher.py').is_file()\n"
+            "finish('reproduced', 'clean') if not leaked and runtime_ok and project_ok"
+            " else finish('error', 'leaked=' + ','.join(leaked))\n"
+        )
+        result = harness.run(probe, root=root,
+                             limits=harness.Limits(timeout=10))
+        assert result.outcome == "reproduced", result.detail
+        assert result.isolated is True
+    finally:
+        for path in secrets.values():
+            try:
+                path.unlink()
+            except OSError:
+                pass
 
 
 def test_static_run_reports_execution_not_performed(tmp_path):

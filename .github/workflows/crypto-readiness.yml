@@ -62,6 +62,17 @@ jobs:
         # честно возвращает unsupported и код пробы не исполняет.
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
 
+      - name: Require a working bubblewrap sandbox
+        # Песочница — обязательное условие CI: если bwrap отсутствует или
+        # проба песочницы падает, job завершается ошибкой, а не успешно
+        # пропускает динамические тесты.
+        run: |
+          python - <<'PY'
+          from pqreadiness import harness
+          assert harness.available(), "bubblewrap sandbox unavailable in CI"
+          print("sandbox:", harness.available())
+          PY
+
       - name: Run the test suite
         # pytest must fail the job before any later step can hide its result:
         # no continue-on-error, and everything below runs `if: always()`.
