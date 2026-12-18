@@ -235,10 +235,10 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
                                                timestamp=moment)),
         "report.md": to_markdown(result, report, target=target, context=context,
                                  compliance=compliance, scope=scope, changes=diff,
-                                 timestamp=moment, cards=cards),
+                                 timestamp=moment, cards=cards, sections=sections),
         "report.html": to_html(result, report, target=target, context=context,
                                compliance=compliance, scope=scope, changes=diff,
-                               timestamp=moment, cards=cards),
+                               timestamp=moment, cards=cards, sections=sections),
     }
     for name in ("attack_paths", "correlation", "risk", "verification", "hypotheses",
                  "research"):
@@ -254,7 +254,7 @@ def write_outputs(result: ScanResult, out_dir: Path, target: str, *, pdf: bool =
 
         pdf_bytes = render(result, report, target=target, font_path=pdf_font, context=context,
                            compliance=compliance, scope=scope, changes=diff,
-                           timestamp=moment, cards=cards)
+                           timestamp=moment, cards=cards, sections=sections)
         path = out_dir / "report.pdf"
         path.write_bytes(pdf_bytes)
         written["report.pdf"] = path

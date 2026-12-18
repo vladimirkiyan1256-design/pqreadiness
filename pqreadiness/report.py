@@ -730,7 +730,8 @@ def strengths_rows(result: ScanResult) -> list[tuple[str, object]]:
 
 def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 context: list | None = None, compliance: bool = False, scope=None,
-                changes=None, timestamp: str | None = None, cards=None) -> str:
+                changes=None, timestamp: str | None = None, cards=None,
+                sections=None) -> str:
     stamp = timestamps.human(timestamp)
     origin = repo_origin(target)
     bounty = getattr(score, "profile", "") == "bounty"
@@ -909,6 +910,10 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         from .reporting import cards_markdown
 
         lines += ["", cards_markdown(cards)]
+    if sections:
+        from .reporting import sections_markdown
+
+        lines += ["", sections_markdown(sections)]
     if result.errors:
         lines += ["", "## Ошибки и пропуски", ""]
         lines += [f"- {error}" for error in result.errors]
@@ -1208,9 +1213,18 @@ def _cards_html(cards) -> str:
     return cards_html(cards)
 
 
+def _sections_html(sections) -> str:
+    if not sections:
+        return ""
+    from .reporting import sections_html
+
+    return sections_html(sections)
+
+
 def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             context: list | None = None, compliance: bool = False, scope=None,
-            changes=None, timestamp: str | None = None, cards=None) -> str:
+            changes=None, timestamp: str | None = None, cards=None,
+            sections=None) -> str:
     stamp = timestamps.human(timestamp)
     bounty = getattr(score, "profile", "") == "bounty"
     origin = repo_origin(target)
@@ -1402,6 +1416,7 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {_filter_bar(result)}
 {first_html}
 {_cards_html(cards)}
+{_sections_html(sections)}
 <h2>Проблемные места</h2>
 <p class="meta">{"Баги реализации: файл, строка, фрагмент кода и замена." if bounty else "Файл, строка, фрагмент кода и замена — по убыванию риска."}</p>
 {_places_html(result, BUG_KEYS if bounty else None)}

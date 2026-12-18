@@ -15,8 +15,15 @@ import subprocess
 from pathlib import Path
 
 import pymupdf
+import pytest
 
-from pqreadiness import cli
+from pqreadiness import cli, harness
+from pqreadiness.verification import run_verification
+
+requires_sandbox = pytest.mark.skipif(
+    not harness.available(),
+    reason="bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported",
+)
 
 
 ROOT = Path(__file__).parent / "fixtures" / "integration_smoke"
@@ -137,6 +144,10 @@ def test_full_chain_on_one_commit_is_consistent(monkeypatch, tmp_path):
         assert card["id"] in pdf_text
     sections = {s["id"]: s for s in scan["report_sections"]}
     assert len(scan["report_sections"]) == 14
+    for section in scan["report_sections"]:
+        assert section["title"] in markdown, section["id"]
+        assert section["title"] in html, section["id"]
+        assert section["title"] in pdf_text, section["id"]
     section_ids = {
         match.group(1)
         for key in ("confirmed_vulnerabilities", "probable_vulnerabilities", "ai_hypotheses")
@@ -192,3 +203,63 @@ def test_deep_analysis_runs_after_verification(monkeypatch, tmp_path):
         (out / "analysis-correlation.json").read_text(encoding="utf-8"))
     assert "H-PROMOTED-1" in {a["finding_id"] for a in risk["assessments"]}
     assert "H-PROMOTED-1" in correlation["finding_ids"]
+
+
+CIPHER_SOURCE = (
+    "def check_nonce(iv):\n"
+    "    return iv == b'\\x00' * 16\n"
+)
+
+
+def _hypothesis():
+    return {
+        "hypothesis_id": "H-1",
+        "title": "Fixed IV in seal",
+        "vulnerability_class": "static-iv",
+        "description": "IV is constant",
+        "affected_locations": [{"file": "cipher.py", "line": 2}],
+        "related_functions": ["check_nonce"],
+        "evidence": [{"file": "cipher.py", "line": 2,
+                      "snippet": "return iv == b'\\x00' * 16"}],
+        "missing_security_invariant": "IV must be unique per encryption",
+        "attack_preconditions": ["attacker observes two ciphertexts"],
+        "potential_impact": "keystream reuse",
+        "verification_plan": ["check IV constant across calls"],
+        "recommended_references": [],
+        "confidence_rationale": "constant byte string",
+    }
+
+
+@requires_sandbox
+def test_real_verifier_confirmation_reaches_risk_and_cards(tmp_path, monkeypatch):
+    """The real harness confirms a finding and it flows into risk and cards."""
+    repo, _sha = _git_repo(tmp_path)
+    (repo / "cipher.py").write_text(CIPHER_SOURCE, encoding="utf-8")
+    result = run_verification(
+        [_hypothesis()], repo,
+        probes={"H-1": "finish('reproduced', 'fixed iv')\n"}, execute=True)
+    assert result["execution"]["performed"] is True
+    assert result["counts"] == {"confirmed": 1}
+    promoted = result["findings"][0]
+    assert promoted["verification_status"] == "confirmed"
+
+    monkeypatch.setattr("pqreadiness.verification.run_verification",
+                        lambda *_args, **_kwargs: result)
+    hypotheses = tmp_path / "hypotheses.json"
+    hypotheses.write_text(json.dumps(
+        {"schema": "pqreadiness-hypotheses/1", "hypotheses": [_hypothesis()]}),
+        encoding="utf-8")
+    out = tmp_path / "out"
+    code = cli.main([
+        "scan", str(repo), "--out", str(out), "--verify", "--deep",
+        "--hypotheses", str(hypotheses),
+        "--timestamp", "2026-12-18T12:00:00Z",
+    ])
+    assert code == 0
+    risk = json.loads((out / "analysis-risk.json").read_text(encoding="utf-8"))
+    assessments = {a["finding_id"]: a for a in risk["assessments"]}
+    assert promoted["id"] in assessments
+    assert assessments[promoted["id"]]["confirmed"] is True
+    scan = json.loads((out / "scan.json").read_text(encoding="utf-8"))
+    cards = {c["id"]: c for c in scan["vulnerability_cards"]}
+    assert cards[promoted["id"]]["status_class"] == "confirmed"

@@ -478,4 +478,13 @@ PR #53 (Phase 10) слит в `integration/proof-merge-v4` (merge-коммит
   * оценки риска и корреляции покрывают ровно находки прогона плюс
     зависимости;
   * отдельная регрессия: находка, подтверждённая верификатором, видна и в
-    `analysis-risk.json`, и в `analysis-correlation.json`.
+    `analysis-risk.json`, и в `analysis-correlation.json`;
+  * все 14 заголовков `report_sections` присутствуют в Markdown, HTML и
+    тексте PDF: `reporting.sections_markdown`/`sections_html` и
+    `pdf.document._sections_pdf` подключаются из `report.py`/PDF-рендера
+    через `--out` (`sections=`);
+  * `test_real_verifier_confirmation_reaches_risk_and_cards` (выполняется
+    при доступном bubblewrap, в CI) подтверждает гипотезу настоящим
+    `run_verification(..., execute=True)` через harness, затем проверяет,
+    что подтверждённая находка попадает в оценку риска как `confirmed` и
+    в карточку класса `confirmed`.
