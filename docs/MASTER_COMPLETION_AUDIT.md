@@ -386,3 +386,69 @@ ancestry через `git merge-base --is-ancestor`, полный прогон т
 - `cli.py research ingest-files|conflicts` — загрузка файла/каталога,
   отчёт о конфликтах, статус с их количеством.
 - `tests/test_phase8_research.py` — 9 регрессионных тестов.
+
+## 13. Remediation Phase 7–8 — Trust Integrity & Research Validation
+
+Отдельный PR поверх `integration/proof-merge-v4` (не смешан с Phase 9).
+
+- P0 `harness.py` / `verification/engine.py`:
+  - `Run.provenance()` подписывает весь результат: `outcome`, `detail`,
+    `probe_sha256`, `limits`, `exit_code`, `run_id`, временные метки
+    запуска/завершения и `result_sha256`; отдельные случайные ключи процесса
+    для attestation и подписи не экспортируются.
+  - Аттестация выдаётся только `harness.run()` после реального исполнения
+    (или управляемого отказа `unsupported`); собранный вручную `Run` или
+    `Run` с изменённым после запуска результатом получает
+    `attested: false` и пустую подпись. `verify_provenance` проверяет
+    протокол, версию harness, подпись, реестр выданных в этом процессе
+    `run_id`, совпадение с запечатанным снимком запуска и ожидаемые поля
+    записи (outcome, probe hash, exit code, run id, limits, detail);
+    повтор provenance другого запуска отклоняется.
+  - `verification/engine.py` принимает только записи с `run_id`,
+    совпавшим с аттестацией; `unsupported` не становится подтверждением.
+- P1 `research/sources.py`:
+  - Доверие не берётся из `source_type`: `claimed_source_type` сверяется с
+    правилами `TRUST_RULES` (домен, путь, издатель); при несовпадении,
+    отсутствии URL/издателя или неизвестном типе — `unverified`, rank 1.
+  - URL обязателен для доверенного источника, только HTTPS, без
+    учётных данных, loopback/private/link-local/internal/metadata адресов и
+    нестандартных портов (общий `validate_url`).
+  - Дедупликация по `content_fingerprint` (игнорирует форматирование,
+    переводы строк, `\ufeff`/`\u200b`) и `canonical_url` (без fragment и
+    tracking-параметров `utm_*`, `fbclid`, `gclid`, …); все публикации
+    остаются в `provenance`.
+  - Независимость считается по происхождению (`independence_group`,
+    `reprint_of`/`mirror_of`/`synthetic`): одинаковый издатель на двух URL,
+    перепечатка и недоверенное зеркало не дают `independent_confirmations`;
+    два независимых проверенных издателя дают.
+- P1 `research/connectors.py`:
+  - `from_url` проверяет URL до вызова `fetch`, валидирует все переходы
+    редиректов (не более `max_redirects`), ограничивает размер
+    `max_bytes`, проверяет `content_type` по списку и сверяет checksum;
+    `check_resolved_addresses` и `resolver` закрывают DNS rebinding для
+    сетевого адаптера.
+- P1/P2 `research/conflicts.py`, `research/sources.py`:
+  - Временная ревизия (`temporal-revision`) отделена от семантического
+    конфликта (`semantic-conflict`); конфликты классифицированы по доверию
+    сторон (`authoritative_vs_authoritative`, `authoritative_vs_unverified`,
+    `verified_vs_unverified`, `unverified_vs_unverified`), у позиций есть
+    `trust_status`, `trust_rank`, `url`, `publisher`, `provenance`; решения
+    человека пишутся в `resolution_history`, автоматический ревьюер
+    отклоняется; `unresolved_critical` перечисляет блокирующие открытые
+    конфликты.
+- P2 `research/gate.py`:
+  - Статус и стадия валидируются; переход только на следующий этап;
+    `passed` принимается только как булево `True` при обязательных и
+    согласованных полях evidence (`benchmark`: benchmark_id, cases_total,
+    cases_passed, false_positives, false_negatives и `cases_passed ==
+    cases_total`; `regression_tests`: suite, tests_total, tests_passed,
+    tests_failed и `tests_failed == 0`, `tests_passed == tests_total`);
+    история переходов не перезаписывается; добавлен `audit` trail;
+    `approved_rule_pack` и выгрузка блокируются при открытых критических
+    конфликтах.
+- `tests/test_remediation_phase7_8.py` — регрессии P0–P2 (подделка и повтор
+  provenance, ручной `Run`, подлинность источников, опасные URL/редиректы/
+  DNS rebinding, независимость и перепечатки, категории конфликтов, gate и
+  блокировка rule pack); `tests/test_phase7_verification.py`,
+  `tests/test_phase8_research.py`, `tests/test_stage6_research.py`
+  обновлены под новые правила доверия и evidence.

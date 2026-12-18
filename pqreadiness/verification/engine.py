@@ -80,7 +80,19 @@ def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
     if not isinstance(limits, Mapping) or not all(
             key in limits for key in ("timeout", "cpu_seconds", "memory_mb", "file_mb")):
         return "динамический результат без зафиксированных лимитов harness"
-    reason = harness.verify_provenance(dict(prov))
+    record_limits = dict(limits)
+    record_probe = record.get("probe_sha256")
+    record_run_id = record.get("run_id")
+    record_detail = record.get("detail")
+    reason = harness.verify_provenance(
+        dict(prov),
+        expected_outcome=outcome,
+        expected_probe_sha256=record_probe if isinstance(record_probe, str) else prov.get("probe_sha256"),
+        expected_exit_code=record.get("exit_code"),
+        expected_run_id=record_run_id if isinstance(record_run_id, str) else None,
+        expected_limits=record_limits,
+        expected_detail=record_detail if isinstance(record_detail, str) else prov.get("detail"),
+    )
     if reason:
         return f"динамический результат не прошёл проверку подлинности harness: {reason}"
     if outcome in ("reproduced", "not-reproduced"):
@@ -201,6 +213,7 @@ class VerificationEngine:
                 "seconds": round(result.seconds, 4) if hasattr(result, "seconds") else None,
                 "exit_code": getattr(result, "exit_code", None),
                 "probe_sha256": result.probe_sha256,
+                "run_id": result.run_id,
                 "harness": result.provenance()}
 
     def verify(self, item: Hypothesis | Mapping[str, Any], *,

@@ -121,16 +121,18 @@ def _normalise_text(text: str) -> str:
 def _normalise_scan(doc: dict) -> dict:
     payload = json.loads(json.dumps(doc))
 
-    def strip_seconds(node):
+    def strip_run_metadata(node):
         if isinstance(node, dict):
-            node.pop("seconds", None)
+            for volatile in ("seconds", "run_id", "started_at", "finished_at",
+                             "signature", "attested", "result_sha256"):
+                node.pop(volatile, None)
             for value in node.values():
-                strip_seconds(value)
+                strip_run_metadata(value)
         elif isinstance(node, list):
             for value in node:
-                strip_seconds(value)
+                strip_run_metadata(value)
 
-    strip_seconds(payload)
+    strip_run_metadata(payload)
     return payload
 
 
