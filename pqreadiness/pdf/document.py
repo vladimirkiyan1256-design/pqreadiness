@@ -602,9 +602,25 @@ def _cards_pdf(doc: "Document", cards, font: TtfFont, usable: float) -> None:
                  8.0, color=GRAY)
 
 
+def _sections_pdf(doc: "Document", sections, font: TtfFont, usable: float) -> None:
+    if not sections:
+        return
+    doc.gap(16)
+    for section in sections:
+        doc._room(LINE * 3)
+        doc.text(str(section.get("title") or ""), 11.0)
+        doc.gap(2)
+        items = [str(item).strip() for item in section.get("items") or () if str(item).strip()]
+        for item in items or ["—"]:
+            doc._room(LINE)
+            doc.text(f"• {item}", 8.5, x=MARGIN, width=usable - 12)
+        doc.gap(10)
+
+
 def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: TtfFont,
                context: list | None = None, compliance: bool = False, scope=None,
-               changes=None, timestamp: str | None = None, cards=None) -> bytes:
+               changes=None, timestamp: str | None = None, cards=None,
+               sections=None) -> bytes:
     stamp = timestamps.human(timestamp)
     doc = Document(font)
     usable = PAGE_SIZE[0] - 2 * MARGIN
@@ -818,6 +834,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         _compliance_pdf(doc, result, font, usable, scope)
     _passport_pdf(doc, result, report, target, usable)
     _cards_pdf(doc, cards, font, usable)
+    _sections_pdf(doc, sections, font, usable)
 
     doc.gap(16)
     doc.text("Полный инвентарь", 11.0)

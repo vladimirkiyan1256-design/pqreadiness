@@ -537,6 +537,35 @@ def cards_html(cards: Iterable[Mapping[str, Any]]) -> str:
     return "\n".join(parts)
 
 
+def sections_markdown(sections: Iterable[Mapping[str, Any]]) -> str:
+    sections = list(sections)
+    if not sections:
+        return ""
+    lines: list[str] = []
+    for section in sections:
+        lines += [f"## {_text(section.get('title'))}", ""]
+        items = [_text(item) for item in section.get("items") or () if _text(item)]
+        lines += [f"- {item}" for item in items] or ["- —"]
+        lines.append("")
+    return "\n".join(lines).rstrip("\n")
+
+
+def sections_html(sections: Iterable[Mapping[str, Any]]) -> str:
+    sections = list(sections)
+    if not sections:
+        return ""
+    parts = ['<section class="report-sections" id="report-sections">']
+    for section in sections:
+        parts.append(
+            f'<section class="report-section" id="section-{_esc(section.get("id"))}">'
+            f'<h2>{_esc(section.get("title"))}</h2><ul>')
+        items = [_text(item) for item in section.get("items") or () if _text(item)]
+        parts += [f"<li>{_esc(item)}</li>" for item in items] or ["<li>—</li>"]
+        parts.append("</ul></section>")
+    parts.append("</section>")
+    return "\n".join(parts)
+
+
 def export_cards(cards: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """The machine-readable card list for scan.json; every field is present."""
     return [{field: card.get(field, [] if field in (
