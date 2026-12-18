@@ -8,7 +8,7 @@
     "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "434faf5506b71b263cad4328fdb6da4492df105b",
+    "project_commit": "34ec2727d802b8c12addd495c98b264c3098855c",
     "fresh_as_of": "2026-12-18",
     "config": {
       "profile": "enterprise",
@@ -121,20 +121,20 @@
       "high": 0,
       "medium": 0,
       "low": 0,
-      "info": 33
+      "info": 34
     },
     "by_surface": {
-      "source": 33
+      "source": 34
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 33,
+    "findings": 34,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 120,
+    "scanned_files": 122,
     "scanned_endpoints": 0,
     "excluded": 20,
     "errors": 0,
@@ -916,6 +916,67 @@
         "line_start": 166,
         "line_end": 166,
         "evidence": "digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()",
+        "related_locations": [],
+        "data_flow": {
+          "tainted": false,
+          "entry": "",
+          "targets": [],
+          "reachability": "unknown",
+          "unknown_reason": "",
+          "paths": [],
+          "complete": false
+        },
+        "attack_preconditions": [],
+        "impact": "No post-quantum exposure for this use today.",
+        "severity": "info",
+        "exploitability": "unknown",
+        "confidence": "unknown",
+        "verification_status": "not-verified",
+        "detection_method": "ast",
+        "references": [],
+        "remediation": "no change",
+        "validation": "",
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
+      }
+    },
+    {
+      "id": "PQ-aeb0543468f2927e",
+      "asset_id": "source|pqreadiness/correlation.py|SHA-256|114",
+      "algorithm": "SHA-256",
+      "family": "hash",
+      "primitive": "hash",
+      "parameter": "",
+      "surface": "source",
+      "location": "pqreadiness/correlation.py",
+      "line": 114,
+      "category": "weak_primitive",
+      "usage_context": "hash",
+      "risk": "No post-quantum exposure for this use today.",
+      "severity": "info",
+      "quantum_vulnerable": false,
+      "deprecated": false,
+      "redesign": false,
+      "replacement": "no change",
+      "vendored": false,
+      "reachability": "unknown",
+      "reach_entry": "",
+      "tainted": false,
+      "snippet": "fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]",
+      "finding": {
+        "id": "PQ-aeb0543468f2927e",
+        "rule_id": "sha256",
+        "title": "SHA-256",
+        "category": "weak_primitive",
+        "algorithm": "SHA-256",
+        "surface": "source",
+        "language": "python",
+        "file": "pqreadiness/correlation.py",
+        "line_start": 114,
+        "line_end": 114,
+        "evidence": "fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]",
         "related_locations": [],
         "data_flow": {
           "tainted": false,
@@ -2402,10 +2463,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1402,
-        "edges": 2243,
-        "crypto_calls": 33,
-        "unresolved": 5618,
+        "functions": 1419,
+        "edges": 2287,
+        "crypto_calls": 34,
+        "unresolved": 5707,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2451,7 +2512,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 5618 вызовов не разрешено статически"
+      "call-graph: 5707 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2461,9 +2522,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 120,
+      "scanned": 122,
       "excluded": 20,
-      "skipped_tests": 94,
+      "skipped_tests": 95,
       "endpoints": 0,
       "tls_in_scope": []
     },
@@ -2503,7 +2564,7 @@
     },
     "base": {
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
-      "path": "/tmp/rb4/pqreadiness/data/cve-nvd-full.json.gz",
+      "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
       "age_days": 10,
       "freshness": "fresh"

@@ -436,6 +436,37 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
+            "text": "SHA-256 on source surface: fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/correlation.py"
+                },
+                "region": {
+                  "startLine": 114
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-aeb0543468f2927e"
+          },
+          "properties": {
+            "finding_id": "PQ-aeb0543468f2927e",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
             "text": "SHA-256 on source surface: payload_hash = hashlib.sha256(body).hexdigest()"
           },
           "locations": [
@@ -1092,7 +1123,7 @@
           "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "434faf5506b71b263cad4328fdb6da4492df105b",
+          "project_commit": "34ec2727d802b8c12addd495c98b264c3098855c",
           "fresh_as_of": "2026-12-18",
           "config": {
             "profile": "enterprise",
