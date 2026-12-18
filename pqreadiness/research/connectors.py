@@ -4,8 +4,8 @@ A connector turns a local file or an explicitly fetched URL into a raw source
 record that :func:`pqreadiness.research.sources.ingest` validates: identity,
 title, URL, publisher, type, dates, version, checksum, trust, related
 algorithms and vulnerability classes.  Nothing fetches the network implicitly:
-the URL connector needs a ``fetch`` callable passed by the caller, so a test
-or an operator decides which hosts are contacted.
+the URL connector needs an explicit :class:`Transport` passed by the caller,
+so a test or an operator decides which hosts are contacted.
 """
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ import http.client
 import ipaddress
 import socket
 import ssl
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
@@ -55,35 +57,21 @@ def check_resolved_addresses(host: str, addresses: Iterable[str]) -> None:
         raise ValueError(f"{host}: host did not resolve to any address")
 
 
-class PinnedURL(str):
-    """URL string carrying the DNS-validated IP address to connect to.
+@dataclass(frozen=True)
+class PinnedURL:
+    """Validated URL carrying the single resolved IP address to connect to.
 
-    A fetcher must connect to ``address`` (using ``host`` for the HTTP Host
-    header and TLS SNI/certificate verification) and must not resolve the
-    hostname again.
+    The value is immutable: once :func:`resolve_and_pin` has checked every
+    resolved address, neither the address nor the host can be replaced.
     """
 
+    url: str
     host: str
     port: int
     address: str
 
-    def __new__(cls, url: str, *, host: str, port: int, address: str) -> "PinnedURL":
-        obj = super().__new__(cls, url)
-        obj.host = host
-        obj.port = port
-        obj.address = address
-        return obj
-
-
-def pinned_fetcher(func: Callable[[PinnedURL], Any]) -> Callable[[PinnedURL], Any]:
-    """Mark ``func`` as a fetcher that honours the pin in a :class:`PinnedURL`.
-
-    :func:`from_url` refuses any fetch callable without this marker, so a
-    callback that silently re-resolves the hostname (and loses the DNS
-    rebinding protection) cannot be plugged in by mistake.
-    """
-    func.pinned_safe = True  # type: ignore[attr-defined]
-    return func
+    def __str__(self) -> str:
+        return self.url
 
 
 def _system_addresses(host: str, port: int) -> list[str]:
@@ -142,14 +130,15 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
 
 
-@pinned_fetcher
 def fetch_pinned(target: PinnedURL, *, timeout: float = 30.0,
                  max_bytes: int = DEFAULT_MAX_BYTES) -> dict[str, Any]:
     """Perform ONE HTTP(S) request to the validated IP in ``target``.
 
-    Connects to ``target.address`` while keeping ``target.host`` for the Host
-    header and TLS SNI/certificate verification; redirects are not followed
-    here so :func:`from_url` can validate and pin each hop first.
+    Connects the TCP socket to ``target.address`` while keeping ``target.host``
+    for the HTTP Host header and TLS SNI/certificate verification; the hostname
+    is never resolved here.  Redirects are not followed so :func:`from_url`
+    can validate and pin each hop first.  Called only by
+    :class:`NetworkTransport`.
     """
     if not isinstance(target, PinnedURL):
         raise ValueError("fetch_pinned requires a PinnedURL from resolve_and_pin")
@@ -185,6 +174,58 @@ def fetch_pinned(target: PinnedURL, *, timeout: float = 30.0,
         return result
     finally:
         conn.close()
+
+
+class Transport(ABC):
+    """Trusted network transport used by :func:`from_url`.
+
+    :func:`from_url` accepts only a :class:`Transport` subclass instance, never
+    a bare callback: a plain function cannot be declared safe by an attribute.
+    The trust boundary is the class itself — :class:`NetworkTransport` is the
+    production transport and is the only one that opens sockets, connecting
+    to :attr:`PinnedURL.address` with ``host`` kept for Host/SNI/certificate
+    checks.  Any other subclass is by definition trusted code chosen by the
+    caller; such a transport must honour the same pin contract and is
+    responsible for its own enforcement.
+    """
+
+    test_only = False
+
+    @abstractmethod
+    def fetch(self, target: PinnedURL, *,
+              max_bytes: int = DEFAULT_MAX_BYTES) -> Any:
+        """Return a response mapping (or raw bytes) for one pinned request."""
+
+
+class NetworkTransport(Transport):
+    """Production transport: connects only to the validated address."""
+
+    test_only = False
+
+    def fetch(self, target: PinnedURL, *,
+              max_bytes: int = DEFAULT_MAX_BYTES) -> dict[str, Any]:
+        return fetch_pinned(target, max_bytes=max_bytes)
+
+
+class MockTransport(Transport):
+    """TEST-ONLY transport: never opens a socket.
+
+    ``respond`` is a test callback receiving the :class:`PinnedURL` and
+    returning a response mapping (or raw bytes).  It exists for tests only and
+    is never a production pinned fetcher; :func:`from_url` still enforces all
+    URL, DNS, redirect, content-type, size and checksum checks around it.
+    """
+
+    test_only = True
+
+    def __init__(self, respond: Callable[[PinnedURL], Any]) -> None:
+        self._respond = respond
+        self.calls: list[PinnedURL] = []
+
+    def fetch(self, target: PinnedURL, *,
+              max_bytes: int = DEFAULT_MAX_BYTES) -> Any:
+        self.calls.append(target)
+        return self._respond(target)
 
 
 def _now() -> str:
@@ -286,7 +327,7 @@ def _validate_fetch_target(url: str, *, allowed_schemes: Iterable[str],
 
 
 def from_url(entry: Mapping[str, Any], *,
-             fetch: Callable[[PinnedURL], Any] | None = None,
+             transport: Transport | None = None,
              max_bytes: int = DEFAULT_MAX_BYTES,
              max_redirects: int = DEFAULT_MAX_REDIRECTS,
              allowed_schemes: Iterable[str] = ("https",),
@@ -299,10 +340,10 @@ def from_url(entry: Mapping[str, Any], *,
     Before each request the URL is validated (HTTPS by default, no loopback /
     private / link-local / internal hosts, no credentials, allowed port and
     host only), its host is resolved and every address is checked against
-    DNS rebinding.  The fetcher receives a :class:`PinnedURL` with the
-    validated ``address``; it must connect to that address (with ``host`` for
-    Host/SNI/certificate checks) and never resolve the name again, as
-    :func:`fetch_pinned` does.  Redirects are followed one hop at a time,
+    DNS rebinding.  The :class:`Transport` receives a :class:`PinnedURL` with
+    the validated ``address``; the production :class:`NetworkTransport`
+    connects to that address with ``host`` kept for Host/SNI/certificate
+    checks and never resolves the name again.  Redirects are followed one hop at a time,
     each hop validated and pinned before its request, with at most
     ``max_redirects`` hops.  Downloaded data is capped at ``max_bytes``, the
     content type is checked against an allowlist, and the checksum is
@@ -316,14 +357,13 @@ def from_url(entry: Mapping[str, Any], *,
         raise ValueError(f"{source_id}: url is required")
     _validate_fetch_target(url, allowed_schemes=allowed_schemes,
                            allowed_hosts=allowed_hosts, allowed_ports=allowed_ports)
-    if fetch is None:
-        raise ValueError("an explicit fetch callable is required: "
+    if transport is None:
+        raise ValueError("an explicit Transport is required: "
                          "the connector never uses the network implicitly")
-    if not getattr(fetch, "pinned_safe", False):
+    if not isinstance(transport, Transport):
         raise ValueError(
-            "fetch must be a pinned fetcher: it has to connect to the "
-            "validated address in PinnedURL and keep host for Host/SNI; "
-            "wrap it with connectors.pinned_fetcher")
+            "transport must be a connectors.Transport (NetworkTransport in "
+            "production, MockTransport in tests), not a bare callable")
     current_url = url
     extra: Mapping[str, Any] = {}
     raw: Any = None
@@ -332,7 +372,7 @@ def from_url(entry: Mapping[str, Any], *,
         pinned = resolve_and_pin(
             current_url, resolver=resolver, allowed_schemes=allowed_schemes,
             allowed_hosts=allowed_hosts, allowed_ports=allowed_ports)
-        fetched = fetch(pinned)
+        fetched = transport.fetch(pinned, max_bytes=max_bytes)
         if isinstance(fetched, Mapping):
             extra = fetched
             raw = fetched.get("content", fetched.get("body"))
@@ -399,6 +439,6 @@ def from_url(entry: Mapping[str, Any], *,
 
 
 def from_urls(entries: Iterable[Mapping[str, Any]], *,
-              fetch: Callable[[str], Any] | None = None,
+              transport: Transport | None = None,
               **kwargs: Any) -> list[dict[str, Any]]:
-    return [from_url(entry, fetch=fetch, **kwargs) for entry in entries]
+    return [from_url(entry, transport=transport, **kwargs) for entry in entries]

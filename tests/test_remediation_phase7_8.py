@@ -244,25 +244,27 @@ def test_url_connector_refuses_unsafe_urls(url):
         connectors.from_url(
             {"source_id": "x", "url": url, "title": "t", "publisher": "p",
              "source_type": "nist"},
-            fetch=connectors.pinned_fetcher(
+            transport=connectors.MockTransport(
                 lambda target: called.append(target) or b"text"))
     assert called == [], "fetch must never run for a refused URL"
 
 
-def test_url_connector_refuses_unmarked_fetcher():
-    """API-level guarantee: only a pinned fetcher may be plugged in."""
+def test_url_connector_refuses_bare_callable_transport():
+    """API-level guarantee: only a Transport object may be plugged in."""
     entry = {"source_id": "x", "title": "t", "publisher": "NIST",
              "source_type": "nist", "url": "https://a.example/doc"}
 
-    def unmarked(target):  # re-resolves the hostname: loses the pin
+    def bare(target):  # would re-resolve the hostname: loses the pin
         return b"text"
 
-    with pytest.raises(ValueError, match="pinned fetcher"):
-        connectors.from_url(entry, fetch=unmarked,
+    with pytest.raises(ValueError, match="Transport"):
+        connectors.from_url(entry, transport=bare,
                             resolver=lambda host: ["8.8.8.8"])
-    marked = connectors.pinned_fetcher(unmarked)
-    record = connectors.from_url(entry, fetch=marked,
-                                 resolver=lambda host: ["8.8.8.8"])
+    with pytest.raises(ValueError, match="explicit Transport"):
+        connectors.from_url(entry, resolver=lambda host: ["8.8.8.8"])
+    record = connectors.from_url(
+        entry, transport=connectors.MockTransport(bare),
+        resolver=lambda host: ["8.8.8.8"])
     assert record["checksum"] == sources.checksum(b"text")
 
 
@@ -273,41 +275,41 @@ def test_url_connector_validates_redirects_hosts_content_type_and_size():
     with pytest.raises(ValueError, match="allowed hosts"):
         connectors.from_url(
             {**entry, "url": "https://evil.example/doc"},
-            fetch=connectors.pinned_fetcher(lambda target: b"text"),
+            transport=connectors.MockTransport(lambda target: b"text"),
             allowed_hosts=["nist.gov"],
             resolver=public)
     with pytest.raises(ValueError, match="public|internal|loopback|metadata"):
         connectors.from_url(
-            entry, fetch=connectors.pinned_fetcher(
+            entry, transport=connectors.MockTransport(
                 lambda target: {"content": b"text",
                                 "final_url": "https://127.0.0.1/admin"}),
             resolver=public)
     with pytest.raises(ValueError, match="too many redirects"):
         connectors.from_url(
-            entry, fetch=connectors.pinned_fetcher(lambda target: {
+            entry, transport=connectors.MockTransport(lambda target: {
                 "content": b"text",
                 "redirects": ["https://a.example/1", "https://b.example/2",
                               "https://c.example/3", "https://d.example/4"]}),
             resolver=public)
     with pytest.raises(ValueError, match="content type"):
         connectors.from_url(
-            entry, fetch=connectors.pinned_fetcher(
+            entry, transport=connectors.MockTransport(
                 lambda target: {"content": b"MZ...",
                                 "content_type": "application/x-msdownload"}),
             resolver=public)
     with pytest.raises(ValueError, match="exceeds limit"):
         connectors.from_url(entry, max_bytes=1024,
-                            fetch=connectors.pinned_fetcher(
+                            transport=connectors.MockTransport(
                                 lambda target: b"x" * 2048),
                             resolver=public)
     with pytest.raises(ValueError, match="public destination"):
         connectors.from_url(entry, resolver=lambda host: ["10.0.0.7"],
-                            fetch=connectors.pinned_fetcher(
+                            transport=connectors.MockTransport(
                                 lambda target: b"x"))
     # Valid flow with checksum, resolver on public address and redirect chain.
     data = b"public document"
     record = connectors.from_url(
-        entry, fetch=connectors.pinned_fetcher(lambda target: {
+        entry, transport=connectors.MockTransport(lambda target: {
             "content": data, "checksum": sources.checksum(data),
             "content_type": "text/plain; charset=utf-8",
             "redirects": ["https://nvlpubs.nist.gov/moved"]}),
@@ -332,9 +334,9 @@ def test_url_connector_pins_validated_address_and_redirects_before_connecting():
             return {"status": 302, "location": "https://b.example/moved"}
         return {"content": b"public document", "content_type": "text/plain"}
 
-    fetch = connectors.pinned_fetcher(fetch)
+    transport = connectors.MockTransport(fetch)
 
-    record = connectors.from_url(entry, fetch=fetch, resolver=resolver)
+    record = connectors.from_url(entry, transport=transport, resolver=resolver)
     assert record["checksum"] == sources.checksum(b"public document")
     assert resolved == ["a.example", "b.example"]
     assert fetched == [
@@ -355,10 +357,10 @@ def test_url_connector_refuses_redirect_to_private_ip_before_request():
         calls.append((target.host, target.address))
         return {"status": 302, "location": "https://b.example/admin"}
 
-    fetch = connectors.pinned_fetcher(fetch)
+    transport = connectors.MockTransport(fetch)
 
     with pytest.raises(ValueError, match="public destination"):
-        connectors.from_url(entry, fetch=fetch, resolver=resolver)
+        connectors.from_url(entry, transport=transport, resolver=resolver)
     assert calls == [("a.example", "8.8.8.8")]
 
 
@@ -368,7 +370,7 @@ def test_url_connector_refuses_when_any_resolved_address_is_private():
     called = []
     with pytest.raises(ValueError, match="public destination"):
         connectors.from_url(
-            entry, fetch=connectors.pinned_fetcher(
+            entry, transport=connectors.MockTransport(
                 lambda target: called.append(target) or b"x"),
             resolver=lambda host: ["8.8.8.8", "10.0.0.5"])
     assert called == []
