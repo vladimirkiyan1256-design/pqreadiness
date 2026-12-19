@@ -217,3 +217,81 @@ def test_prng_seeded_from_clock_is_flagged():
     assert "random-seeded-from-time" in keys(
         "new Random(System.currentTimeMillis());\n", "java")
     assert "random-seeded-from-time" in keys("srand(time(NULL));\n", "c")
+
+
+def test_rsa_exponent_other_than_65537_is_not_automatically_flagged():
+    header = "from cryptography.hazmat.primitives.asymmetric import rsa\n"
+    assert "rsa-public-exponent" not in keys(
+        header + "rsa.generate_private_key(public_exponent=65539, key_size=2048)\n")
+    assert "rsa-public-exponent" in keys(
+        header + "rsa.generate_private_key(public_exponent=3, key_size=2048)\n")
+    assert "rsa-public-exponent" in keys(
+        header + "rsa.generate_private_key(public_exponent=65538, key_size=2048)\n")
+
+
+def test_cbc_without_mac_checks_the_same_scope_only():
+    two_functions = (
+        "def authenticated():\n"
+        "    tag = hmac.new(key, msg, hashlib.sha256).digest()\n"
+        "def bare():\n"
+        "    modes.CBC(iv)\n"
+    )
+    assert "cbc-without-mac" in keys(two_functions)
+    same_function = (
+        "def both():\n"
+        "    tag = hmac.new(key, msg, hashlib.sha256).digest()\n"
+        "    modes.CBC(iv)\n"
+    )
+    assert "cbc-without-mac" not in keys(same_function)
+    assert "cbc-without-mac" in keys("x = 'hmac'\nmodes.CBC(iv)\n")
+
+
+def test_key_reuse_requires_the_same_binding():
+    same_name_different_functions = (
+        "def sign_it(key):\n    sign(key, msg)\n"
+        "def encrypt_it(key):\n    encrypt(key, data)\n"
+    )
+    assert "key-reuse-across-protocols" not in keys(same_name_different_functions)
+    same_binding = (
+        "def both():\n"
+        "    key = os.urandom(32)\n"
+        "    sign(key, msg)\n"
+        "    encrypt(key, data)\n"
+    )
+    assert "key-reuse-across-protocols" in keys(same_binding)
+    module_key = (
+        "key = os.urandom(32)\n"
+        "def sign_it():\n    sign(key, msg)\n"
+        "def encrypt_it():\n    encrypt(key, data)\n"
+    )
+    assert "key-reuse-across-protocols" in keys(module_key)
+
+
+def test_secret_branch_ignores_unrelated_identifiers_containing_secret_words():
+    monkey = "def f(monkey, other):\n    if monkey[i] != other[i]:\n        return False\n"
+    assert "secret-dependent-branch" not in keys(monkey)
+    keyboard = "def f(keyboard, mask):\n    if keyboard & mask:\n        return False\n"
+    assert "secret-dependent-branch" not in keys(keyboard)
+    api_key = "def f(apiKey, tag):\n    if apiKey[i] != tag[i]:\n        return False\n"
+    assert "secret-dependent-branch" in keys(api_key)
+
+
+def test_suppression_scope_and_foreign_comments():
+    suppressed = "package x\nfunc f() {\n\t_ = rand.Seed(time.Now().UnixNano()) //nolint:gosec\n}\n"
+    assert "random-seeded-from-time" not in keys(suppressed, "go")
+    lgtm_above = "package x\nfunc f() {\n\t// lgtm[go/pseudo-random]\n\t_ = rand.Seed(time.Now().UnixNano())\n}\n"
+    assert "random-seeded-from-time" not in keys(lgtm_above, "go")
+    foreign = "package x\nfunc f() {\n\t_ = rand.Seed(time.Now().UnixNano()) //nolint:errcheck\n}\n"
+    assert "random-seeded-from-time" in keys(foreign, "go")
+    malformed = "package x\nfunc f() {\n\t_ = rand.Seed(time.Now().UnixNano()) //nolint:gosecfoo\n}\n"
+    assert "random-seeded-from-time" in keys(malformed, "go")
+    after_line = "package x\nfunc f() {\n\t_ = rand.Seed(time.Now().UnixNano())\n\t//nolint:gosec\n}\n"
+    assert "random-seeded-from-time" in keys(after_line, "go")
+    malformed_py = "random.seed(time.time())  # nosec_comment\n"
+    assert "random-seeded-from-time" in keys(malformed_py)
+    out_of_scope = (
+        "random.seed(time.time())  # nosec\n"
+        + "x = 1\ny = 2\nz = 3\nw = 4\nv = 5\nu = 6\n"
+        + "random.seed(time.time())\n"
+    )
+    assert keys(out_of_scope).count("random-seeded-from-time") == 1

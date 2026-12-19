@@ -12,7 +12,7 @@ import re
 from .. import registry
 
 MAX_FINDINGS = 3
-_SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
+_SUPPRESSED = re.compile(r"nolint:gosec\b|nosec\b|lgtm\[", re.I)
 
 
 def _line_of(text: str, index: int) -> int:
@@ -107,16 +107,35 @@ _CBC = re.compile(
     r"|\bCipher\.getInstance\s*\([^)\n]*AES/CBC|\bAES/CBC/|\bnew\s+CBC\s*\("
 )
 _MAC = re.compile(
-    r"\b(?:hmac|cmac|gmac|poly1305|gcm|aead|encrypt.?then.?mac|compare_digest"
-    r"|timingSafeEqual|ConstantTimeCompare|NewGCM)\b|\bmac\.(?:new|New)\b",
+    r"\b(?:hmac|cmac|gmac|poly1305)\s*\.\s*\w+\s*\("
+    r"|\b(?:createHmac|createMac)\s*\("
+    r"|\b(?:compare_digest|timingSafeEqual|ConstantTimeCompare)\s*\("
+    r"|\b(?:NewGCM|AESGCM|GCM)\s*\(|\bAEAD\b|\bencrypt.?then.?mac\b",
     re.I,
+)
+_SCOPE_DEF = re.compile(
+    r"^[ \t]*(?:(?:async\s+)?def|func|function|fn)\s+\w+\b",
+    re.M,
 )
 
 
+def _scope_boundaries(text: str, index: int) -> tuple[int, int]:
+    start = 0
+    end = len(text)
+    for match in _SCOPE_DEF.finditer(text):
+        if match.start() < index:
+            start = match.end()
+        elif match.start() > index:
+            end = match.start()
+            break
+    return start, end
+
+
 def _cbc_without_mac(text: str, source: str | None, found: list[tuple]) -> None:
-    if _MAC.search(text):
-        return
     for match in _CBC.finditer(text):
+        start, end = _scope_boundaries(text, match.start())
+        if _MAC.search(text[start:end]):
+            continue
         _emit(found, "cbc-without-mac", text, source, match.start())
 
 
@@ -157,7 +176,8 @@ _RSA_EXPONENT = [
 def _rsa_public_exponent(text: str, source: str | None, found: list[tuple]) -> None:
     for pattern in _RSA_EXPONENT:
         for match in pattern.finditer(text):
-            if int(match.group(1)) != 65537:
+            value = int(match.group(1))
+            if value < 65537 or value % 2 == 0:
                 _emit(found, "rsa-public-exponent", text, source, match.start())
 
 
@@ -292,15 +312,45 @@ _GENERIC_ARG = {
 }
 
 
+def _scope_at(defs: list[int], index: int) -> int:
+    scope = -1
+    for start in defs:
+        if start < index:
+            scope = start
+        else:
+            break
+    return scope
+
+
+def _bound_at_module(text: str, key: str, before: int) -> bool:
+    return re.search(rf"(?m)^{re.escape(key)}\s*=(?!=)", text[:before]) is not None
+
+
 def _key_reuse_across_protocols(text: str, source: str | None, found: list[tuple]) -> None:
-    sign_keys = {m.group(1) for m in _SIGN_CALL.finditer(text)}
-    sign_keys = {k for k in sign_keys if k.lower() not in _GENERIC_ARG}
+    defs = [m.start() for m in _SCOPE_DEF.finditer(text)]
+    sign_keys: dict[tuple[int, str], int] = {}
+    for match in _SIGN_CALL.finditer(text):
+        key = match.group(1)
+        if key.lower() in _GENERIC_ARG:
+            continue
+        sign_keys[(_scope_at(defs, match.start()), key)] = match.start()
     if not sign_keys:
         return
     for match in _ENCRYPT_CALL.finditer(text):
         key = match.group(1)
-        if key in sign_keys and key.lower() not in _GENERIC_ARG:
-            _emit(found, "key-reuse-across-protocols", text, source, match.start())
+        if key.lower() in _GENERIC_ARG:
+            continue
+        scope = _scope_at(defs, match.start())
+        sign_at = sign_keys.get((scope, key))
+        if sign_at is None and _bound_at_module(text, key, match.start()):
+            sign_at = next((at for (s, k), at in sign_keys.items()
+                            if k == key and _bound_at_module(text, key, at)), None)
+        if sign_at is None:
+            continue
+        between = text[min(sign_at, match.start()):max(sign_at, match.start())]
+        if re.search(rf"\b{re.escape(key)}\s*=(?!=)", between):
+            continue
+        _emit(found, "key-reuse-across-protocols", text, source, match.start())
 
 
 _CLIENT_AUTH_OPTIONAL = [
@@ -317,14 +367,23 @@ def _tls_client_auth_optional(text: str, source: str | None, found: list[tuple])
             _emit(found, "tls-client-auth-optional", text, source, match.start())
 
 
-_SECRET_WORD = re.compile(
-    r"(?i)(?:key|secret|mac|tag|digest|hash|hmac|sig|signature|password|passwd|token|otp|pin)"
-)
+_SECRET_WORDS = {
+    "key", "keys", "secret", "secrets", "mac", "tag", "digest", "hash", "hmac",
+    "sig", "signature", "password", "passwd", "token", "otp", "pin",
+}
+
+
+def _secret_name(expr: str) -> bool:
+    for ident in re.findall(r"[A-Za-z_][\w.]*", expr):
+        words = re.findall(r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+", ident)
+        if any(word.lower() in _SECRET_WORDS for word in words):
+            return True
+    return False
 _INDEXED_COMPARE = re.compile(
     r"\bif\b[^\n]*?\b([A-Za-z_][\w.]*)\s*\[[^\]\n]+\]\s*(?:!==?|===?)\s*"
     r"([A-Za-z_][\w.]*)\s*\[[^\]\n]+\]"
 )
-_SECRET_BIT = re.compile(r"\bif\s*\(?\s*((?:key|secret|priv\w*key)\w*)\s*(?:>>|&)\s*[^)\n]+")
+_SECRET_BIT = re.compile(r"\bif\s*\(?\s*([A-Za-z_][\w.]*)\s*(?:>>|&)\s*[^)\n]+")
 _EXIT = re.compile(r"\b(?:return|break|continue|raise|throw|goto|exit)\b")
 _CONST_TIME = re.compile(r"compare_digest|ConstantTimeCompare|timingSafeEqual|subtle\.")
 
@@ -335,7 +394,7 @@ def _secret_dependent_branch(text: str, source: str | None, found: list[tuple]) 
         if _CONST_TIME.search(line):
             continue
         names = match.group(1) + " " + match.group(2)
-        if not _SECRET_WORD.search(names):
+        if not _secret_name(names):
             continue
         block = text[match.start(): match.start() + 220]
         if not _EXIT.search(block):
@@ -343,7 +402,7 @@ def _secret_dependent_branch(text: str, source: str | None, found: list[tuple]) 
         _emit(found, "secret-dependent-branch", text, source, match.start())
     for match in _SECRET_BIT.finditer(text):
         line = _line_at(text, match.start())
-        if _CONST_TIME.search(line):
+        if _CONST_TIME.search(line) or not _secret_name(match.group(1)):
             continue
         block = text[match.start(): match.start() + 160]
         if not _EXIT.search(block):

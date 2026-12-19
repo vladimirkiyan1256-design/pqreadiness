@@ -672,12 +672,12 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
              "is judged; a size passed as a variable is left to the reader.",
     ),
     "rsa-public-exponent": _a(
-        "rsa-public-exponent", "RSA public exponent other than 65537", "pke", "misuse", "medium",
+        "rsa-public-exponent", "Weak RSA public exponent", "pke", "misuse", "medium",
         "Public exponent 65537 (F4)",
-        note="Small exponents such as 3 make low-exponent and broadcast attacks practical when "
-             "the same message is sent to several keys, and exponents other than 65537 are not "
-             "the reviewed default (CWE-326). Literals only: a constant read from elsewhere is "
-             "not guessed.",
+        note="Small exponents (below 65537, such as 3) make low-exponent and broadcast attacks "
+             "practical when the same message is sent to several keys, and even exponents are "
+             "invalid; a non-default odd exponent at or above 65537 is not flagged (CWE-326). "
+             "Literals only: a constant read from elsewhere is not guessed.",
     ),
     "rsa-keygen-weak-random": _a(
         "rsa-keygen-weak-random", "RSA primes drawn from a non-cryptographic RNG", "random",

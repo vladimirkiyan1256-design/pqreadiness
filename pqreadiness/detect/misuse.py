@@ -239,7 +239,7 @@ _CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\bCipherUtilities\.GetCip
 _RSA_NAME = re.compile(r"\bRSA\b")
 _WRAP_PRIMITIVE = r"(?:Kw|KeyWrap|Cmac|CMAC)"
 _KEM_PRIMITIVE = r"RsaKem"
-_SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
+_SUPPRESSED = re.compile(r"nolint:gosec\b|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(
     r"\b((?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*)(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
     r"(?:\[\]byte\s*\{\s*0|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*(?:,\s*0\s*)?\)|"
