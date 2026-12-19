@@ -512,8 +512,9 @@ def go_program(test: Any, root: str) -> dict:
     return {
         "files": {"main.go": source, "pqr_probe.go": helper},
         "commands": [
-            {"argv": ["go", "build", "-o", "probe", "."], "phase": "build"},
-            {"argv": ["./probe"], "phase": "run"},
+            {"argv": ["go", "build", "-o", "probe", "."], "phase": "build",
+             "memory_mb": 4096},
+            {"argv": ["./probe"], "phase": "run", "memory_mb": 4096},
         ],
     }
 
@@ -737,10 +738,12 @@ def java_program(test: Any, root: str) -> dict:
     return {
         "files": files,
         "commands": [
-            {"argv": ["javac", "-nowarn", "-d", "classes", *files], "phase": "build",
-             "memory_mb": 4096},
-            {"argv": ["java", "-cp", "classes", main_class], "phase": "run",
-             "memory_mb": 4096},
+            {"argv": ["javac", "-J-Xmx256m", "-J-XX:MaxMetaspaceSize=128m",
+                      "-J-XX:ReservedCodeCacheSize=64m", "-nowarn", "-d", "classes", *files],
+             "phase": "build", "memory_mb": 4096},
+            {"argv": ["java", "-Xmx256m", "-XX:MaxMetaspaceSize=128m",
+                      "-XX:ReservedCodeCacheSize=64m", "-cp", "classes", main_class],
+             "phase": "run", "memory_mb": 4096},
         ],
     }
 

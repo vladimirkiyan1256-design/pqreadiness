@@ -881,7 +881,7 @@ def test_invalid_source_for_each_language_fails_build(tmp_path, language):
 def test_java_program_raises_memory_and_sandbox_binds_usr_share(monkeypatch, tmp_path):
     assert Path("/usr/share") in harness._runspace_binds()
     monkeypatch.setattr(languages.shutil, "which",
-                        lambda name: "/usr/bin/javac" if name == "javac" else None)
+                        lambda name: f"/usr/bin/{name}" if name in ("javac", "go") else None)
     monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
     source = ("public class Demo {\n"
               "  public static byte[] Encrypt(byte[] plain) {\n"
@@ -893,3 +893,14 @@ def test_java_program_raises_memory_and_sandbox_binds_usr_share(monkeypatch, tmp
     test = _test("Demo.java", 4, "Encrypt", ["iv"], {"plain": "x"}, "java")
     program = languages.java_program(test, str(tmp_path))
     assert [command["memory_mb"] for command in program["commands"]] == [4096, 4096]
+    assert "-J-Xmx256m" in program["commands"][0]["argv"]
+    assert "-Xmx256m" in program["commands"][1]["argv"]
+    (tmp_path / "demo.go").write_text(
+        "package demo\n"
+        "func Encrypt(plain []byte) []byte {\n"
+        '    iv := []byte("1234567890123456")\n'
+        "    return append(iv, plain...)\n"
+        "}\n", encoding="utf-8")
+    go_test = _test("demo.go", 4, "Encrypt", ["iv"], {"plain": "x"}, "go")
+    go_program = languages.go_program(go_test, str(tmp_path))
+    assert [command["memory_mb"] for command in go_program["commands"]] == [4096, 4096]
