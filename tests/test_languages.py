@@ -70,11 +70,18 @@ def _test(file, line, function, names, args, language):
 REQUIRE_ENV = "PQR_REQUIRE_TOOLCHAINS"
 
 
+def _require_in_ci():
+    # The workflow opts into mandatory toolchains in the GitHub Actions run;
+    # other environments skip the check with a reason instead of failing.
+    return (os.environ.get(REQUIRE_ENV) == "1"
+            and os.environ.get("GITHUB_ACTIONS") == "true")
+
+
 def _require_toolchain(language):
     if languages.toolchain_available(language):
         return
     message = f"toolchain for {language} is unavailable (compiler/runtime missing or smoke test failed)"
-    if os.environ.get(REQUIRE_ENV) == "1":
+    if _require_in_ci():
         pytest.fail(f"required {message}")
     pytest.skip(message)
 
@@ -83,7 +90,7 @@ def _require_sandbox():
     if harness.available():
         return
     message = "bubblewrap OS sandbox is unavailable"
-    if os.environ.get(REQUIRE_ENV) == "1":
+    if _require_in_ci():
         pytest.fail(f"required {message}")
     pytest.skip(message)
 
