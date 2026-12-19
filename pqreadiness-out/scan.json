@@ -5,11 +5,11 @@
     "scanner": "pqreadiness",
     "scanner_version": "0.1.0",
     "rule_pack": "2026.12.1",
-    "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
+    "rule_pack_hash": "9ee8e488034b181aa54549659dcd521b964a0777f6d1c90f02a713e610681364",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "437cf9a02faa3e5e8f526af1b1376ce3ae4ce5a8",
-    "fresh_as_of": "2026-12-18",
+    "project_commit": "d74030068b7f822a8f0cddb48bc56f99eaae6ea1",
+    "fresh_as_of": "2026-12-19",
     "config": {
       "profile": "enterprise",
       "exclusions": [],
@@ -134,7 +134,7 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 124,
+    "scanned_files": 125,
     "scanned_endpoints": 0,
     "excluded": 20,
     "errors": 0,
@@ -1548,14 +1548,14 @@
     },
     {
       "id": "PQ-62a09a140e771a2d",
-      "asset_id": "source|pqreadiness/xmodule/integration.py|SHA-256|174",
+      "asset_id": "source|pqreadiness/xmodule/integration.py|SHA-256|165",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/integration.py",
-      "line": 174,
+      "line": 165,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -1578,8 +1578,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/integration.py",
-        "line_start": 174,
-        "line_end": 174,
+        "line_start": 165,
+        "line_end": 165,
         "evidence": "identifier = hashlib.sha256(",
         "related_locations": [],
         "data_flow": {
@@ -2463,10 +2463,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1453,
-        "edges": 2394,
+        "functions": 1476,
+        "edges": 2427,
         "crypto_calls": 34,
-        "unresolved": 6074,
+        "unresolved": 6177,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2512,7 +2512,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 6074 вызовов не разрешено статически"
+      "call-graph: 6177 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2522,9 +2522,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 124,
+      "scanned": 125,
       "excluded": 20,
-      "skipped_tests": 97,
+      "skipped_tests": 98,
       "endpoints": 0,
       "tls_in_scope": []
     },
@@ -2566,7 +2566,7 @@
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
       "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
-      "age_days": 10,
+      "age_days": 11,
       "freshness": "fresh"
     },
     "limits": {
@@ -2923,7 +2923,7 @@
       "status_class": "recommendation",
       "confidence": "unknown",
       "affected_component": "SHA-256",
-      "location": "pqreadiness/xmodule/integration.py:174",
+      "location": "pqreadiness/xmodule/integration.py:165",
       "description": "SHA-256",
       "technical_explanation": "No post-quantum exposure for this use today.",
       "why_security_issue": "No post-quantum exposure for this use today.",

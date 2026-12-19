@@ -141,77 +141,99 @@ def _names(path: dict) -> list[str]:
 
 
 def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
-    """One test per asset that has a §7.3 path ending in a Python call.
+    """One test per (asset, sink) §7.3 path.
 
-    A path the graph already calls ``unreachable`` is not turned into a test:
-    there is nothing to execute.  ``confirmed`` paths are preferred over
+    Every path gets a Test record so its fate is explicit: a path the graph
+    calls ``unreachable``, one without a sink location, a language without a
+    runner, and a test beyond MAX_TESTS all carry a reason and are recorded as
+    not run instead of disappearing.  ``confirmed`` paths are preferred over
     ``hypothetical`` ones, since a hypothetical hop is the one worth checking.
     """
     tests: list[Test] = []
+    seen: set[str] = set()
+    rank = {"confirmed": 0, "hypothetical": 1, "unreachable": 2}
     for asset in assets:
         paths = list(getattr(asset, "data_flow_paths", ()) or ())
         if not paths:
             continue
-        paths.sort(key=lambda item: ({"unreachable": 2, "confirmed": 0,
-                                      "hypothetical": 1}.get(item.get("status"), 3),))
-        path = next((item for item in paths if item.get("status") != "unreachable"), None)
-        if path is None:
-            continue
-        sink = path.get("sink") or {}
-        file = sink.get("file") or ""
-        function = sink.get("function") or ""
-        if not file or not function or not sink.get("line"):
-            continue
-        language = _language(file)
-        facts = graph.files.get(file)
-        info = None
-        constants: dict[str, Any] = {}
-        if facts is not None:
-            info = next((item for item in facts.functions
-                         if item.get("name") == function), None)
-            constants = {item.get("name", ""): _literal(item.get("value", ""))
-                         for item in facts.globals}
-        identifier = hashlib.sha256(
-            f"{file}:{sink['line']}:{asset.asset_id}".encode("utf-8")).hexdigest()[:12]
-        if runners.runner_for(language) is None:
-            tests.append(Test(
-                id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
-                hypothesis="криптографический вызов достижим при исполнении компонента",
-                file=file, line=int(sink["line"]), function=function,
-                language=language, asset=asset,
-                reason=(f"unsupported: для языка {language} нет зарегистрированного "
-                        "раннера — тест не запускается и не считается пройденным")))
-            continue
-        if info is None:
-            tests.append(Test(
-                id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
-                hypothesis="криптографический вызов достижим при исполнении компонента",
-                file=file, line=int(sink["line"]), function=function,
-                language=language, asset=asset,
-                reason="в графе нет описания функции приёмника"))
-            continue
-        names = _names(path)
-        source = next(iter(path.get("steps") or ()), {})
-        # A nonce that arrives as a parameter is the same in two identical
-        # calls by construction, so comparing the calls would "confirm" a
-        # defect that does not exist.  Only a value that originates inside the
-        # component (local, global, field) can be shown to be static this way.
-        if (path.get("material") == "nonce" and sink.get("name")
-                and source.get("channel") != "param"):
-            tests.append(Test(
-                id=f"t-{identifier}", kind="nonce-constant", claim="defect",
-                hypothesis=("значение nonce/IV, попадающее в криптографический вызов, "
-                            "одинаково при двух одинаковых вызовах компонента"),
-                file=file, line=int(sink["line"]), function=function,
-                language=language, names=[sink["name"]], args=_arguments(info, constants),
-                asset=asset))
-        else:
-            tests.append(Test(
-                id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
-                hypothesis="криптографический вызов достижим при исполнении компонента",
-                file=file, line=int(sink["line"]), function=function,
-                language=language, names=names, args=_arguments(info, constants), asset=asset))
-    return tests[:MAX_TESTS]
+        paths.sort(key=lambda item: rank.get(item.get("status"), 3))
+        for path in paths:
+            sink = path.get("sink") or {}
+            file = sink.get("file") or ""
+            function = sink.get("function") or ""
+            line = int(sink.get("line") or 0)
+            identifier = hashlib.sha256(
+                f"{file}:{line}:{asset.asset_id}".encode("utf-8")).hexdigest()[:12]
+            if identifier in seen:
+                continue
+            seen.add(identifier)
+            language = _language(file) if file else "unknown"
+            hypothesis = "криптографический вызов достижим при исполнении компонента"
+            if path.get("status") == "unreachable":
+                tests.append(Test(
+                    id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
+                    hypothesis=hypothesis, file=file, line=line, function=function,
+                    language=language, asset=asset,
+                    reason="unreachable: граф помечает путь недостижимым — тест не планируется"))
+                continue
+            if not file or not function or not line:
+                tests.append(Test(
+                    id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
+                    hypothesis=hypothesis, file=file, line=line, function=function,
+                    language=language, asset=asset,
+                    reason="missing-sink: в пути нет файла, функции или строки приёмника"))
+                continue
+            facts = graph.files.get(file)
+            info = None
+            constants: dict[str, Any] = {}
+            if facts is not None:
+                info = next((item for item in facts.functions
+                             if item.get("name") == function), None)
+                constants = {item.get("name", ""): _literal(item.get("value", ""))
+                             for item in facts.globals}
+            if runners.runner_for(language) is None:
+                tests.append(Test(
+                    id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
+                    hypothesis=hypothesis, file=file, line=line, function=function,
+                    language=language, asset=asset,
+                    reason=(f"unsupported: для языка {language} нет зарегистрированного "
+                            "раннера — тест не запускается и не считается пройденным")))
+                continue
+            if info is None:
+                tests.append(Test(
+                    id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
+                    hypothesis=hypothesis, file=file, line=line, function=function,
+                    language=language, asset=asset,
+                    reason="missing-sink: в графе нет описания функции приёмника"))
+                continue
+            names = _names(path)
+            source = next(iter(path.get("steps") or ()), {})
+            # A nonce that arrives as a parameter is the same in two identical
+            # calls by construction, so comparing the calls would "confirm" a
+            # defect that does not exist.  Only a value that originates inside
+            # the component (local, global, field) can be shown to be static
+            # this way.
+            if (path.get("material") == "nonce" and sink.get("name")
+                    and source.get("channel") != "param"):
+                tests.append(Test(
+                    id=f"t-{identifier}", kind="nonce-constant", claim="defect",
+                    hypothesis=("значение nonce/IV, попадающее в криптографический вызов, "
+                                "одинаково при двух одинаковых вызовах компонента"),
+                    file=file, line=line, function=function,
+                    language=language, names=[sink["name"]],
+                    args=_arguments(info, constants), asset=asset))
+            else:
+                tests.append(Test(
+                    id=f"t-{identifier}", kind="reaches-sink", claim="reachability",
+                    hypothesis=hypothesis, file=file, line=line, function=function,
+                    language=language, names=names,
+                    args=_arguments(info, constants), asset=asset))
+    if len(tests) <= MAX_TESTS:
+        return tests
+    for test in tests[MAX_TESTS:]:
+        test.reason = (f"deferred: лимит {MAX_TESTS} проверяющих тестов на граф исчерпан — "
+                       "гипотеза записана, но не запускалась")
+    return tests
 
 
 def probe(test: Test, root: str) -> str:
@@ -376,9 +398,12 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
     for test in tests:
         if test.reason:
             record = test.plan_record()
-            record.update({"outcome": "unsupported", "status": "needs-manual-review",
-                           "detail": test.reason, "seconds": 0.0,
-                           "limits": (limits or harness.Limits()).to_dict()})
+            not_run = test.reason.startswith(("deferred:", "unreachable:", "missing-sink:"))
+            record.update({
+                "outcome": "not-run" if not_run else "unsupported",
+                "status": "not-verified" if not_run else "needs-manual-review",
+                "detail": test.reason, "seconds": 0.0,
+                "limits": (limits or harness.Limits()).to_dict()})
         elif not execute:
             record = test.plan_record()
             record.update({"outcome": "not-run", "status": "not-verified",

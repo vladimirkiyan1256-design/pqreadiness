@@ -366,3 +366,65 @@ def test_python_runner_is_registered_and_other_languages_are_not(tmp_path):
     assert runners.runner_for("python").sandboxed is False
     assert not runners.supports("go")
     assert runners.runner_for("cobol") is None
+
+
+def test_every_data_flow_path_gets_a_test_record(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    asset.data_flow_paths = [
+        _path("cipher.py", "seal", 5, "iv", "nonce"),
+        _path("cipher.py", "seal", 4, "key", "key"),
+        _path("cipher.py", "seal", 5, "iv", "nonce"),
+    ]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 2
+    assert {test.line for test in tests} == {4, 5}
+
+
+def test_path_without_sink_location_is_recorded_not_dropped(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    path = _path("cipher.py", "seal", 5, "iv", "nonce")
+    path["sink"] = {"file": "cipher.py", "line": 0, "function": "", "name": ""}
+    asset.data_flow_paths = [path]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 1
+    assert tests[0].reason.startswith("missing-sink:")
+    integration.run(graph, str(tmp_path), [asset])
+    record = asset.validation[0]
+    assert record["outcome"] == "not-run"
+    assert record["status"] == "not-verified"
+
+
+def test_unreachable_path_is_recorded_with_explicit_status(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    path = _path("cipher.py", "seal", 5, "iv", "nonce")
+    path["status"] = "unreachable"
+    asset.data_flow_paths = [path]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 1
+    assert tests[0].reason.startswith("unreachable:")
+    integration.run(graph, str(tmp_path), [asset])
+    record = asset.validation[0]
+    assert record["outcome"] == "not-run"
+    assert record["status"] == "not-verified"
+
+
+def test_paths_beyond_the_limit_are_deferred_not_dropped(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    asset.data_flow_paths = [
+        _path("cipher.py", "seal", line, "iv", "nonce")
+        for line in range(1, integration.MAX_TESTS + 6)
+    ]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == integration.MAX_TESTS + 5
+    active = [test for test in tests if not test.reason]
+    deferred = [test for test in tests if test.reason and test.reason.startswith("deferred:")]
+    assert len(active) == integration.MAX_TESTS
+    assert len(deferred) == 5
