@@ -620,6 +620,66 @@ def cross_format_differences(metrics: dict[str, dict]) -> list[str]:
     return out
 
 
+def _repeated(values) -> list[str]:
+    counts = collections.Counter(values)
+    return sorted(value for value, count in counts.items() if count > 1)
+
+
+def identity_differences(documents: dict[str, dict]) -> list[str]:
+    """Идентификаторы находок одни и те же во всех форматах одного прогона.
+
+    Строки и производные от них ID при сравнении со свежим прогоном
+    выбрасываются, поэтому здесь отдельно проверяется, что внутри
+    закоммиченного набора: ID в scan.json уникальны и совпадают с вложенной
+    записью §2.2; отпечатки SARIF уникальны (GitHub склеивает результаты с
+    одинаковым partialFingerprints) и ведут на находки scan.json; @id
+    утверждений VEX уникальны.
+    """
+    out: list[str] = []
+    scan = documents.get("scan.json") or {}
+    entries = [item for item in scan.get("findings") or [] if isinstance(item, dict)]
+    scan_ids = [str(item.get("id")) for item in entries]
+    for value in _repeated(scan_ids):
+        out.append(f"scan.json: повторяется id находки {value}")
+    for item in entries:
+        nested = item.get("finding")
+        if isinstance(nested, dict) and nested.get("id") != item.get("id"):
+            out.append(f"scan.json: id {item.get('id')} не совпадает с finding.id {nested.get('id')}")
+
+    sarif = documents.get("sarif.json") or {}
+    results = [result for run in sarif.get("runs") or []
+               for result in run.get("results") or [] if isinstance(result, dict)]
+    fingerprints = [str((result.get("partialFingerprints") or {}).get("pqreadinessFinding"))
+                    for result in results
+                    if "pqreadinessFinding" in (result.get("partialFingerprints") or {})]
+    for value in _repeated(fingerprints):
+        out.append(f"sarif.json: повторяется partialFingerprints {value}")
+    dependency_prints = [str((result.get("partialFingerprints") or {}).get("pqreadinessDependency"))
+                         for result in results
+                         if "pqreadinessDependency" in (result.get("partialFingerprints") or {})]
+    for value in _repeated(dependency_prints):
+        out.append(f"sarif.json: повторяется partialFingerprints зависимости {value}")
+    for result in results:
+        prints = result.get("partialFingerprints") or {}
+        if "pqreadinessFinding" not in prints:
+            continue
+        finding_id = (result.get("properties") or {}).get("finding_id")
+        if finding_id != prints["pqreadinessFinding"]:
+            out.append(f"sarif.json: finding_id {finding_id} не совпадает с отпечатком "
+                       f"{prints['pqreadinessFinding']}")
+    if scan_ids:
+        missing = sorted(set(fingerprints) - set(scan_ids))
+        if missing:
+            out.append(f"sarif.json: находок нет в scan.json: {', '.join(missing[:5])}")
+
+    vex = documents.get("vex.json") or {}
+    statement_ids = [str(item.get("@id")) for item in vex.get("statements") or []
+                     if isinstance(item, dict)]
+    for value in _repeated(statement_ids):
+        out.append(f"vex.json: повторяется @id утверждения {value}")
+    return out
+
+
 # --------------------------------------------------------------------------
 # Генерация и основная проверка
 # --------------------------------------------------------------------------
@@ -725,6 +785,7 @@ def check_reports(committed_dir: Path, fresh_dir: Path) -> list[str]:
             metrics["md" if name == "report.md" else "html"] = raw_metrics
 
     problems.extend(cross_format_differences(metrics))
+    problems.extend(identity_differences(committed_json))
     return problems
 
 

@@ -681,3 +681,36 @@ def test_generation_does_not_touch_committed_reports(check_reports, monkeypatch,
     assert status == 0
     after = {path.name: path.read_bytes() for path in committed.iterdir()}
     assert before == after
+
+
+def _identity_docs(scan_ids, nested_ids, sarif_ids, vex_ids):
+    return {
+        "scan.json": {"findings": [{"id": outer, "finding": {"id": inner}}
+                                   for outer, inner in zip(scan_ids, nested_ids)]},
+        "sarif.json": {"runs": [{"results": [
+            {"partialFingerprints": {"pqreadinessFinding": fid},
+             "properties": {"finding_id": fid}} for fid in sarif_ids]}]},
+        "vex.json": {"statements": [{"@id": sid} for sid in vex_ids]},
+    }
+
+
+def test_identity_differences_accepts_consistent_ids(check_reports):
+    docs = _identity_docs(["PQ-a", "PQ-a-2"], ["PQ-a", "PQ-a-2"],
+                          ["PQ-a", "PQ-a-2"], ["urn:1", "urn:2"])
+    assert check_reports.identity_differences(docs) == []
+
+
+def test_identity_differences_reports_the_duplicate_fingerprint_defect(check_reports):
+    """The shape the committed reports had before the fix: suffix only outside."""
+    docs = _identity_docs(["PQ-a", "PQ-a-2"], ["PQ-a", "PQ-a"],
+                          ["PQ-a", "PQ-a"], ["urn:1", "urn:1"])
+    problems = check_reports.identity_differences(docs)
+    assert any("PQ-a-2 не совпадает с finding.id PQ-a" in p for p in problems)
+    assert any("sarif.json: повторяется partialFingerprints PQ-a" in p for p in problems)
+    assert any("vex.json: повторяется @id" in p for p in problems)
+
+
+def test_identity_differences_reports_sarif_finding_missing_from_scan(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a", "PQ-b"], ["urn:1"])
+    problems = check_reports.identity_differences(docs)
+    assert problems == ["sarif.json: находок нет в scan.json: PQ-b"]

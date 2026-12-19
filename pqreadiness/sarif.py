@@ -14,10 +14,20 @@ def _dependency_id(finding) -> str:
 
 
 def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) -> dict:
+    from .identity import unique_ids
+
     rules: dict[str, dict] = {}
     results = []
+    # Same numbering as canonical.scan.json: over result.findings, in order,
+    # so a repeated fingerprint is "<id>-2" in both and SARIF never carries
+    # two results with one partialFingerprints value.
+    records = result.findings
+    numbered = {id(record.legacy_asset): uid
+                for record, uid in zip(records, unique_ids([record.id for record in records]))
+                if getattr(record, "legacy_asset", None) is not None}
     for asset in result.assets:
         info = asset.algorithm
+        finding_id = numbered.get(id(asset), asset.id)
         rule_id = f"PQ-{info.key.replace(' ', '-').upper()}"
         if rule_id not in rules:
             rules[rule_id] = {
@@ -41,8 +51,8 @@ def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) ->
             "level": LEVELS.get(info.severity, "note"),
             "message": {"text": f"{info.label} on {asset.surface} surface: {asset.evidence or asset.location}"},
             "locations": [{"physicalLocation": physical_location}],
-            "partialFingerprints": {"pqreadinessFinding": asset.id},
-            "properties": {"finding_id": asset.id,
+            "partialFingerprints": {"pqreadinessFinding": finding_id},
+            "properties": {"finding_id": finding_id,
                            "surface": asset.surface, "replacement": info.replacement,
                            "severity": info.severity,
                            "reachability": getattr(asset, "reachability", ""),
@@ -50,7 +60,9 @@ def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) ->
                            "tainted": getattr(asset, "tainted", False)},
         })
 
-    for finding in dependency_findings or []:
+    dependency_findings = list(dependency_findings or [])
+    dependency_ids = unique_ids([_dependency_id(finding) for finding in dependency_findings])
+    for finding, dependency_id in zip(dependency_findings, dependency_ids):
         rule_id = f"PQ-DEP-{finding.ref_id}"
         if rule_id not in rules:
             rules[rule_id] = {
@@ -85,7 +97,7 @@ def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) ->
                            "kev": finding.kev, "url": finding.url,
                            "scope": getattr(finding, "scope", "runtime"),
                            "security-severity": f"{finding.cvss:g}" if finding.cvss else ""},
-            "partialFingerprints": {"pqreadinessDependency": _dependency_id(finding)},
+            "partialFingerprints": {"pqreadinessDependency": dependency_id},
         })
 
     run: dict = {

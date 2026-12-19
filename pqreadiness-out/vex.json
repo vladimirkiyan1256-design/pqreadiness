@@ -2,477 +2,13 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-19T10:27:06Z",
+  "timestamp": "2026-12-19T12:47:22Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
     "version": "0.1.0"
   },
   "statements": [
-    {
-      "@id": "urn:uuid:ebc5a982-6f3f-e2c4-60bb-750c920000aa",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-0cb553e484c6cbe2"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:07a76829-cd40-9888-eb21-b5fc1593c746",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-402be6b1e4abd053"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:1b67a323-f743-c764-a8ec-47c6fe2479bf",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-50a041d89874f663"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:fe67a5c1-a73c-385b-ac55-440b0b8f0b53",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-3571a0c0fb73286c"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:3184a469-0e7c-0843-796c-b93ac6ab4f2f",
-      "vulnerability": {
-        "name": "SHA-1",
-        "@id": "PQ-54d7fd8a21423ca7"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:7b3956b4-79b5-2c31-6ae7-5a78ecaa1440",
-      "vulnerability": {
-        "name": "SHA-1",
-        "@id": "PQ-ce8932b9de2776e6"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:cb027683-a0ee-7af2-da28-77995c2d7d4e",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-18f9d98e80e8bc45"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:da9266b4-cf7b-8b0e-74b8-7dc0a0617a75",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-3c5034e9c000187f"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:c8d2119c-075c-a2af-43a9-c51c79125fe7",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-06095c1a7593af5b"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:1d5469a8-b249-790b-7406-6dcb3bfa83b5",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-7cdfd9af35135bfa"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:4fe4974c-a7b5-a693-b982-0aebea43a649",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-2826a33a8528f80e"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:e9d6a999-2ec9-cc8a-2715-83dcf698cb25",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-a9b8f8e021b2510a"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:6220f978-9e2f-09d4-eb8c-d3039e85e8a0",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-aeb0543468f2927e"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:d039ef04-81bc-ca75-ee79-8c78f7ec5692",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-66fad923feed4071"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:3a82dc00-71ac-9c18-3faf-71fc4640d052",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-b54b8fdb1e1fca1b"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:a278d5be-eca1-ec1e-73f4-62fb61f669ce",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-7f5a6be79fff0c02"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:135a1495-376c-7dde-9c63-e7aa1b2c9029",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-ed9ee498f08dc7a1"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:5fe7f695-e4dd-5d7b-0c50-c903d3648170",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-29855ac459d1997c"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:7115318a-d2d0-053f-d704-849316272302",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-ce876a7d4eca9686"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:384f8b82-d6db-8c1b-88d7-49d3cf97b2f9",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-590c653282a775d2"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:8e4116aa-be15-8c38-cdbe-36fa9fc41ce6",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-e6ae91389ac98c2a"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:8780d115-1f16-e4b1-4c3a-d8a485dc73bd",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-d6888c29e80d59d1"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:08ce1c6f-44c7-7656-855a-4a32734c3daf",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-fab34beed4abcb7d"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:d0a06dfc-aa70-d855-dace-4da762e76b6a",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-da9d5fc40ad038a4"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:678ec0e1-7608-10c3-b0f1-569fbacea8a5",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-2e07491cd6794de9"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:d3c46229-b409-b350-2d71-dec5dc66a3f0",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-5e75a29d90f62c36"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:dbafc5be-1e84-83e5-a617-f8a879c57e8a",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-5e75a29d90f62c36-2"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:79646e79-9117-0736-b329-cdd5faf38683",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-feae9be00d0bf768"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:64d5d699-5fc1-ab3b-49b0-e8e5c9744037",
-      "vulnerability": {
-        "name": "SHA-256",
-        "@id": "PQ-3867f7a9c56ae192"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
     {
       "@id": "urn:uuid:ce516e9d-c7c9-a98b-a6cd-d6692e6fb03b",
       "vulnerability": {
@@ -542,6 +78,470 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-cfced637ae303a0d"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:3184a469-0e7c-0843-796c-b93ac6ab4f2f",
+      "vulnerability": {
+        "name": "SHA-1",
+        "@id": "PQ-54d7fd8a21423ca7"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:1d5469a8-b249-790b-7406-6dcb3bfa83b5",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-7cdfd9af35135bfa"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:c8d2119c-075c-a2af-43a9-c51c79125fe7",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-06095c1a7593af5b"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:4fe4974c-a7b5-a693-b982-0aebea43a649",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-2826a33a8528f80e"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:7b3956b4-79b5-2c31-6ae7-5a78ecaa1440",
+      "vulnerability": {
+        "name": "SHA-1",
+        "@id": "PQ-ce8932b9de2776e6"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:6220f978-9e2f-09d4-eb8c-d3039e85e8a0",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-aeb0543468f2927e"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:e9d6a999-2ec9-cc8a-2715-83dcf698cb25",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-a9b8f8e021b2510a"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:cb027683-a0ee-7af2-da28-77995c2d7d4e",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-18f9d98e80e8bc45"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:da9266b4-cf7b-8b0e-74b8-7dc0a0617a75",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3c5034e9c000187f"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:ebc5a982-6f3f-e2c4-60bb-750c920000aa",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-0cb553e484c6cbe2"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:07a76829-cd40-9888-eb21-b5fc1593c746",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-402be6b1e4abd053"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:1b67a323-f743-c764-a8ec-47c6fe2479bf",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-50a041d89874f663"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:fe67a5c1-a73c-385b-ac55-440b0b8f0b53",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3571a0c0fb73286c"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d039ef04-81bc-ca75-ee79-8c78f7ec5692",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-66fad923feed4071"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:3a82dc00-71ac-9c18-3faf-71fc4640d052",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-b54b8fdb1e1fca1b"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:08ce1c6f-44c7-7656-855a-4a32734c3daf",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-fab34beed4abcb7d"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d0a06dfc-aa70-d855-dace-4da762e76b6a",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-da9d5fc40ad038a4"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8780d115-1f16-e4b1-4c3a-d8a485dc73bd",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-d6888c29e80d59d1"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:678ec0e1-7608-10c3-b0f1-569fbacea8a5",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-2e07491cd6794de9"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:d3c46229-b409-b350-2d71-dec5dc66a3f0",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5e75a29d90f62c36"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:dbafc5be-1e84-83e5-a617-f8a879c57e8a",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-5e75a29d90f62c36-2"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:64d5d699-5fc1-ab3b-49b0-e8e5c9744037",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-3867f7a9c56ae192"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:79646e79-9117-0736-b329-cdd5faf38683",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-feae9be00d0bf768"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:135a1495-376c-7dde-9c63-e7aa1b2c9029",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-ed9ee498f08dc7a1"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:8e4116aa-be15-8c38-cdbe-36fa9fc41ce6",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-e6ae91389ac98c2a"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:5fe7f695-e4dd-5d7b-0c50-c903d3648170",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-29855ac459d1997c"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:7115318a-d2d0-053f-d704-849316272302",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-ce876a7d4eca9686"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:384f8b82-d6db-8c1b-88d7-49d3cf97b2f9",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-590c653282a775d2"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:a278d5be-eca1-ec1e-73f4-62fb61f669ce",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-7f5a6be79fff0c02"
       },
       "products": [
         {
