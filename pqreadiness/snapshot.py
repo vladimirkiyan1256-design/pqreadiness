@@ -136,7 +136,7 @@ def write(roots, path: Path | None = None, **kwargs) -> dict:
     return document
 
 
-_META_CACHE: dict[tuple[str, int, int], dict] = {}
+_META_CACHE: dict[str, tuple[int, int, dict]] = {}
 _META_BYTES = 1 << 18
 
 
@@ -151,13 +151,16 @@ def describe(path: Path | None = None) -> dict:
     try:
         stat = target.stat()
     except OSError:
+        _META_CACHE.pop(str(target), None)
         return {"count": 0}
-    key = (str(target), stat.st_mtime_ns, stat.st_size)
-    cached = _META_CACHE.get(key)
-    if cached is None:
+    key = str(target)
+    entry = _META_CACHE.get(key)
+    if entry is None or entry[0] != stat.st_mtime_ns or entry[1] != stat.st_size:
         document = _document(target)
         cached = {name: value for name, value in document.items() if name != "records"}
-        _META_CACHE[key] = cached
+        _META_CACHE[key] = (stat.st_mtime_ns, stat.st_size, cached)
+    else:
+        cached = entry[2]
     return dict(cached)
 
 
@@ -212,24 +215,26 @@ def load(path: Path | None = None) -> list[Ref]:
     return refs
 
 
-_DOCUMENT_CACHE: dict[tuple[str, int, int], dict] = {}
+_DOCUMENT_CACHE: dict[str, tuple[int, int, dict]] = {}
 
 
 def _document(path: Path | None = None) -> dict:
     path = Path(path or SNAPSHOT)
+    key = str(path)
     try:
         stat = path.stat()
     except OSError:
+        _DOCUMENT_CACHE.pop(key, None)
         return {"count": 0, "records": []}
     if not path.is_file():
+        _DOCUMENT_CACHE.pop(key, None)
         return {"count": 0, "records": []}
-    key = (str(path), stat.st_mtime_ns, stat.st_size)
-    cached = _DOCUMENT_CACHE.get(key)
-    if cached is not None:
-        return cached
+    entry = _DOCUMENT_CACHE.get(key)
+    if entry is not None and entry[0] == stat.st_mtime_ns and entry[1] == stat.st_size:
+        return entry[2]
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         document = json.load(handle)
     if not isinstance(document, dict):
         raise ValueError(f"snapshot is not a JSON object: {path}")
-    _DOCUMENT_CACHE[key] = document
+    _DOCUMENT_CACHE[key] = (stat.st_mtime_ns, stat.st_size, document)
     return document

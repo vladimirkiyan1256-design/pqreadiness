@@ -57,20 +57,30 @@ jobs:
       - name: Install pqreadiness
         run: pip install .
 
-      - name: Install bubblewrap sandbox
-        # Динамические пробы Phase 7 требуют OS-песочницы; без bwrap harness
-        # честно возвращает unsupported и код пробы не исполняет.
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
+      - name: Install bubblewrap sandbox and language toolchains
+        # Динамические пробы Phase 7 требуют OS-песочницы и компиляторов/runtime;
+        # без них harness честно возвращает unsupported, а тест обязан упасть,
+        # а не пройти с пропуском.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap mono-devel rustc gcc g++ \
+            golang-go default-jdk-headless nodejs
 
-      - name: Require a working bubblewrap sandbox
-        # Песочница — обязательное условие CI: если bwrap отсутствует или
-        # проба песочницы падает, job завершается ошибкой, а не успешно
-        # пропускает динамические тесты.
+      - name: Require a working bubblewrap sandbox and all toolchains
+        # Песочница и каждый toolchain — обязательное условие CI: проверка
+        # компилирует и запускает минимальную программу, и любая ошибка
+        # завершает job, а не приводит к успешно пропущенным тестам.
         run: |
           python - <<'PY'
           from pqreadiness import harness
+          from pqreadiness.xmodule import languages
           assert harness.available(), "bubblewrap sandbox unavailable in CI"
-          print("sandbox:", harness.available())
+          for language in ("c", "c++", "go", "java", "javascript", "rust", "csharp"):
+              assert languages.toolchain_available(language), (
+                  f"toolchain for {language} is unavailable in CI")
+          print("sandbox:", harness.available(),
+                "toolchains:", {l: languages.toolchain_available(l)
+                                for l in ("c", "c++", "go", "java", "javascript", "rust", "csharp")})
           PY
 
       - name: Run the test suite
@@ -78,6 +88,8 @@ jobs:
         # no continue-on-error, and everything below runs `if: always()`.
         # The dev extra carries what tests/conftest.py imports (cryptography);
         # the editable install keeps data/crypto-corpus, which citation tests read.
+        env:
+          PQR_REQUIRE_TOOLCHAINS: "1"
         run: |
           pip install --quiet -e ".[dev]"
           pytest -q

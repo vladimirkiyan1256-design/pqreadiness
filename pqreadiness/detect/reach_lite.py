@@ -22,7 +22,7 @@ from pathlib import Path
 _IDENT = re.compile(r"[A-Za-z_$][\w$]*")
 
 _GO = re.compile(r"(?m)^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*\(([^)]*)\)")
-_RUST = re.compile(r"(?m)^\s*(pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)")
+_RUST = re.compile(r"(?m)^[ \t]*(pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)")
 _JAVA = re.compile(
     r"(?m)^[ \t]*(?:(public|protected|private|internal)\s+)?"
     r"(?:static\s+|final\s+|synchronized\s+|abstract\s+|virtual\s+|override\s+|async\s+)*"

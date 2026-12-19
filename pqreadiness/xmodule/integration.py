@@ -460,7 +460,7 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
     nothing is imported and no status moves.
     """
     tests = plan(graph, assets, root)
-    executed = unsupported = 0
+    executed = unsupported = inconclusive = 0
     for test in tests:
         if test.reason:
             record = test.plan_record()
@@ -493,6 +493,17 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
                             getattr(test.asset, "validation", ()) or ()) + [record]
                     unsupported += 1
                     continue
+                except languages.TargetUnresolved as exc:
+                    record = test.plan_record()
+                    record.update({
+                        "outcome": "inconclusive", "status": "needs-manual-review",
+                        "detail": str(exc), "seconds": 0.0,
+                        "limits": (limits or harness.Limits()).to_dict()})
+                    if test.asset is not None:
+                        test.asset.validation = list(
+                            getattr(test.asset, "validation", ()) or ()) + [record]
+                    inconclusive += 1
+                    continue
                 result = harness.run_program(program["files"], program["commands"],
                                              root=root, limits=limits)
             else:
@@ -501,11 +512,13 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
             executed += 1
         if record["outcome"] == "unsupported":
             unsupported += 1
+        if record["outcome"] == "inconclusive":
+            inconclusive += 1
         if test.asset is not None:
             test.asset.validation = list(getattr(test.asset, "validation", ()) or ()) + [record]
             if record["outcome"] == "reached" and not test.asset.reachability:
                 test.asset.reachability = "reachable"
     return {"mode": "generated-tests" if execute else "static-only",
             "planned": len(tests), "executed": executed,
-            "unsupported": unsupported,
+            "unsupported": unsupported, "inconclusive": inconclusive,
             "invariants": invariants(graph, root, assets)}

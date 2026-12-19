@@ -1102,13 +1102,15 @@ def _validation_md(result: ScanResult) -> list[str]:
         return []
     summary = result.integration or {}
     executed = sum(1 for _, record in rows if record.get("outcome") not in
-                   ("unsupported", "not-run"))
+                   ("unsupported", "not-run", "inconclusive"))
+    inconclusive = sum(1 for _, record in rows if record.get("outcome") == "inconclusive")
     lines = [
         ("Тесты §7.5 проверяют гипотезы §7.3 о взаимодействии компонентов: "
          "каждый запускается изолированно, без сети, с ограничениями по времени, "
          "памяти и процессору; аргументы функции синтезируются по именам параметров. "
          f"Спланировано {len(rows)}, выполнено {executed}"
          + (f", без исполнения {summary.get('unsupported', 0)}" if summary.get("unsupported") else "")
+         + (f", неубедительно {inconclusive}" if inconclusive else "")
          + "."),
         "",
         "| Тест | Где | Гипотеза | Итог | Статус |",

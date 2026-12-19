@@ -24,9 +24,12 @@ with the missing compiler's name.
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
+import tempfile
+from pathlib import Path
 from typing import Any
 
 CALLS = 2
@@ -34,6 +37,10 @@ CALLS = 2
 
 class ToolchainMissing(RuntimeError):
     """The language's compiler/interpreter is not installed on this host."""
+
+
+class TargetUnresolved(RuntimeError):
+    """The target type cannot be identified uniquely from the source."""
 
 
 def _target_lines(root: str, test: Any) -> list[str]:
@@ -99,8 +106,111 @@ def _split_params(text: str) -> list[str]:
     return [part.strip() for part in parts if part.strip()]
 
 
+_RAW_STRING = re.compile(r'(?:[bB]?[rR]|[rR][bB]?)(#+)"|(?:[bB]?[rR]|[rR][bB]?)"')
+_CPP_RAW_STRING = re.compile(r'(?:u8|[uUL])?R"([^\s()\\]{0,16})\(')
+
+
 def _clear(text: str) -> str:
-    return re.sub(r"//.*|/\*.*?\*/", "", text, flags=re.S)
+    """Remove // and /* */ comments without touching string or char literals.
+
+    The scanner understands backslash escapes, Python triple quotes, JS
+    template literals, C# verbatim strings and Rust raw strings.  It is a
+    lexical pass, not a full parser: heredocs and preprocessor macros that
+    synthesize quotes are not modelled.
+    """
+    out: list[str] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if char in ('"', "'"):
+            if text.startswith(char * 3, index):
+                end = text.find(char * 3, index + 3)
+                end = length if end < 0 else end + 3
+                while end - 3 > index and text[end - 4] == "\\" and \
+                        text.count("\\", index, end - 3) % 2 == 1:
+                    found = text.find(char * 3, end)
+                    end = length if found < 0 else found + 3
+                out.append(text[index:end])
+                index = end
+                continue
+            quote = char
+            out.append(char)
+            index += 1
+            while index < length:
+                current = text[index]
+                if current == "\\" and index + 1 < length:
+                    out.append(text[index:index + 2])
+                    index += 2
+                    continue
+                out.append(current)
+                index += 1
+                if current == quote or current in "\r\n":
+                    break
+            continue
+        if char == "`":
+            out.append(char)
+            index += 1
+            while index < length:
+                current = text[index]
+                if current == "\\" and index + 1 < length:
+                    out.append(text[index:index + 2])
+                    index += 2
+                    continue
+                out.append(current)
+                index += 1
+                if current == "`":
+                    break
+            continue
+        if char == "@" and text.startswith('"', index + 1):
+            out.append('@"')
+            index += 2
+            while index < length:
+                current = text[index]
+                out.append(current)
+                index += 1
+                if current == '"':
+                    if index < length and text[index] == '"':
+                        out.append('"')
+                        index += 1
+                        continue
+                    break
+            continue
+        if char in "uULR" and (index == 0 or not (text[index - 1].isalnum() or text[index - 1] == "_")):
+            match = _CPP_RAW_STRING.match(text, index)
+            if match:
+                delimiter = match.group(1)
+                closing = ")" + delimiter + '"'
+                end = text.find(closing, match.end())
+                end = length if end < 0 else end + len(closing)
+                out.append(text[index:end])
+                index = end
+                continue
+        if char in "rRbB" and (index == 0 or not (text[index - 1].isalnum() or text[index - 1] == "_")):
+            match = _RAW_STRING.match(text, index)
+            if match:
+                marker = match.group(0)
+                hashes = match.group(1) or ""
+                closing = '"' + hashes
+                end = text.find(closing, match.end())
+                end = length if end < 0 else end + len(closing)
+                out.append(text[index:end])
+                index = end
+                continue
+        if char == "/" and index + 1 < length and text[index + 1] == "/":
+            index += 2
+            while index < length and text[index] not in "\r\n":
+                index += 1
+            continue
+        if char == "/" and index + 1 < length and text[index + 1] == "*":
+            end = text.find("*/", index + 2)
+            end = length if end < 0 else end + 2
+            out.append("\n" * text.count("\n", index, end))
+            index = end
+            continue
+        out.append(char)
+        index += 1
+    return "".join(out)
 
 
 TOOLCHAINS = {
@@ -114,25 +224,137 @@ TOOLCHAINS = {
     "csharp": ("csc", "mono"),
 }
 
+_SMOKE_TIMEOUT = 30
+_SMOKE_MARKER = "pqr-ok"
+_SMOKE_C = (
+    '#include <stdio.h>\n'
+    'int main(void) { puts("pqr-ok"); return 0; }\n'
+)
+_SMOKE_GO = (
+    'package main\n'
+    'import "fmt"\n'
+    'func main() { fmt.Println("pqr-ok") }\n'
+)
+_SMOKE_RUST = 'fn main() { println!("pqr-ok"); }\n'
+_SMOKE_JS = 'console.log("pqr-ok");\n'
+_SMOKE_JAVA = (
+    'public class Smoke {\n'
+    '    public static void main(String[] args) { System.out.println("pqr-ok"); }\n'
+    '}\n'
+)
+_SMOKE_CS = (
+    'public class Smoke {\n'
+    '    public static void Main() { System.Console.WriteLine("pqr-ok"); }\n'
+    '}\n'
+)
+_TOOLCHAIN_SMOKE: dict[tuple[str, str], bool] = {}
+
+
+def _run_smoke(binary: str, path: str) -> bool:
+    """Compile and run a minimal program; only a matching run proves the toolchain works."""
+    with tempfile.TemporaryDirectory(prefix="pqr-toolchain-") as directory:
+        folder = Path(directory)
+        env = dict(os.environ)
+        env.update({
+            "GO111MODULE": "off",
+            "GOCACHE": str(folder / "gocache"),
+            "GOPATH": str(folder / "gopath"),
+        })
+
+        def execute(argv: list[str]) -> subprocess.CompletedProcess | None:
+            try:
+                return subprocess.run(argv, cwd=str(folder), env=env,
+                                      capture_output=True, text=True,
+                                      timeout=_SMOKE_TIMEOUT)
+            except (OSError, subprocess.SubprocessError, ValueError):
+                return None
+
+        def passed(done: subprocess.CompletedProcess | None) -> bool:
+            return (done is not None and done.returncode == 0
+                    and _SMOKE_MARKER in (done.stdout or ""))
+
+        if binary in ("gcc", "g++"):
+            source = folder / "smoke.c"
+            source.write_text(_SMOKE_C, encoding="utf-8")
+            output = folder / "smoke"
+            build = execute([path, "-w", "-o", str(output), str(source)])
+            if build is None or build.returncode != 0 or not output.is_file():
+                return False
+            return passed(execute([str(output)]))
+        if binary == "go":
+            source = folder / "main.go"
+            source.write_text(_SMOKE_GO, encoding="utf-8")
+            output = folder / "smoke"
+            build = execute([path, "build", "-o", str(output), str(source)])
+            if build is None or build.returncode != 0 or not output.is_file():
+                return False
+            return passed(execute([str(output)]))
+        if binary == "rustc":
+            source = folder / "main.rs"
+            source.write_text(_SMOKE_RUST, encoding="utf-8")
+            output = folder / "smoke"
+            build = execute([path, "-o", str(output), str(source)])
+            if build is None or build.returncode != 0 or not output.is_file():
+                return False
+            return passed(execute([str(output)]))
+        if binary == "node":
+            source = folder / "smoke.js"
+            source.write_text(_SMOKE_JS, encoding="utf-8")
+            return passed(execute([path, str(source)]))
+        if binary == "javac":
+            source = folder / "Smoke.java"
+            source.write_text(_SMOKE_JAVA, encoding="utf-8")
+            build = execute([path, "-d", str(folder), str(source)])
+            return (build is not None and build.returncode == 0
+                    and (folder / "Smoke.class").is_file())
+        if binary == "java":
+            javac = shutil.which("javac")
+            if not javac:
+                return False
+            source = folder / "Smoke.java"
+            source.write_text(_SMOKE_JAVA, encoding="utf-8")
+            build = execute([javac, "-d", str(folder), str(source)])
+            if build is None or build.returncode != 0:
+                return False
+            return passed(execute([path, "-cp", str(folder), "Smoke"]))
+        if binary == "csc":
+            source = folder / "Smoke.cs"
+            source.write_text(_SMOKE_CS, encoding="utf-8")
+            output = folder / "Smoke.exe"
+            build = execute([path, f"-out:{output}", str(source)])
+            return (build is not None and build.returncode == 0
+                    and output.is_file())
+        if binary == "mono":
+            csc = shutil.which("csc")
+            if not csc:
+                return False
+            source = folder / "Smoke.cs"
+            source.write_text(_SMOKE_CS, encoding="utf-8")
+            output = folder / "Smoke.exe"
+            build = execute([csc, f"-out:{output}", str(source)])
+            if build is None or build.returncode != 0 or not output.is_file():
+                return False
+            return passed(execute([path, str(output)]))
+    return False
+
 
 def _compiler_works(binary: str, path: str) -> bool:
-    try:
-        done = subprocess.run([path, "--version"], capture_output=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return done.returncode == 0
+    """True when the binary compiles and runs a minimal program with the expected output."""
+    key = (binary, path)
+    if key not in _TOOLCHAIN_SMOKE:
+        _TOOLCHAIN_SMOKE[key] = _run_smoke(binary, path)
+    return _TOOLCHAIN_SMOKE[key]
 
 
 def toolchain_available(language: str) -> bool:
-    """True when every binary the language runner invokes is usable."""
+    """True when every binary the language runner invokes actually runs."""
     required = TOOLCHAINS.get(language)
     if required is None:
         return False
-    found = [shutil.which(binary) for binary in required]
-    if not all(found):
-        return False
-    if language == "rust":
-        return _compiler_works("rustc", found[0])
+    for binary in required:
+        path = shutil.which(binary)
+        if not path or not _compiler_works(binary, path):
+            return False
     return True
 
 
@@ -140,7 +362,7 @@ def _check(binary: str, language: str) -> str:
     found = shutil.which(binary)
     if not found:
         raise ToolchainMissing(f"unsupported: для языка {language} нет компилятора {binary}")
-    if binary == "rustc" and not _compiler_works(binary, found):
+    if not _compiler_works(binary, found):
         raise ToolchainMissing(
             f"unsupported: для языка {language} компилятор {binary} не работает")
     return found
@@ -295,6 +517,7 @@ import java.util.*;
 public class __PqrProbe {
     public static final List<String[]> current = new ArrayList<>();
     public static final List<List<String[]>> calls = new ArrayList<>();
+    public static boolean started = false;
     public static boolean reached = false;
     public static String error = "";
 
@@ -334,8 +557,9 @@ public class __PqrProbe {
     }
 
     public static void reset() {
+        if (started) calls.add(new ArrayList<>(current));
         current.clear();
-        calls.add(current);
+        started = true;
     }
 
     public static String escape(String text) {
@@ -351,6 +575,7 @@ public class __PqrProbe {
     }
 
     public static void write() {
+        if (started) { calls.add(new ArrayList<>(current)); started = false; }
         String outcome = "ok", detail = "";
         if (!reached && !error.isEmpty()) { outcome = "error"; detail = error; }
         else if (!reached) { outcome = "not-reached"; }
@@ -780,6 +1005,7 @@ _C_HELPER = """#include <stdio.h>
 
 static int __pqr_reached = 0;
 static char __pqr_error[256] = "";
+static char __pqr_inconclusive[256] = "";
 static int __pqr_call_count = 0;
 static int __pqr_call_len[__PQR_MAX_CALLS];
 static char __pqr_call_digest[__PQR_MAX_CALLS][__PQR_MAX_PAIRS][65];
@@ -868,6 +1094,23 @@ static void __pqr_observe(const char *name, const void *value, unsigned long lon
     }
 }
 
+static void __pqr_mark_inconclusive(const char *name, const char *reason) {
+    __pqr_reached = 1;
+    if (!__pqr_inconclusive[0]) {
+        snprintf(__pqr_inconclusive, sizeof(__pqr_inconclusive),
+                 "inconclusive: pointer %s has no safe content length (%s)", name, reason);
+    }
+}
+
+static void __pqr_observe_inconclusive(const char *name) {
+    __pqr_mark_inconclusive(name, "unknown pointer target");
+}
+
+static void __pqr_observe_ptr(const char *name, const void *value, unsigned long long size) {
+    if (!value) { __pqr_mark_inconclusive(name, "null pointer"); return; }
+    __pqr_observe(name, value, size);
+}
+
 static void __pqr_escape(const char *in, char *out, int cap) {
     int j = 0;
     for (int i = 0; in[i] && j < cap - 2; i++) {
@@ -884,11 +1127,15 @@ static void __pqr_finish(void) {
     FILE *file = fopen(path, "w");
     if (!file) return;
     char detail[512];
-    __pqr_escape(__pqr_error, detail, 512);
-    const char *outcome = __pqr_reached ? "ok" : (__pqr_error[0] ? "error" : "not-reached");
+    char source_detail[256] = "";
+    if (__pqr_inconclusive[0]) snprintf(source_detail, sizeof(source_detail), "%s", __pqr_inconclusive);
+    else if (!__pqr_reached) snprintf(source_detail, sizeof(source_detail), "%s", __pqr_error);
+    __pqr_escape(source_detail, detail, 512);
+    const char *outcome = __pqr_inconclusive[0] ? "inconclusive"
+        : (__pqr_reached ? "ok" : (__pqr_error[0] ? "error" : "not-reached"));
     fprintf(file, "{\\"outcome\\":\\"%s\\",\\"detail\\":\\"%s\\",\\"reached\\":%s,"
                    "\\"error\\":\\"%s\\",\\"calls\\":[",
-            outcome, __pqr_reached ? "" : detail,
+            outcome, (__pqr_reached && !__pqr_inconclusive[0]) ? "" : detail,
             __pqr_reached ? "true" : "false", detail);
     for (int i = 0; i < __pqr_call_count; i++) {
         if (i) fputc(',', file);
@@ -953,15 +1200,340 @@ def _c_literal(kind: str) -> str:
     return "0"
 
 
+_C_DECL = (
+    r"(?:^|[;{}])\s*"
+    r"(?:(?:static|const|volatile|register|extern|unsigned|signed|long|short|struct|class)\s+)*"
+    r"(?P<type>(?!(?:return|if|for|while|switch|case|goto|else|do|break|continue|throw)\b)"
+    r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\s*<[^;{}]*>)?)\s*"
+    r"(?P<ptr>(?:[*&]\s*)*)"
+    r"(?P<name>PQR_NAME)\b\s*(?P<array>\[[^\]]*\])?\s*"
+    r"(?P<init>=\s*(?P<expr>[^;]*))?"
+)
+
+
+_C_NUMBER_MAX_LENGTH = 128
+_C_NUMBER_MAX_INTERMEDIATE = 1 << 40
+_C_NUMBER_LIMIT = 1 << 20
+_C_TOKEN = re.compile(
+    r"\s*(?:(0[xX][0-9a-fA-F]+|[0-9]+)[uUlL]*|(<<|>>|[()+\-*/%&|^~]))")
+
+
+def _c_number(expr: str) -> int | None:
+    """Evaluate a small C integer constant expression without eval()."""
+    text = expr.strip()
+    if not text or len(text) > _C_NUMBER_MAX_LENGTH:
+        return None
+    tokens: list[tuple[str, str]] = []
+    position = 0
+    while position < len(text):
+        if text[position:].strip() == "":
+            break
+        match = _C_TOKEN.match(text, position)
+        if not match:
+            return None
+        if match.group(1) is not None:
+            tokens.append(("num", match.group(1)))
+        else:
+            tokens.append(("op", match.group(2)))
+        position = match.end()
+    if not tokens:
+        return None
+    index = 0
+    depth = 0
+
+    def parse_number(token: str) -> int:
+        if token.lower().startswith("0x"):
+            return int(token, 16)
+        if len(token) > 1 and token.startswith("0"):
+            try:
+                return int(token, 8)
+            except ValueError:
+                raise ValueError("bad octal")
+        return int(token, 10)
+
+    def bound(value: int) -> int:
+        if abs(value) > _C_NUMBER_MAX_INTERMEDIATE:
+            raise ValueError("intermediate overflow")
+        return value
+
+    def peek() -> tuple[str, str] | None:
+        return tokens[index] if index < len(tokens) else None
+
+    def take() -> tuple[str, str]:
+        nonlocal index
+        token = tokens[index]
+        index += 1
+        return token
+
+    def parse_primary() -> int:
+        nonlocal depth
+        token = peek()
+        if token is None:
+            raise ValueError("unexpected end")
+        kind, value = take()
+        if kind == "num":
+            return parse_number(value)
+        if value == "(":
+            depth += 1
+            if depth > 32:
+                raise ValueError("too deep")
+            inner = parse_binary(0)
+            closing = peek()
+            if closing != ("op", ")"):
+                raise ValueError("missing )")
+            take()
+            depth -= 1
+            return inner
+        if value in ("+", "-", "~"):
+            operand = parse_primary()
+            if value == "-":
+                return bound(-operand)
+            if value == "~":
+                return bound(~operand)
+            return operand
+        raise ValueError("unexpected token")
+
+    precedence = [
+        ("|",), ("^",), ("&",), ("<<", ">>"), ("+", "-"), ("*", "/", "%"),
+    ]
+
+    def parse_binary(level: int) -> int:
+        if level >= len(precedence):
+            return parse_primary()
+        left = parse_binary(level + 1)
+        while True:
+            token = peek()
+            if token is None or token[0] != "op" or token[1] not in precedence[level]:
+                return left
+            operator = take()[1]
+            right = parse_binary(level + 1)
+            if operator == "+":
+                left = bound(left + right)
+            elif operator == "-":
+                left = bound(left - right)
+            elif operator == "*":
+                left = bound(left * right)
+            elif operator in ("/", "%"):
+                if right == 0:
+                    raise ValueError("division by zero")
+                if left < 0 or right < 0:
+                    raise ValueError("negative division")
+                left = left // right if operator == "/" else left % right
+            elif operator == "<<":
+                if right < 0 or right > 32:
+                    raise ValueError("bad shift")
+                left = bound(left << right)
+            elif operator == ">>":
+                if right < 0 or right > 32 or left < 0:
+                    raise ValueError("bad shift")
+                left = bound(left >> right)
+            elif operator == "&":
+                left = bound(left & right)
+            elif operator == "|":
+                left = bound(left | right)
+            else:
+                left = bound(left ^ right)
+
+    try:
+        value = parse_binary(0)
+    except (ValueError, IndexError):
+        return None
+    if index != len(tokens):
+        return None
+    if isinstance(value, int) and 0 < value <= _C_NUMBER_LIMIT:
+        return value
+    return None
+
+
+def _c_declaration(lines: list[str], name: str, before: int) -> dict | None:
+    pattern = re.compile(_C_DECL.replace("PQR_NAME", re.escape(name)))
+    found = None
+    for index in range(min(before - 1, len(lines))):
+        text = _clear(lines[index])
+        for match in pattern.finditer(text):
+            found = {
+                "line": index,
+                "type": match.group("type").strip(),
+                "ptr": match.group("ptr") or "",
+                "array": match.group("array") or "",
+                "expr": (match.group("expr") or "").strip() or None,
+            }
+    return found
+
+
+def _c_array_length(array: str) -> int | None:
+    match = re.fullmatch(r"\[([^\]]*)\]", array.strip())
+    if not match:
+        return None
+    inner = match.group(1).strip()
+    if not inner:
+        return None
+    return _c_number(inner)
+
+
+_C_STRING_LITERAL = re.compile(r'(?:u8)?"((?:\\.|[^"\\])*)"')
+
+
+def _c_string_literal_length(text: str) -> int | None:
+    """Decoded byte length of adjacent C string literals, or None if not a plain literal."""
+    position = 0
+    total = 0
+    cleaned = text.strip()
+    if not cleaned:
+        return None
+    while position < len(cleaned):
+        while position < len(cleaned) and cleaned[position].isspace():
+            position += 1
+        match = _C_STRING_LITERAL.match(cleaned, position)
+        if not match:
+            return None
+        raw = match.group(1)
+        length = 0
+        index = 0
+        while index < len(raw):
+            char = raw[index]
+            if char != "\\":
+                length += len(char.encode("utf-8"))
+                index += 1
+                continue
+            index += 1
+            if index >= len(raw):
+                return None
+            escape = raw[index]
+            if escape in "abfnrtv\\'\"?":
+                length += 1
+                index += 1
+            elif escape in "01234567":
+                end = index
+                while end < len(raw) and end < index + 3 and raw[end] in "01234567":
+                    end += 1
+                length += 1
+                index = end
+            elif escape == "x":
+                end = index + 1
+                while end < len(raw) and raw[end] in "0123456789abcdefABCDEF":
+                    end += 1
+                if end == index + 1:
+                    return None
+                length += 1
+                index = end
+            elif escape in ("u", "U"):
+                width = 4 if escape == "u" else 8
+                digits = raw[index + 1:index + 1 + width]
+                if len(digits) != width or not re.fullmatch(r"[0-9a-fA-F]+", digits):
+                    return None
+                code = int(digits, 16)
+                if code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+                    return None
+                length += len(chr(code).encode("utf-8"))
+                index += 1 + width
+            else:
+                return None
+        total += length
+        position = match.end()
+    return total
+
+
+def _c_pointer_expr_length(expr: str | None) -> int | None:
+    if expr is None:
+        return None
+    text = expr.strip()
+    while True:
+        stripped = re.sub(r"^\((?:[^()]*)\)\s*", "", text)
+        if stripped == text:
+            break
+        text = stripped
+    if not text:
+        return None
+    literal = _c_string_literal_length(text)
+    if literal is not None:
+        return literal
+    match = re.match(r"malloc\s*\(\s*([^,]+?)\s*\)", text)
+    if match:
+        return _c_number(match.group(1))
+    match = re.match(r"calloc\s*\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)", text)
+    if match:
+        left, right = _c_number(match.group(1)), _c_number(match.group(2))
+        if left and right and left * right <= 1 << 20:
+            return left * right
+        return None
+    match = re.match(r"new\s+[A-Za-z_][\w:]*\s*\[\s*([^\]]+?)\s*\]", text)
+    if match:
+        return _c_number(match.group(1))
+    return None
+
+
+def _c_pointer_state(lines: list[str], name: str, before: int, decl: dict | None) -> tuple[str | None, bool]:
+    """Last assigned expression and whether pointer arithmetic changed the address."""
+    last_expr = decl.get("expr") if decl is not None else None
+    modified = False
+    assign = re.compile(r"(?<![\w.>])" + re.escape(name) + r"\s*=(?!=)\s*([^;]+)")
+    modify = re.compile(r"(?<![\w.>])" + re.escape(name) + r"\s*(?:\+\+|--|\+=|-=)")
+    for index in range(min(before - 1, len(lines))):
+        text = _clear(lines[index])
+        for match in assign.finditer(text):
+            last_expr = match.group(1).strip()
+        if (decl is None or index != decl.get("line")) and modify.search(text):
+            modified = True
+    return last_expr, modified
+
+
+def _c_observation(lines: list[str], before: int, name: str,
+                   params: dict[str, str]) -> str:
+    quoted = _quote(name)
+    decl = _c_declaration(lines, name, before)
+    param_type = params.get(name)
+    if decl is not None:
+        type_text, ptr, array, is_local = decl["type"], decl["ptr"], decl["array"], True
+    elif param_type is not None:
+        match = re.match(r"^(.*?)(\s*\[[^\]]*\])?$", param_type.strip())
+        type_text = match.group(1).strip() if match else param_type
+        array = (match.group(2) or "").strip() if match else ""
+        ptr = ""
+        is_local = False
+    else:
+        return f"__pqr_observe_inconclusive({quoted});"
+
+    cleaned = re.sub(r"\b(?:const|volatile|static|register|extern)\b", "", type_text).strip()
+    has_pointer = "*" in ptr or "*" in cleaned
+    is_array = bool(array)
+    is_string_type = bool(re.search(r"\b(?:std::)?string\b", cleaned)) and not has_pointer
+
+    if is_string_type:
+        return f"__pqr_observe({quoted}, ({name}).data(), ({name}).size());"
+    if is_local and is_array and not has_pointer:
+        return f"__pqr_observe({quoted}, &({name}), sizeof({name}));"
+    if is_local and is_array and has_pointer:
+        return f"__pqr_observe_inconclusive({quoted});"
+    if has_pointer or is_array:
+        if is_array and has_pointer:
+            return f"__pqr_observe_inconclusive({quoted});"
+        dimension = _c_array_length(array) if is_array and not is_local else None
+        if dimension:
+            return f"__pqr_observe_ptr({quoted}, {name}, {dimension});"
+        if is_array and is_local:
+            return f"__pqr_observe({quoted}, &({name}), sizeof({name}));"
+        expr, modified = _c_pointer_state(lines, name, before, decl)
+        if modified:
+            return f"__pqr_observe_inconclusive({quoted});"
+        size = _c_pointer_expr_length(expr)
+        if size is None:
+            return f"__pqr_observe_inconclusive({quoted});"
+        return f"__pqr_observe_ptr({quoted}, {name}, {size});"
+    return f"__pqr_observe({quoted}, &({name}), sizeof({name}));"
+
+
 def _c_program(test: Any, root: str, language: str, compiler: str) -> dict:
     _check(compiler, language)
     lines = _target_lines(root, test)
-    patched = _instrument(lines, test.line, test.names,
-                          lambda name: f"__pqr_observe({_quote(name)}, &({name}), sizeof({name}));")
+    params = _c_params(lines, test.function, test.line)
+    param_types = dict(params)
+    patched = _instrument(
+        lines, test.line, test.names,
+        lambda name: _c_observation(lines, test.line, name, param_types))
     source = "".join(patched)
     if re.search(r"\bint\s+main\s*\(", source):
         source = re.sub(r"\bint\s+main\s*\(", "int __pqr_original_main(", source, count=1)
-    params = _c_params(lines, test.function, test.line)
     args = ", ".join(_c_literal(kind) for _, kind in params)
     main = (_C_MAIN.replace("CALL_LINE", f"{test.function}({args});")
             .replace("CALL_COUNT", str(CALLS)))
@@ -993,6 +1565,7 @@ using System.Text;
 public static class __PqrProbe {
     public static readonly List<string[]> current = new List<string[]>();
     public static readonly List<List<string[]>> calls = new List<List<string[]>>();
+    public static bool started = false;
     public static bool reached = false;
     public static string error = "";
 
@@ -1025,8 +1598,9 @@ public static class __PqrProbe {
     }
 
     public static void Reset() {
+        if (started) calls.Add(new List<string[]>(current));
         current.Clear();
-        calls.Add(current);
+        started = true;
     }
 
     public static string Escape(string text) {
@@ -1042,6 +1616,7 @@ public static class __PqrProbe {
     }
 
     public static void Write() {
+        if (started) { calls.Add(new List<string[]>(current)); started = false; }
         string outcome = "ok", detail = "";
         if (!reached && error.Length > 0) { outcome = "error"; detail = error; }
         else if (!reached) { outcome = "not-reached"; }
@@ -1075,7 +1650,7 @@ public static class __PqrDriver {
         try {
             Type target = null;
             foreach (Type candidate in typeof(__PqrDriver).Assembly.GetTypes()) {
-                if (candidate.Name == TARGET_CLASS) { target = candidate; break; }
+                if (candidate.FullName == TARGET_CLASS) { target = candidate; break; }
             }
             if (target == null) {
                 __PqrProbe.error = "class not found: " + TARGET_CLASS;
@@ -1147,16 +1722,85 @@ def _csharp_literal(kind: str) -> str:
     return "null"
 
 
-def _csharp_enclosing_class(lines: list[str], before: int) -> str:
+_CSHARP_TOKEN = re.compile(
+    r"(?P<namespace>\bnamespace\s+(?P<ns>[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*))"
+    r"|\b(?:class|struct|record(?:\s+(?:class|struct))?)\s+(?P<type_name>[A-Za-z_]\w*)"
+    r"|(?P<open>\{)|(?P<close>\})|(?P<semi>;)")
+_CSHARP_LITERALS = re.compile(
+    r'@"(?:""|[^"])*"'
+    r'|"(?:\\.|[^"\\])*"'
+    r"|'(?:\\.|[^'\\])*'"
+    r'|`(?:\\.|[^`\\])*`')
+
+
+def _csharp_generic_arity(text: str, position: int) -> int:
+    cursor = position
+    while cursor < len(text) and text[cursor].isspace():
+        cursor += 1
+    if cursor >= len(text) or text[cursor] != "<":
+        return 0
     depth = 0
-    name = ""
-    for index in range(min(before, len(lines))):
-        text = _clear(lines[index])
-        for match in re.finditer(r"\b(?:class|struct|record)\s+([A-Za-z_]\w*)", text):
+    commas = 0
+    for index in range(cursor, len(text)):
+        char = text[index]
+        if char == "<":
+            depth += 1
+        elif char == ">":
+            depth -= 1
             if depth == 0:
-                name = match.group(1)
-        depth += text.count("{") - text.count("}")
-    return name or "Target"
+                return commas + 1
+        elif char == "," and depth == 1:
+            commas += 1
+        elif char in "{;" and depth > 0:
+            return 0
+    return 0
+
+
+def _csharp_enclosing_class(lines: list[str], before: int) -> str:
+    """Qualified C# type name (Namespace.Outer+Inner) enclosing ``before``.
+
+    Handles block and file-scoped namespaces, nested namespaces and nested
+    type declarations.  It is a brace/structure pass, not a compiler: code
+    generated by preprocessor directives or macros is not modelled and an
+    unresolved type returns an empty string so the caller can ask for manual
+    review instead of probing a wrong class.
+    """
+    text = _clear("\n".join(lines[:max(0, min(before, len(lines)))]))
+    text = _CSHARP_LITERALS.sub(lambda match: " " * len(match.group(0)), text)
+    stack: list[tuple[str, str]] = []
+    pending: tuple[str, str] | None = None
+    file_namespace = ""
+    for match in _CSHARP_TOKEN.finditer(text):
+        if match.group("namespace") is not None:
+            pending = ("namespace", match.group("ns").replace(" ", ""))
+        elif match.group("type_name") is not None:
+            name = match.group("type_name")
+            arity = _csharp_generic_arity(text, match.end())
+            pending = ("type", f"{name}`{arity}" if arity else name)
+        elif match.group("open") is not None:
+            stack.append(pending if pending is not None else ("block", ""))
+            pending = None
+        elif match.group("close") is not None:
+            if stack:
+                stack.pop()
+            pending = None
+        elif match.group("semi") is not None:
+            if pending is not None and pending[0] == "namespace":
+                file_namespace = pending[1]
+            pending = None
+    namespaces: list[str] = []
+    types: list[str] = []
+    if file_namespace:
+        namespaces.extend(part for part in file_namespace.split(".") if part)
+    for kind, name in stack:
+        if kind == "namespace":
+            namespaces.extend(part for part in name.split(".") if part)
+        elif kind == "type":
+            types.append(name)
+    if not types:
+        return ""
+    type_name = "+".join(types) if len(types) > 1 else types[0]
+    return ".".join([*namespaces, type_name]) if namespaces else type_name
 
 
 def csharp_program(test: Any, root: str) -> dict:
@@ -1166,6 +1810,12 @@ def csharp_program(test: Any, root: str) -> dict:
     patched = _instrument(lines, test.line, test.names,
                           lambda name: f'__PqrProbe.Observe("{name}", {name});')
     cls = _csharp_enclosing_class(lines, test.line)
+    if not cls:
+        raise TargetUnresolved(
+            f"inconclusive: не удалось однозначно определить класс C# для метода {test.function}")
+    if "`" in cls:
+        raise TargetUnresolved(
+            f"inconclusive: generic-класс C# {cls} требует аргументы типа, проверка невозможна")
     params = _csharp_params(lines, test.function, test.line)
     args = ", ".join(_csharp_literal(kind) for _, kind in params)
     driver = (_CSHARP_DRIVER.replace("TARGET_CLASS", f'"{cls}"')
