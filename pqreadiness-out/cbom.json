@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:3aa77a62-5f92-561f-b400-5f00fa744679",
+  "serialNumber": "urn:uuid:ceb00bda-f090-568f-8739-673647ea18c7",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-19T18:07:55Z",
+    "timestamp": "2026-12-19T18:33:28Z",
     "tools": {
       "components": [
         {
@@ -64,7 +64,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:36470e1e-0b05-5dc6-afa4-180eb5738cde",
+      "bom-ref": "urn:uuid:05665637-f370-5b93-90ac-b77ac6bb991d",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -77,7 +77,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 469,
+            "line": 474,
             "additionalContext": "probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -85,7 +85,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:bba27eea-6fa0-5078-816e-6c7a0b3d1cc4",
+      "bom-ref": "urn:uuid:4874d790-430a-51a0-9aa1-f1cac8e920f5",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -98,7 +98,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 662,
+            "line": 667,
             "additionalContext": "probe_hash = hashlib.sha256(_canonical("
           }
         ]
@@ -106,7 +106,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:94bce3b2-5593-5b92-a568-b6bcb7403304",
+      "bom-ref": "urn:uuid:322b5202-85e4-5a57-80db-0896a0d65849",
       "name": "Hash reused across contexts without a domain tag",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -118,7 +118,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 662,
+            "line": 667,
             "additionalContext": "probe_hash = hashlib.sha256(_canonical("
           }
         ]
@@ -1063,7 +1063,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "60417a463a301e5317e44b529ac2173e12f08d83"
+      "value": "c0806d04c3145971115a8cf1f5cf40d3a5554c1e"
     },
     {
       "name": "pqreadiness:fresh_as_of",
