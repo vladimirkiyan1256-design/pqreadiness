@@ -6,6 +6,7 @@ import pytest
 from pqreadiness.git import (
     GitError,
     head_commit,
+    source_commit,
     history_report,
     introduced_commit,
     is_repo,
@@ -84,6 +85,13 @@ def test_head_and_history_report(tmp_path):
     (repo / "app.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
     sha = commit(repo, "add md5")
     assert head_commit(repo).sha == sha
+
+    report_dir = repo / "pqreadiness-out"
+    report_dir.mkdir()
+    (report_dir / "scan.json").write_text("{}\n")
+    report_only = commit(repo, "resync reports")
+    assert head_commit(repo).sha == report_only
+    assert source_commit(repo).sha == sha
 
     rows = history_report(repo, [
         {"algorithm": "MD5", "severity": "critical", "location": str(repo / "app.py"),
