@@ -69,7 +69,6 @@ def _test(file, line, function, names, args, language):
 def _direct_env(workdir):
     env = dict(os.environ)
     env.update({
-        "HOME": str(workdir),
         "PQR_TEST_RESULT": str(workdir / "result.json"),
         "GO111MODULE": "off", "GOCACHE": str(workdir / ".gocache"),
         "GOPATH": str(workdir / ".gopath"),
