@@ -212,12 +212,24 @@ def load(path: Path | None = None) -> list[Ref]:
     return refs
 
 
+_DOCUMENT_CACHE: dict[tuple[str, int, int], dict] = {}
+
+
 def _document(path: Path | None = None) -> dict:
     path = Path(path or SNAPSHOT)
+    try:
+        stat = path.stat()
+    except OSError:
+        return {"count": 0, "records": []}
     if not path.is_file():
         return {"count": 0, "records": []}
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    cached = _DOCUMENT_CACHE.get(key)
+    if cached is not None:
+        return cached
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         document = json.load(handle)
     if not isinstance(document, dict):
         raise ValueError(f"snapshot is not a JSON object: {path}")
+    _DOCUMENT_CACHE[key] = document
     return document
