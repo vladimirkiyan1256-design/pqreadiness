@@ -10,6 +10,28 @@
           "informationUri": "https://github.com/pqreadiness/pqreadiness",
           "rules": [
             {
+              "id": "PQ-HASH-DOMAIN-SEPARATION",
+              "name": "Hash reused across contexts without a domain tag",
+              "shortDescription": {
+                "text": "Hash reused across contexts without a domain tag (protocol)"
+              },
+              "fullDescription": {
+                "text": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported."
+              },
+              "help": {
+                "text": "Recommended replacement: Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "quantumVulnerable": false,
+                "deprecated": false
+              }
+            },
+            {
               "id": "PQ-SHA1",
               "name": "SHA-1",
               "shortDescription": {
@@ -73,7 +95,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 217
+                  "startLine": 222
                 }
               }
             }
@@ -104,7 +126,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 251
+                  "startLine": 256
                 }
               }
             }
@@ -135,7 +157,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 462
+                  "startLine": 467
                 }
               }
             }
@@ -150,6 +172,68 @@
             "severity": "info",
             "reachability": "",
             "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: probe_hash = hashlib.sha256(_canonical("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/harness.py"
+                },
+                "region": {
+                  "startLine": 612
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8f3fbf3cf7306104"
+          },
+          "properties": {
+            "finding_id": "PQ-8f3fbf3cf7306104",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-HASH-DOMAIN-SEPARATION",
+          "level": "warning",
+          "message": {
+            "text": "Hash reused across contexts without a domain tag on source surface: probe_hash = hashlib.sha256(_canonical("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/harness.py"
+                },
+                "region": {
+                  "startLine": 612
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d0c802da9d90290e"
+          },
+          "properties": {
+            "finding_id": "PQ-d0c802da9d90290e",
+            "surface": "source",
+            "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "_execute_program",
             "tainted": false
           }
         },
@@ -724,7 +808,7 @@
                   "uri": "pqreadiness/xmodule/integration.py"
                 },
                 "region": {
-                  "startLine": 211
+                  "startLine": 216
                 }
               }
             }
@@ -960,6 +1044,68 @@
           }
         },
         {
+          "ruleId": "PQ-HASH-DOMAIN-SEPARATION",
+          "level": "warning",
+          "message": {
+            "text": "Hash reused across contexts without a domain tag on source surface: public static String sha256(String text) {"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/languages.py"
+                },
+                "region": {
+                  "startLine": 284
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8319644cd672de2e"
+          },
+          "properties": {
+            "finding_id": "PQ-8319644cd672de2e",
+            "surface": "source",
+            "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-HASH-DOMAIN-SEPARATION",
+          "level": "warning",
+          "message": {
+            "text": "Hash reused across contexts without a domain tag on source surface: String[] pair = new String[]{name, sha256(render(value))};"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/languages.py"
+                },
+                "region": {
+                  "startLine": 312
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-62e2fd8f4ff6e5cd"
+          },
+          "properties": {
+            "finding_id": "PQ-62e2fd8f4ff6e5cd",
+            "surface": "source",
+            "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
@@ -1123,7 +1269,7 @@
           "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "023e288de790ff89a662d4994c586c485dcfd71a",
+          "project_commit": "97e663ef9837787b623ac98b25d01d0460fda6d2",
           "fresh_as_of": "2026-12-19",
           "config": {
             "profile": "enterprise",
