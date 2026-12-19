@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-19 10:27 UTC",
+  "created": "2026-12-19 19:55 UTC",
   "target": ".",
   "grade": "A",
-  "score": 100.0,
+  "score": 85.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -13,22 +13,36 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 217,
+      "line": 222,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 251,
+      "line": 256,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#2": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 462,
+      "line": 474,
       "severity": "info"
+    },
+    "575deca54f5f5fcb28e84b5ec0f8eabb#3": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 667,
+      "severity": "info"
+    },
+    "91e929a64571c72b5c692495c9f26d80#0": {
+      "algorithm": "Hash reused across contexts without a domain tag",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 667,
+      "severity": "medium"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
       "algorithm": "SHA-256",
@@ -160,7 +174,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/integration.py",
-      "line": 211,
+      "line": 216,
       "severity": "info"
     },
     "4b2f80263cb18e080607e883d952f494#0": {
@@ -211,6 +225,20 @@
       "location": "pqreadiness/xmodule/fuzzing.py",
       "line": 175,
       "severity": "info"
+    },
+    "37402d9848da8d056c1184e8affaa391#0": {
+      "algorithm": "Hash reused across contexts without a domain tag",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/languages.py",
+      "line": 537,
+      "severity": "medium"
+    },
+    "37402d9848da8d056c1184e8affaa391#1": {
+      "algorithm": "Hash reused across contexts without a domain tag",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/languages.py",
+      "line": 565,
+      "severity": "medium"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {
       "algorithm": "SHA-256",

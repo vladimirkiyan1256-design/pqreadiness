@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-19T10:27:06Z",
+  "timestamp": "2026-12-19T19:55:13Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -46,6 +46,38 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-50a041d89874f663"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:1cf44147-06c6-f121-89aa-b9dc19f62478",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-8f3fbf3cf7306104"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:7229a55b-4694-5e4e-4340-194952b2103e",
+      "vulnerability": {
+        "name": "Hash reused across contexts without a domain tag",
+        "@id": "PQ-d0c802da9d90290e"
       },
       "products": [
         {
@@ -462,6 +494,38 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-3867f7a9c56ae192"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:014495a1-e277-30cb-6a74-ea36511fb4d6",
+      "vulnerability": {
+        "name": "Hash reused across contexts without a domain tag",
+        "@id": "PQ-8319644cd672de2e"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:f9faac95-eab8-1568-261a-88c802307224",
+      "vulnerability": {
+        "name": "Hash reused across contexts without a domain tag",
+        "@id": "PQ-62e2fd8f4ff6e5cd"
       },
       "products": [
         {

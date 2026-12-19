@@ -182,6 +182,8 @@ class Run:
             return "unsupported"
         if self.timed_out:
             return "timeout"
+        if self.error or self.exit_code not in (None, 0):
+            return "error"
         if self.result:
             return str(self.result.get("outcome") or "error")
         return "error"
@@ -192,6 +194,9 @@ class Run:
             return self.unsupported
         if self.error:
             return self.error
+        if self.exit_code not in (None, 0):
+            tail = self.stderr.strip().splitlines()
+            return tail[-1] if tail else f"процесс завершился с кодом {self.exit_code}"
         if self.result:
             return str(self.result.get("detail") or "")
         tail = self.stderr.strip().splitlines()
@@ -353,7 +358,8 @@ def _runtime_binds() -> list[Path]:
         candidate = parent.parent / "lib-dynload"
         if candidate.exists():
             paths[str(candidate.resolve())] = candidate.resolve()
-    for name in ("lib", "lib64", "bin", "usr/lib", "usr/lib64", "usr/bin"):
+    for name in ("lib", "lib64", "bin", "usr/lib", "usr/lib64", "usr/bin",
+                 "usr/libexec", "usr/share"):
         candidate = Path("/" + name)
         if candidate.is_dir() and not candidate.is_symlink():
             paths[str(candidate)] = candidate
@@ -375,9 +381,15 @@ def _runtime_binds() -> list[Path]:
     for name in ("etc/ld.so.cache", "etc/ld.so.conf", "etc/ld.so.conf.d",
                  "etc/localtime", "etc/nsswitch.conf", "etc/hosts",
                  "etc/passwd", "etc/group", "etc/resolv.conf",
-                 "etc/ssl", "etc/pki", "etc/ca-certificates"):
+                 "etc/ssl", "etc/pki", "etc/ca-certificates",
+                 "etc/alternatives", "etc/mono", "usr/share/mono"):
         candidate = Path("/" + name)
         if candidate.exists():
+            paths[str(candidate)] = candidate
+    # Debian/Ubuntu JDK packages keep java.security under /etc/java-<release>;
+    # the JVM refuses to start when that file is outside the sandbox.
+    for candidate in sorted(Path("/etc").glob("java-*")):
+        if candidate.is_dir():
             paths[str(candidate)] = candidate
     ordered: list[Path] = []
     for path in sorted(paths.values(), key=lambda p: (len(p.parts), str(p))):
@@ -557,7 +569,248 @@ def _kill(process: subprocess.Popen) -> None:
         process.kill()
 
 
-def _make_authority(execute_probe):
+_LAUNCHER = """\
+import os, resource, sys
+limits = {
+    "cpu": int(os.environ.get("PQR_LIMIT_CPU", "5")),
+    "mem": int(os.environ.get("PQR_LIMIT_MEM", "512")) * 1024 * 1024,
+    "file": int(os.environ.get("PQR_LIMIT_FILE", "8")) * 1024 * 1024,
+}
+limits["nproc"] = int(os.environ.get("PQR_LIMIT_NPROC", "64"))
+for name, value in (("RLIMIT_CPU", limits["cpu"]),
+                    ("RLIMIT_AS", limits["mem"]),
+                    ("RLIMIT_FSIZE", limits["file"]),
+                    ("RLIMIT_NPROC", limits["nproc"]),
+                    ("RLIMIT_CORE", 0)):
+    if hasattr(resource, name):
+        try:
+            resource.setrlimit(getattr(resource, name), (value, value))
+        except (ValueError, OSError):
+            pass
+os.execvp(sys.argv[1], sys.argv[1:])
+"""
+
+_PROGRAM_BINDS = ("/usr/local", "/opt", "/usr/include")
+
+
+def _program_binds() -> list[Path]:
+    return [Path(name) for name in _PROGRAM_BINDS
+            if Path(name).exists() and Path(name) not in _RUNTIME_BINDS]
+
+
+def _program_path() -> str:
+    entries: list[str] = []
+    for name in ("go", "javac", "java", "rustc", "cargo", "node",
+                 "csc", "mcs", "mono-csc", "mono"):
+        found = shutil.which(name)
+        if not found:
+            continue
+        for directory in (Path(found).parent, Path(found).resolve().parent):
+            text = str(directory)
+            if text not in entries:
+                entries.append(text)
+    for fallback in ("/usr/local/bin", "/usr/bin", "/bin"):
+        if fallback not in entries:
+            entries.append(fallback)
+    return ":".join(entries)
+
+
+def _program_env(workdir: Path) -> dict[str, str]:
+    env = {
+        "PATH": _program_path(),
+        "HOME": str(workdir),
+        "TMPDIR": str(workdir),
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "GOPATH": str(workdir / ".gopath"),
+        "GOCACHE": str(workdir / ".gocache"),
+        "GO111MODULE": "off",
+        "GOTOOLCHAIN": "local",
+    }
+    go = shutil.which("go")
+    if go:
+        root = Path(go).resolve().parent.parent
+        if (root / "bin" / "go").exists():
+            env["GOROOT"] = str(root)
+    javac = shutil.which("javac")
+    if javac:
+        home = Path(javac).resolve().parent.parent
+        if (home / "bin").is_dir():
+            env["JAVA_HOME"] = str(home)
+    for name, candidates in (("RUSTUP_HOME", ("/opt/rustup", "/usr/local/rustup")),
+                             ("CARGO_HOME", ("/opt/cargo", "/usr/local/cargo"))):
+        for candidate in candidates:
+            if Path(candidate).is_dir():
+                env[name] = candidate
+                break
+    return env
+
+
+def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]],
+                     *, root: str | Path, limits: Limits | None = None,
+                     env: Mapping[str, str] | None = None) -> Run:
+    """Run a generated program (build steps, then the probe) in the sandbox.
+
+    Every command runs under the same bubblewrap sandbox with its own resource
+    limits.  A command with ``"phase": "build"`` is a compiler invocation and
+    gets a larger budget for the build itself (``BUILD_TIMEOUT``, more memory)
+    because the caller's limits describe the probe run, not compilation; the
+    final run step uses the given limits exactly.  ``probe_sha256`` covers the
+    declared files and commands, so a provenance record names the exact
+    generated source that ran.
+    """
+    limits = limits or Limits()
+    root = Path(root).resolve()
+    declared = {str(name): str(text) for name, text in files.items()}
+    declared_env = {str(key): str(value) for key, value in (env or {}).items()}
+    declared_commands = [dict(item) for item in commands]
+    probe_hash = hashlib.sha256(_canonical(
+        {"files": declared, "commands": declared_commands,
+         "env": declared_env, "limits": limits.to_dict()}
+    ).encode("utf-8")).hexdigest()
+    started_at = _now_utc()
+    if not declared_commands or any(not command.get("argv") for command in declared_commands):
+        return Run(limits=limits, probe_sha256=probe_hash, isolated=False, sandbox="",
+                   error="program has no executable command",
+                   run_id=secrets.token_hex(16), started_at=started_at)
+    binary = shutil.which(SANDBOX)
+    if not binary or not available():
+        return Run(
+            limits=limits, probe_sha256=probe_hash, isolated=False, sandbox="",
+            unsupported=_UNAVAILABLE, run_id=secrets.token_hex(16),
+            started_at=started_at,
+        )
+    workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-prog-")).resolve()
+    result_path = workdir / "result.json"
+    started = time.monotonic()
+    stdout = b""
+    stderr = b""
+    timed_out = False
+    exit_code: int | None = None
+    error = ""
+    run_started: float | None = None
+    try:
+        for name, text in declared.items():
+            if not name or "\x00" in name:
+                return Run(limits=limits, probe_sha256=probe_hash, isolated=False,
+                           sandbox="", error=f"file path escapes workdir: {name}",
+                           run_id=secrets.token_hex(16), started_at=started_at)
+            target = (workdir / name).resolve()
+            if workdir not in target.parents:
+                return Run(limits=limits, probe_sha256=probe_hash, isolated=False,
+                           sandbox="", error=f"file path escapes workdir: {name}",
+                           run_id=secrets.token_hex(16), started_at=started_at)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        (workdir / "_pqr_launch.py").write_text(_LAUNCHER, encoding="utf-8")
+        base_env = _program_env(workdir)
+        base_env.update({
+            "PQR_TEST_RESULT": str(result_path),
+            "PQR_TEST_ROOT": str(root),
+            "PQR_TEST_LIMITS": json.dumps(limits.to_dict()),
+        })
+        base_env.update({str(key): str(value) for key, value in (env or {}).items()})
+        binds = list(_runspace_binds()) + _program_binds()
+        for command in commands:
+            argv = [str(item) for item in command.get("argv", ())]
+            phase = command.get("phase", "run")
+            if phase == "build":
+                timeout = max(limits.timeout, 60.0)
+                cpu = max(limits.cpu_seconds, 30)
+                mem = max(limits.memory_mb, 1024)
+                nproc = 1024
+            else:
+                if run_started is None:
+                    run_started = time.monotonic()
+                timeout = limits.timeout
+                cpu = limits.cpu_seconds
+                mem = limits.memory_mb
+                nproc = 128
+            if command.get("memory_mb"):
+                mem = max(mem, int(command["memory_mb"]))
+            remaining = timeout - (time.monotonic() - run_started) if phase != "build" else timeout
+            if remaining <= 0:
+                timed_out = True
+                break
+            step_env = {**base_env,
+                        **{str(k): str(v) for k, v in (command.get("env") or {}).items()},
+                        "PQR_LIMIT_CPU": str(cpu),
+                        "PQR_LIMIT_MEM": str(mem),
+                        "PQR_LIMIT_NPROC": str(nproc),
+                        "PQR_LIMIT_FILE": str(max(limits.file_mb, 64)
+                                              if phase == "build" else limits.file_mb)}
+            sandbox = [
+                binary, "--die-with-parent", "--new-session", "--clearenv",
+                "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+            ]
+            for src in binds:
+                if src.exists():
+                    sandbox.extend(["--ro-bind", str(src), str(src)])
+            if root != Path("/") and workdir not in root.parents and root != workdir:
+                sandbox.extend(["--ro-bind", str(root), str(root)])
+            sandbox.extend([
+                "--bind", str(workdir), str(workdir),
+                "--chdir", str(workdir),
+                "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
+            ])
+            for key, value in step_env.items():
+                sandbox.extend(["--setenv", key, value])
+            sandbox.extend(["--", _runtime_python(), "-s", "-B",
+                            str(workdir / "_pqr_launch.py"), *argv])
+            process = subprocess.Popen(
+                sandbox, cwd=str(workdir), stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True,
+            )
+            try:
+                out, err = process.communicate(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                _kill(process)
+                out, err = process.communicate()
+            stdout += out
+            stderr += err
+            exit_code = process.returncode
+            if timed_out or exit_code != 0:
+                break
+        finished = Run(
+            timed_out=timed_out,
+            exit_code=exit_code,
+            stdout=stdout.decode("utf-8", "replace")[-4000:],
+            stderr=stderr.decode("utf-8", "replace")[-4000:],
+            seconds=round(time.monotonic() - started, 3),
+            limits=limits,
+            probe_sha256=probe_hash,
+            isolated=True,
+            sandbox=SANDBOX,
+            run_id=secrets.token_hex(16),
+            started_at=started_at,
+        )
+        if exit_code == 0 and not timed_out and result_path.exists():
+            try:
+                finished.result = json.loads(result_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                finished.error = f"unreadable probe result: {exc}"
+        elif not timed_out:
+            tail = stderr.decode("utf-8", "replace").strip().splitlines()
+            if exit_code != 0:
+                finished.error = (tail[-1] if tail else
+                                  f"program exited with code {exit_code}")[:300]
+            else:
+                finished.error = (tail or ["the probe produced no result"])[-1][:300]
+        finished.ok = (not timed_out and finished.error == "" and exit_code == 0
+                       and finished.result is not None)
+        return finished
+    except OSError as exc:
+        return Run(
+            seconds=round(time.monotonic() - started, 3), limits=limits,
+            probe_sha256=probe_hash, error=f"cannot start the probe: {exc}",
+            run_id=secrets.token_hex(16), started_at=started_at)
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _make_authority(execute_probe, execute_program):
     """Build the per-process attestation authority as a closed capability.
 
     The two keys and the issued-run registry live only in this closure; no
@@ -634,7 +887,20 @@ def _make_authority(execute_probe):
             return seal(finished)
         return finished
 
-    return run, provenance, verify_provenance
+    def run_program(files: Mapping[str, str],
+                    commands: list[Mapping[str, Any]], *, root: str | Path,
+                    limits: Limits | None = None,
+                    env: Mapping[str, str] | None = None) -> Run:
+        """Run a generated multi-step program (build, then probe) sealed the
+        same way as :func:`run`; only a real sandbox run is attested."""
+        finished = execute_program(files, commands, root=root, limits=limits,
+                                   env=env)
+        if finished.isolated:
+            return seal(finished)
+        return finished
+
+    return run, run_program, provenance, verify_provenance
 
 
-run, _provenance_for_run, verify_provenance = _make_authority(_execute_probe)
+(run, run_program, _provenance_for_run,
+ verify_provenance) = _make_authority(_execute_probe, _execute_program)

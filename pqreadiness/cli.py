@@ -75,7 +75,7 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
 
                     summary = generated.run(graph, root, result.assets)
                     result.integration["mode"] = summary["mode"]
-                    for key in ("planned", "executed", "unsupported"):
+                    for key in ("planned", "executed", "unsupported", "inconclusive"):
                         result.integration[key] = \
                             result.integration.get(key, 0) + summary[key]
         except OSError as exc:

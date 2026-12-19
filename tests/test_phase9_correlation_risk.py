@@ -292,6 +292,11 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
             started_at=harness._now_utc(),
         )
 
+    def _fake_program(files, commands, *, root, limits=None, env=None):
+        return harness.Run(limits=limits, isolated=False, sandbox="",
+                           error="program runner stub", run_id=harness.secrets.token_hex(16),
+                           started_at=harness._now_utc())
+
     originals = None
     try:
         if harness.available():
@@ -300,7 +305,8 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
                                  limits=harness.Limits(timeout=10))
             provenance = result.provenance()
         else:
-            run, provenance_for_run, verify = harness._make_authority(_fake_probe)
+            run, _run_program, provenance_for_run, verify = harness._make_authority(
+                _fake_probe, _fake_program)
             originals = (harness.run, harness.verify_provenance)
             harness.run, harness.verify_provenance = run, verify
             result = harness.run("finish('reproduced', 'fixed iv')\n",

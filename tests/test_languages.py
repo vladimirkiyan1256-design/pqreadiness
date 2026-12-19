@@ -1,0 +1,1168 @@
+import hashlib
+import json
+import os
+import shutil
+import struct
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from pqreadiness import harness
+from pqreadiness.xmodule import integration, languages
+
+
+SOURCES = {
+    "go": (
+        "go", "demo.go", "package demo\n"
+        "func Encrypt(plain []byte) []byte {\n"
+        '    iv := []byte("1234567890123456")\n'
+        "    return append(iv, plain...)\n"
+        "}\n", 4, "Encrypt", ["iv"], {"plain": "x"}, languages.go_program),
+    "java": (
+        "javac", "Demo.java", "package demo;\n"
+        "public class Demo {\n"
+        "  public static byte[] encrypt(byte[] plain) {\n"
+        "    byte[] iv = new byte[]{1,2,3,4,5,6,7,8};\n"
+        "    return iv;\n"
+        "  }\n"
+        "}\n", 5, "encrypt", ["iv"], {"plain": "x"}, languages.java_program),
+    "javascript": (
+        "node", "demo.js",
+        "function encrypt(plain) {\n"
+        '  const iv = "1234567890123456";\n'
+        "  return iv + plain;\n"
+        "}\n", 3, "encrypt", ["iv"], {"plain": "x"}, languages.javascript_program),
+    "rust": (
+        "rustc", "demo.rs", "pub fn encrypt(plain: &[u8]) -> Vec<u8> {\n"
+        '    let iv = b"1234567890123456";\n'
+        "    let _ = plain;\n"
+        "    iv.to_vec()\n"
+        "}\n", 4, "encrypt", ["iv"], {"plain": "x"}, languages.rust_program),
+    "c": (
+        "gcc", "demo.c", "#include <string.h>\n"
+        "unsigned char *encrypt(const char *plain) {\n"
+        "    static unsigned char iv[8] = {1,2,3,4,5,6,7,8};\n"
+        "    return iv;\n"
+        "}\n", 4, "encrypt", ["iv"], {"plain": "x"}, languages.c_program),
+    "c++": (
+        "g++", "demo.cpp", "#include <cstring>\n"
+        "unsigned char *encrypt(const char *plain) {\n"
+        "    static unsigned char iv[8] = {1,2,3,4,5,6,7,8};\n"
+        "    return iv;\n"
+        "}\n", 4, "encrypt", ["iv"], {"plain": "x"}, languages.cpp_program),
+    "csharp": (
+        "csc", "Demo.cs", "public class Demo {\n"
+        "  public static byte[] Encrypt(byte[] plain) {\n"
+        "    byte[] iv = new byte[]{1,2,3,4,5,6,7,8};\n"
+        "    return iv;\n"
+        "  }\n"
+        "}\n", 4, "Encrypt", ["iv"], {"plain": "x"}, languages.csharp_program),
+}
+
+
+def _test(file, line, function, names, args, language):
+    return integration.Test(
+        id="t1", kind="nonce-constant", claim="defect", hypothesis="nonce-constant",
+        file=file, line=line, function=function, language=language,
+        names=names, args=args)
+
+
+REQUIRE_ENV = "PQR_REQUIRE_TOOLCHAINS"
+
+
+def _require_in_ci():
+    # The workflow opts into mandatory toolchains in the GitHub Actions run;
+    # other environments skip the check with a reason instead of failing.
+    return (os.environ.get(REQUIRE_ENV) == "1"
+            and os.environ.get("GITHUB_ACTIONS") == "true")
+
+
+def _require_toolchain(language):
+    if languages.toolchain_available(language):
+        return
+    message = f"toolchain for {language} is unavailable (compiler/runtime missing or smoke test failed)"
+    if _require_in_ci():
+        pytest.fail(f"required {message}")
+    pytest.skip(message)
+
+
+def _require_sandbox():
+    if harness.available():
+        return
+    message = "bubblewrap OS sandbox is unavailable"
+    if _require_in_ci():
+        pytest.fail(f"required {message}")
+    pytest.skip(message)
+
+
+def _direct_env(workdir):
+    env = dict(os.environ)
+    env.update({
+        "PQR_TEST_RESULT": str(workdir / "result.json"),
+        "GO111MODULE": "off", "GOCACHE": str(workdir / ".gocache"),
+        "GOPATH": str(workdir / ".gopath"),
+    })
+    return env
+
+
+def _run_direct(program, workdir):
+    """Test-only: build and run generated files without the OS sandbox."""
+    workdir.mkdir(parents=True, exist_ok=True)
+    for rel, text in program["files"].items():
+        target = workdir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    env = _direct_env(workdir)
+    for step in program["commands"]:
+        done = subprocess.run(step["argv"], cwd=workdir, env=env,
+                              capture_output=True, text=True, timeout=90)
+        assert done.returncode == 0, done.stderr
+    return json.loads((workdir / "result.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("language", sorted(SOURCES))
+def test_generated_probe_runs_and_observes_sink(tmp_path, language):
+    binary, filename, source, line, function, names, args, builder = SOURCES[language]
+    src = tmp_path / "src" / filename
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test(f"src/{filename}", line, function, names, args, language)
+    try:
+        program = builder(test, str(tmp_path))
+    except languages.ToolchainMissing:
+        assert not languages.toolchain_available(language)
+        _require_toolchain(language)
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    assert result["reached"] is True
+    assert result["calls"][0] == result["calls"][1]
+    assert "1234567890123456" not in json.dumps(result)
+
+    direct = harness.Run(isolated=False, exit_code=0, result=result)
+    record = integration.evaluate(test, direct)
+    assert record["outcome"] == "unsupported"
+    assert record["status"] != "confirmed"
+
+
+@pytest.mark.parametrize("language", sorted(SOURCES))
+def test_generated_probe_runs_inside_real_sandbox(tmp_path, language):
+    _require_sandbox()
+    _require_toolchain(language)
+    binary, filename, source, line, function, names, args, builder = SOURCES[language]
+    src = tmp_path / "src" / filename
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test(f"src/{filename}", line, function, names, args, language)
+    program = builder(test, str(tmp_path))
+    run = harness.run_program(program["files"], program["commands"],
+                              root=tmp_path, limits=harness.Limits(timeout=120))
+    assert run.isolated is True
+    assert run.sandbox == harness.SANDBOX
+    assert run.outcome == "ok", run.error or run.stderr
+    assert run.exit_code == 0
+    assert harness.verify_provenance(run.provenance()) == ""
+    record = integration.evaluate(test, run)
+    assert record["outcome"] == "reproduced"
+
+
+def test_different_values_between_calls_are_not_reproduced(tmp_path):
+    source = ("function encrypt(plain) {\n"
+              "  const iv = String(Math.random());\n"
+              "  return iv + plain;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.js"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.js", 3, "encrypt", ["iv"], {"plain": "x"}, "javascript")
+    try:
+        program = languages.javascript_program(test, str(tmp_path))
+    except languages.ToolchainMissing:
+        _require_toolchain("javascript")
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    assert result["calls"][0] != result["calls"][1]
+    record = integration.evaluate(
+        test, harness.Run(isolated=False, exit_code=0, result=result))
+    assert record["outcome"] == "unsupported"
+
+
+def test_missing_toolchain_is_unsupported(monkeypatch, tmp_path):
+    monkeypatch.setattr(languages.shutil, "which", lambda name: None)
+    (tmp_path / "demo.go").write_text("package main\nfunc f() {}\n", encoding="utf-8")
+    test = _test("demo.go", 2, "f", ["iv"], {}, "go")
+    with pytest.raises(languages.ToolchainMissing) as excinfo:
+        languages.go_program(test, str(tmp_path))
+    assert "unsupported: для языка go" in str(excinfo.value)
+
+
+def test_csharp_probe_shape(monkeypatch, tmp_path):
+    monkeypatch.setattr(languages.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    source = ("public class Demo {\n"
+              "  public static byte[] Encrypt(byte[] plain) {\n"
+              "    byte[] iv = new byte[]{1,2,3};\n"
+              "    return iv;\n"
+              "  }\n"
+              "}\n")
+    (tmp_path / "Demo.cs").write_text(source, encoding="utf-8")
+    test = _test("Demo.cs", 4, "Encrypt", ["iv"], {"plain": "x"}, "csharp")
+    program = languages.csharp_program(test, str(tmp_path))
+    probe = program["files"]["Probe.cs"]
+    target = program["files"]["Target.cs"]
+    assert '__PqrProbe.Observe("iv", iv);' in target
+    assert "new object[] { new byte[]{1, 2, 3} }" in probe
+    assert program["commands"][0]["argv"][0] == "csc"
+    assert program["commands"][1]["argv"][0] == "mono"
+    assert languages._csharp_enclosing_class(source.splitlines(), 4) == "Demo"
+
+
+def test_sandbox_program_env_and_node_memory_budget(monkeypatch, tmp_path):
+    goroot = (tmp_path / "go").resolve()
+    (goroot / "bin").mkdir(parents=True)
+    (goroot / "bin" / "go").write_text("", encoding="utf-8")
+    jdk = (tmp_path / "jdk").resolve()
+    (jdk / "bin").mkdir(parents=True)
+    (jdk / "bin" / "javac").write_text("", encoding="utf-8")
+    table = {"go": str(goroot / "bin" / "go"),
+             "javac": str(jdk / "bin" / "javac"),
+             "java": str(jdk / "bin" / "java")}
+    monkeypatch.setattr(harness.shutil, "which", lambda name: table.get(name))
+    env = harness._program_env(tmp_path)
+    assert env["GOROOT"] == str(goroot)
+    assert env["JAVA_HOME"] == str(jdk)
+    assert str(jdk / "bin") in env["PATH"].split(":")
+    assert "/usr/bin" in env["PATH"].split(":")
+
+    source = ("function encrypt(plain) {\n"
+              '  const iv = "1234567890123456";\n'
+              "  return iv + plain;\n"
+              "}\n")
+    (tmp_path / "demo.js").write_text(source, encoding="utf-8")
+    test = _test("demo.js", 3, "encrypt", ["iv"], {"plain": "x"}, "javascript")
+    monkeypatch.setattr(languages.shutil, "which",
+                        lambda name: "/usr/bin/node" if name == "node" else None)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    assert languages.toolchain_available("javascript")
+    program = languages.javascript_program(test, str(tmp_path))
+    assert program["commands"][0]["memory_mb"] == 1024
+
+
+def test_csharp_falls_back_to_mono_csc_when_csc_is_missing(monkeypatch, tmp_path):
+    available = {"mono": "/usr/bin/mono", "mono-csc": "/usr/bin/mono-csc"}
+    monkeypatch.setattr(languages.shutil, "which", lambda name: available.get(name))
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    source = ("public class Demo {\n"
+              "  public static byte[] Encrypt(byte[] plain) {\n"
+              "    byte[] iv = new byte[]{1,2,3};\n"
+              "    return iv;\n"
+              "  }\n"
+              "}\n")
+    (tmp_path / "Demo.cs").write_text(source, encoding="utf-8")
+    test = _test("Demo.cs", 4, "Encrypt", ["iv"], {"plain": "x"}, "csharp")
+    assert languages.toolchain_available("csharp")
+    program = languages.csharp_program(test, str(tmp_path))
+    assert program["commands"][0]["argv"][0] == "mono-csc"
+    assert program["commands"][1]["argv"][0] == "mono"
+
+
+def test_csharp_namespace_and_nested_types_resolve_to_full_name(monkeypatch, tmp_path):
+    source = ("namespace Acme.Security {\n"
+              "  public class Demo {\n"
+              "    public static byte[] Encrypt(byte[] plain) {\n"
+              "      byte[] iv = new byte[]{1};\n"
+              "      return iv;\n"
+              "    }\n"
+              "  }\n"
+              "}\n")
+    lines = source.splitlines()
+    assert languages._csharp_enclosing_class(lines, 5) == "Acme.Security.Demo"
+    file_scoped = ("namespace Acme.Crypto;\n"
+                   "public class Outer {\n"
+                   "  public class Inner {\n"
+                   "    void Run() {}\n"
+                   "  }\n"
+                   "}\n")
+    assert languages._csharp_enclosing_class(file_scoped.splitlines(), 4) == "Acme.Crypto.Outer+Inner"
+    assert languages._csharp_enclosing_class(["namespace A {", "  class B {"], 2) == "A.B"
+    assert languages._csharp_enclosing_class(["  int x = 1;"], 1) == ""
+
+    monkeypatch.setattr(languages.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    (tmp_path / "Demo.cs").write_text(source, encoding="utf-8")
+    test = _test("Demo.cs", 5, "Encrypt", ["iv"], {"plain": "x"}, "csharp")
+    program = languages.csharp_program(test, str(tmp_path))
+    assert 'candidate.FullName == "Acme.Security.Demo"' in program["files"]["Probe.cs"]
+
+
+def test_csharp_unresolved_class_requests_manual_review(monkeypatch, tmp_path):
+    monkeypatch.setattr(languages.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    (tmp_path / "Orphan.cs").write_text("namespace A {\n  int x = 1;\n}\n", encoding="utf-8")
+    test = _test("Orphan.cs", 2, "Encrypt", ["iv"], {}, "csharp")
+    with pytest.raises(languages.TargetUnresolved):
+        languages.csharp_program(test, str(tmp_path))
+
+
+def test_csharp_generic_class_arity_matches_reflection_full_name():
+    lines = ("namespace Acme {\n"
+             "  public class Crypto<T> {\n"
+             "    public class Inner<U, V> {\n"
+             "      void Run() {}\n"
+             "    }\n"
+             "  }\n"
+             "  public class Plain {\n"
+             "    void Run() {}\n"
+             "  }\n"
+             "}\n").splitlines()
+    assert languages._csharp_enclosing_class(lines, 4) == "Acme.Crypto`1+Inner`2"
+    assert languages._csharp_enclosing_class(lines, 8) == "Acme.Plain"
+
+
+def test_csharp_generic_target_is_counted_as_inconclusive(monkeypatch, tmp_path):
+    from pqreadiness.models import AlgorithmInfo, CryptoAsset
+    from pqreadiness.xmodule import build
+
+    monkeypatch.setattr(languages.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    source = ("namespace Acme {\n"
+              "  public class Crypto<T> {\n"
+              "    public static byte[] Encrypt(byte[] plain) {\n"
+              "      byte[] iv = new byte[]{1};\n"
+              "      (void)plain;\n"
+              "      return iv;\n"
+              "    }\n"
+              "  }\n"
+              "}\n")
+    (tmp_path / "Crypto.cs").write_text(source, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = CryptoAsset(
+        algorithm=AlgorithmInfo(key="aes", label="AES-128", family="symmetric",
+                                primitive="cipher", severity="low"),
+        surface="source", location="Crypto.cs", line=6)
+    asset.data_flow_paths = [{
+        "material": "nonce", "status": "hypothetical",
+        "steps": [
+            {"file": "Crypto.cs", "line": 1, "function": "Encrypt", "name": "iv",
+             "channel": "global", "status": "hypothetical"},
+            {"file": "Crypto.cs", "line": 6, "function": "Encrypt", "name": "iv",
+             "channel": "sink", "status": "hypothetical"},
+        ],
+        "sink": {"file": "Crypto.cs", "line": 6, "function": "Encrypt", "name": "iv"},
+    }]
+    summary = integration.run(graph, str(tmp_path), [asset])
+    assert summary["executed"] == 0
+    assert summary["inconclusive"] == 1
+    record = asset.validation[0]
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == "needs-manual-review"
+
+
+def test_csharp_generic_class_requests_manual_review(monkeypatch, tmp_path):
+    monkeypatch.setattr(languages.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    source = ("namespace Acme {\n"
+              "  public class Crypto<T> {\n"
+              "    public static byte[] Encrypt(byte[] plain) {\n"
+              "      byte[] iv = new byte[]{1};\n"
+              "      (void)plain;\n"
+              "      return iv;\n"
+              "    }\n"
+              "  }\n"
+              "}\n")
+    (tmp_path / "Crypto.cs").write_text(source, encoding="utf-8")
+    test = _test("Crypto.cs", 5, "Encrypt", ["iv"], {"plain": "x"}, "csharp")
+    with pytest.raises(languages.TargetUnresolved) as error:
+        languages.csharp_program(test, str(tmp_path))
+    assert "Acme.Crypto`1" in str(error.value)
+
+
+JAVA_SNAPSHOT_SOURCE = (
+    "public class Demo {\n"
+    "  static int counter = 0;\n"
+    "  public static String encrypt(String plain) {\n"
+    "    String iv = Integer.toString(counter++);\n"
+    "    return iv + plain;\n"
+    "  }\n"
+    "}\n"
+)
+
+
+def test_java_snapshots_two_calls_independently(tmp_path):
+    _require_toolchain("java")
+    src = tmp_path / "src" / "Demo.java"
+    src.parent.mkdir(parents=True)
+    src.write_text(JAVA_SNAPSHOT_SOURCE, encoding="utf-8")
+    test = _test("src/Demo.java", 5, "encrypt", ["iv"], {"plain": "x"}, "java")
+    program = languages.java_program(test, str(tmp_path))
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    assert len(result["calls"]) == 2
+    first = dict(result["calls"][0])["iv"]
+    second = dict(result["calls"][1])["iv"]
+    assert first == hashlib.sha256(b"0").hexdigest()
+    assert second == hashlib.sha256(b"1").hexdigest()
+    assert first != second
+
+
+def test_java_and_csharp_probe_keep_independent_call_lists(monkeypatch, tmp_path):
+    java_program = languages._JAVA_PROBE
+    assert "calls.add(new ArrayList<>(current))" in java_program
+    assert "current.clear();" in java_program
+    csharp_program = languages._CSHARP_PROBE
+    assert "calls.Add(new List<string[]>(current))" in csharp_program
+    assert "current.Clear();" in csharp_program
+
+
+DYNAMIC_SOURCES = {
+    "go": (
+        "demo.go", "package demo\n"
+        "var counter byte = 0\n"
+        "func Encrypt(plain []byte) []byte {\n"
+        "    iv := []byte{counter}; counter++\n"
+        "    return append(iv, plain...)\n"
+        "}\n", 5, "Encrypt", {"plain": "x"}, languages.go_program),
+    "java": (
+        "Demo.java", JAVA_SNAPSHOT_SOURCE, 5, "encrypt", {"plain": "x"},
+        languages.java_program),
+    "javascript": (
+        "demo.js", "function encrypt(plain) {\n"
+        "  const iv = String(Math.random());\n"
+        "  return iv + plain;\n"
+        "}\n", 3, "encrypt", {"plain": "x"}, languages.javascript_program),
+    "rust": (
+        "demo.rs", "use std::sync::atomic::{AtomicU8, Ordering};\n"
+        "static COUNTER: AtomicU8 = AtomicU8::new(0);\n"
+        "pub fn encrypt(plain: &[u8]) -> Vec<u8> {\n"
+        "    let iv = [COUNTER.fetch_add(1, Ordering::SeqCst)];\n"
+        "    let _ = plain;\n"
+        "    iv.to_vec()\n"
+        "}\n", 6, "encrypt", {"plain": "x"}, languages.rust_program),
+    "c": (
+        "demo.c", "#include <string.h>\n"
+        "static int counter = 0;\n"
+        "unsigned char *encrypt(const char *plain) {\n"
+        "    static unsigned char iv[1];\n"
+        "    iv[0] = (unsigned char)(counter++);\n"
+        "    return iv;\n"
+        "}\n", 6, "encrypt", {"plain": "x"}, languages.c_program),
+    "c++": (
+        "demo.cpp", "#include <cstring>\n"
+        "static int counter = 0;\n"
+        "unsigned char *encrypt(const char *plain) {\n"
+        "    static unsigned char iv[1];\n"
+        "    iv[0] = (unsigned char)(counter++);\n"
+        "    return iv;\n"
+        "}\n", 6, "encrypt", {"plain": "x"}, languages.cpp_program),
+    "csharp": (
+        "Demo.cs", "public class Demo {\n"
+        "  static int counter = 0;\n"
+        "  public static byte[] Encrypt(byte[] plain) {\n"
+        "    byte[] iv = new byte[]{(byte)(counter++)};\n"
+        "    return iv;\n"
+        "  }\n"
+        "}\n", 5, "Encrypt", {"plain": "x"}, languages.csharp_program),
+}
+
+
+@pytest.mark.parametrize("language", sorted(DYNAMIC_SOURCES))
+def test_changing_value_between_calls_is_detected(tmp_path, language):
+    filename, source, line, function, args, builder = DYNAMIC_SOURCES[language]
+    _require_toolchain(language)
+    src = tmp_path / "src" / filename
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test(f"src/{filename}", line, function, ["iv"], args, language)
+    program = builder(test, str(tmp_path))
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok", result.get("detail")
+    first = dict(result["calls"][0])["iv"]
+    second = dict(result["calls"][1])["iv"]
+    assert first != second
+
+
+@pytest.mark.parametrize("language", sorted(DYNAMIC_SOURCES))
+def test_changing_value_is_not_reproduced_inside_real_sandbox(tmp_path, language):
+    _require_sandbox()
+    _require_toolchain(language)
+    filename, source, line, function, args, builder = DYNAMIC_SOURCES[language]
+    src = tmp_path / "src" / filename
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test(f"src/{filename}", line, function, ["iv"], args, language)
+    program = builder(test, str(tmp_path))
+    run = harness.run_program(program["files"], program["commands"],
+                              root=tmp_path, limits=harness.Limits(timeout=120))
+    assert run.isolated is True
+    assert run.sandbox == harness.SANDBOX
+    assert run.outcome == "ok", run.error or run.stderr
+    assert run.exit_code == 0
+    assert harness.verify_provenance(run.provenance()) == ""
+    record = integration.evaluate(test, run)
+    assert record["outcome"] == "not-reproduced"
+    assert record["status"] != "confirmed"
+
+
+def test_c_pointer_string_literal_hashes_content(tmp_path):
+    _require_toolchain("c")
+    source = ("unsigned char *encrypt(const char *plain) {\n"
+              '    char *iv = "abcdef";\n'
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 4, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("iv", iv, 6);' in all_files
+    assert "__pqr_observe_str" not in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"abcdef").hexdigest()
+
+
+def test_c_pointer_without_safe_length_is_inconclusive(tmp_path):
+    _require_toolchain("c")
+    source = ("unsigned char *encrypt(const char *plain, unsigned char *key) {\n"
+              "    (void)plain;\n"
+              "    return key;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 3, "encrypt", ["key"], {"plain": "x", "key": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("key");' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "inconclusive"
+    assert "key" in result.get("detail", "")
+    record = integration.evaluate(
+        test, harness.Run(isolated=False, exit_code=0, result=result))
+    assert record["status"] == "needs-manual-review"
+
+
+def test_c_pointer_calloc_uses_known_length(tmp_path):
+    _require_toolchain("c")
+    source = ("#include <stdlib.h>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    unsigned char *iv = (unsigned char *)calloc(8, 1);\n"
+              "    (void)plain;\n"
+              "    return iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 5, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("iv", iv, 8);' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"\0" * 8).hexdigest()
+
+
+def test_c_known_length_buffer_hashes_internal_nul_bytes(tmp_path):
+    _require_toolchain("c")
+    source = ("#include <stdlib.h>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    unsigned char *iv = (unsigned char *)malloc(4);\n"
+              "    iv[0] = 0x41; iv[1] = 0x00; iv[2] = 0x42; iv[3] = 0x00;\n"
+              "    (void)plain;\n"
+              "    return iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 6, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("iv", iv, 4);' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"A\x00B\x00").hexdigest()
+
+
+def test_c_string_literal_with_embedded_nul_hashes_every_literal_byte(tmp_path):
+    _require_toolchain("c")
+    source = ("unsigned char *encrypt(const char *plain) {\n"
+              '    const char *iv = "ab\\0cd";\n'
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 4, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("iv", iv, 5);' in all_files
+    assert "__pqr_observe_str" not in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"ab\x00cd").hexdigest()
+
+
+@pytest.mark.parametrize("expr, expected", [
+    ("malloc(32)", 32),
+    ("(unsigned char *)malloc(32)", 32),
+    ("(unsigned char *)(malloc(32))", 32),
+    ("malloc(32 + 0)", 32),
+    ("malloc(32) + 1", None),
+    ("(char *)(malloc(32) + 1)", None),
+    ("((char *)malloc(32)) + 1", None),
+    ("malloc(32) - (1)", None),
+    ("(unsigned char *)malloc(32) + 1", None),
+    ("calloc(8, 4)", 32),
+    ("calloc(8, 4) + 1", None),
+    ("(unsigned char *)(calloc(8, 4) + 1)", None),
+    ("(unsigned char *)calloc(8, 4) + 1", None),
+    ("new uint8_t[32]", 32),
+    ("new uint8_t[32] + 1", None),
+    ("(uint8_t *)new uint8_t[32] + 1", None),
+    ("new uint32_t[8]", 32),
+    ("new int[4]", None),
+    ("new double[2]", None),
+    ("new unsigned char[8 + 2]", 10),
+    ("new unsigned char[2 * 8]", 16),
+    ("new std::uint32_t[4]", 16),
+    ("new int[4]()", None),
+    ("new int[4]{}", None),
+    ("new const unsigned char[16]", 16),
+    ("new long[4]", None),
+    ("new MyStruct[4]", None),
+    ("new int*[4]", None),
+    ("new int[4][4]", None),
+    ("new int[0]", None),
+    ("new int[2000000]", None),
+    ('"abcdef" + 2', None),
+    ('("abcdef" + 2)', None),
+    ('(char *)("abcdef" + 2)', None),
+    ('"abcdef"', 6),
+    ('("ab" "cd")', 4),
+    ("malloc(sizeof(int) * 4)", None),
+    ("malloc(2000000)", None),
+])
+def test_c_pointer_expr_length_rejects_pointer_arithmetic(expr, expected):
+    assert languages._c_pointer_expr_length(expr) == expected
+
+
+@pytest.mark.parametrize("expr, expected", [
+    ("new int[4]", "4 * sizeof(int)"),
+    ("new double[2]", "2 * sizeof(double)"),
+    ("new long[4]", "4 * sizeof(long)"),
+    ("new unsigned long long[3]", "3 * sizeof(unsigned long long)"),
+    ("new const short[5]", "5 * sizeof(short)"),
+    ("new uint32_t[8]", "32"),
+    ("new MyStruct[4]", None),
+    ("new int*[4]", None),
+    ("new int[4][4]", None),
+    ("new int[2000000]", None),
+    ("malloc(32)", "32"),
+])
+def test_c_pointer_expr_size_uses_target_compiler_sizeof(expr, expected):
+    assert languages._c_pointer_expr_size(expr) == expected
+
+
+@pytest.mark.parametrize("statement", [
+    "++iv;", "--iv;", "iv++;", "iv--;", "iv += 1;", "iv -= 1;", "iv = iv + 1;", "iv = buf + 1;",
+    "++\n    iv;", "--\n    iv;", "iv\n    ++;", "iv\n    --;",
+    "iv\n    += 1;", "iv\n    -= 1;", "iv\n    =\n    iv + buf;",
+])
+def test_c_pointer_increment_and_arithmetic_forms_are_inconclusive(tmp_path, statement):
+    lines = [
+        "unsigned char *encrypt(const char *plain, unsigned char *buf) {",
+        '    const char *iv = "abcdef";',
+        f"    {statement}",
+        "    (void)plain; (void)buf;",
+        "    return (unsigned char *)iv;",
+        "}",
+    ]
+    sink_line = lines.index("    return (unsigned char *)iv;") + 1
+    source = "\n".join(lines) + "\n"
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", sink_line, "encrypt", ["iv"], {"plain": "x", "buf": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    assert "__pqr_observe_ptr" not in "\n".join(
+        line for line in all_files.splitlines() if '"iv"' in line and "observe_ptr" in line)
+
+
+def test_c_pointer_prefix_increment_after_declaration_same_line_is_inconclusive(tmp_path):
+    source = ("#include <stdlib.h>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    unsigned char *iv = (unsigned char *)malloc(8); ++iv;\n"
+              "    (void)plain;\n"
+              "    return iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 5, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+
+
+def test_c_pointer_offset_init_does_not_hash_source_length(tmp_path):
+    _require_toolchain("c")
+    source = ("#include <stdlib.h>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    unsigned char *iv = (unsigned char *)malloc(32) + 1;\n"
+              "    (void)plain;\n"
+              "    return iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 5, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "inconclusive"
+
+
+def test_c_pointer_multiline_offset_assignment_is_inconclusive(tmp_path):
+    _require_toolchain("c")
+    lines = [
+        "#include <stdlib.h>",
+        "unsigned char *encrypt(const char *plain) {",
+        "    unsigned char *iv = (unsigned char *)malloc(32)\n        + 1;",
+        "    (void)plain;",
+        "    return iv;",
+        "}",
+    ]
+    sink_line = 5
+    source = "\n".join(lines) + "\n"
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", sink_line, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "inconclusive"
+
+
+def test_c_pointer_multiline_assignment_keeps_known_pointer_size(tmp_path):
+    _require_toolchain("c")
+    lines = [
+        "#include <stdlib.h>",
+        "unsigned char *encrypt(const char *plain) {",
+        "    unsigned char *iv;",
+        "    iv",
+        "        = (unsigned char *)malloc(",
+        "        8",
+        "    );",
+        "    for (int i = 0; i < 8; ++i) iv[i] = 0x41;",
+        "    (void)plain;",
+        "    return iv;",
+        "}",
+    ]
+    sink_line = lines.index("    return iv;") + 1
+    source = "\n".join(lines) + "\n"
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", sink_line, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("iv", iv, 8);' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    expected = hashlib.sha256(b"A" * 8).hexdigest()
+    for call in result["calls"]:
+        assert dict(call)["iv"] == expected
+
+
+def test_cpp_new_array_observes_bytes_not_element_count(tmp_path):
+    _require_toolchain("c++")
+    source = ("#include <cstdint>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    uint32_t *iv = new uint32_t[8];\n"
+              "    for (int i = 0; i < 8; ++i) iv[i] = 0x41424344u;\n"
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.cpp"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.cpp", 6, "encrypt", ["iv"], {"plain": "x"}, "c++")
+    program = languages.cpp_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("iv", iv, 32);' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    expected = hashlib.sha256(b"DCBA" * 8).hexdigest()
+    assert dict(result["calls"][0])["iv"] == expected
+    assert dict(result["calls"][1])["iv"] == expected
+
+
+def test_cpp_new_array_of_abi_type_uses_target_sizeof(tmp_path):
+    _require_toolchain("c++")
+    source = ("unsigned char *encrypt(const char *plain) {\n"
+              "    int *iv = new int[4];\n"
+              "    for (int i = 0; i < 4; ++i) iv[i] = 0x41424344;\n"
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.cpp"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.cpp", 5, "encrypt", ["iv"], {"plain": "x"}, "c++")
+    program = languages.cpp_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("iv", iv, 4 * sizeof(int));' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    expected = hashlib.sha256(struct.pack("=4i", *([0x41424344] * 4))).hexdigest()
+    assert dict(result["calls"][0])["iv"] == expected
+
+
+def test_cpp_new_array_of_unknown_type_is_inconclusive(tmp_path):
+    _require_toolchain("c++")
+    source = ("struct Blob { int a; int b; };\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    Blob *iv = new Blob[2];\n"
+              "    iv[0].a = 1;\n"
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.cpp"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.cpp", 6, "encrypt", ["iv"], {"plain": "x"}, "c++")
+    program = languages.cpp_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "inconclusive"
+
+
+def test_cpp_new_array_with_pointer_arithmetic_is_inconclusive(tmp_path):
+    _require_toolchain("c++")
+    source = ("#include <cstdint>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    uint8_t *iv = new uint8_t[32] + 1;\n"
+              "    iv[0] = 1;\n"
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.cpp"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.cpp", 6, "encrypt", ["iv"], {"plain": "x"}, "c++")
+    program = languages.cpp_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "inconclusive"
+
+
+def test_c_unknown_char_pointer_and_parameter_array_are_inconclusive(tmp_path):
+    source = ("int encrypt(const char *plain, char key[]) {\n"
+              "    (void)plain;\n"
+              "    const char *iv = plain;\n"
+              "    (void)iv;\n"
+              "    return key[0] + iv[0];\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    parameters = {"plain": "x", "key": "x"}
+    for name, line in (("key", 5), ("iv", 5)):
+        test = _test("src/demo.c", line, "encrypt", [name], parameters, "c")
+        monkeypatch = pytest.MonkeyPatch()
+        try:
+            monkeypatch.setattr(languages, "_check", lambda binary, language: "/usr/bin/" + binary)
+            program = languages.c_program(test, str(tmp_path))
+        finally:
+            monkeypatch.undo()
+        all_files = "\n".join(program["files"].values())
+        assert f'__pqr_observe_inconclusive("{name}");' in all_files
+        assert "__pqr_observe_str" not in all_files
+
+
+def test_c_pointer_incremented_before_sink_is_inconclusive(tmp_path, monkeypatch):
+    source = ("unsigned char *encrypt(const char *plain) {\n"
+              '    const char *iv = "abcdef";\n'
+              "    iv += 1;\n"
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 5, "encrypt", ["iv"], {"plain": "x"}, "c")
+    monkeypatch.setattr(languages, "_check", lambda binary, language: "/usr/bin/" + binary)
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    assert "__pqr_observe_str" not in all_files
+
+
+def test_c_array_parameter_uses_declared_dimension(tmp_path, monkeypatch):
+    source = ("unsigned char *encrypt(const char *plain, unsigned char buf[4]) {\n"
+              "    (void)plain;\n"
+              "    return buf;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 3, "encrypt", ["buf"], {"plain": "x", "buf": "x"}, "c")
+    monkeypatch.setattr(languages, "_check", lambda binary, language: "/usr/bin/" + binary)
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("buf", buf, 4);' in all_files
+
+
+def test_clear_preserves_strings_and_character_literals():
+    text = ('char *url = "http://x/*y*/"; // tail\n'
+            "char c = '/'; char q = '\\''; /* block\ncomment */ int x; // end\n")
+    cleared = languages._clear(text)
+    assert '"http://x/*y*/"' in cleared
+    assert "tail" not in cleared
+    assert "end" not in cleared
+    assert "block" not in cleared
+    assert "'/'" in cleared and "'\\''" in cleared
+    assert cleared.count("\n") == text.count("\n")
+    assert '"a // b"' in languages._clear('const char *s = "a // b"; // gone')
+    assert '`a /* b */ c`' in languages._clear("const s = `a /* b */ c`; /* gone */")
+    assert '@"a ""//"" b"' in languages._clear('var s = @"a ""//"" b"; // gone')
+    assert '"//"' in languages._clear('var s = "//"; // gone')
+
+
+def test_clear_preserves_cpp_raw_strings():
+    text = ('auto a = R"tag(// not comment /* keep */ "x")tag"; // gone\n'
+            'auto b = R"(raw "//" text)"; /* gone */ int value = 1;\n'
+            'auto c = u8R"d(/* also text */)d"; // gone\n')
+    cleared = languages._clear(text)
+    assert 'R"tag(// not comment /* keep */ "x")tag"' in cleared
+    assert 'R"(raw "//" text)"' in cleared
+    assert 'u8R"d(/* also text */)d"' in cleared
+    assert "gone" not in cleared
+    assert "int value = 1" in cleared
+    assert cleared.count("\n") == text.count("\n")
+
+
+def test_c_number_accepts_only_safe_integer_arithmetic():
+    assert languages._c_number("4 * 8") == 32
+    assert languages._c_number("0x10 + 2") == 18
+    assert languages._c_number("(2 + 2) * 3") == 12
+    assert languages._c_number("1 + 2 << 2") == 12
+    assert languages._c_number("9 % 4") == 1
+    assert languages._c_number("-1 + 2") == 1
+    assert languages._c_number("010") == 8
+    assert languages._c_number("0") is None
+    assert languages._c_number("1 / 0") is None
+    assert languages._c_number("1 << 32") is None
+    assert languages._c_number("2 ** 10") is None
+    assert languages._c_number("__import__('os').system('id')") is None
+    assert languages._c_number("abs(-1)") is None
+    assert languages._c_number("1 +") is None
+    assert languages._c_number("2(3)") is None
+    assert languages._c_number("(" * 40 + "1" + ")" * 40) is None
+    assert languages._c_number("1" * 200) is None
+
+
+def test_run_program_without_sandbox_executes_nothing(monkeypatch, tmp_path):
+    monkeypatch.setattr(harness, "available", lambda: False)
+    marker = tmp_path / "marker"
+    run = harness.run_program(
+        {"a.txt": "x"}, [{"argv": ["sh", "-c", f"touch {marker}"]}],
+        root=tmp_path)
+    assert run.isolated is False
+    assert run.outcome == "unsupported"
+    assert not marker.exists()
+
+
+def test_evaluate_rejects_results_without_isolation_or_with_failed_exit(tmp_path):
+    import hashlib
+
+    (tmp_path / "demo.py").write_text("def encrypt():\n    return 1\n", encoding="utf-8")
+    test = _test("demo.py", 2, "encrypt", ["iv"], {}, "python")
+    digest = hashlib.sha256(b"x").hexdigest()
+    result = {"outcome": "ok", "reached": True, "error": "", "detail": "",
+              "calls": [[["iv", digest]], [["iv", digest]]]}
+    not_isolated = harness.Run(isolated=False, exit_code=0, result=result)
+    assert integration.evaluate(test, not_isolated)["outcome"] == "unsupported"
+    failed = harness.Run(isolated=False, exit_code=1, result=result)
+    assert integration.evaluate(test, failed)["outcome"] == "error"
+    runtime_error = harness.Run(isolated=False, exit_code=0,
+                                error="panic: runtime failure")
+    assert integration.evaluate(test, runtime_error)["outcome"] == "error"
+    timed_out = harness.Run(isolated=False, timed_out=True, exit_code=None,
+                            result=result)
+    assert integration.evaluate(test, timed_out)["outcome"] == "timeout"
+
+
+def test_java_zero_argument_call_compiles_and_runs(tmp_path):
+    assert languages.toolchain_available("java"), "javac/java not installed"
+    source = ("public class Demo {\n"
+              "  public static String iv() {\n"
+              "    String iv = \"abc\";\n"
+              "    return iv;\n"
+              "  }\n"
+              "}\n")
+    (tmp_path / "Demo.java").write_text(source, encoding="utf-8")
+    test = _test("Demo.java", 4, "iv", ["iv"], {}, "java")
+    program = languages.java_program(test, str(tmp_path))
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    assert result["reached"] is True
+
+
+def test_c_probe_digest_is_sha256(tmp_path):
+    import hashlib
+
+    assert languages.toolchain_available("c"), "gcc not installed"
+    source = ('unsigned char *f(const char *plain) {\n'
+              '  const char iv[] = "abc";\n'
+              '  (void)plain;\n'
+              '  return (unsigned char *)iv;\n'
+              '}\n')
+    (tmp_path / "demo.c").write_text(source, encoding="utf-8")
+    test = _test("demo.c", 4, "f", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    result = _run_direct(program, tmp_path / "work")
+    assert result["calls"][0][0][1] == hashlib.sha256(b"abc\x00").hexdigest()
+
+
+def test_program_launcher_resolves_command_from_path(tmp_path):
+    import sys
+
+    launcher = tmp_path / "_pqr_launch.py"
+    launcher.write_text(harness._LAUNCHER, encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, str(launcher), "true"],
+        env={"PATH": "/usr/bin:/bin", "PQR_LIMIT_CPU": "5",
+             "PQR_LIMIT_MEM": "512", "PQR_LIMIT_FILE": "8",
+             "PQR_LIMIT_NPROC": "128"},
+        capture_output=True, text=True, timeout=10,
+    )
+    assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("language", sorted(SOURCES))
+def test_missing_toolchain_for_each_language_is_unsupported(monkeypatch, tmp_path, language):
+    binary, filename, source, line, function, names, args, builder = SOURCES[language]
+    monkeypatch.setattr(languages.shutil, "which", lambda name: None)
+    src = tmp_path / filename
+    src.write_text(source, encoding="utf-8")
+    test = _test(filename, line, function, names, args, language)
+    with pytest.raises(languages.ToolchainMissing) as excinfo:
+        builder(test, str(tmp_path))
+    assert f"unsupported: для языка {language}" in str(excinfo.value)
+    assert not languages.toolchain_available(language)
+
+
+@pytest.mark.parametrize("language", sorted(SOURCES))
+def test_broken_toolchain_is_reported_unavailable(monkeypatch, language):
+    monkeypatch.setattr(languages.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: False)
+    assert not languages.toolchain_available(language)
+
+
+def test_toolchain_requires_every_component(monkeypatch):
+    monkeypatch.setattr(languages.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(languages, "_compiler_works",
+                        lambda binary, path: binary == "javac")
+    assert not languages.toolchain_available("java")
+    monkeypatch.setattr(languages, "_compiler_works",
+                        lambda binary, path: binary == "csc")
+    assert not languages.toolchain_available("csharp")
+
+
+def test_compiler_probe_compiles_runs_and_cleans_up(tmp_path, monkeypatch):
+    import tempfile
+
+    def make(name, body):
+        path = tmp_path / name
+        path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+        path.chmod(0o755)
+        return str(path)
+
+    emit = ('out=""; while [ $# -gt 0 ]; do case "$1" in -o) shift; out="$1";; esac; shift; done; '
+            'printf \'#!/bin/sh\\necho %s\\n\' > "$out"; chmod +x "$out"; exit 0\n')
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    good = make("gcc-good", emit % "pqr-ok")
+    wrong = make("gcc-wrong", emit % "something-else")
+    bad = make("gcc-bad", "exit 1\n")
+    assert languages._compiler_works("gcc", good) is True
+    assert not list(scratch.iterdir())
+    assert languages._compiler_works("gcc", wrong) is False
+    assert not list(scratch.iterdir())
+    assert languages._compiler_works("gcc", bad) is False
+    assert not list(scratch.iterdir())
+    assert languages._compiler_works("gcc", str(tmp_path / "missing-gcc")) is False
+    monkeypatch.setattr(languages.subprocess, "run",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            subprocess.TimeoutExpired(args[0], 10)))
+    assert languages._compiler_works("rustc", str(tmp_path / "rustc-hang")) is False
+    assert not list(scratch.iterdir())
+
+
+@pytest.mark.parametrize("language", sorted(SOURCES))
+def test_invalid_source_for_each_language_fails_build(tmp_path, language):
+    binary, filename, source, line, function, names, args, builder = SOURCES[language]
+    src = tmp_path / filename
+    src.write_text(source + "\nthis is not valid source !!!\n", encoding="utf-8")
+    test = _test(filename, line, function, names, args, language)
+    try:
+        program = builder(test, str(tmp_path))
+    except languages.ToolchainMissing:
+        assert not languages.toolchain_available(language)
+        _require_toolchain(language)
+    workdir = tmp_path / "work"
+    workdir.mkdir(parents=True)
+    for rel, text in program["files"].items():
+        target = workdir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    env = _direct_env(workdir)
+    assert program["commands"]
+    failures = []
+    for step in program["commands"]:
+        done = subprocess.run(step["argv"], cwd=workdir, env=env,
+                              capture_output=True, text=True, timeout=90)
+        if done.returncode != 0:
+            failures.append(done)
+            break
+    assert failures, "invalid source unexpectedly built and ran"
+
+
+def test_java_program_raises_memory_and_sandbox_binds_usr_share(monkeypatch, tmp_path):
+    assert Path("/usr/share") in harness._runspace_binds()
+    monkeypatch.setattr(languages.shutil, "which",
+                        lambda name: f"/usr/bin/{name}" if name in ("javac", "go") else None)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    source = ("public class Demo {\n"
+              "  public static byte[] Encrypt(byte[] plain) {\n"
+              "    byte[] iv = new byte[]{1,2,3};\n"
+              "    return iv;\n"
+              "  }\n"
+              "}\n")
+    (tmp_path / "Demo.java").write_text(source, encoding="utf-8")
+    test = _test("Demo.java", 4, "Encrypt", ["iv"], {"plain": "x"}, "java")
+    program = languages.java_program(test, str(tmp_path))
+    assert [command["memory_mb"] for command in program["commands"]] == [4096, 4096]
+    assert "-J-Xmx256m" in program["commands"][0]["argv"]
+    assert "-Xmx256m" in program["commands"][1]["argv"]
+    (tmp_path / "demo.go").write_text(
+        "package demo\n"
+        "func Encrypt(plain []byte) []byte {\n"
+        '    iv := []byte("1234567890123456")\n'
+        "    return append(iv, plain...)\n"
+        "}\n", encoding="utf-8")
+    go_test = _test("demo.go", 4, "Encrypt", ["iv"], {"plain": "x"}, "go")
+    go_program = languages.go_program(go_test, str(tmp_path))
+    assert [command["memory_mb"] for command in go_program["commands"]] == [4096, 4096]
