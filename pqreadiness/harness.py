@@ -358,7 +358,8 @@ def _runtime_binds() -> list[Path]:
         candidate = parent.parent / "lib-dynload"
         if candidate.exists():
             paths[str(candidate.resolve())] = candidate.resolve()
-    for name in ("lib", "lib64", "bin", "usr/lib", "usr/lib64", "usr/bin"):
+    for name in ("lib", "lib64", "bin", "usr/lib", "usr/lib64", "usr/bin",
+                 "usr/libexec"):
         candidate = Path("/" + name)
         if candidate.is_dir() and not candidate.is_symlink():
             paths[str(candidate)] = candidate
@@ -381,7 +382,7 @@ def _runtime_binds() -> list[Path]:
                  "etc/localtime", "etc/nsswitch.conf", "etc/hosts",
                  "etc/passwd", "etc/group", "etc/resolv.conf",
                  "etc/ssl", "etc/pki", "etc/ca-certificates",
-                 "etc/mono", "usr/share/mono"):
+                 "etc/alternatives", "etc/mono", "usr/share/mono"):
         candidate = Path("/" + name)
         if candidate.exists():
             paths[str(candidate)] = candidate
@@ -592,6 +593,54 @@ def _program_binds() -> list[Path]:
             if Path(name).exists() and Path(name) not in _RUNTIME_BINDS]
 
 
+def _program_path() -> str:
+    entries: list[str] = []
+    for name in ("go", "javac", "java", "rustc", "cargo", "node",
+                 "csc", "mcs", "mono-csc", "mono"):
+        found = shutil.which(name)
+        if not found:
+            continue
+        for directory in (Path(found).parent, Path(found).resolve().parent):
+            text = str(directory)
+            if text not in entries:
+                entries.append(text)
+    for fallback in ("/usr/local/bin", "/usr/bin", "/bin"):
+        if fallback not in entries:
+            entries.append(fallback)
+    return ":".join(entries)
+
+
+def _program_env(workdir: Path) -> dict[str, str]:
+    env = {
+        "PATH": _program_path(),
+        "HOME": str(workdir),
+        "TMPDIR": str(workdir),
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "GOPATH": str(workdir / ".gopath"),
+        "GOCACHE": str(workdir / ".gocache"),
+        "GO111MODULE": "off",
+        "GOTOOLCHAIN": "local",
+    }
+    go = shutil.which("go")
+    if go:
+        root = Path(go).resolve().parent.parent
+        if (root / "bin" / "go").exists():
+            env["GOROOT"] = str(root)
+    javac = shutil.which("javac")
+    if javac:
+        home = Path(javac).resolve().parent.parent
+        if (home / "bin").is_dir():
+            env["JAVA_HOME"] = str(home)
+    for name, candidates in (("RUSTUP_HOME", ("/opt/rustup", "/usr/local/rustup")),
+                             ("CARGO_HOME", ("/opt/cargo", "/usr/local/cargo"))):
+        for candidate in candidates:
+            if Path(candidate).is_dir():
+                env[name] = candidate
+                break
+    return env
+
+
 def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]],
                      *, root: str | Path, limits: Limits | None = None,
                      env: Mapping[str, str] | None = None) -> Run:
@@ -649,25 +698,12 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
         (workdir / "_pqr_launch.py").write_text(_LAUNCHER, encoding="utf-8")
-        base_env = {
-            "PATH": "/usr/local/go/bin:/opt/java/jdk/bin:/opt/cargo/bin:"
-                    "/usr/local/bin:/usr/bin:/bin",
-            "HOME": str(workdir),
-            "TMPDIR": str(workdir),
-            "LANG": "C.UTF-8",
-            "LC_ALL": "C.UTF-8",
+        base_env = _program_env(workdir)
+        base_env.update({
             "PQR_TEST_RESULT": str(result_path),
             "PQR_TEST_ROOT": str(root),
             "PQR_TEST_LIMITS": json.dumps(limits.to_dict()),
-            "GOPATH": str(workdir / ".gopath"),
-            "GOCACHE": str(workdir / ".gocache"),
-            "GOROOT": "/usr/local/go",
-            "GO111MODULE": "off",
-            "JAVA_HOME": "/opt/java/jdk",
-            "RUSTUP_HOME": "/opt/rustup",
-            "CARGO_HOME": "/opt/cargo",
-            "GOTOOLCHAIN": "local",
-        }
+        })
         base_env.update({str(key): str(value) for key, value in (env or {}).items()})
         binds = list(_runspace_binds()) + _program_binds()
         for command in commands:
@@ -685,6 +721,8 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
                 cpu = limits.cpu_seconds
                 mem = limits.memory_mb
                 nproc = 128
+            if command.get("memory_mb"):
+                mem = max(mem, int(command["memory_mb"]))
             remaining = timeout - (time.monotonic() - run_started) if phase != "build" else timeout
             if remaining <= 0:
                 timed_out = True

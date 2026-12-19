@@ -818,7 +818,8 @@ def javascript_program(test: Any, root: str) -> dict:
     source = _JS_HELPER + "".join(patched) + "\n" + driver
     return {
         "files": {"probe.js": source},
-        "commands": [{"argv": ["node", "probe.js"], "phase": "run"}],
+        "commands": [{"argv": ["node", "probe.js"], "phase": "run",
+                      "memory_mb": 1024}],
     }
 
 

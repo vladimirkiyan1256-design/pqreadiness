@@ -216,6 +216,37 @@ def test_csharp_probe_shape(monkeypatch, tmp_path):
     assert languages._csharp_enclosing_class(source.splitlines(), 4) == "Demo"
 
 
+def test_sandbox_program_env_and_node_memory_budget(monkeypatch, tmp_path):
+    goroot = (tmp_path / "go").resolve()
+    (goroot / "bin").mkdir(parents=True)
+    (goroot / "bin" / "go").write_text("", encoding="utf-8")
+    jdk = (tmp_path / "jdk").resolve()
+    (jdk / "bin").mkdir(parents=True)
+    (jdk / "bin" / "javac").write_text("", encoding="utf-8")
+    table = {"go": str(goroot / "bin" / "go"),
+             "javac": str(jdk / "bin" / "javac"),
+             "java": str(jdk / "bin" / "java")}
+    monkeypatch.setattr(harness.shutil, "which", lambda name: table.get(name))
+    env = harness._program_env(tmp_path)
+    assert env["GOROOT"] == str(goroot)
+    assert env["JAVA_HOME"] == str(jdk)
+    assert str(jdk / "bin") in env["PATH"].split(":")
+    assert "/usr/bin" in env["PATH"].split(":")
+
+    source = ("function encrypt(plain) {\n"
+              '  const iv = "1234567890123456";\n'
+              "  return iv + plain;\n"
+              "}\n")
+    (tmp_path / "demo.js").write_text(source, encoding="utf-8")
+    test = _test("demo.js", 3, "encrypt", ["iv"], {"plain": "x"}, "javascript")
+    monkeypatch.setattr(languages.shutil, "which",
+                        lambda name: "/usr/bin/node" if name == "node" else None)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    assert languages.toolchain_available("javascript")
+    program = languages.javascript_program(test, str(tmp_path))
+    assert program["commands"][0]["memory_mb"] == 1024
+
+
 def test_csharp_falls_back_to_mono_csc_when_csc_is_missing(monkeypatch, tmp_path):
     available = {"mono": "/usr/bin/mono", "mono-csc": "/usr/bin/mono-csc"}
     monkeypatch.setattr(languages.shutil, "which", lambda name: available.get(name))
