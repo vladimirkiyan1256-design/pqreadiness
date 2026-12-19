@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -65,6 +66,17 @@ def _test(file, line, function, names, args, language):
         names=names, args=args)
 
 
+def _direct_env(workdir):
+    env = dict(os.environ)
+    env.update({
+        "HOME": str(workdir),
+        "PQR_TEST_RESULT": str(workdir / "result.json"),
+        "GO111MODULE": "off", "GOCACHE": str(workdir / ".gocache"),
+        "GOPATH": str(workdir / ".gopath"),
+    })
+    return env
+
+
 def _run_direct(program, workdir):
     """Test-only: build and run generated files without the OS sandbox."""
     workdir.mkdir(parents=True, exist_ok=True)
@@ -72,16 +84,7 @@ def _run_direct(program, workdir):
         target = workdir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
-    env = {
-        "PATH": "/usr/local/go/bin:/opt/java/jdk/bin:/opt/cargo/bin:"
-                "/usr/local/bin:/usr/bin:/bin",
-        "HOME": str(workdir),
-        "PQR_TEST_RESULT": str(workdir / "result.json"),
-        "GO111MODULE": "off", "GOCACHE": str(workdir / ".gocache"),
-        "GOPATH": str(workdir / ".gopath"), "GOROOT": "/usr/local/go",
-        "JAVA_HOME": "/opt/java/jdk",
-        "RUSTUP_HOME": "/opt/rustup", "CARGO_HOME": "/opt/cargo",
-    }
+    env = _direct_env(workdir)
     for step in program["commands"]:
         done = subprocess.run(step["argv"], cwd=workdir, env=env,
                               capture_output=True, text=True, timeout=90)
@@ -276,15 +279,7 @@ def test_invalid_source_for_each_language_fails_build(tmp_path, language):
         target = workdir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
-    env = {
-        "PATH": "/usr/local/go/bin:/opt/java/jdk/bin:/opt/cargo/bin:"
-                "/usr/local/bin:/usr/bin:/bin",
-        "HOME": str(workdir),
-        "GO111MODULE": "off", "GOCACHE": str(workdir / ".gocache"),
-        "GOPATH": str(workdir / ".gopath"), "GOROOT": "/usr/local/go",
-        "JAVA_HOME": "/opt/java/jdk",
-        "RUSTUP_HOME": "/opt/rustup", "CARGO_HOME": "/opt/cargo",
-    }
+    env = _direct_env(workdir)
     assert program["commands"]
     failures = []
     for step in program["commands"]:
