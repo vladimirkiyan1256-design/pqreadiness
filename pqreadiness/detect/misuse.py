@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from .. import registry
-from . import lexer
+from . import backlog, lexer
 
 POINT_PARSE = re.compile(r"\bblst_p[12]_(?:uncompress|deserialize)\w*\s*\(")
 POINT_GUARD = re.compile(
@@ -74,6 +74,8 @@ TLS_OFF = {
     # a hostname verifier that always says yes, and a TrustManager whose
     # checkServerTrusted is an empty body: both accept any certificate
     "java": re.compile(r"\bset(?:Default)?HostnameVerifier\s*\([^;\n]*->\s*true\b|"
+                       r"\bclass\s+\w+\s+implements\s+HostnameVerifier\b[\s\S]{0,240}?"
+                       r"\bverify\s*\([^)]*\)\s*\{\s*return\s+true\s*;|"
                        r"\bcheckServerTrusted\s*\([^)]*\)\s*(?:throws\s+[^{;]+)?\{\s*\}",
                        re.S),
     "rs": re.compile(r"\bdanger_accept_invalid_certs\s*\(\s*true\s*\)|"
@@ -237,7 +239,7 @@ _CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\bCipherUtilities\.GetCip
 _RSA_NAME = re.compile(r"\bRSA\b")
 _WRAP_PRIMITIVE = r"(?:Kw|KeyWrap|Cmac|CMAC)"
 _KEM_PRIMITIVE = r"RsaKem"
-_SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
+_SUPPRESSED = re.compile(r"nolint:gosec\b|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(
     r"\b((?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*)(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
     r"(?:\[\]byte\s*\{\s*0|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*(?:,\s*0\s*)?\)|"
@@ -1861,6 +1863,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
                           _line_of(text, match.start()), _snippet(text, match.start())))
             if _capped(found, "pbkdf2-low-iterations") >= MAX_FINDINGS:
                 break
+    backlog.scan(text, lang, source, found)
     return found
 
 

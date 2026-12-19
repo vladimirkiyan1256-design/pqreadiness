@@ -366,3 +366,190 @@ def test_python_runner_is_registered_and_other_languages_are_not(tmp_path):
     assert runners.runner_for("python").sandboxed is False
     assert not runners.supports("go")
     assert runners.runner_for("cobol") is None
+
+
+def test_every_data_flow_path_gets_a_test_record(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    asset.data_flow_paths = [
+        _path("cipher.py", "seal", 5, "iv", "nonce"),
+        _path("cipher.py", "seal", 4, "key", "key"),
+        _path("cipher.py", "seal", 5, "iv", "nonce"),
+    ]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 2
+    assert {test.line for test in tests} == {4, 5}
+
+
+def test_path_without_sink_location_is_recorded_not_dropped(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    path = _path("cipher.py", "seal", 5, "iv", "nonce")
+    path["sink"] = {"file": "cipher.py", "line": 0, "function": "", "name": ""}
+    asset.data_flow_paths = [path]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 1
+    assert tests[0].reason.startswith("missing-sink:")
+    integration.run(graph, str(tmp_path), [asset])
+    record = asset.validation[0]
+    assert record["outcome"] == "not-run"
+    assert record["status"] == "not-verified"
+
+
+def test_unreachable_path_is_recorded_with_explicit_status(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    path = _path("cipher.py", "seal", 5, "iv", "nonce")
+    path["status"] = "unreachable"
+    asset.data_flow_paths = [path]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 1
+    assert tests[0].reason.startswith("unreachable:")
+    integration.run(graph, str(tmp_path), [asset])
+    record = asset.validation[0]
+    assert record["outcome"] == "not-run"
+    assert record["status"] == "not-verified"
+
+
+def test_paths_beyond_the_limit_are_deferred_not_dropped(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    asset.data_flow_paths = [
+        _path("cipher.py", "seal", line, "iv", "nonce")
+        for line in range(1, integration.MAX_TESTS + 6)
+    ]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == integration.MAX_TESTS + 5
+    active = [test for test in tests if not test.reason]
+    deferred = [test for test in tests if test.reason and test.reason.startswith("deferred:")]
+    assert len(active) == integration.MAX_TESTS
+    assert len(deferred) == 5
+    integration.run(graph, str(tmp_path), [asset], execute=False)
+    assert len(asset.validation) == integration.MAX_TESTS + 5
+    assert len({record["id"] for record in asset.validation}) == integration.MAX_TESTS + 5
+    assert all(record["outcome"] in {"not-run", "unsupported"}
+               for record in asset.validation)
+
+
+def test_two_different_sources_to_one_sink_are_not_merged(tmp_path):
+    (tmp_path / "cipher.py").write_text(
+        "def seal(seal_key, data):\n    return seal_key + data\n", encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 1)
+    left = _path("cipher.py", "seal", 1, "seal_key", "key")
+    right = _path("cipher.py", "seal", 1, "seal_key", "key")
+    left["steps"][0].update({"line": 10, "name": "first_key", "function": "first"})
+    right["steps"][0].update({"line": 20, "name": "second_key", "function": "second"})
+    left["source"] = {"file": "cipher.py", "line": 10, "function": "first",
+                      "name": "first_key", "channel": "global"}
+    right["source"] = {"file": "cipher.py", "line": 20, "function": "second",
+                       "name": "second_key", "channel": "global"}
+    asset.data_flow_paths = [left, right]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 2
+    assert len({test.id for test in tests}) == 2
+
+
+def test_two_different_materials_to_one_sink_are_not_merged(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    asset.data_flow_paths = [
+        _path("cipher.py", "seal", 5, "iv", "nonce"),
+        _path("cipher.py", "seal", 5, "iv", "key"),
+    ]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 2
+    assert len({test.id for test in tests}) == 2
+
+
+def test_two_different_paths_without_sink_location_are_not_dropped(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    left = _path("cipher.py", "seal", 5, "iv", "nonce")
+    right = _path("cipher.py", "seal", 5, "iv", "nonce")
+    left["sink"] = {"file": "", "line": 0, "function": "", "name": ""}
+    right["sink"] = {"file": "", "line": 0, "function": "", "name": ""}
+    left["steps"][0]["function"] = "left"
+    right["steps"][0]["function"] = "right"
+    asset.data_flow_paths = [left, right]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 2
+    assert len({test.id for test in tests}) == 2
+    assert all(test.reason.startswith("missing-sink:") for test in tests)
+    integration.run(graph, str(tmp_path), [asset], execute=False)
+    assert len(asset.validation) == 2
+    assert all(record["outcome"] == "not-run" for record in asset.validation)
+    assert all(record["status"] == "not-verified" for record in asset.validation)
+
+
+def test_identical_paths_follow_the_deduplication_policy(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    path = _path("cipher.py", "seal", 5, "iv", "nonce")
+    asset.data_flow_paths = [path, dict(path)]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 1
+    integration.run(graph, str(tmp_path), [asset], execute=False)
+    assert len(asset.validation) == 1
+
+
+def test_unique_paths_get_stable_ids_and_explicit_statuses(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    confirmed = _path("cipher.py", "seal", 5, "iv", "nonce")
+    confirmed["status"] = "confirmed"
+    missing = _path("cipher.py", "seal", 6, "iv", "nonce")
+    missing["sink"] = {"file": "", "line": 0, "function": "", "name": ""}
+    unreachable = _path("cipher.py", "seal", 7, "iv", "nonce")
+    unreachable["status"] = "unreachable"
+    unsupported = _path("main.go", "Seal", 5, "iv", "nonce")
+    paths = [confirmed, missing, unreachable, unsupported]
+    assets = []
+    for _ in range(2):
+        asset = _asset("cipher.py", 5)
+        asset.data_flow_paths = [dict(path) for path in paths]
+        assets.append(asset)
+    first = integration.plan(graph, [assets[0]], str(tmp_path))
+    second = integration.plan(graph, [assets[1]], str(tmp_path))
+    assert [test.id for test in first] == [test.id for test in second]
+    assert len({test.id for test in first}) == len(paths)
+    integration.run(graph, str(tmp_path), [assets[0]], execute=False)
+    records = assets[0].validation
+    assert len(records) == len(paths)
+    assert len({record["id"] for record in records}) == len(paths)
+    for record in records:
+        assert record["outcome"] in {"reached", "not-run", "unsupported"}
+        assert record["status"]
+    by_file = {record["file"]: record for record in records}
+    assert by_file["main.go"]["status"] == "needs-manual-review"
+    assert all(record["status"] in {"not-verified", "needs-manual-review",
+                                    "verified", "refuted"} for record in records)
+
+
+def test_unsupported_path_beyond_the_limit_keeps_its_status(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    paths = [
+        _path("cipher.py", "seal", line, "iv", "nonce")
+        for line in range(1, integration.MAX_TESTS + 1)
+    ]
+    paths.append(_path("main.go", "Seal", 5, "iv", "nonce"))
+    asset.data_flow_paths = paths
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == integration.MAX_TESTS + 1
+    unsupported = [test for test in tests if test.file == "main.go"]
+    assert len(unsupported) == 1
+    assert unsupported[0].reason.startswith("unsupported:")
+    integration.run(graph, str(tmp_path), [asset], execute=False)
+    records = [record for record in asset.validation if record["file"] == "main.go"]
+    assert len(records) == 1
+    assert records[0]["outcome"] == "unsupported"
+    assert records[0]["status"] == "needs-manual-review"

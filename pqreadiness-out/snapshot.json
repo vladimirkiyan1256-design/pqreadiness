@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-18 22:14 UTC",
+  "created": "2026-12-19 10:27 UTC",
   "target": ".",
   "grade": "A",
   "score": 100.0,
@@ -160,7 +160,7 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/integration.py",
-      "line": 174,
+      "line": 211,
       "severity": "info"
     },
     "4b2f80263cb18e080607e883d952f494#0": {

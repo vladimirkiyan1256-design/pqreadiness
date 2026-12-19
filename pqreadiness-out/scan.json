@@ -5,11 +5,11 @@
     "scanner": "pqreadiness",
     "scanner_version": "0.1.0",
     "rule_pack": "2026.12.1",
-    "rule_pack_hash": "33781ec7138d5c6630d68c6f8bba8f21ab081a54339eb085f923133a2c6a47fe",
+    "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "437cf9a02faa3e5e8f526af1b1376ce3ae4ce5a8",
-    "fresh_as_of": "2026-12-18",
+    "project_commit": "023e288de790ff89a662d4994c586c485dcfd71a",
+    "fresh_as_of": "2026-12-19",
     "config": {
       "profile": "enterprise",
       "exclusions": [],
@@ -134,7 +134,7 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 124,
+    "scanned_files": 125,
     "scanned_endpoints": 0,
     "excluded": 20,
     "errors": 0,
@@ -1547,15 +1547,15 @@
       }
     },
     {
-      "id": "PQ-62a09a140e771a2d",
-      "asset_id": "source|pqreadiness/xmodule/integration.py|SHA-256|174",
+      "id": "PQ-d6888c29e80d59d1",
+      "asset_id": "source|pqreadiness/xmodule/integration.py|SHA-256|211",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/integration.py",
-      "line": 174,
+      "line": 211,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -1568,9 +1568,9 @@
       "reachability": "unknown",
       "reach_entry": "",
       "tainted": false,
-      "snippet": "identifier = hashlib.sha256(",
+      "snippet": "content_hash = hashlib.sha256(identity.encode(\"utf-8\")).hexdigest()",
       "finding": {
-        "id": "PQ-62a09a140e771a2d",
+        "id": "PQ-d6888c29e80d59d1",
         "rule_id": "sha256",
         "title": "SHA-256",
         "category": "weak_primitive",
@@ -1578,9 +1578,9 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/integration.py",
-        "line_start": 174,
-        "line_end": 174,
-        "evidence": "identifier = hashlib.sha256(",
+        "line_start": 211,
+        "line_end": 211,
+        "evidence": "content_hash = hashlib.sha256(identity.encode(\"utf-8\")).hexdigest()",
         "related_locations": [],
         "data_flow": {
           "tainted": false,
@@ -2463,10 +2463,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1453,
-        "edges": 2394,
+        "functions": 1482,
+        "edges": 2438,
         "crypto_calls": 34,
-        "unresolved": 6074,
+        "unresolved": 6207,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2512,7 +2512,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 6074 вызовов не разрешено статически"
+      "call-graph: 6207 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2522,9 +2522,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 124,
+      "scanned": 125,
       "excluded": 20,
-      "skipped_tests": 97,
+      "skipped_tests": 98,
       "endpoints": 0,
       "tls_in_scope": []
     },
@@ -2566,7 +2566,7 @@
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
       "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
-      "age_days": 10,
+      "age_days": 11,
       "freshness": "fresh"
     },
     "limits": {
@@ -2916,28 +2916,6 @@
       "references": []
     },
     {
-      "id": "PQ-62a09a140e771a2d",
-      "title": "SHA-256",
-      "severity": "info",
-      "verification_status": "not-verified",
-      "status_class": "recommendation",
-      "confidence": "unknown",
-      "affected_component": "SHA-256",
-      "location": "pqreadiness/xmodule/integration.py:174",
-      "description": "SHA-256",
-      "technical_explanation": "No post-quantum exposure for this use today.",
-      "why_security_issue": "No post-quantum exposure for this use today.",
-      "attack_preconditions": [],
-      "potential_impact": "No post-quantum exposure for this use today.",
-      "evidence": [
-        "identifier = hashlib.sha256("
-      ],
-      "related_locations": [],
-      "remediation": "no change",
-      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
-      "references": []
-    },
-    {
       "id": "PQ-66fad923feed4071",
       "title": "SHA-256",
       "severity": "info",
@@ -3187,6 +3165,28 @@
       "references": []
     },
     {
+      "id": "PQ-d6888c29e80d59d1",
+      "title": "SHA-256",
+      "severity": "info",
+      "verification_status": "not-verified",
+      "status_class": "recommendation",
+      "confidence": "unknown",
+      "affected_component": "SHA-256",
+      "location": "pqreadiness/xmodule/integration.py:211",
+      "description": "SHA-256",
+      "technical_explanation": "No post-quantum exposure for this use today.",
+      "why_security_issue": "No post-quantum exposure for this use today.",
+      "attack_preconditions": [],
+      "potential_impact": "No post-quantum exposure for this use today.",
+      "evidence": [
+        "content_hash = hashlib.sha256(identity.encode(\"utf-8\")).hexdigest()"
+      ],
+      "related_locations": [],
+      "remediation": "no change",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
       "id": "PQ-da9d5fc40ad038a4",
       "title": "SHA-256",
       "severity": "info",
@@ -3391,7 +3391,6 @@
         "PQ-54d7fd8a21423ca7: SHA-1",
         "PQ-590c653282a775d2: SHA-256",
         "PQ-5e75a29d90f62c36: SHA-256",
-        "PQ-62a09a140e771a2d: SHA-256",
         "PQ-66fad923feed4071: SHA-256",
         "PQ-7cdfd9af35135bfa: SHA-256",
         "PQ-7f5a6be79fff0c02: SHA-256",
@@ -3403,6 +3402,7 @@
         "PQ-ce876a7d4eca9686: SHA-256",
         "PQ-ce8932b9de2776e6: SHA-1",
         "PQ-cfced637ae303a0d: SHA-256",
+        "PQ-d6888c29e80d59d1: SHA-256",
         "PQ-da9d5fc40ad038a4: SHA-256",
         "PQ-e6ae91389ac98c2a: SHA-256",
         "PQ-ed9ee498f08dc7a1: SHA-256",
@@ -3444,7 +3444,6 @@
         "PQ-54d7fd8a21423ca7: SHA-256 or SHA-3",
         "PQ-590c653282a775d2: no change",
         "PQ-5e75a29d90f62c36: no change",
-        "PQ-62a09a140e771a2d: no change",
         "PQ-66fad923feed4071: no change",
         "PQ-7cdfd9af35135bfa: no change",
         "PQ-7f5a6be79fff0c02: no change",
@@ -3456,6 +3455,7 @@
         "PQ-ce876a7d4eca9686: no change",
         "PQ-ce8932b9de2776e6: SHA-256 or SHA-3",
         "PQ-cfced637ae303a0d: no change",
+        "PQ-d6888c29e80d59d1: no change",
         "PQ-da9d5fc40ad038a4: no change",
         "PQ-e6ae91389ac98c2a: no change",
         "PQ-ed9ee498f08dc7a1: no change",
@@ -3483,7 +3483,6 @@
         "PQ-54d7fd8a21423ca7: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-590c653282a775d2: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-5e75a29d90f62c36: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
-        "PQ-62a09a140e771a2d: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-66fad923feed4071: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-7cdfd9af35135bfa: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-7f5a6be79fff0c02: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
@@ -3495,6 +3494,7 @@
         "PQ-ce876a7d4eca9686: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-ce8932b9de2776e6: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-cfced637ae303a0d: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-d6888c29e80d59d1: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-da9d5fc40ad038a4: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-e6ae91389ac98c2a: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-ed9ee498f08dc7a1: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",

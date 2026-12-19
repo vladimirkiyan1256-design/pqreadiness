@@ -648,6 +648,130 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         "Argon2id or PBKDF2-HMAC-SHA256 with a high iteration count",
         deprecated=True,
     ),
+    "padding-oracle": _a(
+        "padding-oracle", "Padding error distinguishable after decryption", "cipher",
+        "misuse", "high",
+        "Authenticate before decrypting (AEAD) or return one error for MAC and padding failure",
+        note="A distinct error or branch for a padding failure after decrypting a CBC block gives "
+             "a padding oracle: an attacker recovers the plaintext byte by byte (CWE-209, "
+             "CWE-696). Confirm the error reaches a remote peer and that the scheme is not AEAD.",
+    ),
+    "cbc-without-mac": _a(
+        "cbc-without-mac", "CBC encryption without a MAC", "cipher", "misuse", "medium",
+        "AEAD (AES-GCM / ChaCha20-Poly1305) or Encrypt-then-MAC with a separate key",
+        note="CBC alone is malleable: flipping a ciphertext bit flips the same bit in the next "
+             "plaintext block, so without an authenticator a network attacker rewrites data "
+             "(CWE-327, CWE-353). Confirm no HMAC/GMAC/Poly1305 covers the ciphertext in the "
+             "same code path.",
+    ),
+    "rsa-key-too-small": _a(
+        "rsa-key-too-small", "RSA key shorter than 2048 bits", "pke", "misuse", "high",
+        "RSA-2048 minimum, RSA-3072 or a post-quantum KEM for new keys",
+        note="A 1024-bit RSA modulus is within reach of a well-funded attacker and is refused "
+             "by NIST SP 800-57 and PCI DSS (CWE-326). Only the literal key size at generation "
+             "is judged; a size passed as a variable is left to the reader.",
+    ),
+    "rsa-public-exponent": _a(
+        "rsa-public-exponent", "Weak RSA public exponent", "pke", "misuse", "medium",
+        "Public exponent 65537 (F4)",
+        note="Small exponents (below 65537, such as 3) make low-exponent and broadcast attacks "
+             "practical when the same message is sent to several keys, and even exponents are "
+             "invalid; a non-default odd exponent at or above 65537 is not flagged (CWE-326). "
+             "Literals only: a constant read from elsewhere is not guessed.",
+    ),
+    "rsa-keygen-weak-random": _a(
+        "rsa-keygen-weak-random", "RSA primes drawn from a non-cryptographic RNG", "random",
+        "misuse", "critical",
+        "secrets / os.urandom / crypto/rand for every prime (Crypto.Random for PyCryptodome)",
+        note="Primes from random.getrandbits or Mersenne Twister are predictable, so the private "
+             "key can be recomputed from the public modulus (CWE-338). Confirm the value is a "
+             "prime factor, not a test vector.",
+    ),
+    "ec-custom-curve": _a(
+        "ec-custom-curve", "Elliptic curve defined from raw parameters", "parameter",
+        "misuse", "high",
+        "A named curve from the allow-list (P-256, P-384, Curve25519)",
+        note="A hand-built curve (CurveFp, elliptic.CurveParams) has no reviewed order or cofactor "
+             "and usually comes from untrusted input, enabling invalid-curve attacks (CWE-327). "
+             "Named curve constructors such as SECP256R1() are quiet.",
+    ),
+    "ec-unchecked-point": _a(
+        "ec-unchecked-point", "Peer EC point accepted without a curve check", "parameter",
+        "misuse", "critical",
+        "Validate the point on the curve (IsOnCurve / EC_POINT_is_on_curve / contains_point) or "
+        "use a decoder that rejects off-curve points",
+        note="An off-curve point lets part of the scalar survive in a small-order subgroup and "
+             "recovers the private key from a few exchanges (invalid-curve attack, CWE-20). "
+             "Confirm no check sits next to the decode call.",
+    ),
+    "small-subgroup": _a(
+        "small-subgroup", "DH shared value computed without a subgroup check", "key-exchange",
+        "misuse", "high",
+        "Reject peer values outside [2, p-2] and in the prime-order subgroup before exponentiation",
+        note="A peer value in a small subgroup forces the shared secret into a tiny set, letting "
+             "an attacker recover the private exponent bit by bit (CWE-325). Confirm no range "
+             "or order check precedes the exponentiation.",
+    ),
+    "tls-min-version-weak": _a(
+        "tls-min-version-weak", "TLS minimum version below 1.2", "tls", "misuse", "high",
+        "TLS 1.2 minimum, TLS 1.3 preferred",
+        note="Allowing TLS 1.0/1.1 or SSLv3 lets an active attacker downgrade the handshake to a "
+             "deprecated suite (CWE-757). Covers Python, Java, Go, Node and Rust configs where "
+             "the version is pinned explicitly.",
+    ),
+    "transcript-without-domain-label": _a(
+        "transcript-without-domain-label", "Transcript hashed without a protocol or context label",
+        "hash", "misuse", "medium",
+        "Prefix the hash input with a fixed domain-separation label and length-prefix every field",
+        note="A signature or MAC over a concatenation of transcript fields with no label can be "
+             "replayed in another protocol or role that hashes the same bytes (CWE-115). "
+             "Heuristic: a variable that looks like a transcript or handshake is hashed without "
+             "a string constant in the call.",
+    ),
+    "key-reuse-across-protocols": _a(
+        "key-reuse-across-protocols", "Same key used for signing and encryption", "key-management",
+        "misuse", "high",
+        "Derive a separate key per protocol and per purpose (HKDF with distinct info)",
+        note="Unconfirmed suspicion: one key used in two protocols or for both signing and "
+             "encryption links the constructions, allowing cross-protocol attacks and signature "
+             "reuse (CWE-323). This is a static heuristic — the same identifier passed to a "
+             "sign call and an encrypt/seal call in one file (or shared at module level), "
+             "not proof that the cryptographic key material is identical; confirm before "
+             "acting.",
+    ),
+    "tls-client-auth-optional": _a(
+        "tls-client-auth-optional", "TLS client certificate optional or not requested", "tls",
+        "misuse", "medium",
+        "Require and verify the client certificate (RequireAndVerifyClientCert, setNeedClientAuth(true)) "
+        "on mutually authenticated endpoints",
+        note="A server that accepts connections without a client certificate, or makes it "
+             "optional, authenticates only one side (CWE-295). Confirm the endpoint is meant to "
+             "be mutual TLS; a public server is not expected to ask for a certificate.",
+    ),
+    "secret-dependent-branch": _a(
+        "secret-dependent-branch", "Control flow branches on secret data", "mac", "misuse",
+        "medium",
+        "Constant-time comparison or mask-based selection (hmac.compare_digest, subtle.ConstantTimeCompare)",
+        note="An early return or branch on a secret byte leaks it through timing (CWE-208). "
+             "Only an indexed compare of secret-named values in an if with an early exit is "
+             "reported; verify the value is a key, MAC or password.",
+    ),
+    "unsafe-custom-crypto": _a(
+        "unsafe-custom-crypto", "Home-made cipher or MAC from primitives", "cipher", "misuse",
+        "high",
+        "A standard AEAD and library MAC, or a reviewed construction with a proof",
+        note="XOR with a repeating key or hash(key + message) as a MAC or cipher is broken or "
+             "forgeable without a reviewed design (CWE-327, CWE-1240). Heuristic: only a "
+             "function named encrypt/decrypt/mac/sign whose body XORs or returns a bare hash is "
+             "reported.",
+    ),
+    "random-seeded-from-time": _a(
+        "random-seeded-from-time", "PRNG seeded from the clock", "random", "misuse", "high",
+        "secrets / os.urandom / crypto/rand; never seed a PRNG from time()",
+        note="A clock seed has only a few thousand possibilities, so the generator state is "
+             "trivially recovered and every key or nonce taken from it is predictable "
+             "(CWE-338, CWE-330). Fixed literal seeds are not reported here.",
+    ),
 }
 
 PROTOCOLS: dict[str, AlgorithmInfo] = {
@@ -840,4 +964,19 @@ BUG_KEYS = frozenset({
     "shared-nonce-state",
     "shared-nonce-potential",
     "session-not-invalidated",
+    "padding-oracle",
+    "cbc-without-mac",
+    "rsa-key-too-small",
+    "rsa-public-exponent",
+    "rsa-keygen-weak-random",
+    "ec-custom-curve",
+    "ec-unchecked-point",
+    "small-subgroup",
+    "tls-min-version-weak",
+    "transcript-without-domain-label",
+    "key-reuse-across-protocols",
+    "tls-client-auth-optional",
+    "secret-dependent-branch",
+    "unsafe-custom-crypto",
+    "random-seeded-from-time",
 })
