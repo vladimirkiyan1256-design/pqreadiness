@@ -876,3 +876,20 @@ def test_invalid_source_for_each_language_fails_build(tmp_path, language):
             failures.append(done)
             break
     assert failures, "invalid source unexpectedly built and ran"
+
+
+def test_java_program_raises_memory_and_sandbox_binds_usr_share(monkeypatch, tmp_path):
+    assert Path("/usr/share") in harness._runspace_binds()
+    monkeypatch.setattr(languages.shutil, "which",
+                        lambda name: "/usr/bin/javac" if name == "javac" else None)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    source = ("public class Demo {\n"
+              "  public static byte[] Encrypt(byte[] plain) {\n"
+              "    byte[] iv = new byte[]{1,2,3};\n"
+              "    return iv;\n"
+              "  }\n"
+              "}\n")
+    (tmp_path / "Demo.java").write_text(source, encoding="utf-8")
+    test = _test("Demo.java", 4, "Encrypt", ["iv"], {"plain": "x"}, "java")
+    program = languages.java_program(test, str(tmp_path))
+    assert [command["memory_mb"] for command in program["commands"]] == [4096, 4096]

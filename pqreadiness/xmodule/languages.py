@@ -737,8 +737,10 @@ def java_program(test: Any, root: str) -> dict:
     return {
         "files": files,
         "commands": [
-            {"argv": ["javac", "-nowarn", "-d", "classes", *files], "phase": "build"},
-            {"argv": ["java", "-cp", "classes", main_class], "phase": "run"},
+            {"argv": ["javac", "-nowarn", "-d", "classes", *files], "phase": "build",
+             "memory_mb": 4096},
+            {"argv": ["java", "-cp", "classes", main_class], "phase": "run",
+             "memory_mb": 4096},
         ],
     }
 

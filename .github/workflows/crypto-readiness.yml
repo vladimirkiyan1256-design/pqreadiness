@@ -102,11 +102,22 @@ jobs:
           from pathlib import Path
           log = Path("/tmp/pytest.log")
           text = log.read_text(errors="replace") if log.exists() else "no pytest log"
-          lines = [line for line in text.splitlines()
-                   if line.startswith(("FAILED ", "ERROR ", "E   "))]
-          body = "\n".join(lines[:40] + text.splitlines()[-25:])[-3500:]
-          safe = body.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          print(f"::error title=pytest failure::{safe}")
+          all_lines = text.splitlines()
+
+          def emit(title, body):
+              safe = body[-12000:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title={title}::{safe}")
+
+          failed = [line for line in all_lines if line.startswith(("FAILED ", "ERROR "))]
+          emit("pytest failures", "\n".join(failed[:80]) or "no FAILED lines found")
+
+          start = next((i for i, line in enumerate(all_lines)
+                        if line.startswith(("_____", "===== FAILURES"))), None)
+          if start is not None:
+              end = next((i for i in range(start + 1, len(all_lines))
+                          if all_lines[i].startswith("_____") or all_lines[i].startswith("===== ")),
+                         len(all_lines))
+              emit("first pytest failure", "\n".join(all_lines[start:end]))
           PY
 
       - name: Install the PDF text extractor

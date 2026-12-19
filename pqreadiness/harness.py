@@ -359,7 +359,7 @@ def _runtime_binds() -> list[Path]:
         if candidate.exists():
             paths[str(candidate.resolve())] = candidate.resolve()
     for name in ("lib", "lib64", "bin", "usr/lib", "usr/lib64", "usr/bin",
-                 "usr/libexec"):
+                 "usr/libexec", "usr/share"):
         candidate = Path("/" + name)
         if candidate.is_dir() and not candidate.is_symlink():
             paths[str(candidate)] = candidate
@@ -385,6 +385,11 @@ def _runtime_binds() -> list[Path]:
                  "etc/alternatives", "etc/mono", "usr/share/mono"):
         candidate = Path("/" + name)
         if candidate.exists():
+            paths[str(candidate)] = candidate
+    # Debian/Ubuntu JDK packages keep java.security under /etc/java-<release>;
+    # the JVM refuses to start when that file is outside the sandbox.
+    for candidate in sorted(Path("/etc").glob("java-*")):
+        if candidate.is_dir():
             paths[str(candidate)] = candidate
     ordered: list[Path] = []
     for path in sorted(paths.values(), key=lambda p: (len(p.parts), str(p))):
