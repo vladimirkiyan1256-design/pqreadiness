@@ -139,14 +139,21 @@ def finding_id_for_dependency(finding) -> str:
 
 
 def _unique(entries: list[dict]) -> list[dict]:
-    """Two identical call sites share a fingerprint; the report keeps both distinct."""
-    seen: dict[str, int] = {}
-    for entry in entries:
-        base = entry["id"]
-        seen[base] = seen.get(base, 0) + 1
-        if seen[base] > 1:
-            entry["id"] = f"{base}-{seen[base]}"
-            entry["duplicate_of"] = base
+    """Two identical call sites share a fingerprint; the report keeps both distinct.
+
+    The numbered id is written to the nested §2.2 record as well, so
+    ``entry["id"] == entry["finding"]["id"]`` holds for every entry.
+    """
+    from .identity import unique_ids
+
+    for entry, uid in zip(entries, unique_ids([entry["id"] for entry in entries])):
+        if uid == entry["id"]:
+            continue
+        entry["duplicate_of"] = entry["id"]
+        entry["id"] = uid
+        record = entry.get("finding")
+        if isinstance(record, dict) and "id" in record:
+            record["id"] = uid
     return entries
 
 
