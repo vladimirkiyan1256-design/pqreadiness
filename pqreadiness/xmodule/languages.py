@@ -1456,17 +1456,21 @@ _C_SIZEOF_BYTES = {
     "char": 1, "signed char": 1, "unsigned char": 1,
     "int8_t": 1, "uint8_t": 1, "std::int8_t": 1, "std::uint8_t": 1,
     "char8_t": 1, "std::byte": 1,
-    "short": 2, "short int": 2, "signed short": 2, "signed short int": 2,
-    "unsigned short": 2, "unsigned short int": 2,
     "int16_t": 2, "uint16_t": 2, "std::int16_t": 2, "std::uint16_t": 2,
-    "char16_t": 2,
-    "int": 4, "signed": 4, "signed int": 4, "unsigned": 4, "unsigned int": 4,
-    "float": 4, "int32_t": 4, "uint32_t": 4, "std::int32_t": 4, "std::uint32_t": 4,
-    "char32_t": 4,
-    "long long": 8, "long long int": 8, "signed long long": 8,
-    "unsigned long long": 8, "unsigned long long int": 8,
+    "int32_t": 4, "uint32_t": 4, "std::int32_t": 4, "std::uint32_t": 4,
     "int64_t": 8, "uint64_t": 8, "std::int64_t": 8, "std::uint64_t": 8,
-    "double": 8,
+}
+
+_C_TARGET_SIZED_TYPES = {
+    "short", "short int", "signed short", "signed short int",
+    "unsigned short", "unsigned short int",
+    "int", "signed", "signed int", "unsigned", "unsigned int",
+    "long", "long int", "signed long", "signed long int",
+    "unsigned long", "unsigned long int",
+    "long long", "long long int", "signed long long", "signed long long int",
+    "unsigned long long", "unsigned long long int",
+    "float", "double", "long double",
+    "char16_t", "char32_t", "wchar_t",
 }
 
 
@@ -1476,6 +1480,20 @@ def _c_type_size(type_text: str) -> int | None:
     if not cleaned or re.search(r"[*&<>\[]", cleaned):
         return None
     return _C_SIZEOF_BYTES.get(cleaned)
+
+
+def _c_type_size_expr(type_text: str) -> str | None:
+    """Byte-size expression evaluated by the target compiler, or None if unknown."""
+    cleaned = re.sub(r"\b(?:const|volatile|static|register)\b", " ", type_text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned or re.search(r"[*&<>\[]", cleaned):
+        return None
+    size = _C_SIZEOF_BYTES.get(cleaned)
+    if size is not None:
+        return str(size)
+    if cleaned in _C_TARGET_SIZED_TYPES:
+        return f"sizeof({cleaned})"
+    return None
 
 
 def _c_unwrap_parentheses(text: str) -> str:
@@ -1496,7 +1514,12 @@ def _c_unwrap_parentheses(text: str) -> str:
     return text
 
 
-def _c_pointer_expr_length(expr: str | None) -> int | None:
+def _c_pointer_expr_size(expr: str | None) -> str | None:
+    """C expression for the pointed allocation's byte count, or None if unknown.
+
+    Sizes of ABI-dependent types are emitted as sizeof(T) so the target
+    compiler, not this host process, decides the byte count.
+    """
     if expr is None:
         return None
     text = expr.strip()
@@ -1510,49 +1533,71 @@ def _c_pointer_expr_length(expr: str | None) -> int | None:
         return None
     literal = _c_string_literal_length(text)
     if literal is not None:
-        return literal
+        return str(literal)
     match = re.fullmatch(r"malloc\s*\(\s*([^()]+?)\s*\)", text)
     if match:
         size = _c_number(match.group(1))
         if size is not None and 0 < size <= _C_NUMBER_LIMIT:
-            return size
+            return str(size)
         return None
     match = re.fullmatch(r"calloc\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)", text)
     if match:
         left, right = _c_number(match.group(1)), _c_number(match.group(2))
         if left and right and 0 < left * right <= _C_NUMBER_LIMIT:
-            return left * right
+            return str(left * right)
         return None
     match = re.fullmatch(
         r"new\s+(?P<type>[A-Za-z_][\w:]*(?:\s+[A-Za-z_]\w*)*)\s*"
         r"\[\s*(?P<count>[^\[\]]*?)\s*\]\s*(?:\(\s*\)|\{\s*\})?", text)
     if match:
-        element = _c_type_size(match.group("type"))
         count = _c_number(match.group("count"))
+        element = _c_type_size_expr(match.group("type"))
         if element is None or count is None or count <= 0:
             return None
-        total = count * element
-        return total if total <= _C_NUMBER_LIMIT else None
+        if element.isdecimal():
+            total = count * int(element)
+            return str(total) if total <= _C_NUMBER_LIMIT else None
+        # Target-compiler sizeof: bound the element count so the probe cannot
+        # hash an arbitrarily large buffer; sizeof of any standard type is <= 16.
+        if count * 16 > _C_NUMBER_LIMIT:
+            return None
+        return f"{count} * {element}"
     return None
 
 
+def _c_pointer_expr_length(expr: str | None) -> int | None:
+    size = _c_pointer_expr_size(expr)
+    if size is None or not size.isdecimal():
+        return None
+    value = int(size)
+    return value if 0 < value <= _C_NUMBER_LIMIT else None
+
+
 def _c_pointer_state(lines: list[str], name: str, before: int, decl: dict | None) -> tuple[str | None, bool]:
-    """Last assigned expression and whether pointer arithmetic changed the address."""
+    """Last assigned expression and whether pointer arithmetic changed the address.
+
+    C/C++ treat newlines as whitespace, so the prefix is analysed as one token
+    stream: operators and identifiers may be split across lines. Anything that
+    might change the address is treated conservatively.
+    """
     last_expr = decl.get("expr") if decl is not None else None
     modified = False
     ident = r"(?<![\w.>])" + re.escape(name) + r"(?!\w)"
     assign = re.compile(ident + r"\s*=(?!=)\s*([^;]+)")
-    modify = re.compile(r"(?:\+\+|--)\s*" + ident + r"|" + ident + r"\s*(?:\+\+|--|\+=|-=)")
+    modify = re.compile(
+        r"(?:\+\+|--)\s*" + ident
+        + r"|" + ident + r"\s*(?:\+\+|--|\+=|-=)"
+        + r"|&\s*" + ident + r"(?!\s*\[)"
+    )
     decl_pattern = re.compile(_C_DECL.replace("PQR_NAME", re.escape(name)))
-    for index in range(min(before - 1, len(lines))):
-        text = _clear(lines[index])
-        for match in assign.finditer(text):
-            last_expr = match.group(1).strip()
-        modify_text = text
-        if decl is not None and index == decl.get("line"):
-            modify_text = decl_pattern.sub("", text)
-        if modify.search(modify_text):
-            modified = True
+    cleared = [_clear(lines[index]) for index in range(min(before - 1, len(lines)))]
+    for match in assign.finditer("\n".join(cleared)):
+        last_expr = match.group(1).strip()
+    modify_lines = list(cleared)
+    if decl is not None and 0 <= decl.get("line", -1) < len(modify_lines):
+        modify_lines[decl["line"]] = decl_pattern.sub("", modify_lines[decl["line"]])
+    if modify.search("\n".join(modify_lines)):
+        modified = True
     return last_expr, modified
 
 
@@ -1594,7 +1639,7 @@ def _c_observation(lines: list[str], before: int, name: str,
         expr, modified = _c_pointer_state(lines, name, before, decl)
         if modified:
             return f"__pqr_observe_inconclusive({quoted});"
-        size = _c_pointer_expr_length(expr)
+        size = _c_pointer_expr_size(expr)
         if size is None:
             return f"__pqr_observe_inconclusive({quoted});"
         return f"__pqr_observe_ptr({quoted}, {name}, {size});"
