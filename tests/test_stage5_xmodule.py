@@ -134,6 +134,20 @@ def test_round_trip_property_and_nonce_uniqueness(tmp_path):
     assert verify.CONFIRMED in by_kind["nonce-uniqueness"]
     assert all(item["records"][-1]["method"] == "property-based-test"
                for item in payload["results"])
+    assessment = payload["assessment"]
+    assert assessment["proof"] is False
+    assert assessment["input_completeness"] == "partial"
+    assert assessment["scenario_quality"] == "name-heuristic"
+    assert any("доказательство" in line for line in assessment["limitations"])
+    for item in payload["results"]:
+        case = item["assessment"]
+        assert case["proof"] is False
+        assert case["input_completeness"]["complete"] is False
+        assert case["result_limitations"]
+        if item["status"] == verify.CONFIRMED:
+            assert "нарушение" in case["interpretation"]
+        elif item["status"] == verify.REJECTED:
+            assert "не доказательство" in case["interpretation"]
 
 
 def test_properties_static_only_never_executes(tmp_path):
@@ -142,6 +156,10 @@ def test_properties_static_only_never_executes(tmp_path):
     payload = properties.run(graph, str(root), mode="static-only")
     assert payload["executed"] == 0
     assert all(item["status"] != verify.CONFIRMED for item in payload["results"])
+    assert payload["assessment"]["proof"] is False
+    assert all(item["assessment"]["interpretation"] ==
+               "проверка не подтверждена; отсутствие дефекта не доказано"
+               for item in payload["results"])
 
 
 def _finding(fid, title, file, line=1, severity="low"):

@@ -35,9 +35,9 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
     detected = 0
     verified_cases = 0
     confirmed = 0
-    by_detector: dict[str, dict[str, int]] = {}
+    by_detector: dict[str, dict[str, Any]] = {}
     llm = {"total": 0, "valid": 0, "with_evidence": 0, "unsupported": 0,
-           "verified": 0, "tokens": [], "cost": []}
+           "verified": 0, "tokens": [], "cost": [], "times": []}
     for case in items:
         expected = bool(case.get("expected"))
         marked = case.get("detected")
@@ -58,18 +58,25 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
             verified_cases += 1
             if case.get("verified"):
                 confirmed += 1
+        case_time = None
         if case.get("time_s") is not None:
             try:
-                times.append(float(case["time_s"]))
+                case_time = float(case["time_s"])
+                times.append(case_time)
             except (TypeError, ValueError):
                 pass
         detector = str(case.get("detector") or "static")
-        bucket = by_detector.setdefault(detector, {"tp": 0, "fp": 0, "fn": 0, "tn": 0})
+        bucket = by_detector.setdefault(
+            detector, {"tp": 0, "fp": 0, "fn": 0, "tn": 0, "times": []})
         key = "tp" if expected and marked else "fn" if expected else "fp" if marked else "tn"
         bucket[key] += 1
+        if case_time is not None:
+            bucket["times"].append(case_time)
         if case.get("llm") is not None or detector == "llm":
             info = dict(case.get("llm") or case)
             llm["total"] += 1
+            if case_time is not None:
+                llm["times"].append(case_time)
             if info.get("valid_hypothesis", marked):
                 llm["valid"] += 1
             if info.get("evidence_correct"):
@@ -104,9 +111,10 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
             "avg_time_s": _mean(times),
         },
         "by_detector": {
-            name: {"counts": counts,
+            name: {"counts": {k: counts[k] for k in ("tp", "fp", "fn", "tn")},
                    "precision": _ratio(counts["tp"], counts["tp"] + counts["fp"]),
-                   "recall": _ratio(counts["tp"], counts["tp"] + counts["fn"])}
+                   "recall": _ratio(counts["tp"], counts["tp"] + counts["fn"]),
+                   "avg_time_s": _mean(counts["times"])}
             for name, counts in sorted(by_detector.items())
         },
         "llm": {
@@ -117,7 +125,38 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
             "verification_success_rate": _ratio(llm["verified"], llm["total"]),
             "avg_tokens": _mean(llm["tokens"]),
             "cost_per_repo": _mean(llm["cost"]),
+            "avg_time_s": _mean(llm["times"]),
         },
+    }
+
+
+def evaluate_llm(eval_report: Mapping[str, Any]) -> dict[str, Any]:
+    """Переводит отчёт llm.evals.run_eval в блок llm отчёта benchmark."""
+    metrics = eval_report.get("metrics") or {}
+    usage = eval_report.get("usage") or {}
+    cases = int(metrics.get("cases_total") or 0)
+    tokens = None
+    if cases:
+        tokens = round(float(usage.get("prompt_tokens") or 0)
+                       + float(usage.get("completion_tokens") or 0), 2)
+        if not tokens and usage.get("estimated_tokens"):
+            tokens = round(float(usage["estimated_tokens"]) / cases, 2)
+    latency_ms = metrics.get("latency_ms_avg_per_case")
+    return {
+        "cases": cases,
+        "valid_hypothesis_rate": metrics.get("valid_hypothesis_rate"),
+        "evidence_accuracy": metrics.get("evidence_location_accuracy"),
+        "unsupported_claim_rate": metrics.get("unsupported_claim_rate"),
+        "verification_success_rate": metrics.get("accuracy"),
+        "avg_tokens": tokens,
+        "cost_per_repo": metrics.get("cost_usd_per_case"),
+        "avg_time_s": (round(float(latency_ms) / 1000.0, 6)
+                       if latency_ms is not None else None),
+        "avg_latency_ms": latency_ms,
+        "precision": metrics.get("precision"),
+        "recall": metrics.get("recall"),
+        "replay": bool((eval_report.get("client") or {}).get("replay")),
+        "status": eval_report.get("status"),
     }
 
 
@@ -169,10 +208,13 @@ def render_markdown(report: Mapping[str, Any]) -> str:
               f"{counts.get('fn', 0)} | {counts.get('tn', 0)} |"]
     detectors = report.get("by_detector") or {}
     if detectors:
-        lines += ["", "## By detector", "", "| Detector | Precision | Recall |", "| --- | --- | --- |"]
+        lines += ["", "## By detector", "",
+                  "| Detector | Precision | Recall | Avg time (s) |",
+                  "| --- | --- | --- | --- |"]
         for name, item in detectors.items():
             lines.append(f"| {name} | {_fmt(item.get('precision'))} | "
-                         f"{_fmt(item.get('recall'))} |")
+                         f"{_fmt(item.get('recall'))} | "
+                         f"{_fmt(item.get('avg_time_s'))} |")
     llm = report.get("llm") or {}
     if llm.get("cases"):
         lines += ["", "## LLM metrics", "", "| Metric | Value |", "| --- | --- |"]
