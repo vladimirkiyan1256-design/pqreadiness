@@ -22,7 +22,7 @@
 | 8 | Protocol and Crypto Misuse | `detect/misuse.py`, `detect/tls.py`, `detect/der.py` | есть |
 | 9 | LLM Discovery Engine | `llm/discovery.py`, `llm/context.py`, `llm/hypothesis.py`, `llm/pipeline.py`, `llm/client.py` | есть (Stage 3); сеть только с явным согласием |
 | 10 | Vulnerability Verification Engine | `verify.py`, `harness.py`, `verification/engine.py`, `verification/methods.py`, `verification/dossier.py`, `xmodule/integration.py` | есть; статус `confirmed` — только из движка |
-| 11 | Cross-Module Analysis & Integration Testing | `xmodule/graph.py`, `flow.py`, `sequence.py`, `integration.py`, `attack_paths.py`, `fuzzing.py`, `properties.py`, `modes.py`, `runners.py` | есть; раннер — только Python, остальные `unsupported` |
+| 11 | Cross-Module Analysis & Integration Testing | `xmodule/graph.py`, `flow.py`, `sequence.py`, `integration.py`, `attack_paths.py`, `fuzzing.py`, `properties.py`, `modes.py`, `runners.py`, `languages.py` | есть; раннеры Python/Go/Java/JS/Rust/C/C++/C# через bwrap-harness, Kotlin/TS и остальные `unsupported` |
 | 12 | Crypto Research Intelligence | `research/sources.py`, `extract.py`, `candidates.py`, `gate.py`, `corpus.py`, `data/crypto-corpus/` (1272 документа `corpus-v2`) | частично: ingestion подготовленных документов и human gate есть; живых коннекторов нет |
 | 13 | Finding Correlation & Deduplication | `canonical.py`, `changes.py`, `backfill.py` | частично: канонизация крипто-активов и стабильные ID; корреляции независимых находок (§10) нет |
 | 14 | Risk and Exploitability Assessment | `score.py`, `context.py`, `profiles.py`, `finding.py` (exploitability) | есть для PQ/risk/bounty-шкал; Exposure не введена |

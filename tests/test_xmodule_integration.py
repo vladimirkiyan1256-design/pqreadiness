@@ -88,14 +88,14 @@ def test_a_fresh_iv_is_refuted_and_the_value_never_reaches_the_record(tmp_path):
     assert "\\x00" not in payload and "IV = " not in payload
 
 
-def test_a_non_python_path_is_unsupported_and_runs_nothing(tmp_path):
-    (tmp_path / "cipher.go").write_text("package main\n", encoding="utf-8")
+def test_a_language_without_a_runner_is_unsupported_and_runs_nothing(tmp_path):
+    (tmp_path / "cipher.kt").write_text("fun seal() {}\n", encoding="utf-8")
     graph = build(tmp_path)
-    asset = _asset("cipher.go", 3, _path("cipher.go", "seal", 3, "iv", "nonce"))
+    asset = _asset("cipher.kt", 1, _path("cipher.kt", "seal", 1, "iv", "nonce"))
     integration.run(graph, str(tmp_path), [asset])
     record = asset.validation[0]
     assert record["outcome"] == "unsupported"
-    assert "unsupported: для языка go" in record["detail"]
+    assert "unsupported: для языка kotlin" in record["detail"]
     assert record["status"] == "needs-manual-review"
 
 
@@ -359,13 +359,29 @@ def test_reassignment_inside_the_flow_keeps_the_path_confirmed(tmp_path):
     assert any(path["status"] == "confirmed" for path in paths)
 
 
-def test_python_runner_is_registered_and_other_languages_are_not(tmp_path):
-    from pqreadiness.xmodule import runners
+def test_runners_are_registered_per_language(tmp_path):
+    from pqreadiness.xmodule import languages, runners
 
     assert runners.supports("python")
     assert runners.runner_for("python").sandboxed is False
-    assert not runners.supports("go")
+    for language in ("go", "java", "javascript", "rust", "c", "c++", "csharp"):
+        assert runners.runner_for(language).program is not None
+        assert runners.supports(language) == languages.toolchain_available(language)
+    assert not runners.supports("kotlin")
+    assert not runners.supports("typescript")
     assert runners.runner_for("cobol") is None
+
+
+def test_supports_requires_an_installed_toolchain(monkeypatch):
+    from pqreadiness.xmodule import runners
+
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/" + name)
+    for language in ("go", "java", "javascript", "rust", "c", "c++", "csharp"):
+        assert runners.supports(language)
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    for language in ("go", "java", "javascript", "rust", "c", "c++", "csharp"):
+        assert not runners.supports(language)
+    assert runners.supports("python")
 
 
 def test_every_data_flow_path_gets_a_test_record(tmp_path):
@@ -509,7 +525,7 @@ def test_unique_paths_get_stable_ids_and_explicit_statuses(tmp_path):
     missing["sink"] = {"file": "", "line": 0, "function": "", "name": ""}
     unreachable = _path("cipher.py", "seal", 7, "iv", "nonce")
     unreachable["status"] = "unreachable"
-    unsupported = _path("main.go", "Seal", 5, "iv", "nonce")
+    unsupported = _path("main.kt", "Seal", 5, "iv", "nonce")
     paths = [confirmed, missing, unreachable, unsupported]
     assets = []
     for _ in range(2):
@@ -528,7 +544,7 @@ def test_unique_paths_get_stable_ids_and_explicit_statuses(tmp_path):
         assert record["outcome"] in {"reached", "not-run", "unsupported"}
         assert record["status"]
     by_file = {record["file"]: record for record in records}
-    assert by_file["main.go"]["status"] == "needs-manual-review"
+    assert by_file["main.kt"]["status"] == "needs-manual-review"
     assert all(record["status"] in {"not-verified", "needs-manual-review",
                                     "verified", "refuted"} for record in records)
 
@@ -541,15 +557,15 @@ def test_unsupported_path_beyond_the_limit_keeps_its_status(tmp_path):
         _path("cipher.py", "seal", line, "iv", "nonce")
         for line in range(1, integration.MAX_TESTS + 1)
     ]
-    paths.append(_path("main.go", "Seal", 5, "iv", "nonce"))
+    paths.append(_path("main.kt", "Seal", 5, "iv", "nonce"))
     asset.data_flow_paths = paths
     tests = integration.plan(graph, [asset], str(tmp_path))
     assert len(tests) == integration.MAX_TESTS + 1
-    unsupported = [test for test in tests if test.file == "main.go"]
+    unsupported = [test for test in tests if test.file == "main.kt"]
     assert len(unsupported) == 1
     assert unsupported[0].reason.startswith("unsupported:")
     integration.run(graph, str(tmp_path), [asset], execute=False)
-    records = [record for record in asset.validation if record["file"] == "main.go"]
+    records = [record for record in asset.validation if record["file"] == "main.kt"]
     assert len(records) == 1
     assert records[0]["outcome"] == "unsupported"
     assert records[0]["status"] == "needs-manual-review"

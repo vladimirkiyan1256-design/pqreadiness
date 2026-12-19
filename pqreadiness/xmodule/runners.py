@@ -16,9 +16,10 @@ from typing import Any, Callable
 @dataclass(frozen=True)
 class Runner:
     language: str
-    probe: Callable[..., str]          # builds the probe source for one test
-    evaluate: Callable[..., dict]      # turns a harness.Run into a result
+    probe: Callable[..., str] = None   # builds the probe source for one test
+    evaluate: Callable[..., dict] = None  # turns a harness.Run into a result
     sandboxed: bool = False            # True only for a real OS-level sandbox
+    program: Callable[..., dict] = None  # builds a sandboxed program (compiled/JIT)
 
 
 RUNNERS: dict[str, Runner] = {}
@@ -34,11 +35,23 @@ def register(runner: Runner) -> None:
 
 def _ensure_python() -> None:
     """Register the built-in Python runner on first use (lazy import)."""
-    if "python" in RUNNERS:
+    global _REGISTERED
+    if _REGISTERED:
         return
-    from . import integration  # local import: integration imports this module
+    from . import integration, languages  # local import: integration imports this module
     register(Runner(language="python", probe=integration.probe,
                     evaluate=integration.evaluate, sandboxed=False))
+    for language, builder in (
+        ("go", languages.go_program),
+        ("java", languages.java_program),
+        ("javascript", languages.javascript_program),
+        ("rust", languages.rust_program),
+        ("c", languages.c_program),
+        ("c++", languages.cpp_program),
+        ("csharp", languages.csharp_program),
+    ):
+        register(Runner(language=language, program=builder,
+                        evaluate=integration.evaluate, sandboxed=False))
 
 
 def runner_for(language: str) -> Runner | None:
@@ -47,5 +60,12 @@ def runner_for(language: str) -> Runner | None:
 
 
 def supports(language: str) -> bool:
+    """A registered runner whose required toolchain is actually installed."""
     _ensure_python()
-    return language in RUNNERS
+    runner = RUNNERS.get(language)
+    if runner is None:
+        return False
+    if runner.program is None:
+        return True
+    from . import languages
+    return languages.toolchain_available(language)

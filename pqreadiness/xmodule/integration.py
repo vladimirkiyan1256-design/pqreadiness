@@ -11,15 +11,19 @@ check one concrete hypothesis about the interaction:
 
 Each test runs through :mod:`pqreadiness.harness` (§6.4): a separate process
 with CPU/memory/time limits, a temporary working directory and a fixed seed.
-This is resource limiting, not an OS-level sandbox; non-Python targets stay
-``unsupported``.  Arguments for the enclosing function are synthesised from
+Execution uses the bubblewrap OS sandbox when available; when it is missing,
+the probe is refused as ``unsupported`` instead of running unsandboxed.
+Python probes run in the harness; Go, Java, JavaScript, Rust, C, C++ and C#
+probes are generated as standalone programs and built and run through the
+same sandbox.  Arguments for the enclosing function are synthesised from
 parameter names; when the function rejects them the test reports ``error``,
 not a pass.
 
 Limits, stated:
 
-* only Python is executed.  A path in Go, Java, C, Rust or JavaScript is
-  reported as ``unsupported`` with the reason, never as a pass;
+* Python, Go, Java, JavaScript, Rust, C, C++ and C# are supported when their
+  toolchain is installed; other languages (for example TypeScript or Kotlin)
+  are reported as ``unsupported`` with the reason, never as a pass;
 * a function that needs an argument the synthesiser cannot guess fails at the
   first call, and the result is ``error`` — the finding keeps its status;
 * ``nonce-constant`` compares two calls with the same arguments.  That proves
@@ -88,8 +92,9 @@ def _language(path: str) -> str:
     suffix = _suffix(path)
     return {".py": "python", ".go": "go", ".java": "java", ".kt": "kotlin",
             ".rs": "rust", ".c": "c", ".h": "c", ".cpp": "c++", ".cc": "c++",
-            ".ts": "javascript", ".tsx": "javascript", ".js": "javascript",
-            ".jsx": "javascript"}.get(suffix, suffix.lstrip(".") or "unknown")
+            ".cxx": "c++", ".cs": "csharp", ".ts": "typescript",
+            ".tsx": "typescript", ".js": "javascript", ".mjs": "javascript",
+            ".cjs": "javascript", ".jsx": "jsx"}.get(suffix, suffix.lstrip(".") or "unknown")
 
 
 def _literal(text: str) -> Any:
@@ -318,7 +323,7 @@ def digest(value):
         raw = repr(value).encode("utf-8", "replace")
     except BaseException:
         return "unrepresentable"
-    return hashlib.sha256(raw).hexdigest()[:16]
+    return hashlib.sha256(raw).hexdigest()
 
 def resolve():
     if hasattr(module, FUNCTION):
@@ -383,6 +388,16 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     outcome = run.outcome
     detail = run.detail
     calls = list((run.result or {}).get("calls") or ())
+    if outcome == "ok" and not (run.isolated and run.sandbox == harness.SANDBOX
+                                and run.exit_code in (None, 0) and not run.error):
+        if run.unsupported:
+            outcome = "unsupported"
+            detail = run.unsupported
+        elif not run.isolated:
+            outcome = "unsupported"
+            detail = detail or "запуск не подтверждён песочницей"
+        else:
+            outcome = "error"
     if outcome == "ok":
         if test.kind == "nonce-constant":
             pairs = [_digests(call) for call in calls[:2]]
@@ -462,7 +477,26 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
                            "seconds": 0.0,
                            "limits": (limits or harness.Limits()).to_dict()})
         else:
-            result = harness.run(probe(test, root), root=root, limits=limits)
+            runner = runners.runner_for(test.language)
+            if runner is not None and runner.program is not None:
+                from . import languages
+                try:
+                    program = runner.program(test, root)
+                except languages.ToolchainMissing as exc:
+                    record = test.plan_record()
+                    record.update({
+                        "outcome": "unsupported", "status": "needs-manual-review",
+                        "detail": str(exc), "seconds": 0.0,
+                        "limits": (limits or harness.Limits()).to_dict()})
+                    if test.asset is not None:
+                        test.asset.validation = list(
+                            getattr(test.asset, "validation", ()) or ()) + [record]
+                    unsupported += 1
+                    continue
+                result = harness.run_program(program["files"], program["commands"],
+                                             root=root, limits=limits)
+            else:
+                result = harness.run(probe(test, root), root=root, limits=limits)
             record = evaluate(test, result)
             executed += 1
         if record["outcome"] == "unsupported":
