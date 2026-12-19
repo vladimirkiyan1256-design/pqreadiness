@@ -297,9 +297,15 @@ def test_suppression_scope_and_foreign_comments():
     assert keys(out_of_scope).count("random-seeded-from-time") == 1
 
 
-def test_key_reuse_note_marks_unconfirmed_suspicion_in_report():
+def test_key_reuse_note_marks_unconfirmed_suspicion_in_all_report_formats():
+    import re
+    import zlib
+
     from pqreadiness.models import CryptoAsset, ScanResult
+    from pqreadiness.pdf import find_default_font, load_font, render
+    from pqreadiness.pdf.fonts import encode_text
     from pqreadiness.report import to_html, to_markdown
+    from pqreadiness.sarif import build_sarif
     from pqreadiness.score import score
 
     note = registry.ALGORITHMS["key-reuse-across-protocols"].note
@@ -308,13 +314,26 @@ def test_key_reuse_note_marks_unconfirmed_suspicion_in_report():
     result = ScanResult()
     result.add(CryptoAsset(registry.lookup("key-reuse-across-protocols"), "source",
                            "src/proto.py", line=3, evidence="sign(key) / encrypt(key)"))
-    md = to_markdown(result, score(result, profile="bounty"), target="chain")
-    page = to_html(result, score(result, profile="bounty"), target="chain")
+    report = score(result, profile="bounty")
+    md = to_markdown(result, report, target="chain")
+    page = to_html(result, report, target="chain")
+    sarif = build_sarif(result, target="chain")
+    pdf = render(result, report, target="chain", font_path=None)
+    content = b""
+    for chunk in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+        try:
+            content += zlib.decompress(chunk)
+        except zlib.error:
+            continue
+    face = load_font(find_default_font())
+    sarif_rules = sarif["runs"][0]["tool"]["driver"]["rules"]
+    assert any("Unconfirmed suspicion" in rule["fullDescription"]["text"] for rule in sarif_rules)
+    assert encode_text("Unconfirmed suspicion", face).encode() in content
     assert "Unconfirmed suspicion" in md
     assert "Unconfirmed suspicion" in page
 
 
-def test_annotated_nosec_code_is_documented_as_not_narrowing_scope():
+def test_annotated_nosec_code_suppresses_rule_in_scope():
     code = (
         "import random, time\n"
         "def f():\n"
