@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-19 15:18 UTC",
+  "created": "2026-12-19 16:38 UTC",
   "target": ".",
   "grade": "A",
   "score": 85.0,
@@ -230,14 +230,14 @@
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 301,
+      "line": 524,
       "severity": "medium"
     },
     "37402d9848da8d056c1184e8affaa391#1": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 329,
+      "line": 552,
       "severity": "medium"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {
