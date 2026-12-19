@@ -162,6 +162,42 @@ def test_properties_static_only_never_executes(tmp_path):
                for item in payload["results"])
 
 
+@pytest.mark.parametrize(("status", "needle"), [
+    (verify.CONFIRMED, "нарушение"),
+    (verify.REJECTED, "не доказательство"),
+    (verify.MANUAL, "отсутствие дефекта не доказано"),
+    (verify.NOT_VERIFIED, "проверка не выполнена"),
+    ("not-run", "проверка не запускалась"),
+    ("reproduced", "нарушение"),
+    ("not-reproduced", "не доказательство"),
+])
+def test_property_assessment_interprets_every_status(status, needle):
+    case = properties.PropertyCase(
+        case_id="case-1", kind="round-trip", file="crypto.py",
+        function="encrypt", line=1)
+    assessment = properties._assessment(case, status)
+    assert needle in assessment["interpretation"]
+    assert assessment["proof"] is False
+    assert assessment["input_completeness"]["complete"] is False
+    assert assessment["result_limitations"]
+
+
+def test_property_assessment_distinguishes_verification_statuses():
+    case = properties.PropertyCase(
+        case_id="case-1", kind="round-trip", file="crypto.py",
+        function="encrypt", line=1)
+    texts = {
+        status: properties._assessment(case, status)["interpretation"]
+        for status in (verify.CONFIRMED, verify.REJECTED, verify.MANUAL,
+                       verify.NOT_VERIFIED, "not-run")
+    }
+    assert len(set(texts.values())) == len(texts)
+    assert texts[verify.CONFIRMED] != "результат ограничен выбранным сценарием"
+    assert texts[verify.REJECTED] != "результат ограничен выбранным сценарием"
+    assert "не доказывает нарушение для всех входов" in texts[verify.CONFIRMED]
+    assert "не доказательство безопасности" in texts[verify.REJECTED]
+
+
 def _finding(fid, title, file, line=1, severity="low"):
     return {
         "id": fid, "title": title, "severity": severity,
