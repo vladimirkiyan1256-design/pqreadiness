@@ -92,7 +92,22 @@ jobs:
           PQR_REQUIRE_TOOLCHAINS: "1"
         run: |
           pip install --quiet -e ".[dev]"
-          pytest -q
+          set -o pipefail
+          pytest -q --tb=short 2>&1 | tee /tmp/pytest.log
+
+      - name: Report pytest failures
+        if: failure()
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          log = Path("/tmp/pytest.log")
+          text = log.read_text(errors="replace") if log.exists() else "no pytest log"
+          lines = [line for line in text.splitlines()
+                   if line.startswith(("FAILED ", "ERROR ", "E   "))]
+          body = "\n".join(lines[:40] + text.splitlines()[-25:])[-3500:]
+          safe = body.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=pytest failure::{safe}")
+          PY
 
       - name: Install the PDF text extractor
         # report.pdf сравнивается по текстовому слою, а не по байтам: в PDF есть
