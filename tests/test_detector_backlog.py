@@ -295,3 +295,29 @@ def test_suppression_scope_and_foreign_comments():
         + "random.seed(time.time())\n"
     )
     assert keys(out_of_scope).count("random-seeded-from-time") == 1
+
+
+def test_key_reuse_note_marks_unconfirmed_suspicion_in_report():
+    from pqreadiness.models import CryptoAsset, ScanResult
+    from pqreadiness.report import to_html, to_markdown
+    from pqreadiness.score import score
+
+    note = registry.ALGORITHMS["key-reuse-across-protocols"].note
+    assert note.lower().startswith("unconfirmed suspicion")
+    assert "static heuristic" in note.lower()
+    result = ScanResult()
+    result.add(CryptoAsset(registry.lookup("key-reuse-across-protocols"), "source",
+                           "src/proto.py", line=3, evidence="sign(key) / encrypt(key)"))
+    md = to_markdown(result, score(result, profile="bounty"), target="chain")
+    page = to_html(result, score(result, profile="bounty"), target="chain")
+    assert "Unconfirmed suspicion" in md
+    assert "Unconfirmed suspicion" in page
+
+
+def test_annotated_nosec_code_is_documented_as_not_narrowing_scope():
+    code = (
+        "import random, time\n"
+        "def f():\n"
+        "    random.seed(time.time())  # nosec B311\n"
+    )
+    assert "random-seeded-from-time" not in keys(code)

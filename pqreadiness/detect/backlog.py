@@ -2,8 +2,13 @@
 
 Each rule is conservative: it fires on an explicit call or assignment and
 skips a reviewed exception (`//nolint:gosec`, `# nosec`, `lgtm[...]`) like the
-rest of the misuse scanner. The heuristics (transcript label, custom crypto,
-secret branch) say so in their registry note.
+rest of the misuse scanner. Suppression is textual and scoped to the finding
+line and up to five lines above it; a non-matching lint name such as
+`//nolint:other` or `//nolint:gosecfoo` does not suppress. Per-rule codes are
+not mapped: `# nosec B303` (and any `nosec`/`nolint:gosec`/`lgtm[`) suppresses
+all backlog rules in that scope. The heuristics (transcript label, custom
+crypto, secret branch, key reuse across protocols) say so in their registry
+note.
 """
 from __future__ import annotations
 

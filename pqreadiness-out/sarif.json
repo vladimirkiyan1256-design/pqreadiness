@@ -724,7 +724,7 @@
                   "uri": "pqreadiness/xmodule/integration.py"
                 },
                 "region": {
-                  "startLine": 165
+                  "startLine": 168
                 }
               }
             }
@@ -1123,7 +1123,7 @@
           "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "27ca98204e78a4fa722eb183f4716ff6fcf4bfda",
+          "project_commit": "a7a7ab0d58df3eac188d13df947da8f0331b9276",
           "fresh_as_of": "2026-12-19",
           "config": {
             "profile": "enterprise",

@@ -143,11 +143,14 @@ def _names(path: dict) -> list[str]:
 def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
     """One test per (asset, sink) §7.3 path.
 
-    Every path gets a Test record so its fate is explicit: a path the graph
-    calls ``unreachable``, one without a sink location, a language without a
-    runner, and a test beyond MAX_TESTS all carry a reason and are recorded as
-    not run instead of disappearing.  ``confirmed`` paths are preferred over
-    ``hypothetical`` ones, since a hypothetical hop is the one worth checking.
+    Every path gets a Test record so its fate is explicit and none disappears:
+    a path the graph calls ``unreachable``, one without a sink location or
+    graph function description, and a test beyond MAX_TESTS carry a reason and
+    are recorded as ``not-run`` / ``not-verified``.  A language without a
+    registered runner is recorded as ``unsupported`` / ``needs-manual-review``.
+    None of these outcomes counts as a passed check.  ``confirmed`` paths are
+    preferred over ``hypothetical`` ones, since a hypothetical hop is the one
+    worth checking.
     """
     tests: list[Test] = []
     seen: set[str] = set()

@@ -732,10 +732,12 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         "key-reuse-across-protocols", "Same key used for signing and encryption", "key-management",
         "misuse", "high",
         "Derive a separate key per protocol and per purpose (HKDF with distinct info)",
-        note="One key used in two protocols or for both signing and encryption links the "
-             "constructions, allowing cross-protocol attacks and signature reuse (CWE-323). "
-             "Only the same identifier passed to a sign call and an encrypt/seal call in one "
-             "file is reported.",
+        note="Unconfirmed suspicion: one key used in two protocols or for both signing and "
+             "encryption links the constructions, allowing cross-protocol attacks and signature "
+             "reuse (CWE-323). This is a static heuristic — the same identifier passed to a "
+             "sign call and an encrypt/seal call in one file (or shared at module level), "
+             "not proof that the cryptographic key material is identical; confirm before "
+             "acting.",
     ),
     "tls-client-auth-optional": _a(
         "tls-client-auth-optional", "TLS client certificate optional or not requested", "tls",
