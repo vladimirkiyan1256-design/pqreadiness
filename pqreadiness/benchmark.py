@@ -89,7 +89,7 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
                 value = info.get(field)
                 if value is not None:
                     try:
-                        target.append(float(value))
+                        llm[target].append(float(value))
                     except (TypeError, ValueError):
                         pass
     total_expected = tp + fn
@@ -124,7 +124,7 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
             "unsupported_claim_rate": _ratio(llm["unsupported"], llm["total"]),
             "verification_success_rate": _ratio(llm["verified"], llm["total"]),
             "avg_tokens": _mean(llm["tokens"]),
-            "cost_per_repo": _mean(llm["cost"]),
+            "cost_per_case": _mean(llm["cost"]),
             "avg_time_s": _mean(llm["times"]),
         },
     }
@@ -135,12 +135,13 @@ def evaluate_llm(eval_report: Mapping[str, Any]) -> dict[str, Any]:
     metrics = eval_report.get("metrics") or {}
     usage = eval_report.get("usage") or {}
     cases = int(metrics.get("cases_total") or 0)
-    tokens = None
+    avg_tokens = None
     if cases:
-        tokens = round(float(usage.get("prompt_tokens") or 0)
-                       + float(usage.get("completion_tokens") or 0), 2)
-        if not tokens and usage.get("estimated_tokens"):
-            tokens = round(float(usage["estimated_tokens"]) / cases, 2)
+        total_tokens = (float(usage.get("prompt_tokens") or 0)
+                        + float(usage.get("completion_tokens") or 0))
+        if not total_tokens:
+            total_tokens = float(usage.get("estimated_tokens") or 0)
+        avg_tokens = round(total_tokens / cases, 2)
     latency_ms = metrics.get("latency_ms_avg_per_case")
     return {
         "cases": cases,
@@ -148,8 +149,8 @@ def evaluate_llm(eval_report: Mapping[str, Any]) -> dict[str, Any]:
         "evidence_accuracy": metrics.get("evidence_location_accuracy"),
         "unsupported_claim_rate": metrics.get("unsupported_claim_rate"),
         "verification_success_rate": metrics.get("accuracy"),
-        "avg_tokens": tokens,
-        "cost_per_repo": metrics.get("cost_usd_per_case"),
+        "avg_tokens": avg_tokens,
+        "cost_per_case": metrics.get("cost_usd_per_case"),
         "avg_time_s": (round(float(latency_ms) / 1000.0, 6)
                        if latency_ms is not None else None),
         "avg_latency_ms": latency_ms,

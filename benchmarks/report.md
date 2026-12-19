@@ -16,7 +16,7 @@ Cases: 13
 | f1 | 1 |
 | coverage | 0.6923 |
 | verification_rate | 1 |
-| avg_time_s | 0.005 |
+| avg_time_s | 0.0065 |
 
 | TP | FP | FN | TN |
 | --- | --- | --- | --- |
@@ -26,12 +26,12 @@ Cases: 13
 
 | Detector | Precision | Recall | Avg time (s) |
 | --- | --- | --- | --- |
-| aes | 1 | 1 | 0.0071 |
-| des | 1 | 1 | 0.002 |
-| ecb-mode | 1 | 1 | 0.0071 |
+| aes | 1 | 1 | 0.0098 |
+| des | 1 | 1 | 0.0032 |
+| ecb-mode | 1 | 1 | 0.0098 |
 | llm | 1 | 1 | n/a |
-| md5 | 1 | 1 | 0.0017 |
-| static | n/a | n/a | 0.008 |
+| md5 | 1 | 1 | 0.0027 |
+| static | n/a | n/a | 0.0087 |
 
 ## LLM metrics
 
@@ -41,8 +41,8 @@ Cases: 13
 | evidence_accuracy | 1 |
 | unsupported_claim_rate | 0.3333 |
 | verification_success_rate | 1 |
-| avg_tokens | 3513 |
-| cost_per_repo | 0 |
+| avg_tokens | 878.25 |
+| cost_per_case | 0 |
 | avg_time_s | 0 |
 | avg_latency_ms | 0 |
 | precision | 1 |

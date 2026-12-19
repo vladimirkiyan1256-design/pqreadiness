@@ -356,3 +356,38 @@ def test_benchmark_cli_renders_markdown_and_json(tmp_path):
     assert saved["metrics"]["precision"] == 1.0
     assert saved["metrics"]["recall"] == 1.0
     assert cli.main(["benchmark", "--cases", str(cases), "--json"]) == 0
+
+
+def test_evaluate_llm_avg_tokens_is_per_case_for_both_usage_paths():
+    report = benchmark.evaluate_llm({
+        "status": "ok",
+        "metrics": {"cases_total": 4, "latency_ms_avg_per_case": 10.0,
+                    "cost_usd_per_case": 0.0025},
+        "usage": {"prompt_tokens": 3000, "completion_tokens": 500,
+                  "estimated_tokens": 9999},
+        "client": {"replay": True},
+    })
+    assert report["avg_tokens"] == 875.0
+    assert report["cost_per_case"] == 0.0025
+    assert "cost_per_repo" not in report
+
+    estimated = benchmark.evaluate_llm({
+        "status": "ok",
+        "metrics": {"cases_total": 4, "cost_usd_per_case": 0.01},
+        "usage": {"prompt_tokens": 0, "completion_tokens": 0,
+                  "estimated_tokens": 1600},
+    })
+    assert estimated["avg_tokens"] == 400.0
+    assert estimated["cost_per_case"] == 0.01
+
+
+def test_benchmark_llm_cost_field_is_per_case():
+    report = benchmark.evaluate([
+        {"id": "a", "expected": True, "detected": True, "detector": "llm",
+         "llm": {"cost_usd": 0.02, "tokens": 100}},
+        {"id": "b", "expected": False, "detected": False, "detector": "llm",
+         "llm": {"cost_usd": 0.04, "tokens": 300}},
+    ], dataset="d", methodology="m")
+    assert report["llm"]["cost_per_case"] == 0.03
+    assert report["llm"]["avg_tokens"] == 200.0
+    assert "cost_per_repo" not in report["llm"]

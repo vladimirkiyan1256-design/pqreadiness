@@ -45,7 +45,8 @@ def test_committed_benchmark_dataset_and_report_are_reproducible():
     assert committed["metrics"]["recall"] is not None
     assert committed["llm"]["cases"] > 0
     assert "avg_latency_ms" in committed["llm"]
-    assert "cost_per_repo" in committed["llm"]
+    assert "cost_per_case" in committed["llm"]
+    assert "cost_per_repo" not in committed["llm"]
     assert all("avg_time_s" in item
                for item in committed["by_detector"].values())
     assert (ROOT / "benchmarks" / "report.md").read_text(
