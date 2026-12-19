@@ -93,6 +93,18 @@ def test_head_and_history_report(tmp_path):
     assert head_commit(repo).sha == report_only
     assert source_commit(repo).sha == sha
 
+    benchmarks = repo / "benchmarks"
+    benchmarks.mkdir()
+    (benchmarks / "report.json").write_text("{}\n")
+    (benchmarks / "report.md").write_text("# Benchmark report\n")
+    benchmark_only = commit(repo, "resync benchmark report")
+    assert head_commit(repo).sha == benchmark_only
+    assert source_commit(repo).sha == sha
+
+    (benchmarks / "dataset.json").write_text("{}\n")
+    dataset_commit = commit(repo, "change benchmark dataset")
+    assert source_commit(repo).sha == dataset_commit
+
     rows = history_report(repo, [
         {"algorithm": "MD5", "severity": "critical", "location": str(repo / "app.py"),
          "line": 2, "evidence": "hashlib.md5(b'x')"},

@@ -72,15 +72,18 @@ def head_commit(repo: str | Path) -> Commit | None:
 def source_commit(repo: str | Path) -> Commit | None:
     """Last commit that changed source, ignoring committed report artifacts.
 
-    A commit that only rebuilds ``pqreadiness-out/`` does not change what the
-    report describes, so the manifest keeps pointing at the source revision.
+    A commit that only rebuilds ``pqreadiness-out/`` or the benchmark report
+    (``benchmarks/report.json``, ``benchmarks/report.md``) does not change what
+    the report describes, so the manifest keeps pointing at the source revision.
     """
     root = repo_root(repo)
     if root is None:
         raise GitError(f"not a git repository: {repo}")
     try:
         output = _run(root, "log", "-1", "--format=%H%x1f%ad%x1f%an%x1f%s",
-                      "--date=short", "--", ".", ":(exclude)pqreadiness-out")
+                      "--date=short", "--", ".", ":(exclude)pqreadiness-out",
+                      ":(exclude)benchmarks/report.json",
+                      ":(exclude)benchmarks/report.md")
     except GitError:
         return None
     return _commit(output.strip())
