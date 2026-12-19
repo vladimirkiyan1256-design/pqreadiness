@@ -140,20 +140,56 @@ def _names(path: dict) -> list[str]:
     return found[:8]
 
 
-def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
-    """One test per (asset, sink) §7.3 path.
+def _step_key(step: Any) -> dict[str, Any]:
+    if not isinstance(step, dict):
+        return {"file": "", "line": 0, "function": "", "name": "", "channel": ""}
+    try:
+        line = int(step.get("line") or 0)
+    except (TypeError, ValueError):
+        line = 0
+    return {"file": str(step.get("file") or ""), "line": line,
+            "function": str(step.get("function") or ""),
+            "name": str(step.get("name") or ""),
+            "channel": str(step.get("channel") or "")}
 
-    Every path gets a Test record so its fate is explicit and none disappears:
-    a path the graph calls ``unreachable``, one without a sink location or
-    graph function description, and a test beyond MAX_TESTS carry a reason and
-    are recorded as ``not-run`` / ``not-verified``.  A language without a
-    registered runner is recorded as ``unsupported`` / ``needs-manual-review``.
-    None of these outcomes counts as a passed check.  ``confirmed`` paths are
-    preferred over ``hypothetical`` ones, since a hypothetical hop is the one
-    worth checking.
+
+def _path_identity(asset_id: str, path: dict) -> str:
+    """Canonical identity of one data-flow path, independent of dict order."""
+    steps = list(path.get("steps") or ())
+    source = path.get("source")
+    if not isinstance(source, dict):
+        source = steps[0] if steps else {}
+    sink = path.get("sink") if isinstance(path.get("sink"), dict) else {}
+    sink_key = _step_key(sink)
+    sink_key.pop("channel", None)
+    identity = {
+        "asset": str(asset_id or ""),
+        "material": str(path.get("material") or ""),
+        "source": _step_key(source),
+        "sink": sink_key,
+        "steps": [_step_key(step) for step in steps],
+    }
+    return json.dumps(identity, sort_keys=True, ensure_ascii=False,
+                      separators=(",", ":"))
+
+
+def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
+    """One test per unique (asset, §7.3 path).
+
+    Only genuinely identical paths — same asset, material, source, sink and
+    ordered steps — are deduplicated.  Every distinct path gets its own Test
+    record with a stable identifier derived from that identity, so no path
+    disappears before its fate is explicit: a path the graph calls
+    ``unreachable``, one without a sink location or graph function
+    description, and a test beyond MAX_TESTS carry a reason and are recorded
+    as ``not-run`` / ``not-verified``.  A language without a registered runner
+    is recorded as ``unsupported`` / ``needs-manual-review``.  None of these
+    outcomes counts as a passed check.  ``confirmed`` paths are preferred over
+    ``hypothetical`` ones, since a hypothetical hop is the one worth checking.
     """
     tests: list[Test] = []
     seen: set[str] = set()
+    used_ids: set[str] = set()
     rank = {"confirmed": 0, "hypothetical": 1, "unreachable": 2}
     for asset in assets:
         paths = list(getattr(asset, "data_flow_paths", ()) or ())
@@ -164,12 +200,21 @@ def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
             sink = path.get("sink") or {}
             file = sink.get("file") or ""
             function = sink.get("function") or ""
-            line = int(sink.get("line") or 0)
-            identifier = hashlib.sha256(
-                f"{file}:{line}:{asset.asset_id}".encode("utf-8")).hexdigest()[:12]
-            if identifier in seen:
+            try:
+                line = int(sink.get("line") or 0)
+            except (TypeError, ValueError):
+                line = 0
+            identity = _path_identity(str(getattr(asset, "asset_id", "") or ""), path)
+            if identity in seen:
                 continue
-            seen.add(identifier)
+            seen.add(identity)
+            content_hash = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+            size = 12
+            identifier = content_hash[:size]
+            while identifier in used_ids and size < len(content_hash):
+                size += 4
+                identifier = content_hash[:size]
+            used_ids.add(identifier)
             language = _language(file) if file else "unknown"
             hypothesis = "криптографический вызов достижим при исполнении компонента"
             if path.get("status") == "unreachable":
@@ -231,11 +276,14 @@ def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
                     hypothesis=hypothesis, file=file, line=line, function=function,
                     language=language, names=names,
                     args=_arguments(info, constants), asset=asset))
-    if len(tests) <= MAX_TESTS:
-        return tests
-    for test in tests[MAX_TESTS:]:
-        test.reason = (f"deferred: лимит {MAX_TESTS} проверяющих тестов на граф исчерпан — "
-                       "гипотеза записана, но не запускалась")
+    active = 0
+    for test in tests:
+        if test.reason:
+            continue
+        active += 1
+        if active > MAX_TESTS:
+            test.reason = (f"deferred: лимит {MAX_TESTS} проверяющих тестов на граф "
+                           "исчерпан — гипотеза записана, но не запускалась")
     return tests
 
 

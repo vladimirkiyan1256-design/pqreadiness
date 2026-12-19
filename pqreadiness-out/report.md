@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-19 01:44 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-19 08:08 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -69,7 +69,7 @@
 | код | pqreadiness/xmodule/fuzzing.py | 175 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/graph.py | 317 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/graph.py | 488 | SHA-256 | информационно |
-| код | pqreadiness/xmodule/integration.py | 168 | SHA-256 | информационно |
+| код | pqreadiness/xmodule/integration.py | 211 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/properties.py | 136 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/properties.py | 164 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/properties.py | 179 | SHA-256 | информационно |
@@ -88,7 +88,7 @@
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: a7a7ab0d58df (2026-12-19).
+- Проект: `текущий каталог`; версия: 981feaab81d4 (2026-12-19).
 - Набор правил: rule pack 2026.12.1, хеш правил `4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c`.
 - Конфигурация: хеш `1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6` (профиль, исключения, подавления, база данных).
 - Свежесть данных: 2026-12-19.
@@ -356,22 +356,6 @@
 - **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - **Доказательства:** digest = hashlib.sha256(
 
-### PQ-62a09a140e771a2d — SHA-256
-
-**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
-
-- **Критичность:** info
-- **Уверенность:** unknown
-- **Компонент:** SHA-256
-- **Расположение:** pqreadiness/xmodule/integration.py:168
-- **Описание:** SHA-256
-- **Техническое объяснение:** No post-quantum exposure for this use today.
-- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
-- **Потенциальное влияние:** No post-quantum exposure for this use today.
-- **Рекомендации по исправлению:** no change
-- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
-- **Доказательства:** identifier = hashlib.sha256(
-
 ### PQ-66fad923feed4071 — SHA-256
 
 **Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
@@ -550,6 +534,22 @@
 - **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - **Доказательства:** digest = hashlib.sha256(corpus_path.read_bytes()).hexdigest()[:16]
 
+### PQ-d6888c29e80d59d1 — SHA-256
+
+**Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
+
+- **Критичность:** info
+- **Уверенность:** unknown
+- **Компонент:** SHA-256
+- **Расположение:** pqreadiness/xmodule/integration.py:211
+- **Описание:** SHA-256
+- **Техническое объяснение:** No post-quantum exposure for this use today.
+- **Почему это проблема безопасности:** No post-quantum exposure for this use today.
+- **Потенциальное влияние:** No post-quantum exposure for this use today.
+- **Рекомендации по исправлению:** no change
+- **Что проверить:** Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- **Доказательства:** content_hash = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
 ### PQ-da9d5fc40ad038a4 — SHA-256
 
 **Класс:** Криптографическая рекомендация (`recommendation`, статус проверки `not-verified`)
@@ -695,7 +695,6 @@
 - PQ-54d7fd8a21423ca7: SHA-1
 - PQ-590c653282a775d2: SHA-256
 - PQ-5e75a29d90f62c36: SHA-256
-- PQ-62a09a140e771a2d: SHA-256
 - PQ-66fad923feed4071: SHA-256
 - PQ-7cdfd9af35135bfa: SHA-256
 - PQ-7f5a6be79fff0c02: SHA-256
@@ -707,6 +706,7 @@
 - PQ-ce876a7d4eca9686: SHA-256
 - PQ-ce8932b9de2776e6: SHA-1
 - PQ-cfced637ae303a0d: SHA-256
+- PQ-d6888c29e80d59d1: SHA-256
 - PQ-da9d5fc40ad038a4: SHA-256
 - PQ-e6ae91389ac98c2a: SHA-256
 - PQ-ed9ee498f08dc7a1: SHA-256
@@ -739,7 +739,6 @@
 - PQ-54d7fd8a21423ca7: SHA-256 or SHA-3
 - PQ-590c653282a775d2: no change
 - PQ-5e75a29d90f62c36: no change
-- PQ-62a09a140e771a2d: no change
 - PQ-66fad923feed4071: no change
 - PQ-7cdfd9af35135bfa: no change
 - PQ-7f5a6be79fff0c02: no change
@@ -751,6 +750,7 @@
 - PQ-ce876a7d4eca9686: no change
 - PQ-ce8932b9de2776e6: SHA-256 or SHA-3
 - PQ-cfced637ae303a0d: no change
+- PQ-d6888c29e80d59d1: no change
 - PQ-da9d5fc40ad038a4: no change
 - PQ-e6ae91389ac98c2a: no change
 - PQ-ed9ee498f08dc7a1: no change
@@ -775,7 +775,6 @@
 - PQ-54d7fd8a21423ca7: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-590c653282a775d2: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-5e75a29d90f62c36: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
-- PQ-62a09a140e771a2d: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-66fad923feed4071: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-7cdfd9af35135bfa: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-7f5a6be79fff0c02: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
@@ -787,6 +786,7 @@
 - PQ-ce876a7d4eca9686: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-ce8932b9de2776e6: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-cfced637ae303a0d: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
+- PQ-d6888c29e80d59d1: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-da9d5fc40ad038a4: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-e6ae91389ac98c2a: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
 - PQ-ed9ee498f08dc7a1: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.
