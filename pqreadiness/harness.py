@@ -580,7 +580,7 @@ for name, value in (("RLIMIT_CPU", limits["cpu"]),
             resource.setrlimit(getattr(resource, name), (value, value))
         except (ValueError, OSError):
             pass
-os.execv(sys.argv[1], sys.argv[1:])
+os.execvp(sys.argv[1], sys.argv[1:])
 """
 
 _PROGRAM_BINDS = ("/usr/local", "/opt", "/usr/include")
@@ -625,7 +625,7 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
             unsupported=_UNAVAILABLE, run_id=secrets.token_hex(16),
             started_at=started_at,
         )
-    workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-prog-"))
+    workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-prog-")).resolve()
     result_path = workdir / "result.json"
     started = time.monotonic()
     stdout = b""
@@ -636,8 +636,12 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
     run_started: float | None = None
     try:
         for name, text in declared.items():
+            if not name or "\x00" in name:
+                return Run(limits=limits, probe_sha256=probe_hash, isolated=False,
+                           sandbox="", error=f"file path escapes workdir: {name}",
+                           run_id=secrets.token_hex(16), started_at=started_at)
             target = (workdir / name).resolve()
-            if workdir not in target.parents and target != workdir:
+            if workdir not in target.parents:
                 return Run(limits=limits, probe_sha256=probe_hash, isolated=False,
                            sandbox="", error=f"file path escapes workdir: {name}",
                            run_id=secrets.token_hex(16), started_at=started_at)

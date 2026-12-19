@@ -231,6 +231,21 @@ def test_c_probe_digest_is_sha256(tmp_path):
     assert result["calls"][0][0][1] == hashlib.sha256(b"abc\x00").hexdigest()
 
 
+def test_program_launcher_resolves_command_from_path(tmp_path):
+    import sys
+
+    launcher = tmp_path / "_pqr_launch.py"
+    launcher.write_text(harness._LAUNCHER, encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, str(launcher), "true"],
+        env={"PATH": "/usr/bin:/bin", "PQR_LIMIT_CPU": "5",
+             "PQR_LIMIT_MEM": "512", "PQR_LIMIT_FILE": "8",
+             "PQR_LIMIT_NPROC": "128"},
+        capture_output=True, text=True, timeout=10,
+    )
+    assert done.returncode == 0, done.stderr
+
+
 @pytest.mark.parametrize("language", sorted(SOURCES))
 def test_missing_toolchain_for_each_language_is_unsupported(monkeypatch, tmp_path, language):
     binary, filename, source, line, function, names, args, builder = SOURCES[language]
