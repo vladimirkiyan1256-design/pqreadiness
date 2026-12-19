@@ -51,3 +51,47 @@ def test_committed_benchmark_dataset_and_report_are_reproducible():
                for item in committed["by_detector"].values())
     assert (ROOT / "benchmarks" / "report.md").read_text(
         encoding="utf-8").startswith("# Benchmark report")
+
+
+def test_benchmark_report_keeps_static_and_llm_metrics_separate(tmp_path):
+    fixture = json.loads((ROOT / "tests" / "fixtures" / "llm_eval" / "cases.json")
+                         .read_text(encoding="utf-8"))
+    case = json.loads(json.dumps(fixture["cases"][0]))
+    case["expected"].append(
+        {"file": "crypto.py", "line": 15, "vulnerability_class": "cwe-329"})
+    extra = json.loads(json.dumps(case["reply"]["hypotheses"][0]))
+    extra.update({
+        "hypothesis_id": "H-extra",
+        "vulnerability_class": "cwe-208",
+        "affected_locations": [{"file": "crypto.py", "line": 15}],
+        "evidence": [{"file": "crypto.py", "line": 15,
+                      "snippet": "cipher = AES.new(key, AES.MODE_CBC, IV)"}],
+    })
+    case["reply"]["hypotheses"].append(extra)
+    eval_path = tmp_path / "cases.json"
+    eval_path.write_text(json.dumps({
+        "schema": "pqreadiness-llm-eval/1",
+        "project": str(ROOT / "tests" / "fixtures" / "llm_eval" / "project"),
+        "cases": [case],
+    }), encoding="utf-8")
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(json.dumps({
+        "schema": "pqreadiness-benchmark-dataset/1",
+        "dataset": "separate-metrics",
+        "methodology": "fixture",
+        "static_targets": [],
+        "llm_eval": str(eval_path),
+    }), encoding="utf-8")
+
+    report = _load_runner().build_report(dataset_path)
+
+    assert report["metrics_scope"] == "static-detector"
+    assert report["cases"] == 0
+    assert report["counts"] == {"tp": 0, "fp": 0, "fn": 0, "tn": 0}
+    assert report["metrics"]["precision"] is None
+    assert "llm" not in report["by_detector"]
+    llm = report["llm"]
+    assert llm["counts"] == {"tp": 1, "fp": 1, "fn": 1}
+    assert llm["precision"] == 0.5
+    assert llm["recall"] == 0.5
+    assert llm["f1"] == 0.5

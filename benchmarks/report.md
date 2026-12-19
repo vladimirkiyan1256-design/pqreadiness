@@ -5,47 +5,51 @@
 - Corpus version: golden-corpus-2026-12-19
 - Rule pack version: pqreadiness-1
 
-Cases: 13
+Static detector cases: 9
 
-## Detection quality
+## Static detector metrics
 
 | Metric | Value |
 | --- | --- |
 | precision | 1 |
 | recall | 1 |
 | f1 | 1 |
-| coverage | 0.6923 |
-| verification_rate | 1 |
-| avg_time_s | 0.0065 |
+| coverage | 0.7778 |
+| verification_rate | n/a |
+| avg_time_s | 0.0068 |
 
 | TP | FP | FN | TN |
 | --- | --- | --- | --- |
-| 9 | 0 | 0 | 4 |
+| 7 | 0 | 0 | 2 |
 
 ## By detector
 
 | Detector | Precision | Recall | Avg time (s) |
 | --- | --- | --- | --- |
-| aes | 1 | 1 | 0.0098 |
-| des | 1 | 1 | 0.0032 |
-| ecb-mode | 1 | 1 | 0.0098 |
-| llm | 1 | 1 | n/a |
-| md5 | 1 | 1 | 0.0027 |
-| static | n/a | n/a | 0.0087 |
+| aes | 1 | 1 | 0.0112 |
+| des | 1 | 1 | 0.0024 |
+| ecb-mode | 1 | 1 | 0.0112 |
+| md5 | 1 | 1 | 0.0023 |
+| static | n/a | n/a | 0.0091 |
 
-## LLM metrics
+## LLM metrics (4 cases, not combined with static detector counts)
 
 | Metric | Value |
 | --- | --- |
+| accuracy | 1 |
+| precision | 1 |
+| recall | 1 |
+| f1 | 1 |
 | valid_hypothesis_rate | 0.6667 |
 | evidence_accuracy | 1 |
 | unsupported_claim_rate | 0.3333 |
-| verification_success_rate | 1 |
 | avg_tokens | 878.25 |
 | cost_per_case | 0 |
 | avg_time_s | 0 |
 | avg_latency_ms | 0 |
-| precision | 1 |
-| recall | 1 |
 | replay | True |
 | status | ok |
+
+| TP | FP | FN |
+| --- | --- | --- |
+| 2 | 0 | 0 |

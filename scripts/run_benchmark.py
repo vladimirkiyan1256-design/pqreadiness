@@ -97,40 +97,23 @@ def _static_cases(dataset: dict[str, Any]) -> list[dict[str, Any]]:
     return cases
 
 
-def _llm_cases(eval_report: dict[str, Any]) -> list[dict[str, Any]]:
-    cases: list[dict[str, Any]] = []
-    for item in eval_report.get("cases") or []:
-        expected = int(item.get("expected") or 0) > 0
-        marked = (int(item.get("true_positives") or 0)
-                  + int(item.get("false_positives") or 0)) > 0
-        cases.append({
-            "id": f"llm:{item.get('id')}",
-            "expected": expected,
-            "detected": marked,
-            "detector": "llm",
-            "verified": item.get("status") == "correct",
-        })
-    return cases
-
-
 def build_report(dataset_path: Path = DATASET) -> dict[str, Any]:
     dataset = json.loads(Path(dataset_path).read_text(encoding="utf-8"))
     static_cases = _static_cases(dataset)
     llm_eval_path = dataset.get("llm_eval")
-    llm_cases: list[dict[str, Any]] = []
     llm_block = None
     if llm_eval_path:
         eval_report = run_eval(str(ROOT / llm_eval_path))
-        llm_cases = _llm_cases(eval_report)
         llm_block = benchmark.evaluate_llm(eval_report)
     report = benchmark.evaluate(
-        static_cases + llm_cases,
+        static_cases,
         dataset=str(dataset["dataset"]),
         methodology=str(dataset["methodology"]),
         corpus_version=str(dataset.get("corpus_version") or ""),
         rule_pack_version=str(dataset.get("rule_pack_version") or ""),
     )
     benchmark.require_publication_context(report)
+    report["metrics_scope"] = "static-detector"
     if llm_block is not None:
         report["llm"] = llm_block
     report["dataset_file"] = Path(dataset_path).relative_to(ROOT).as_posix() \
