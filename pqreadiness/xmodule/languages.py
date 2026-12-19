@@ -1452,12 +1452,57 @@ def _c_string_literal_length(text: str) -> int | None:
     return total
 
 
+_C_SIZEOF_BYTES = {
+    "char": 1, "signed char": 1, "unsigned char": 1,
+    "int8_t": 1, "uint8_t": 1, "std::int8_t": 1, "std::uint8_t": 1,
+    "char8_t": 1, "std::byte": 1,
+    "short": 2, "short int": 2, "signed short": 2, "signed short int": 2,
+    "unsigned short": 2, "unsigned short int": 2,
+    "int16_t": 2, "uint16_t": 2, "std::int16_t": 2, "std::uint16_t": 2,
+    "char16_t": 2,
+    "int": 4, "signed": 4, "signed int": 4, "unsigned": 4, "unsigned int": 4,
+    "float": 4, "int32_t": 4, "uint32_t": 4, "std::int32_t": 4, "std::uint32_t": 4,
+    "char32_t": 4,
+    "long long": 8, "long long int": 8, "signed long long": 8,
+    "unsigned long long": 8, "unsigned long long int": 8,
+    "int64_t": 8, "uint64_t": 8, "std::int64_t": 8, "std::uint64_t": 8,
+    "double": 8,
+}
+
+
+def _c_type_size(type_text: str) -> int | None:
+    cleaned = re.sub(r"\b(?:const|volatile|static|register)\b", " ", type_text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned or re.search(r"[*&<>\[]", cleaned):
+        return None
+    return _C_SIZEOF_BYTES.get(cleaned)
+
+
+def _c_unwrap_parentheses(text: str) -> str:
+    while text.startswith("("):
+        depth = 0
+        closing = -1
+        for index, char in enumerate(text):
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    closing = index
+                    break
+        if closing != len(text) - 1:
+            break
+        text = text[1:-1].strip()
+    return text
+
+
 def _c_pointer_expr_length(expr: str | None) -> int | None:
     if expr is None:
         return None
     text = expr.strip()
     while True:
-        stripped = re.sub(r"^\((?:[^()]*)\)\s*", "", text)
+        unwrapped = _c_unwrap_parentheses(text)
+        stripped = re.sub(r"^\((?:[^()]*)\)\s*", "", unwrapped)
         if stripped == text:
             break
         text = stripped
@@ -1466,18 +1511,28 @@ def _c_pointer_expr_length(expr: str | None) -> int | None:
     literal = _c_string_literal_length(text)
     if literal is not None:
         return literal
-    match = re.match(r"malloc\s*\(\s*([^,]+?)\s*\)", text)
+    match = re.fullmatch(r"malloc\s*\(\s*([^()]+?)\s*\)", text)
     if match:
-        return _c_number(match.group(1))
-    match = re.match(r"calloc\s*\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)", text)
+        size = _c_number(match.group(1))
+        if size is not None and 0 < size <= _C_NUMBER_LIMIT:
+            return size
+        return None
+    match = re.fullmatch(r"calloc\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)", text)
     if match:
         left, right = _c_number(match.group(1)), _c_number(match.group(2))
-        if left and right and left * right <= 1 << 20:
+        if left and right and 0 < left * right <= _C_NUMBER_LIMIT:
             return left * right
         return None
-    match = re.match(r"new\s+[A-Za-z_][\w:]*\s*\[\s*([^\]]+?)\s*\]", text)
+    match = re.fullmatch(
+        r"new\s+(?P<type>[A-Za-z_][\w:]*(?:\s+[A-Za-z_]\w*)*)\s*"
+        r"\[\s*(?P<count>[^\[\]]*?)\s*\]\s*(?:\(\s*\)|\{\s*\})?", text)
     if match:
-        return _c_number(match.group(1))
+        element = _c_type_size(match.group("type"))
+        count = _c_number(match.group("count"))
+        if element is None or count is None or count <= 0:
+            return None
+        total = count * element
+        return total if total <= _C_NUMBER_LIMIT else None
     return None
 
 
@@ -1485,13 +1540,18 @@ def _c_pointer_state(lines: list[str], name: str, before: int, decl: dict | None
     """Last assigned expression and whether pointer arithmetic changed the address."""
     last_expr = decl.get("expr") if decl is not None else None
     modified = False
-    assign = re.compile(r"(?<![\w.>])" + re.escape(name) + r"\s*=(?!=)\s*([^;]+)")
-    modify = re.compile(r"(?<![\w.>])" + re.escape(name) + r"\s*(?:\+\+|--|\+=|-=)")
+    ident = r"(?<![\w.>])" + re.escape(name) + r"(?!\w)"
+    assign = re.compile(ident + r"\s*=(?!=)\s*([^;]+)")
+    modify = re.compile(r"(?:\+\+|--)\s*" + ident + r"|" + ident + r"\s*(?:\+\+|--|\+=|-=)")
+    decl_pattern = re.compile(_C_DECL.replace("PQR_NAME", re.escape(name)))
     for index in range(min(before - 1, len(lines))):
         text = _clear(lines[index])
         for match in assign.finditer(text):
             last_expr = match.group(1).strip()
-        if (decl is None or index != decl.get("line")) and modify.search(text):
+        modify_text = text
+        if decl is not None and index == decl.get("line"):
+            modify_text = decl_pattern.sub("", text)
+        if modify.search(modify_text):
             modified = True
     return last_expr, modified
 

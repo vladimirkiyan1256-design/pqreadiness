@@ -604,6 +604,149 @@ def test_c_string_literal_with_embedded_nul_hashes_every_literal_byte(tmp_path):
     assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"ab\x00cd").hexdigest()
 
 
+@pytest.mark.parametrize("expr, expected", [
+    ("malloc(32)", 32),
+    ("(unsigned char *)malloc(32)", 32),
+    ("(unsigned char *)(malloc(32))", 32),
+    ("malloc(32 + 0)", 32),
+    ("malloc(32) + 1", None),
+    ("(char *)(malloc(32) + 1)", None),
+    ("((char *)malloc(32)) + 1", None),
+    ("malloc(32) - (1)", None),
+    ("(unsigned char *)malloc(32) + 1", None),
+    ("calloc(8, 4)", 32),
+    ("calloc(8, 4) + 1", None),
+    ("(unsigned char *)(calloc(8, 4) + 1)", None),
+    ("(unsigned char *)calloc(8, 4) + 1", None),
+    ("new uint8_t[32]", 32),
+    ("new uint8_t[32] + 1", None),
+    ("(uint8_t *)new uint8_t[32] + 1", None),
+    ("new uint32_t[8]", 32),
+    ("new int[4]", 16),
+    ("new double[2]", 16),
+    ("new unsigned char[8 + 2]", 10),
+    ("new unsigned char[2 * 8]", 16),
+    ("new std::uint32_t[4]", 16),
+    ("new int[4]()", 16),
+    ("new int[4]{}", 16),
+    ("new const unsigned char[16]", 16),
+    ("new long[4]", None),
+    ("new MyStruct[4]", None),
+    ("new int*[4]", None),
+    ("new int[4][4]", None),
+    ("new int[0]", None),
+    ("new int[2000000]", None),
+    ('"abcdef" + 2', None),
+    ('("abcdef" + 2)', None),
+    ('(char *)("abcdef" + 2)', None),
+    ('"abcdef"', 6),
+    ('("ab" "cd")', 4),
+    ("malloc(sizeof(int) * 4)", None),
+    ("malloc(2000000)", None),
+])
+def test_c_pointer_expr_length_rejects_pointer_arithmetic(expr, expected):
+    assert languages._c_pointer_expr_length(expr) == expected
+
+
+@pytest.mark.parametrize("statement", [
+    "++iv;", "--iv;", "iv++;", "iv--;", "iv += 1;", "iv -= 1;", "iv = iv + 1;", "iv = buf + 1;",
+])
+def test_c_pointer_increment_and_arithmetic_forms_are_inconclusive(tmp_path, statement):
+    source = ("unsigned char *encrypt(const char *plain, unsigned char *buf) {\n"
+              '    const char *iv = "abcdef";\n'
+              f"    {statement}\n"
+              "    (void)plain; (void)buf;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 5, "encrypt", ["iv"], {"plain": "x", "buf": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    assert "__pqr_observe_ptr" not in "\n".join(
+        line for line in all_files.splitlines() if '"iv"' in line and "observe_ptr" in line)
+
+
+def test_c_pointer_prefix_increment_after_declaration_same_line_is_inconclusive(tmp_path):
+    source = ("#include <stdlib.h>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    unsigned char *iv = (unsigned char *)malloc(8); ++iv;\n"
+              "    (void)plain;\n"
+              "    return iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 5, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+
+
+def test_c_pointer_offset_init_does_not_hash_source_length(tmp_path):
+    _require_toolchain("c")
+    source = ("#include <stdlib.h>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    unsigned char *iv = (unsigned char *)malloc(32) + 1;\n"
+              "    (void)plain;\n"
+              "    return iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.c"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.c", 5, "encrypt", ["iv"], {"plain": "x"}, "c")
+    program = languages.c_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "inconclusive"
+
+
+def test_cpp_new_array_observes_bytes_not_element_count(tmp_path):
+    _require_toolchain("c++")
+    source = ("#include <cstdint>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    uint32_t *iv = new uint32_t[8];\n"
+              "    for (int i = 0; i < 8; ++i) iv[i] = 0x41424344u;\n"
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.cpp"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.cpp", 6, "encrypt", ["iv"], {"plain": "x"}, "c++")
+    program = languages.cpp_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_ptr("iv", iv, 32);' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "ok"
+    expected = hashlib.sha256(b"DCBA" * 8).hexdigest()
+    assert dict(result["calls"][0])["iv"] == expected
+    assert dict(result["calls"][1])["iv"] == expected
+
+
+def test_cpp_new_array_with_pointer_arithmetic_is_inconclusive(tmp_path):
+    _require_toolchain("c++")
+    source = ("#include <cstdint>\n"
+              "unsigned char *encrypt(const char *plain) {\n"
+              "    uint8_t *iv = new uint8_t[32] + 1;\n"
+              "    iv[0] = 1;\n"
+              "    (void)plain;\n"
+              "    return (unsigned char *)iv;\n"
+              "}\n")
+    src = tmp_path / "src" / "demo.cpp"
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test("src/demo.cpp", 6, "encrypt", ["iv"], {"plain": "x"}, "c++")
+    program = languages.cpp_program(test, str(tmp_path))
+    all_files = "\n".join(program["files"].values())
+    assert '__pqr_observe_inconclusive("iv");' in all_files
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "inconclusive"
+
+
 def test_c_unknown_char_pointer_and_parameter_array_are_inconclusive(tmp_path):
     source = ("int encrypt(const char *plain, char key[]) {\n"
               "    (void)plain;\n"
