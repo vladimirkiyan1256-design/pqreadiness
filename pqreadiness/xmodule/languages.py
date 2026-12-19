@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
 from typing import Any
 
 CALLS = 2
@@ -114,18 +115,34 @@ TOOLCHAINS = {
 }
 
 
+def _compiler_works(binary: str, path: str) -> bool:
+    try:
+        done = subprocess.run([path, "--version"], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
 def toolchain_available(language: str) -> bool:
-    """True when every binary the language runner invokes is on PATH."""
+    """True when every binary the language runner invokes is usable."""
     required = TOOLCHAINS.get(language)
     if required is None:
         return False
-    return all(shutil.which(binary) for binary in required)
+    found = [shutil.which(binary) for binary in required]
+    if not all(found):
+        return False
+    if language == "rust":
+        return _compiler_works("rustc", found[0])
+    return True
 
 
 def _check(binary: str, language: str) -> str:
     found = shutil.which(binary)
     if not found:
         raise ToolchainMissing(f"unsupported: для языка {language} нет компилятора {binary}")
+    if binary == "rustc" and not _compiler_works(binary, found):
+        raise ToolchainMissing(
+            f"unsupported: для языка {language} компилятор {binary} не работает")
     return found
 
 

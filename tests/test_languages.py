@@ -102,7 +102,7 @@ def test_generated_probe_runs_and_observes_sink(tmp_path, language):
     try:
         program = builder(test, str(tmp_path))
     except languages.ToolchainMissing:
-        assert not shutil.which(binary)
+        assert not languages.toolchain_available(language)
         return
     result = _run_direct(program, tmp_path / "work")
     assert result["outcome"] == "ok"
@@ -262,6 +262,12 @@ def test_missing_toolchain_for_each_language_is_unsupported(monkeypatch, tmp_pat
     assert not languages.toolchain_available(language)
 
 
+def test_broken_rust_toolchain_is_reported_unavailable(monkeypatch):
+    monkeypatch.setattr(languages.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: False)
+    assert not languages.toolchain_available("rust")
+
+
 @pytest.mark.parametrize("language", sorted(SOURCES))
 def test_invalid_source_for_each_language_fails_build(tmp_path, language):
     binary, filename, source, line, function, names, args, builder = SOURCES[language]
@@ -271,7 +277,7 @@ def test_invalid_source_for_each_language_fails_build(tmp_path, language):
     try:
         program = builder(test, str(tmp_path))
     except languages.ToolchainMissing:
-        assert not shutil.which(binary)
+        assert not languages.toolchain_available(language)
         return
     workdir = tmp_path / "work"
     workdir.mkdir(parents=True)

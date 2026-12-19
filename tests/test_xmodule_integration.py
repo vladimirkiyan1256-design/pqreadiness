@@ -375,6 +375,8 @@ def test_runners_are_registered_per_language(tmp_path):
 def test_supports_requires_an_installed_toolchain(monkeypatch):
     from pqreadiness.xmodule import runners
 
+    monkeypatch.setattr("pqreadiness.xmodule.languages._compiler_works",
+                        lambda binary, path: True)
     monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/" + name)
     for language in ("go", "java", "javascript", "rust", "c", "c++", "csharp"):
         assert runners.supports(language)
