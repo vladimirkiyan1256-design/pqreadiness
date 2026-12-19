@@ -221,7 +221,7 @@ TOOLCHAINS = {
     "rust": ("rustc",),
     "c": ("gcc",),
     "c++": ("g++",),
-    "csharp": ("csc", "mono"),
+    "csharp": ("mono",),
 }
 
 _SMOKE_TIMEOUT = 30
@@ -247,6 +247,7 @@ _SMOKE_CS = (
     '    public static void Main() { System.Console.WriteLine("pqr-ok"); }\n'
     '}\n'
 )
+CSHARP_COMPILERS = ("csc", "mcs", "mono-csc")
 _TOOLCHAIN_SMOKE: dict[tuple[str, str], bool] = {}
 
 
@@ -317,7 +318,7 @@ def _run_smoke(binary: str, path: str) -> bool:
             if build is None or build.returncode != 0:
                 return False
             return passed(execute([path, "-cp", str(folder), "Smoke"]))
-        if binary == "csc":
+        if binary in CSHARP_COMPILERS:
             source = folder / "Smoke.cs"
             source.write_text(_SMOKE_CS, encoding="utf-8")
             output = folder / "Smoke.exe"
@@ -325,13 +326,14 @@ def _run_smoke(binary: str, path: str) -> bool:
             return (build is not None and build.returncode == 0
                     and output.is_file())
         if binary == "mono":
-            csc = shutil.which("csc")
-            if not csc:
+            compiler = next((shutil.which(name) for name in CSHARP_COMPILERS
+                             if shutil.which(name)), None)
+            if not compiler:
                 return False
             source = folder / "Smoke.cs"
             source.write_text(_SMOKE_CS, encoding="utf-8")
             output = folder / "Smoke.exe"
-            build = execute([csc, f"-out:{output}", str(source)])
+            build = execute([compiler, f"-out:{output}", str(source)])
             if build is None or build.returncode != 0 or not output.is_file():
                 return False
             return passed(execute([path, str(output)]))
@@ -346,6 +348,14 @@ def _compiler_works(binary: str, path: str) -> bool:
     return _TOOLCHAIN_SMOKE[key]
 
 
+def _csharp_compiler() -> str | None:
+    for name in CSHARP_COMPILERS:
+        path = shutil.which(name)
+        if path and _compiler_works(name, path):
+            return name
+    return None
+
+
 def toolchain_available(language: str) -> bool:
     """True when every binary the language runner invokes actually runs."""
     required = TOOLCHAINS.get(language)
@@ -355,6 +365,8 @@ def toolchain_available(language: str) -> bool:
         path = shutil.which(binary)
         if not path or not _compiler_works(binary, path):
             return False
+    if language == "csharp":
+        return _csharp_compiler() is not None
     return True
 
 
@@ -1804,7 +1816,9 @@ def _csharp_enclosing_class(lines: list[str], before: int) -> str:
 
 
 def csharp_program(test: Any, root: str) -> dict:
-    _check("csc", "csharp")
+    compiler = _csharp_compiler()
+    if compiler is None:
+        raise ToolchainMissing("unsupported: для языка csharp нет компилятора csc/mcs/mono-csc")
     _check("mono", "csharp")
     lines = _target_lines(root, test)
     patched = _instrument(lines, test.line, test.names,
@@ -1827,7 +1841,7 @@ def csharp_program(test: Any, root: str) -> dict:
         "files": {"Probe.cs": _CSHARP_PROBE + "\n" + driver,
                   "Target.cs": "".join(patched)},
         "commands": [
-            {"argv": ["csc", "-nologo", "-main:__PqrDriver", "-out:probe.exe",
+            {"argv": [compiler, "-nologo", "-main:__PqrDriver", "-out:probe.exe",
                       "Probe.cs", "Target.cs"], "phase": "build"},
             {"argv": ["mono", "probe.exe"], "phase": "run"},
         ],

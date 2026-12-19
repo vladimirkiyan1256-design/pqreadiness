@@ -380,7 +380,8 @@ def _runtime_binds() -> list[Path]:
     for name in ("etc/ld.so.cache", "etc/ld.so.conf", "etc/ld.so.conf.d",
                  "etc/localtime", "etc/nsswitch.conf", "etc/hosts",
                  "etc/passwd", "etc/group", "etc/resolv.conf",
-                 "etc/ssl", "etc/pki", "etc/ca-certificates"):
+                 "etc/ssl", "etc/pki", "etc/ca-certificates",
+                 "etc/mono", "usr/share/mono"):
         candidate = Path("/" + name)
         if candidate.exists():
             paths[str(candidate)] = candidate

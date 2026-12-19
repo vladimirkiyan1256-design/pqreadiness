@@ -216,6 +216,24 @@ def test_csharp_probe_shape(monkeypatch, tmp_path):
     assert languages._csharp_enclosing_class(source.splitlines(), 4) == "Demo"
 
 
+def test_csharp_falls_back_to_mono_csc_when_csc_is_missing(monkeypatch, tmp_path):
+    available = {"mono": "/usr/bin/mono", "mono-csc": "/usr/bin/mono-csc"}
+    monkeypatch.setattr(languages.shutil, "which", lambda name: available.get(name))
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    source = ("public class Demo {\n"
+              "  public static byte[] Encrypt(byte[] plain) {\n"
+              "    byte[] iv = new byte[]{1,2,3};\n"
+              "    return iv;\n"
+              "  }\n"
+              "}\n")
+    (tmp_path / "Demo.cs").write_text(source, encoding="utf-8")
+    test = _test("Demo.cs", 4, "Encrypt", ["iv"], {"plain": "x"}, "csharp")
+    assert languages.toolchain_available("csharp")
+    program = languages.csharp_program(test, str(tmp_path))
+    assert program["commands"][0]["argv"][0] == "mono-csc"
+    assert program["commands"][1]["argv"][0] == "mono"
+
+
 def test_csharp_namespace_and_nested_types_resolve_to_full_name(monkeypatch, tmp_path):
     source = ("namespace Acme.Security {\n"
               "  public class Demo {\n"
