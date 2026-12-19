@@ -85,7 +85,8 @@ jobs:
 
       - name: Run the test suite
         # pytest must fail the job before any later step can hide its result:
-        # no continue-on-error, and everything below runs `if: always()`.
+        # no continue-on-error, and report/upload steps below run
+        # with `if: always()`.
         # The dev extra carries what tests/conftest.py imports (cryptography);
         # the editable install keeps data/crypto-corpus, which citation tests read.
         env:
