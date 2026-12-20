@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-20 19:35 UTC",
+  "created": "2026-12-20 19:58 UTC",
   "target": ".",
   "grade": "A",
   "score": 85.0,
@@ -195,21 +195,21 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 136,
+      "line": 141,
       "severity": "info"
     },
     "1aac1bb34215a50fa6baaa01be159e2d#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 164,
+      "line": 169,
       "severity": "info"
     },
     "1aac1bb34215a50fa6baaa01be159e2d#2": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 179,
+      "line": 186,
       "severity": "info"
     },
     "5ecb2afa8eb131c7cbea22d10099a0b8#0": {

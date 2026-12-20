@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 
@@ -148,6 +151,83 @@ def test_round_trip_property_and_nonce_uniqueness(tmp_path):
             assert "нарушение" in case["interpretation"]
         elif item["status"] == verify.REJECTED:
             assert "не доказательство" in case["interpretation"]
+
+
+def _run_property_probe_direct(tmp_path, files, case):
+    root = _project(tmp_path / "proj", files)
+    script = harness.PREAMBLE + "\n" + properties.probe(case, str(root))
+    result = tmp_path / "result.json"
+    env = dict(os.environ)
+    env["PQR_TEST_RESULT"] = str(result)
+    env["PQR_TEST_ROOT"] = str(root)
+    done = subprocess.run([sys.executable, "-c", script], cwd=root, env=env,
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    return json.loads(result.read_text(encoding="utf-8"))
+
+
+def test_round_trip_accepts_randomized_encryption(tmp_path):
+    files = {"crypto.py": '''\
+import os
+
+
+def encrypt(key, data):
+    return os.urandom(8) + data
+
+
+def decrypt(key, data):
+    return data[8:]
+'''}
+    root = _project(tmp_path / "plan", files)
+    case = next(case for case in properties.plan(graphmod.build(root), str(root))
+                if case.kind == "round-trip" and case.function == "encrypt")
+    probe = _run_property_probe_direct(tmp_path, files, case)
+    assert probe["outcome"] == "not-reproduced"
+
+
+def test_nonce_uniqueness_is_not_planned_for_caller_supplied_nonce(tmp_path):
+    files = {"crypto.py": '''\
+def seal(key, data, nonce):
+    return nonce + key + data
+
+
+def open(key, data, nonce):
+    return data[len(nonce) + len(key):]
+'''}
+    root = _project(tmp_path / "plan", files)
+    cases = properties.plan(graphmod.build(root), str(root))
+    assert any(case.kind == "round-trip" and case.function == "seal" for case in cases)
+    assert not any(case.kind == "nonce-uniqueness" for case in cases)
+
+
+@pytest.mark.parametrize(("body", "expected"), [
+    ('''\
+    expected = hmac.new(key, message, hashlib.sha256).digest()
+    if not hmac.compare_digest(expected, signature):
+        raise ValueError("bad signature")
+    return None
+''', "not-reproduced"),
+    ('''\
+    return None
+''', "reproduced"),
+])
+def test_signature_verification_understands_none_and_exceptions(tmp_path, body, expected):
+    files = {"crypto.py": '''\
+import hashlib
+import hmac
+
+
+def sign(key, message):
+    return hmac.new(key, message, hashlib.sha256).digest()
+
+
+def verify(key, message, signature):
+''' + body}
+    root = _project(tmp_path / "plan", files)
+    case = next(case for case in properties.plan(graphmod.build(root), str(root))
+                if case.kind == "signature-verification")
+    probe = _run_property_probe_direct(tmp_path, files, case)
+    assert probe["outcome"] == expected
 
 
 def test_properties_static_only_never_executes(tmp_path):

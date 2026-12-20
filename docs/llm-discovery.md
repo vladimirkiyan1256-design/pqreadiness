@@ -105,3 +105,11 @@ pqreadiness llm-eval tests/fixtures/llm_eval/cases.json \
 Ограничения: набор маленький и синтетический; replay-метрики проверяют
 конвейер и валидатор, а не качество модели; для оценки модели нужен прогон
 с живым провайдером.
+
+## CI
+
+В `.github/workflows/crypto-readiness.yml` живые шаги `Run LLM discovery` и
+`Upload LLM hypotheses` включаются только при ручном запуске
+`workflow_dispatch` с `llm=true`; нужен секрет `PQREADINESS_LLM_API_KEY`, а
+для внешнего endpoint — ещё и `llm-allow-external=true`. Обычный прогон тестов
+всегда проверяет тот же конвейер офлайн через replay-набор `llm-eval`.

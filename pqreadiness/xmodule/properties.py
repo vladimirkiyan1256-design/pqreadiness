@@ -4,12 +4,17 @@ Properties over Python modules found through the graph:
 
 * ``round-trip`` — for a pair of functions named encrypt/decrypt (or
   seal/open, encode/decode, wrap/unwrap) in one file, decrypting what encrypt
-  returned must give the original message back on boundary inputs;
-* ``nonce-uniqueness`` — an encryption function called twice with the same
-  key and message must not return identical output: a repeated nonce/IV makes
-  two ciphertexts equal;
+  returned must give the original message back on boundary inputs; repeated
+  encryptions may differ (a randomized construction is not a defect);
+* ``nonce-uniqueness`` — an encryption function that generates its own
+  nonce/IV called twice with the same key and message must not return
+  identical output: a repeated nonce/IV makes two ciphertexts equal.  A
+  function whose caller supplies nonce/IV/salt is not planned for this
+  property: repeating the same arguments is its documented contract;
 * ``signature-verification`` — a valid signature is accepted while a
   tampered message, a tampered signature and an invalid key are rejected;
+  ``verify`` may signal acceptance by returning ``True`` or ``None`` and
+  rejection by returning ``False`` or raising;
 * ``serialization-roundtrip`` — serialize/deserialize (marshal, from_bytes)
   returns the original message;
 * ``domain-separation`` — different domain/label/context inputs yield
@@ -175,6 +180,8 @@ def plan(graph: Graph, root: str = "", *, mode: str = "static-only") -> list[Pro
             params = [p for p in enc.get("params") or () if p not in ("self", "cls")]
             if len(params) < 2:
                 continue
+            if any("nonce" in p.lower() or p.lower() in ("iv", "salt") for p in params):
+                continue
             args = _default_args(params)
             digest = hashlib.sha256(
                 f"{relative}:{enc_name}:nonce".encode()).hexdigest()[:12]
@@ -294,9 +301,24 @@ if not callable(fn) or (KIND in ("round-trip", "signature-verification",
     finish("inconclusive", "target function not found")
     raise SystemExit(0)
 
+def accepts(kwargs):
+    try:
+        result = peer(**kwargs)
+    except BaseException:
+        return False
+    return result is None or bool(result)
+
 try:
     first = fn(**ARGS)
-    if KIND in ("round-trip", "serialization-roundtrip"):
+    if KIND == "round-trip":
+        call_args = dict(PEER_ARGS)
+        call_args[PEER_MESSAGE] = first
+        back = peer(**call_args)
+        if back == ARGS.get(MESSAGE_PARAM):
+            finish("not-reproduced", "round-trip preserved the message")
+        else:
+            finish("reproduced", "round-trip did not preserve the message")
+    elif KIND == "serialization-roundtrip":
         second = fn(**ARGS)
         call_args = dict(PEER_ARGS)
         call_args[PEER_MESSAGE] = first
@@ -331,14 +353,21 @@ try:
                 key_tamperable = bad_key[KEY_PARAM] != good[KEY_PARAM]
             except BaseException:
                 key_tamperable = False
-        accepted_good = bool(peer(**good))
-        accepted_bad_message = bool(peer(**bad_message))
-        accepted_bad_signature = bool(peer(**bad_signature)) if tamperable else False
-        accepted_bad_key = bool(peer(**bad_key)) if key_tamperable else False
-        if (not accepted_good or accepted_bad_message or accepted_bad_signature
-                or accepted_bad_key):
-            finish("reproduced",
-                   "verification accepted a bad message, signature or key")
+        accepted_good = accepts(good)
+        accepted_bad_message = accepts(bad_message)
+        accepted_bad_signature = accepts(bad_signature) if tamperable else False
+        accepted_bad_key = accepts(bad_key) if key_tamperable else False
+        problems = []
+        if not accepted_good:
+            problems.append("valid input rejected")
+        if accepted_bad_message:
+            problems.append("tampered message accepted")
+        if accepted_bad_signature:
+            problems.append("tampered signature accepted")
+        if accepted_bad_key:
+            problems.append("invalid key accepted")
+        if problems:
+            finish("reproduced", "verification: " + ", ".join(problems))
         else:
             finish("not-reproduced",
                    "valid accepted, tampered message, signature and key rejected")
