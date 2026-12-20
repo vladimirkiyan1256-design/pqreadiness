@@ -110,8 +110,8 @@
     }
   },
   "summary": {
-    "score": 85.0,
-    "grade": "A",
+    "score": 83.5,
+    "grade": "B",
     "grade_cap": "",
     "grade_cap_reason": "",
     "pq_score": 100.0,
@@ -119,17 +119,17 @@
     "counts": {
       "critical": 0,
       "high": 0,
-      "medium": 3,
+      "medium": 4,
       "low": 0,
       "info": 35
     },
     "by_surface": {
-      "source": 38
+      "source": 39
     },
     "quantum_vulnerable": 0,
     "deprecated": 3,
     "vendored": 0,
-    "findings": 38,
+    "findings": 39,
     "dependencies": 0,
     "dependency_counts": {},
     "suppressed": 5,
@@ -2159,14 +2159,14 @@
     },
     {
       "id": "PQ-8319644cd672de2e",
-      "asset_id": "source|pqreadiness/xmodule/languages.py|Hash reused across contexts without a domain tag|537",
+      "asset_id": "source|pqreadiness/xmodule/languages.py|Hash reused across contexts without a domain tag|565",
       "algorithm": "Hash reused across contexts without a domain tag",
       "family": "protocol",
       "primitive": "protocol",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 537,
+      "line": 565,
       "category": "implementation_bug",
       "usage_context": "hash",
       "risk": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
@@ -2189,8 +2189,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/languages.py",
-        "line_start": 537,
-        "line_end": 537,
+        "line_start": 565,
+        "line_end": 565,
         "evidence": "public static String sha256(String text) {",
         "related_locations": [],
         "data_flow": {
@@ -2220,14 +2220,14 @@
     },
     {
       "id": "PQ-62e2fd8f4ff6e5cd",
-      "asset_id": "source|pqreadiness/xmodule/languages.py|Hash reused across contexts without a domain tag|565",
+      "asset_id": "source|pqreadiness/xmodule/languages.py|Hash reused across contexts without a domain tag|593",
       "algorithm": "Hash reused across contexts without a domain tag",
       "family": "protocol",
       "primitive": "protocol",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 565,
+      "line": 593,
       "category": "implementation_bug",
       "usage_context": "hash",
       "risk": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
@@ -2250,9 +2250,70 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/languages.py",
-        "line_start": 565,
-        "line_end": 565,
+        "line_start": 593,
+        "line_end": 593,
         "evidence": "String[] pair = new String[]{name, sha256(render(value))};",
+        "related_locations": [],
+        "data_flow": {
+          "tainted": false,
+          "entry": "",
+          "targets": [],
+          "reachability": "unknown",
+          "unknown_reason": "no enclosing function found",
+          "paths": [],
+          "complete": false
+        },
+        "attack_preconditions": [],
+        "impact": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
+        "severity": "medium",
+        "exploitability": "unknown",
+        "confidence": "unknown",
+        "verification_status": "not-verified",
+        "detection_method": "misuse",
+        "references": [],
+        "remediation": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+        "validation": "",
+        "tests": [],
+        "reachability": "unknown",
+        "data_flow_status": "not_analyzed",
+        "analysis_completeness": "unknown"
+      }
+    },
+    {
+      "id": "PQ-d0f3786eda2f08fe",
+      "asset_id": "source|pqreadiness/xmodule/languages.py|Hash reused across contexts without a domain tag|913",
+      "algorithm": "Hash reused across contexts without a domain tag",
+      "family": "protocol",
+      "primitive": "protocol",
+      "parameter": "",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/languages.py",
+      "line": 913,
+      "category": "implementation_bug",
+      "usage_context": "hash",
+      "risk": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
+      "severity": "medium",
+      "quantum_vulnerable": false,
+      "deprecated": false,
+      "redesign": false,
+      "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+      "vendored": false,
+      "reachability": "unknown",
+      "reach_entry": "",
+      "tainted": false,
+      "snippet": "fun sha256(text: String): String {",
+      "finding": {
+        "id": "PQ-d0f3786eda2f08fe",
+        "rule_id": "hash-domain-separation",
+        "title": "Hash reused across contexts without a domain tag",
+        "category": "implementation_bug",
+        "algorithm": "Hash reused across contexts without a domain tag",
+        "surface": "source",
+        "language": "python",
+        "file": "pqreadiness/xmodule/languages.py",
+        "line_start": 913,
+        "line_end": 913,
+        "evidence": "fun sha256(text: String): String {",
         "related_locations": [],
         "data_flow": {
           "tainted": false,
@@ -2707,10 +2768,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1555,
-        "edges": 2581,
+        "functions": 1566,
+        "edges": 2619,
         "crypto_calls": 35,
-        "unresolved": 6511,
+        "unresolved": 6570,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2756,7 +2817,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 6511 вызовов не разрешено статически"
+      "call-graph: 6570 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2837,7 +2898,7 @@
       "status_class": "probable",
       "confidence": "unknown",
       "affected_component": "Hash reused across contexts without a domain tag",
-      "location": "pqreadiness/xmodule/languages.py:565",
+      "location": "pqreadiness/xmodule/languages.py:593",
       "description": "Hash reused across contexts without a domain tag",
       "technical_explanation": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
       "why_security_issue": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
@@ -2859,7 +2920,7 @@
       "status_class": "probable",
       "confidence": "unknown",
       "affected_component": "Hash reused across contexts without a domain tag",
-      "location": "pqreadiness/xmodule/languages.py:537",
+      "location": "pqreadiness/xmodule/languages.py:565",
       "description": "Hash reused across contexts without a domain tag",
       "technical_explanation": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
       "why_security_issue": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
@@ -2889,6 +2950,28 @@
       "potential_impact": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
       "evidence": [
         "probe_hash = hashlib.sha256(_canonical("
+      ],
+      "related_locations": [],
+      "remediation": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+      "validation_steps": "Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+      "references": []
+    },
+    {
+      "id": "PQ-d0f3786eda2f08fe",
+      "title": "Hash reused across contexts without a domain tag",
+      "severity": "medium",
+      "verification_status": "not-verified",
+      "status_class": "probable",
+      "confidence": "unknown",
+      "affected_component": "Hash reused across contexts without a domain tag",
+      "location": "pqreadiness/xmodule/languages.py:913",
+      "description": "Hash reused across contexts without a domain tag",
+      "technical_explanation": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
+      "why_security_issue": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
+      "attack_preconditions": [],
+      "potential_impact": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.",
+      "evidence": [
+        "fun sha256(text: String): String {"
       ],
       "related_locations": [],
       "remediation": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
@@ -3656,7 +3739,7 @@
       "id": "executive_summary",
       "title": "Краткое резюме",
       "items": [
-        "Карточек уязвимостей: 37 (подтверждено 0, вероятных 3, гипотез AI 0, рекомендаций 34).",
+        "Карточек уязвимостей: 38 (подтверждено 0, вероятных 4, гипотез AI 0, рекомендаций 34).",
         "Цель: ."
       ]
     },
@@ -3696,7 +3779,8 @@
       "items": [
         "PQ-62e2fd8f4ff6e5cd: Hash reused across contexts without a domain tag",
         "PQ-8319644cd672de2e: Hash reused across contexts without a domain tag",
-        "PQ-d0c802da9d90290e: Hash reused across contexts without a domain tag"
+        "PQ-d0c802da9d90290e: Hash reused across contexts without a domain tag",
+        "PQ-d0f3786eda2f08fe: Hash reused across contexts without a domain tag"
       ]
     },
     {
@@ -3713,6 +3797,7 @@
         "PQ-62e2fd8f4ff6e5cd: Hash reused across contexts without a domain tag",
         "PQ-8319644cd672de2e: Hash reused across contexts without a domain tag",
         "PQ-d0c802da9d90290e: Hash reused across contexts without a domain tag",
+        "PQ-d0f3786eda2f08fe: Hash reused across contexts without a domain tag",
         "PQ-06095c1a7593af5b: SHA-256",
         "PQ-0cb553e484c6cbe2: SHA-256",
         "PQ-18f9d98e80e8bc45: SHA-256",
@@ -3770,6 +3855,7 @@
         "PQ-62e2fd8f4ff6e5cd: Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
         "PQ-8319644cd672de2e: Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
         "PQ-d0c802da9d90290e: Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+        "PQ-d0f3786eda2f08fe: Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
         "PQ-06095c1a7593af5b: no change",
         "PQ-0cb553e484c6cbe2: no change",
         "PQ-18f9d98e80e8bc45: no change",
@@ -3813,6 +3899,7 @@
         "PQ-62e2fd8f4ff6e5cd: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-8319644cd672de2e: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-d0c802da9d90290e: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
+        "PQ-d0f3786eda2f08fe: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-06095c1a7593af5b: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-0cb553e484c6cbe2: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",
         "PQ-18f9d98e80e8bc45: Повторить проверку в изолированном harness и приложить результат подтверждающего теста.",

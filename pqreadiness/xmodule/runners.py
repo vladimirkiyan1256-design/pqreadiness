@@ -49,6 +49,8 @@ def _ensure_python() -> None:
         ("c", languages.c_program),
         ("c++", languages.cpp_program),
         ("csharp", languages.csharp_program),
+        ("typescript", languages.typescript_program),
+        ("kotlin", languages.kotlin_program),
     ):
         register(Runner(language=language, program=builder,
                         evaluate=integration.evaluate, sandboxed=False))

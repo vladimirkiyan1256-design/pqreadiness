@@ -2,7 +2,7 @@
 
 Документ фиксирует, как 16 логических компонентов §2.1 ложатся на
 существующий код, и правила §2.2–§2.3. Состояние кода актуализировано
-2026-12-20 по `feat/detector-backlog` (92 тест-файла, 1684 теста).
+2026-12-20 по `feat/detector-backlog` (92 тест-файла, 1705 тестов).
 
 Правило по §2.1 выполнено: компоненты — логические роли существующих
 модулей, а не 16 новых пакетов; параллельных реализаций нет.
@@ -21,12 +21,12 @@
 | 8 | Protocol and Crypto Misuse | `detect/misuse.py`, `detect/tls.py`, `detect/der.py` | есть |
 | 9 | LLM Discovery Engine | `llm/discovery.py`, `llm/context.py`, `llm/hypothesis.py`, `llm/pipeline.py`, `llm/client.py` | есть (Stage 3); сеть только с явным согласием |
 | 10 | Vulnerability Verification Engine | `verify.py`, `harness.py`, `verification/engine.py`, `verification/methods.py`, `verification/dossier.py`, `xmodule/integration.py`, `xmodule/properties.py` | есть; статус `confirmed` — только из движка |
-| 11 | Cross-Module Analysis & Integration Testing | `xmodule/graph.py`, `flow.py`, `sequence.py`, `integration.py`, `attack_paths.py`, `fuzzing.py`, `properties.py`, `modes.py`, `runners.py`, `languages.py` | есть; раннеры Python/Go/Java/JS/Rust/C/C++/C# через bwrap-harness, Kotlin/TS и остальные `unsupported`; property-проверки помечены `assessment` (§2.6) |
+| 11 | Cross-Module Analysis & Integration Testing | `xmodule/graph.py`, `flow.py`, `sequence.py`, `integration.py`, `attack_paths.py`, `fuzzing.py`, `properties.py`, `modes.py`, `runners.py`, `languages.py` | есть; раннеры Python/Go/Java/JS/TS/Kotlin/Rust/C/C++/C# через bwrap-harness, остальные `unsupported`; property-проверки помечены `assessment` (§2.6) |
 | 12 | Crypto Research Intelligence | `research/sources.py`, `extract.py`, `candidates.py`, `conflicts.py`, `gate.py`, `connectors.py`, `corpus.py` (верхний уровень), `data/crypto-corpus/` (1272 документа `corpus-v2`) | частично: ingestion подготовленных документов, human gate и коннекторы с привязкой DNS/сертификата (`connectors.py`: `NetworkTransport` в production, `MockTransport` только в тестах) есть; автоматического поиска и пассивного сетевого обхода нет, сеть только через явный транспорт/согласие, ручное ревью rule pack обязательно |
 | 13 | Finding Correlation & Deduplication | `canonical.py`, `changes.py`, `backfill.py`, `correlation.py` (§9, `pqreadiness-correlation/1`) | есть: канонизация крипто-активов и стабильные ID; корреляции строятся только по доказанным связям (`attack_paths`/links, data-flow, call graph, sequence), эвристические совпадения остаются `related`, а не гипотезами; дубликаты гипотез подавляются с записью; подключено в `scan --deep` и `analysis-correlation.json` |
 | 14 | Risk and Exploitability Assessment | `score.py`, `context.py`, `profiles.py`, `finding.py` (exploitability), `risk.py` (§10, `crypto-defect-risk/1`) | есть для PQ/risk/bounty-шкал и per-class `risk.py`: рубрики по классам дефектов, `confirmed` только по статусу Verification Engine, каждый фактор с входом и баллами; отдельной метрики Exposure нет (`remote_exposure` — фактор предпосылок внутри рубрики) |
 | 15 | Reporting and Export | `report.py` (MD/HTML/PDF), `reporting.py` (карточки и разделы), `pdf/document.py`, `sarif.py`, `cbom.py`, `vex.py`, `snapshot.py` | есть, 8 форматов в `pqreadiness-out/`; `--deep`/`--verify` дополнительно пишут `analysis-*.json` |
-| 16 | Regression & Benchmark Infrastructure | golden-корпус `tests/corpus/`, 92 тест-файла (1684 теста), `scripts/check_reports.py` в CI, `scripts/bench_*.py`, `benchmarks/dataset.json` + `scripts/run_benchmark.py` → `benchmarks/report.json`/`report.md` | есть |
+| 16 | Regression & Benchmark Infrastructure | golden-корпус `tests/corpus/`, 92 тест-файла (1705 тестов), `scripts/check_reports.py` в CI, `scripts/bench_*.py`, `benchmarks/dataset.json` + `scripts/run_benchmark.py` → `benchmarks/report.json`/`report.md` (включая TP/FP-матрицу по языку и библиотеке) | есть |
 
 ## 2.2. Единая модель находки
 

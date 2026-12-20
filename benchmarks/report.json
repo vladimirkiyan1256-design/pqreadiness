@@ -1,8 +1,8 @@
 {
   "schema": "pqreadiness-benchmark/1",
   "dataset": "golden-corpus-and-llm-replay-v1",
-  "methodology": "Expected static findings are the committed labels in tests/corpus/golden/expected.json (regenerated only with a rule-pack version bump). The clean fixture tests/fixtures/llm_eval/project/safe.py must produce no findings. Each static case is one expected finding or one target false-positive check; time_s is the measured wall time of scan_path on that case's file on the recording host. The LLM block is the deterministic replay run of tests/fixtures/llm_eval/cases.json (recorded replies): it measures the validation and scoring path, not live model quality or network latency.",
-  "dataset_version": "pqreadiness-1",
+  "methodology": "Expected static findings are the committed labels in tests/corpus/golden/expected.json (regenerated only with a rule-pack version bump). The clean fixture tests/fixtures/llm_eval/project/safe.py must produce no findings. Each static case is one expected finding or one target false-positive check, tagged with its language and library for the TP/FP matrix; time_s is the measured wall time of scan_path on that case's file on the recording host. The LLM block is the deterministic replay run of tests/fixtures/llm_eval/cases.json (recorded replies): it measures the validation and scoring path, not live model quality or network latency.",
+  "dataset_version": "pqreadiness-2",
   "corpus_version": "golden-corpus-2026-12-19",
   "rule_pack_version": "2026.12.1",
   "cases": 9,
@@ -18,7 +18,7 @@
     "f1": 1.0,
     "coverage": 0.7778,
     "verification_rate": null,
-    "avg_time_s": 0.0062
+    "avg_time_s": 0.0037
   },
   "by_detector": {
     "aes": {
@@ -30,7 +30,7 @@
       },
       "precision": 1.0,
       "recall": 1.0,
-      "avg_time_s": 0.0093
+      "avg_time_s": 0.0053
     },
     "des": {
       "counts": {
@@ -41,7 +41,7 @@
       },
       "precision": 1.0,
       "recall": 1.0,
-      "avg_time_s": 0.0031
+      "avg_time_s": 0.0014
     },
     "ecb-mode": {
       "counts": {
@@ -52,7 +52,7 @@
       },
       "precision": 1.0,
       "recall": 1.0,
-      "avg_time_s": 0.0093
+      "avg_time_s": 0.0053
     },
     "md5": {
       "counts": {
@@ -63,7 +63,7 @@
       },
       "precision": 1.0,
       "recall": 1.0,
-      "avg_time_s": 0.0025
+      "avg_time_s": 0.0011
     },
     "static": {
       "counts": {
@@ -74,7 +74,45 @@
       },
       "precision": null,
       "recall": null,
-      "avg_time_s": 0.0085
+      "avg_time_s": 0.0063
+    }
+  },
+  "matrix": {
+    "c": {
+      "OpenSSL": {
+        "counts": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "java": {
+      "JCA": {
+        "counts": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "python": {
+      "hashlib": {
+        "counts": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
     }
   },
   "llm": {

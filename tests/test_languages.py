@@ -58,6 +58,18 @@ SOURCES = {
         "    return iv;\n"
         "  }\n"
         "}\n", 4, "Encrypt", ["iv"], {"plain": "x"}, languages.csharp_program),
+    "typescript": (
+        "tsc", "demo.ts", "function encrypt(plain: string): string {\n"
+        '  const iv: string = "1234567890123456";\n'
+        "  return iv + plain;\n"
+        "}\n", 3, "encrypt", ["iv"], {"plain": "x"},
+        languages.typescript_program),
+    "kotlin": (
+        "kotlinc", "demo.kt", "fun encrypt(plain: ByteArray): ByteArray {\n"
+        "    val iv = byteArrayOf(1,2,3,4,5,6,7,8)\n"
+        "    return iv\n"
+        "}\n", 3, "encrypt", ["iv"], {"plain": "x"},
+        languages.kotlin_program),
 }
 
 

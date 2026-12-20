@@ -29,6 +29,26 @@ REPORT_JSON = ROOT / "benchmarks" / "report.json"
 REPORT_MD = ROOT / "benchmarks" / "report.md"
 
 
+_LANGUAGE_BY_SUFFIX = {
+    ".py": "python", ".java": "java", ".kt": "kotlin", ".kts": "kotlin",
+    ".js": "javascript", ".ts": "typescript", ".go": "go", ".rs": "rust",
+    ".c": "c", ".h": "c", ".cc": "c++", ".cpp": "c++", ".cxx": "c++",
+    ".hpp": "c++", ".cs": "csharp",
+}
+
+
+def _language_for(name: str) -> str:
+    return _LANGUAGE_BY_SUFFIX.get(Path(name).suffix.lower(), "unknown")
+
+
+def _matrix_meta(target: dict[str, Any], name: str) -> tuple[str, str]:
+    per_file = (target.get("files") or {}).get(name) or {}
+    language = str(per_file.get("language") or target.get("language")
+                   or _language_for(name))
+    library = str(per_file.get("library") or target.get("library") or "unknown")
+    return language, library
+
+
 def _scan_file(path: Path) -> tuple[list[Any], float]:
     started = time.perf_counter()
     result = scan_path(str(path))
@@ -60,11 +80,14 @@ def _static_cases(dataset: dict[str, Any]) -> list[dict[str, Any]]:
         for row in expected:
             asset = by_id.get(row["id"])
             elapsed = assets_by_file.get(row["file"], (None, 0.0))[1]
+            language, library = _matrix_meta(target, row["file"])
             cases.append({
                 "id": f"{target['name']}:{row['id']}",
                 "target": root.relative_to(ROOT).as_posix()
                 if root.is_relative_to(ROOT) else str(root),
                 "file": row["file"],
+                "language": language,
+                "library": library,
                 "expected": True,
                 "detected": asset is not None,
                 "detector": asset.algorithm.key if asset is not None else "unmatched",
@@ -76,10 +99,13 @@ def _static_cases(dataset: dict[str, Any]) -> list[dict[str, Any]]:
         target_time = sum(elapsed for _, elapsed in assets_by_file.values())
         if unexpected:
             for asset in unexpected:
+                language, library = _matrix_meta(target, asset.location)
                 cases.append({
                     "id": f"{target['name']}:fp:{asset.id}",
                     "target": target["path"],
                     "file": asset.location,
+                    "language": language,
+                    "library": library,
                     "expected": False,
                     "detected": True,
                     "detector": asset.algorithm.key,
@@ -87,9 +113,18 @@ def _static_cases(dataset: dict[str, Any]) -> list[dict[str, Any]]:
                         asset.location, (None, 0.0))[1], 6),
                 })
         else:
+            if len(files) == 1:
+                language, library = _matrix_meta(target, files[0].name)
+            elif target.get("language") and target.get("library"):
+                language, library = (str(target["language"]),
+                                     str(target["library"]))
+            else:
+                language, library = "", ""
             cases.append({
                 "id": f"{target['name']}:clean",
                 "target": target["path"],
+                "language": language,
+                "library": library,
                 "expected": False,
                 "detected": False,
                 "detector": "static",

@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "created": "2026-12-20 21:17 UTC",
+  "created": "2026-12-20 22:13 UTC",
   "target": ".",
-  "grade": "A",
-  "score": 85.0,
+  "grade": "B",
+  "score": 83.5,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
@@ -230,14 +230,21 @@
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 537,
+      "line": 565,
       "severity": "medium"
     },
     "37402d9848da8d056c1184e8affaa391#1": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 565,
+      "line": 593,
+      "severity": "medium"
+    },
+    "37402d9848da8d056c1184e8affaa391#2": {
+      "algorithm": "Hash reused across contexts without a domain tag",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/languages.py",
+      "line": 913,
       "severity": "medium"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {

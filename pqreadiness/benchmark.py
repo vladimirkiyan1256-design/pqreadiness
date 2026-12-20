@@ -36,6 +36,7 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
     verified_cases = 0
     confirmed = 0
     by_detector: dict[str, dict[str, Any]] = {}
+    matrix: dict[str, dict[str, dict[str, int]]] = {}
     llm = {"total": 0, "valid": 0, "with_evidence": 0, "unsupported": 0,
            "verified": 0, "tokens": [], "cost": [], "times": []}
     for case in items:
@@ -70,6 +71,12 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
             detector, {"tp": 0, "fp": 0, "fn": 0, "tn": 0, "times": []})
         key = "tp" if expected and marked else "fn" if expected else "fp" if marked else "tn"
         bucket[key] += 1
+        language = str(case.get("language") or "").strip()
+        library = str(case.get("library") or "").strip()
+        if language and library:
+            cell = matrix.setdefault(language, {}).setdefault(
+                library, {"tp": 0, "fp": 0, "fn": 0, "tn": 0})
+            cell[key] += 1
         if case_time is not None:
             bucket["times"].append(case_time)
         if case.get("llm") is not None or detector == "llm":
@@ -117,6 +124,19 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
                    "recall": _ratio(counts["tp"], counts["tp"] + counts["fn"]),
                    "avg_time_s": _mean(counts["times"])}
             for name, counts in sorted(by_detector.items())
+        },
+        "matrix": {
+            language: {
+                library: {
+                    "counts": {k: counts[k] for k in ("tp", "fp", "fn", "tn")},
+                    "precision": _ratio(counts["tp"],
+                                        counts["tp"] + counts["fp"]),
+                    "recall": _ratio(counts["tp"],
+                                     counts["tp"] + counts["fn"]),
+                }
+                for library, counts in sorted(libraries.items())
+            }
+            for language, libraries in sorted(matrix.items())
         },
         "llm": {
             "cases": llm["total"],
@@ -228,6 +248,19 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             lines.append(f"| {name} | {_fmt(item.get('precision'))} | "
                          f"{_fmt(item.get('recall'))} | "
                          f"{_fmt(item.get('avg_time_s'))} |")
+    matrix = report.get("matrix") or {}
+    if matrix:
+        lines += ["", "## TP/FP matrix by language and library", "",
+                  "| Language | Library | TP | FP | FN | TN | Precision | Recall |",
+                  "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+        for language, libraries in matrix.items():
+            for library, item in libraries.items():
+                counts = item.get("counts") or {}
+                lines.append(
+                    f"| {language} | {library} | {counts.get('tp', 0)} | "
+                    f"{counts.get('fp', 0)} | {counts.get('fn', 0)} | "
+                    f"{counts.get('tn', 0)} | {_fmt(item.get('precision'))} | "
+                    f"{_fmt(item.get('recall'))} |")
     llm = report.get("llm") or {}
     if llm.get("cases"):
         lines += ["", f"## LLM metrics ({llm.get('cases')} cases, not combined "

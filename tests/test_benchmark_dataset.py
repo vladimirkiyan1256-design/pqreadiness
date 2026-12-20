@@ -64,6 +64,49 @@ def test_committed_benchmark_dataset_and_report_are_reproducible():
                for item in committed["by_detector"].values())
     assert (ROOT / "benchmarks" / "report.md").read_text(
         encoding="utf-8").startswith("# Benchmark report")
+    matrix = committed["matrix"]
+    assert matrix["java"]["JCA"]["counts"] == {"tp": 3, "fp": 0, "fn": 0, "tn": 0}
+    assert matrix["c"]["OpenSSL"]["counts"] == {"tp": 3, "fp": 0, "fn": 0, "tn": 0}
+    assert matrix["python"]["hashlib"]["counts"] == {
+        "tp": 1, "fp": 0, "fn": 0, "tn": 1}
+    assert "## TP/FP matrix by language and library" in (
+        ROOT / "benchmarks" / "report.md").read_text(encoding="utf-8")
+
+
+def test_benchmark_matrix_groups_tp_fp_by_language_and_library():
+    from pqreadiness import benchmark
+
+    cases = [
+        {"expected": True, "detected": True, "language": "java",
+         "library": "JCA"},
+        {"expected": True, "detected": False, "language": "java",
+         "library": "JCA"},
+        {"expected": False, "detected": True, "language": "go",
+         "library": "crypto"},
+        {"expected": False, "detected": False, "language": "go",
+         "library": "crypto"},
+        {"expected": True, "detected": True, "language": "python",
+         "library": "hashlib"},
+        {"expected": False, "detected": False},
+    ]
+    report = benchmark.evaluate(cases, dataset="matrix-fixture",
+                                methodology="fixture")
+    matrix = report["matrix"]
+    assert matrix["java"]["JCA"]["counts"] == {
+        "tp": 1, "fp": 0, "fn": 1, "tn": 0}
+    assert matrix["java"]["JCA"]["precision"] == 1.0
+    assert matrix["java"]["JCA"]["recall"] == 0.5
+    assert matrix["go"]["crypto"]["counts"] == {
+        "tp": 0, "fp": 1, "fn": 0, "tn": 1}
+    assert matrix["go"]["crypto"]["precision"] == 0.0
+    assert matrix["go"]["crypto"]["recall"] is None
+    assert matrix["python"]["hashlib"]["counts"] == {
+        "tp": 1, "fp": 0, "fn": 0, "tn": 0}
+    assert "unknown" not in matrix
+    markdown = benchmark.render_markdown(report)
+    assert "## TP/FP matrix by language and library" in markdown
+    assert "| java | JCA | 1 | 0 | 1 | 0 | 1 | 0.5 |" in markdown
+    assert "| go | crypto | 0 | 1 | 0 | 1 | 0 | n/a |" in markdown
 
 
 def test_benchmark_report_keeps_static_and_llm_metrics_separate(tmp_path):

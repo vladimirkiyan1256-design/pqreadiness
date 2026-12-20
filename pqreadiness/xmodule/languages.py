@@ -222,6 +222,8 @@ TOOLCHAINS = {
     "c": ("gcc",),
     "c++": ("g++",),
     "csharp": ("mono",),
+    "typescript": ("node", "tsc"),
+    "kotlin": ("kotlinc", "java"),
 }
 
 _SMOKE_TIMEOUT = 30
@@ -237,6 +239,8 @@ _SMOKE_GO = (
 )
 _SMOKE_RUST = 'fn main() { println!("pqr-ok"); }\n'
 _SMOKE_JS = 'console.log("pqr-ok");\n'
+_SMOKE_TS = 'const smoke: string = "pqr-ok";\nconsole.log(smoke);\n'
+_SMOKE_KT = 'fun main() { println("pqr-ok") }\n'
 _SMOKE_JAVA = (
     'public class Smoke {\n'
     '    public static void main(String[] args) { System.out.println("pqr-ok"); }\n'
@@ -302,6 +306,30 @@ def _run_smoke(binary: str, path: str) -> bool:
             source = folder / "smoke.js"
             source.write_text(_SMOKE_JS, encoding="utf-8")
             return passed(execute([path, str(source)]))
+        if binary == "tsc":
+            node = shutil.which("node")
+            if not node:
+                return False
+            source = folder / "Smoke.ts"
+            source.write_text(_SMOKE_TS, encoding="utf-8")
+            build = execute([path, "--target", "ES2020", "--module", "commonjs",
+                             "--skipLibCheck", "--outDir", str(folder / "out"),
+                             str(source)])
+            emitted = folder / "out" / "Smoke.js"
+            if build is None or build.returncode != 0 or not emitted.is_file():
+                return False
+            return passed(execute([node, str(emitted)]))
+        if binary == "kotlinc":
+            java = shutil.which("java")
+            if not java:
+                return False
+            source = folder / "Smoke.kt"
+            source.write_text(_SMOKE_KT, encoding="utf-8")
+            output = folder / "Smoke.jar"
+            build = execute([path, str(source), "-include-runtime", "-d", str(output)])
+            if build is None or build.returncode != 0 or not output.is_file():
+                return False
+            return passed(execute([java, "-jar", str(output)]))
         if binary == "javac":
             source = folder / "Smoke.java"
             source.write_text(_SMOKE_JAVA, encoding="utf-8")
@@ -825,6 +853,285 @@ def javascript_program(test: Any, root: str) -> dict:
         "files": {"probe.js": source},
         "commands": [{"argv": ["node", "probe.js"], "phase": "run",
                       "memory_mb": 1024}],
+    }
+
+
+# ------------------------------------------------------------- TypeScript ----
+
+_TS_PREAMBLE = "declare var require: any;\ndeclare var process: any;\n"
+
+
+def _ts_params(lines: list[str], function: str, before: int) -> list[str]:
+    found = _signature(lines, function, before)
+    if found is None:
+        return []
+    names = []
+    for part in _split_params(_clear(found[1])):
+        token = part.split("=")[0].split(":")[0].strip().rstrip("?").lstrip(".").strip()
+        if re.fullmatch(r"[A-Za-z_$][\w$]*", token):
+            names.append(token)
+    return names
+
+
+def typescript_program(test: Any, root: str) -> dict:
+    _check("tsc", "typescript")
+    _check("node", "typescript")
+    lines = _target_lines(root, test)
+    patched = _instrument(lines, test.line, test.names,
+                          lambda name: f"__pqrObserve({_quote(name)}, {name});")
+    params = _ts_params(lines, test.function, test.line)
+    args = ", ".join(_js_literal(test.args.get(name)) for name in params)
+    driver = (_JS_DRIVER.replace("catch (e)", "catch (e: any)")
+              .replace("TARGET_CALL", f"{test.function}({args});")
+              .replace("CALL_COUNT", str(CALLS)))
+    source = _TS_PREAMBLE + _JS_HELPER + "".join(patched) + "\n" + driver
+    return {
+        "files": {"probe.ts": source},
+        "commands": [
+            {"argv": ["tsc", "--target", "ES2020", "--module", "commonjs",
+                      "--strict", "false", "--noImplicitAny", "false",
+                      "--skipLibCheck", "--outDir", "out", "probe.ts"],
+             "phase": "build", "memory_mb": 2048},
+            {"argv": ["node", "out/probe.js"], "phase": "run",
+             "memory_mb": 1024},
+        ],
+    }
+
+
+# ---------------------------------------------------------------- Kotlin ----
+
+_KT_PROBE = r"""PACKAGE_LINE
+import java.lang.reflect.*
+
+object __PqrProbe {
+    val current = ArrayList<Array<String>>()
+    val calls = ArrayList<ArrayList<Array<String>>>()
+    var started = false
+    var reached = false
+    var error = ""
+
+    fun sha256(text: String): String {
+        try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(text.toByteArray(Charsets.UTF_8))
+            val out = StringBuilder()
+            for (b in digest) out.append(String.format("%02x", b.toInt() and 0xff))
+            return out.toString()
+        } catch (exc: Exception) {
+            return "unhashable"
+        }
+    }
+
+    fun render(value: Any?): String = when (value) {
+        null -> "null"
+        is ByteArray -> java.util.Arrays.toString(value)
+        is IntArray -> java.util.Arrays.toString(value)
+        is LongArray -> java.util.Arrays.toString(value)
+        is ShortArray -> java.util.Arrays.toString(value)
+        is CharArray -> java.util.Arrays.toString(value)
+        is BooleanArray -> java.util.Arrays.toString(value)
+        is FloatArray -> java.util.Arrays.toString(value)
+        is DoubleArray -> java.util.Arrays.toString(value)
+        is Array<*> -> java.util.Arrays.deepToString(value)
+        else -> value.toString()
+    }
+
+    fun observe(name: String, value: Any?) {
+        reached = true
+        val pair = arrayOf(name, sha256(render(value)))
+        for (item in current) {
+            if (item[0] == pair[0] && item[1] == pair[1]) return
+        }
+        current.add(pair)
+    }
+
+    fun reset() {
+        if (started) calls.add(ArrayList(current))
+        current.clear()
+        started = true
+    }
+
+    fun escape(text: String): String {
+        val out = StringBuilder()
+        for (ch in text) {
+            when {
+                ch == '"' || ch == '\\' -> out.append('\\').append(ch)
+                ch == '\n' -> out.append("\\n")
+                ch == '\r' -> out.append("\\r")
+                ch < ' ' -> out.append(' ')
+                else -> out.append(ch)
+            }
+        }
+        return out.toString()
+    }
+
+    fun write() {
+        if (started) { calls.add(ArrayList(current)); started = false }
+        var outcome = "ok"
+        var detail = ""
+        if (!reached && error.isNotEmpty()) { outcome = "error"; detail = error }
+        else if (!reached) { outcome = "not-reached" }
+        val json = StringBuilder()
+        json.append("{\"outcome\":\"").append(outcome)
+            .append("\",\"detail\":\"").append(escape(detail))
+            .append("\",\"reached\":").append(reached)
+            .append(",\"error\":\"").append(escape(error))
+            .append("\",\"calls\":[")
+        for (i in calls.indices) {
+            if (i > 0) json.append(',')
+            json.append('[')
+            val call = calls[i]
+            for (j in call.indices) {
+                if (j > 0) json.append(',')
+                json.append("[\"").append(escape(call[j][0]))
+                    .append("\",\"").append(escape(call[j][1])).append("\"]")
+            }
+            json.append(']')
+        }
+        json.append("]}")
+        try {
+            java.nio.file.Files.writeString(
+                java.nio.file.Paths.get(System.getenv("PQR_TEST_RESULT")),
+                json.toString())
+        } catch (exc: Exception) {
+            throw RuntimeException(exc)
+        }
+    }
+}
+
+fun main() {
+    try {
+        val target = Class.forName(TARGET_CLASS)
+        var method: Method? = null
+        for (candidate in target.declaredMethods) {
+            if (candidate.name == TARGET_FUNCTION
+                    && candidate.parameterCount == ARG_COUNT) {
+                method = candidate
+                break
+            }
+        }
+        if (method == null) {
+            __PqrProbe.error = "method not found: " + TARGET_FUNCTION
+            __PqrProbe.write()
+            return
+        }
+        method.isAccessible = true
+        var instance: Any? = null
+        if (!Modifier.isStatic(method.modifiers)) {
+            val ctor = target.getDeclaredConstructor()
+            ctor.isAccessible = true
+            instance = ctor.newInstance()
+        }
+        for (i in 0 until CALL_COUNT) {
+            __PqrProbe.reset()
+            try {
+                method.invoke(instance, *arrayOf<Any?>(ARGS))
+            } catch (exc: Throwable) {
+                __PqrProbe.error = exc.javaClass.simpleName + ": " + exc.message
+            }
+        }
+    } catch (exc: Throwable) {
+        __PqrProbe.error = exc.javaClass.simpleName + ": " + exc.message
+    }
+    __PqrProbe.write()
+}
+"""
+
+
+def _kotlin_enclosing_class(lines: list[str], before: int) -> str:
+    depth = 0
+    pending = ""
+    stack: list[tuple[int, str]] = []
+    for index in range(min(before, len(lines))):
+        text = _clear(lines[index])
+        if not pending:
+            match = re.search(r"\b(?:class|object|interface)\s+([A-Za-z_]\w*)", text)
+            if match:
+                pending = match.group(1)
+        for char in text:
+            if char == "{":
+                depth += 1
+                if pending:
+                    stack.append((depth, pending))
+                    pending = ""
+            elif char == "}":
+                depth -= 1
+                if stack and stack[-1][0] > depth:
+                    stack.pop()
+    return stack[-1][1] if stack else ""
+
+
+def _kotlin_params(lines: list[str], function: str, before: int) -> list[tuple[str, str]]:
+    found = _signature(lines, function, before)
+    if found is None:
+        return []
+    params: list[tuple[str, str]] = []
+    for part in _split_params(_clear(found[1])):
+        part = part.split("=")[0].strip()
+        match = re.match(r"(?:vararg\s+)?([A-Za-z_]\w*)\s*:\s*(.+)$", part)
+        if match:
+            params.append((match.group(1), match.group(2).strip()))
+    return params
+
+
+def _kotlin_literal(kind: str) -> str:
+    kind = kind.strip()
+    if kind.endswith("?"):
+        return "null"
+    return {
+        "String": '"pqreadiness"',
+        "ByteArray": "byteArrayOf(1, 2, 3)",
+        "IntArray": "intArrayOf(1, 2, 3)",
+        "LongArray": "longArrayOf(1, 2, 3)",
+        "BooleanArray": "booleanArrayOf(false)",
+        "Boolean": "false",
+        "Int": "1",
+        "Long": "1L",
+        "Short": "1.toShort()",
+        "Byte": "1.toByte()",
+        "Double": "0.0",
+        "Float": "0.0f",
+        "Char": "'a'",
+        "Array<Byte>": "arrayOf<Byte>(1, 2, 3)",
+    }.get(kind, "null")
+
+
+def kotlin_program(test: Any, root: str) -> dict:
+    _check("kotlinc", "kotlin")
+    _check("java", "kotlin")
+    lines = _target_lines(root, test)
+    original = "".join(lines)
+    pkg = re.search(r"^\s*package\s+([\w.]+)", original, re.M)
+    package = pkg.group(1) if pkg else ""
+    package_line = f"package {package}" if package else ""
+    filename = test.file.rsplit("/", 1)[-1]
+    stem = filename.rsplit(".", 1)[0]
+    facade = (stem[:1].upper() + stem[1:] + "Kt") if stem else "TargetKt"
+    cls = _kotlin_enclosing_class(lines, test.line) or facade
+    qualified = f"{package}.{cls}" if package else cls
+    patched = _instrument(lines, test.line, test.names,
+                          lambda name: f'__PqrProbe.observe("{name}", {name});')
+    params = _kotlin_params(lines, test.function, test.line)
+    args = ", ".join(_kotlin_literal(kind) for _, kind in params)
+    probe = (_KT_PROBE.replace("PACKAGE_LINE", package_line)
+             .replace("TARGET_CLASS", f'"{qualified}"')
+             .replace("TARGET_FUNCTION", f'"{test.function}"')
+             .replace("ARG_COUNT", str(len(params)))
+             .replace("ARGS", args)
+             .replace("CALL_COUNT", str(CALLS)))
+    target = f"src/{filename}"
+    probe_path = "src/__PqrProbe.kt"
+    return {
+        "files": {target: "".join(patched), probe_path: probe},
+        "commands": [
+            {"argv": ["kotlinc", "-J-Xmx512m", "-J-XX:MaxMetaspaceSize=256m",
+                      "-J-XX:ReservedCodeCacheSize=64m", target, probe_path,
+                      "-include-runtime", "-d", "probe.jar"],
+             "phase": "build", "memory_mb": 4096},
+            {"argv": ["java", "-Xmx256m", "-XX:MaxMetaspaceSize=128m",
+                      "-XX:ReservedCodeCacheSize=64m", "-jar", "probe.jar"],
+             "phase": "run", "memory_mb": 4096},
+        ],
     }
 
 

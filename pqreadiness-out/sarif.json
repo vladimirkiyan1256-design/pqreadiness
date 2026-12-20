@@ -1056,7 +1056,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 537
+                  "startLine": 565
                 }
               }
             }
@@ -1087,7 +1087,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 565
+                  "startLine": 593
                 }
               }
             }
@@ -1097,6 +1097,37 @@
           },
           "properties": {
             "finding_id": "PQ-62e2fd8f4ff6e5cd",
+            "surface": "source",
+            "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-HASH-DOMAIN-SEPARATION",
+          "level": "warning",
+          "message": {
+            "text": "Hash reused across contexts without a domain tag on source surface: fun sha256(text: String): String {"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/languages.py"
+                },
+                "region": {
+                  "startLine": 913
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d0f3786eda2f08fe"
+          },
+          "properties": {
+            "finding_id": "PQ-d0f3786eda2f08fe",
             "surface": "source",
             "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
             "severity": "medium",

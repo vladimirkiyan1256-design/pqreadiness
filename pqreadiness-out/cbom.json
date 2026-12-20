@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:1bc23cdf-4c92-526b-afc1-fff7a906d4a6",
+  "serialNumber": "urn:uuid:f51c032d-c329-5189-912b-8c36f987f879",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-20T21:17:20Z",
+    "timestamp": "2026-12-20T22:13:00Z",
     "tools": {
       "components": [
         {
@@ -672,27 +672,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:2a968c4a-ce45-54fc-8834-6ab6f1d03515",
-      "name": "Hash reused across contexts without a domain tag",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "other"
-        }
-      },
-      "evidence": {
-        "occurrences": [
-          {
-            "location": "pqreadiness/xmodule/languages.py",
-            "line": 537,
-            "additionalContext": "public static String sha256(String text) {"
-          }
-        ]
-      }
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:2a8782e8-b4b6-5f1a-aeba-19eb7eb0b386",
+      "bom-ref": "urn:uuid:75fc386e-1973-5210-a068-fbe657c62fdf",
       "name": "Hash reused across contexts without a domain tag",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -705,6 +685,26 @@
           {
             "location": "pqreadiness/xmodule/languages.py",
             "line": 565,
+            "additionalContext": "public static String sha256(String text) {"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:20f6b00f-8694-5f7f-bbd2-5072d857b255",
+      "name": "Hash reused across contexts without a domain tag",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/xmodule/languages.py",
+            "line": 593,
             "additionalContext": "String[] pair = new String[]{name, sha256(render(value))};"
           }
         ]
@@ -712,7 +712,27 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:cddd1d8d-ee77-552f-9f43-6cc64afb13e6",
+      "bom-ref": "urn:uuid:801a0a76-2ead-580b-bf97-785587ff5b34",
+      "name": "Hash reused across contexts without a domain tag",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "pqreadiness/xmodule/languages.py",
+            "line": 913,
+            "additionalContext": "fun sha256(text: String): String {"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "urn:uuid:d7b2c78b-8931-5fdb-9705-506d325a4a6c",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -733,7 +753,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:0495a1a5-63fb-5a24-9bc4-b759a009277a",
+      "bom-ref": "urn:uuid:4a07cc63-10ec-5e12-9625-bff444e84b95",
       "name": "SHA-1",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -754,7 +774,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:da4aee47-7646-5b02-9755-e4e997bf55aa",
+      "bom-ref": "urn:uuid:bb255d24-3ef2-59ed-ae15-91ed07f85317",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -775,7 +795,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:26699934-0cc1-509c-870b-1e21c589f4b3",
+      "bom-ref": "urn:uuid:db79a60f-33a7-5041-82ec-576038074e9f",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -796,7 +816,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:7e58bead-9502-5126-8c40-5f9f782a8be1",
+      "bom-ref": "urn:uuid:5b22d3ff-cf0c-534c-acde-88d0d4535823",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -1011,11 +1031,11 @@
   "properties": [
     {
       "name": "pqreadiness:grade",
-      "value": "A"
+      "value": "B"
     },
     {
       "name": "pqreadiness:score",
-      "value": "85.0"
+      "value": "83.5"
     },
     {
       "name": "pqreadiness:pq_grade",

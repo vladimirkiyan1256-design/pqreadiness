@@ -579,8 +579,9 @@ def build_parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--out", default="verification.json",
                                help="where to write the verification document")
     verify_parser.add_argument("--probes", metavar="FILE",
-                               help="JSON object mapping hypothesis_id to a probe script "
-                                    "run through the isolated harness")
+                               help="JSON object mapping hypothesis_id to a Python probe "
+                                    "script or a language program descriptor run through "
+                                    "the isolated harness")
     verify_parser.add_argument("--test-assisted", action="store_true",
                                help="allow executing probes; default is static-only")
 
@@ -872,6 +873,7 @@ def run_research_command(args) -> int:
 
 def run_verify_command(args) -> int:
     from .verification import load_hypotheses, run_verification
+    from .verification.engine import probe_problem
 
     if args.test_assisted and not args.probes:
         print("error: --test-assisted needs --probes FILE with probe scripts",
@@ -890,19 +892,22 @@ def run_verify_command(args) -> int:
     except (OSError, ValueError) as exc:
         print(f"error: hypotheses {args.hypotheses}: {exc}", file=sys.stderr)
         return 2
-    probes: dict[str, str] = {}
+    probes: dict[str, object] = {}
     if args.probes:
         try:
             loaded = json.loads(Path(args.probes).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             print(f"error: probes {args.probes}: {exc}", file=sys.stderr)
             return 2
-        if not isinstance(loaded, dict) or not all(
-                isinstance(key, str) and isinstance(value, str)
-                for key, value in loaded.items()):
-            print("error: probes must be a JSON object mapping hypothesis_id to a script",
-                  file=sys.stderr)
+        if not isinstance(loaded, dict):
+            print("error: probes must be a JSON object mapping hypothesis_id to a "
+                  "script or program descriptor", file=sys.stderr)
             return 2
+        for key, value in loaded.items():
+            reason = probe_problem(value) if isinstance(key, str) else "ключ должен быть строкой"
+            if reason:
+                print(f"error: probe {key}: {reason}", file=sys.stderr)
+                return 2
         probes = loaded
     payload = run_verification(hypotheses, args.root, probes=probes,
                                execute=bool(args.test_assisted))

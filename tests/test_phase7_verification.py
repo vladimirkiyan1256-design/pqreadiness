@@ -482,3 +482,124 @@ def test_static_run_reports_execution_not_performed(tmp_path):
     assert payload["execution"]["refusal"] == ""
     assert payload["execution"]["isolation"]["engine"] == "pqreadiness.harness"
     assert payload["execution"]["isolation"]["network"] == "blocked"
+
+
+def test_program_probe_descriptor_validation():
+    from pqreadiness.verification.engine import program_probe, probe_problem
+
+    flat = {
+        "language": "go",
+        "files": {"main.go": "package main\n"},
+        "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}],
+    }
+    normalized, reason = program_probe(flat)
+    assert reason == ""
+    assert normalized == {
+        "language": "go",
+        "files": {"main.go": "package main\n"},
+        "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}],
+        "env": {},
+    }
+    nested, reason = program_probe({
+        "language": "ts",
+        "program": {
+            "files": {"probe.ts": "let x: number = 1;\n"},
+            "commands": [{"argv": ["tsc", "probe.ts"]}],
+        },
+    })
+    assert reason == ""
+    assert nested is not None and nested["language"] == "typescript"
+    assert probe_problem("finish('reproduced', 'ok')\n") == ""
+    assert probe_problem(flat) == ""
+
+    for invalid, expected in (
+        ("", "пуст"),
+        (42, "строкой"),
+        ({"files": {}, "commands": []}, "язык"),
+        ({"language": "ruby", "files": {"a": "b"}, "commands": [{"argv": ["x"]}]},
+         "не поддерживается"),
+        ({"language": "go", "files": {}, "commands": [{"argv": ["x"]}]}, "файлов"),
+        ({"language": "go", "files": {"a": "b"}, "commands": []}, "команд"),
+        ({"language": "go", "files": {"a": "b"}, "commands": [{"argv": []}]}, "argv"),
+        ({"language": "go", "files": {"a": "b"},
+          "commands": [{"argv": ["x"], "phase": "nope"}]}, "фаза"),
+        ({"language": "go", "files": {"a": "b"}, "commands": [{"argv": ["x"]}],
+          "unknown": 1}, "неизвестные поля"),
+    ):
+        reason = probe_problem(invalid)
+        assert expected in reason
+
+
+def test_engine_dispatches_language_program_probe_to_run_program(tmp_path, monkeypatch):
+    from pqreadiness.xmodule import runners
+
+    root = _root(tmp_path)
+    calls = []
+
+    class FakeRun:
+        outcome = "reproduced"
+        detail = "go probe reproduced the defect"
+        seconds = 0.25
+        exit_code = 0
+        probe_sha256 = "a" * 64
+        run_id = "run-go-probe"
+
+        def provenance(self):
+            return {
+                "engine": "pqreadiness.harness", "isolated": True,
+                "network": "blocked", "sandbox": "bwrap", "timed_out": False,
+                "probe_sha256": self.probe_sha256, "run_id": self.run_id,
+                "exit_code": 0, "outcome": self.outcome, "detail": self.detail,
+                "limits": harness.Limits().to_dict(), "attested": True,
+                "signature": "0" * 64,
+            }
+
+    def fake_run_program(files, commands, *, root, limits=None, env=None):
+        calls.append({"files": files, "commands": commands, "root": root,
+                      "limits": limits, "env": env})
+        return FakeRun()
+
+    monkeypatch.setattr(harness, "available", lambda: True)
+    monkeypatch.setattr(harness, "run_program", fake_run_program)
+    monkeypatch.setattr(harness, "verify_provenance", lambda *a, **k: "")
+    monkeypatch.setattr(runners, "supports", lambda language: language == "go")
+    probe = {
+        "language": "go",
+        "files": {"main.go": "package main\n"},
+        "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}],
+        "env": {"PQR_EXTRA": "1"},
+    }
+    engine = VerificationEngine(root, execute=True)
+    record = engine._probe_record(probe)
+    assert record["outcome"] == "reproduced"
+    assert record["detail"] == "go probe reproduced the defect"
+    assert record["probe_sha256"] == "a" * 64
+    assert len(calls) == 1
+    assert calls[0]["files"] == {"main.go": "package main\n"}
+    assert calls[0]["commands"] == [{"argv": ["go", "run", "main.go"],
+                                     "phase": "run"}]
+    assert calls[0]["env"] == {"PQR_EXTRA": "1"}
+    assert calls[0]["root"] == root
+
+    result = engine.verify(_hypothesis(), probe=probe)
+    assert result["status"] == verify.CONFIRMED
+    assert result["promoted"] is True
+    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
+
+
+def test_engine_refuses_invalid_program_probe_before_execution(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    monkeypatch.setattr(harness, "available", lambda: True)
+
+    def fail_run_program(*args, **kwargs):
+        raise AssertionError("invalid probe must not reach the harness")
+
+    monkeypatch.setattr(harness, "run_program", fail_run_program)
+    record = VerificationEngine(root, execute=True)._probe_record(
+        {"language": "go", "files": {"main.go": "x"},
+         "commands": [{"argv": []}]})
+    assert record["outcome"] == "unsupported"
+    assert "некорректный probe" in record["detail"]
+
+
+

@@ -1,19 +1,26 @@
 {
   "schema": "pqreadiness-benchmark-dataset/1",
   "dataset": "golden-corpus-and-llm-replay-v1",
-  "methodology": "Expected static findings are the committed labels in tests/corpus/golden/expected.json (regenerated only with a rule-pack version bump). The clean fixture tests/fixtures/llm_eval/project/safe.py must produce no findings. Each static case is one expected finding or one target false-positive check; time_s is the measured wall time of scan_path on that case's file on the recording host. The LLM block is the deterministic replay run of tests/fixtures/llm_eval/cases.json (recorded replies): it measures the validation and scoring path, not live model quality or network latency.",
+  "methodology": "Expected static findings are the committed labels in tests/corpus/golden/expected.json (regenerated only with a rule-pack version bump). The clean fixture tests/fixtures/llm_eval/project/safe.py must produce no findings. Each static case is one expected finding or one target false-positive check, tagged with its language and library for the TP/FP matrix; time_s is the measured wall time of scan_path on that case's file on the recording host. The LLM block is the deterministic replay run of tests/fixtures/llm_eval/cases.json (recorded replies): it measures the validation and scoring path, not live model quality or network latency.",
   "corpus_version": "golden-corpus-2026-12-19",
-  "dataset_version": "pqreadiness-1",
+  "dataset_version": "pqreadiness-2",
   "static_targets": [
     {
       "name": "golden-corpus",
       "path": "tests/corpus/golden/src",
-      "labels": "tests/corpus/golden/expected.json"
+      "labels": "tests/corpus/golden/expected.json",
+      "files": {
+        "App.java": {"language": "java", "library": "JCA"},
+        "keys.py": {"language": "python", "library": "hashlib"},
+        "legacy.c": {"language": "c", "library": "OpenSSL"}
+      }
     },
     {
       "name": "safe-fixture",
       "path": "tests/fixtures/llm_eval/project/safe.py",
-      "labels": null
+      "labels": null,
+      "language": "python",
+      "library": "hashlib"
     }
   ],
   "llm_eval": "tests/fixtures/llm_eval/cases.json"
