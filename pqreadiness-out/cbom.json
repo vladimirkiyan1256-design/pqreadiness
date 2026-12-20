@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:6c08b87e-0311-5ed8-b5e0-75fc7400303a",
+  "serialNumber": "urn:uuid:b538cfb3-81e9-5db9-ae2d-a8136ecf9f21",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-20T12:12:07Z",
+    "timestamp": "2026-12-20T14:25:56Z",
     "tools": {
       "components": [
         {
@@ -1063,7 +1063,7 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "ef41b461df7a1629dfbd83d524d12a56f3cf8754"
+      "value": "ac17d3a14c8c3ba2671d7b4f7bb3963a28aec3d6"
     },
     {
       "name": "pqreadiness:fresh_as_of",
