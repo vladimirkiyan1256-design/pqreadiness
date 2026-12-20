@@ -8,8 +8,8 @@
     "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "3fca6f972d0ca30ef95040321dd563a49be203cc",
-    "fresh_as_of": "2026-12-19",
+    "project_commit": "ef41b461df7a1629dfbd83d524d12a56f3cf8754",
+    "fresh_as_of": "2026-12-20",
     "config": {
       "profile": "enterprise",
       "exclusions": [],
@@ -1997,7 +1997,7 @@
       "tainted": false,
       "snippet": "digest = hashlib.sha256(",
       "finding": {
-        "id": "PQ-5e75a29d90f62c36",
+        "id": "PQ-5e75a29d90f62c36-2",
         "rule_id": "sha256",
         "title": "SHA-256",
         "category": "weak_primitive",
@@ -2707,10 +2707,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1543,
-        "edges": 2559,
+        "functions": 1546,
+        "edges": 2565,
         "crypto_calls": 35,
-        "unresolved": 6401,
+        "unresolved": 6446,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2756,7 +2756,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 6401 вызовов не разрешено статически"
+      "call-graph: 6446 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2808,9 +2808,9 @@
     },
     "base": {
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
-      "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
+      "path": "/tmp/pr58wt/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
-      "age_days": 11,
+      "age_days": 12,
       "freshness": "fresh"
     },
     "limits": {
