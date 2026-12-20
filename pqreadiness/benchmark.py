@@ -27,8 +27,8 @@ def _mean(values: list[float]) -> float | None:
 
 
 def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
-             methodology: str = "", corpus_version: str = "",
-             rule_pack_version: str = "") -> dict[str, Any]:
+             methodology: str = "", dataset_version: str = "",
+             corpus_version: str = "", rule_pack_version: str = "") -> dict[str, Any]:
     items = [dict(case) for case in cases]
     tp = fp = fn = tn = 0
     times: list[float] = []
@@ -97,6 +97,7 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
         "schema": SCHEMA,
         "dataset": dataset,
         "methodology": methodology,
+        "dataset_version": dataset_version,
         "corpus_version": corpus_version,
         "rule_pack_version": rule_pack_version,
         "cases": len(items),
@@ -203,7 +204,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         f"- Dataset: {report['dataset']}",
         f"- Methodology: {report['methodology']}",
     ]
-    for key in ("corpus_version", "rule_pack_version"):
+    for key in ("dataset_version", "corpus_version", "rule_pack_version"):
         if report.get(key):
             lines.append(f"- {key.replace('_', ' ').capitalize()}: {report[key]}")
     scope = report.get("metrics_scope")

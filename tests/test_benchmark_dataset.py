@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from pqreadiness.rulepack import RULE_PACK_VERSION
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "run_benchmark.py"
 
@@ -37,12 +39,21 @@ def test_committed_benchmark_dataset_and_report_are_reproducible():
     assert dataset["schema"] == "pqreadiness-benchmark-dataset/1"
     assert dataset["static_targets"]
     assert dataset["llm_eval"]
+    assert dataset["dataset_version"]
+    assert "rule_pack_version" not in dataset
     runner = _load_runner()
     committed = json.loads((ROOT / "benchmarks" / "report.json").read_text(
         encoding="utf-8"))
     fresh = runner.build_report(ROOT / "benchmarks" / "dataset.json")
     assert _deterministic(committed) == _deterministic(fresh)
     assert committed["dataset"] and committed["methodology"]
+    assert committed["rule_pack_version"] == RULE_PACK_VERSION
+    assert committed["dataset_version"] == dataset["dataset_version"]
+    assert committed["rule_pack_version"] != committed["dataset_version"]
+    assert f"- Rule pack version: {RULE_PACK_VERSION}" in (
+        ROOT / "benchmarks" / "report.md").read_text(encoding="utf-8")
+    assert f"- Dataset version: {dataset['dataset_version']}" in (
+        ROOT / "benchmarks" / "report.md").read_text(encoding="utf-8")
     assert committed["metrics"]["precision"] is not None
     assert committed["metrics"]["recall"] is not None
     assert committed["llm"]["cases"] > 0
@@ -130,6 +141,8 @@ def test_run_benchmark_cli_write_with_dataset_option(tmp_path, monkeypatch):
     assert saved["dataset"] == "custom-cli-dataset"
     assert saved["methodology"] == "custom methodology"
     assert saved["dataset_file"] == str(dataset_path)
+    assert saved["rule_pack_version"] == RULE_PACK_VERSION
+    assert saved["dataset_version"] == dataset["dataset_version"]
     assert out_md.read_text(encoding="utf-8").startswith("# Benchmark report")
 
 
@@ -161,10 +174,53 @@ def test_run_benchmark_cli_rejects_invalid_dataset_without_touching_reports(
     incomplete.write_text(
         json.dumps({"schema": "pqreadiness-benchmark-dataset/1"}),
         encoding="utf-8")
-    for dataset in (missing, malformed, incomplete):
+    mismatched = tmp_path / "mismatched.json"
+    mismatched.write_text(
+        json.dumps({
+            "schema": "pqreadiness-benchmark-dataset/1",
+            "dataset": "mismatch",
+            "methodology": "fixture",
+            "rule_pack_version": "pqreadiness-1",
+            "static_targets": [],
+        }),
+        encoding="utf-8")
+    for dataset in (missing, malformed, incomplete, mismatched):
         proc = subprocess.run(
             [sys.executable, str(SCRIPT), "--dataset", str(dataset), "--write"],
             capture_output=True, text=True, cwd=ROOT)
         assert proc.returncode != 0, dataset.name
         assert proc.stderr.strip(), dataset.name
+        if dataset is mismatched:
+            assert RULE_PACK_VERSION in proc.stderr
     assert (committed_json.read_bytes(), committed_md.read_bytes()) == before
+
+
+def test_benchmark_rejects_dataset_rule_pack_version_mismatch(tmp_path):
+    import pytest
+
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(json.dumps({
+        "schema": "pqreadiness-benchmark-dataset/1",
+        "dataset": "mismatch",
+        "methodology": "fixture",
+        "rule_pack_version": "pqreadiness-1",
+        "static_targets": [],
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="rule_pack_version"):
+        _load_runner().build_report(dataset_path)
+
+
+def test_benchmark_accepts_matching_dataset_rule_pack_version_and_stamps_scanner(
+        tmp_path):
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(json.dumps({
+        "schema": "pqreadiness-benchmark-dataset/1",
+        "dataset": "matching",
+        "methodology": "fixture",
+        "dataset_version": "dataset-label-2",
+        "rule_pack_version": RULE_PACK_VERSION,
+        "static_targets": [],
+    }), encoding="utf-8")
+    report = _load_runner().build_report(dataset_path)
+    assert report["rule_pack_version"] == RULE_PACK_VERSION
+    assert report["dataset_version"] == "dataset-label-2"

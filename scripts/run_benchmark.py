@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
 from pqreadiness import benchmark  # noqa: E402
 from pqreadiness.detect.source import scan_path  # noqa: E402
 from pqreadiness.llm.evals import run_eval  # noqa: E402
+from pqreadiness.rulepack import RULE_PACK_VERSION  # noqa: E402
 
 DATASET = ROOT / "benchmarks" / "dataset.json"
 REPORT_JSON = ROOT / "benchmarks" / "report.json"
@@ -99,6 +100,13 @@ def _static_cases(dataset: dict[str, Any]) -> list[dict[str, Any]]:
 
 def build_report(dataset_path: Path = DATASET) -> dict[str, Any]:
     dataset = json.loads(Path(dataset_path).read_text(encoding="utf-8"))
+    if "rule_pack_version" in dataset:
+        declared = str(dataset.get("rule_pack_version") or "")
+        if declared != RULE_PACK_VERSION:
+            raise ValueError(
+                f"dataset {dataset_path}: rule_pack_version {declared!r} does not "
+                f"match the scanner rule pack {RULE_PACK_VERSION!r}; store the "
+                "dataset's own label in dataset_version instead")
     static_cases = _static_cases(dataset)
     llm_eval_path = dataset.get("llm_eval")
     llm_block = None
@@ -109,8 +117,9 @@ def build_report(dataset_path: Path = DATASET) -> dict[str, Any]:
         static_cases,
         dataset=str(dataset["dataset"]),
         methodology=str(dataset["methodology"]),
+        dataset_version=str(dataset.get("dataset_version") or ""),
         corpus_version=str(dataset.get("corpus_version") or ""),
-        rule_pack_version=str(dataset.get("rule_pack_version") or ""),
+        rule_pack_version=RULE_PACK_VERSION,
     )
     benchmark.require_publication_context(report)
     report["metrics_scope"] = "static-detector"
