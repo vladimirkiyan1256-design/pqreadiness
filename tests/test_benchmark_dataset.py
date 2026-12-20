@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,3 +97,58 @@ def test_benchmark_report_keeps_static_and_llm_metrics_separate(tmp_path):
     assert llm["precision"] == 0.5
     assert llm["recall"] == 0.5
     assert llm["f1"] == 0.5
+
+
+def test_run_benchmark_cli_prints_markdown_without_writing(tmp_path, monkeypatch,
+                                                           capsys):
+    runner = _load_runner()
+    out_json = tmp_path / "report.json"
+    out_md = tmp_path / "report.md"
+    monkeypatch.setattr(runner, "REPORT_JSON", out_json)
+    monkeypatch.setattr(runner, "REPORT_MD", out_md)
+    assert runner.main([]) == 0
+    stdout = capsys.readouterr().out
+    assert stdout.startswith("# Benchmark report")
+    assert not out_json.exists()
+    assert not out_md.exists()
+
+
+def test_run_benchmark_cli_write_with_dataset_option(tmp_path, monkeypatch):
+    runner = _load_runner()
+    out_json = tmp_path / "report.json"
+    out_md = tmp_path / "report.md"
+    monkeypatch.setattr(runner, "REPORT_JSON", out_json)
+    monkeypatch.setattr(runner, "REPORT_MD", out_md)
+    dataset = json.loads((ROOT / "benchmarks" / "dataset.json").read_text(
+        encoding="utf-8"))
+    dataset["dataset"] = "custom-cli-dataset"
+    dataset["methodology"] = "custom methodology"
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(json.dumps(dataset), encoding="utf-8")
+    assert runner.main(["--dataset", str(dataset_path), "--write"]) == 0
+    saved = json.loads(out_json.read_text(encoding="utf-8"))
+    assert saved["dataset"] == "custom-cli-dataset"
+    assert saved["methodology"] == "custom methodology"
+    assert saved["dataset_file"] == str(dataset_path)
+    assert out_md.read_text(encoding="utf-8").startswith("# Benchmark report")
+
+
+def test_run_benchmark_cli_rejects_invalid_dataset_without_touching_reports(
+        tmp_path):
+    committed_json = ROOT / "benchmarks" / "report.json"
+    committed_md = ROOT / "benchmarks" / "report.md"
+    before = (committed_json.read_bytes(), committed_md.read_bytes())
+    missing = tmp_path / "missing.json"
+    malformed = tmp_path / "malformed.json"
+    malformed.write_text("{not json", encoding="utf-8")
+    incomplete = tmp_path / "incomplete.json"
+    incomplete.write_text(
+        json.dumps({"schema": "pqreadiness-benchmark-dataset/1"}),
+        encoding="utf-8")
+    for dataset in (missing, malformed, incomplete):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--dataset", str(dataset), "--write"],
+            capture_output=True, text=True, cwd=ROOT)
+        assert proc.returncode != 0, dataset.name
+        assert proc.stderr.strip(), dataset.name
+    assert (committed_json.read_bytes(), committed_md.read_bytes()) == before

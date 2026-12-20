@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import zlib
 
 import pytest
@@ -391,3 +392,52 @@ def test_benchmark_llm_cost_field_is_per_case():
     assert report["llm"]["cost_per_case"] == 0.03
     assert report["llm"]["avg_tokens"] == 200.0
     assert "cost_per_repo" not in report["llm"]
+
+
+git_available = pytest.mark.skipif(
+    subprocess.run(["git", "--version"], capture_output=True).returncode != 0,
+    reason="git is not installed")
+
+
+def _git(path, *args):
+    return subprocess.run(["git", "-C", str(path), *args], check=True,
+                          capture_output=True, text=True).stdout
+
+
+@git_available
+def test_scan_manifest_keeps_source_commit_when_head_only_updates_reports(
+        tmp_path):
+    from pqreadiness.git import source_commit
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "config", "user.email", "dev@example.com")
+    _git(repo, "config", "user.name", "Dev")
+    (repo / "app.py").write_text(
+        "import hashlib\nhashlib.md5(b'x').digest()\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "source")
+    source = _git(repo, "rev-parse", "HEAD").strip()
+
+    first = tmp_path / "out-1"
+    assert cli.main(["scan", str(repo), "--out", str(first)]) in (0, 1)
+    scan_one = json.loads((first / "scan.json").read_text(encoding="utf-8"))
+    assert scan_one["manifest"]["project_commit"] == source
+
+    (repo / "pqreadiness-out").mkdir()
+    (repo / "pqreadiness-out" / "scan.json").write_text("{}\n", encoding="utf-8")
+    (repo / "benchmarks").mkdir()
+    (repo / "benchmarks" / "report.md").write_text(
+        "# Benchmark report\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "resync report artifacts")
+    head = _git(repo, "rev-parse", "HEAD").strip()
+    assert head != source
+    assert source_commit(repo).sha == source
+
+    second = tmp_path / "out-2"
+    assert cli.main(["scan", str(repo), "--out", str(second)]) in (0, 1)
+    scan_two = json.loads((second / "scan.json").read_text(encoding="utf-8"))
+    assert scan_two["manifest"]["project_commit"] == source
+    assert scan_two["manifest"]["project_commit"] != head
