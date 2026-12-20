@@ -133,6 +133,22 @@ def test_run_benchmark_cli_write_with_dataset_option(tmp_path, monkeypatch):
     assert out_md.read_text(encoding="utf-8").startswith("# Benchmark report")
 
 
+def test_run_benchmark_cli_accepts_relative_dataset_inside_repo(
+        tmp_path, monkeypatch):
+    runner = _load_runner()
+    out_json = tmp_path / "report.json"
+    out_md = tmp_path / "report.md"
+    monkeypatch.setattr(runner, "REPORT_JSON", out_json)
+    monkeypatch.setattr(runner, "REPORT_MD", out_md)
+    monkeypatch.chdir(ROOT)
+    relative = Path("benchmarks") / "dataset.json"
+    assert relative.is_file()
+    assert runner.main(["--dataset", str(relative), "--write"]) == 0
+    saved = json.loads(out_json.read_text(encoding="utf-8"))
+    assert saved["dataset_file"] == "benchmarks/dataset.json"
+    assert out_md.read_text(encoding="utf-8").startswith("# Benchmark report")
+
+
 def test_run_benchmark_cli_rejects_invalid_dataset_without_touching_reports(
         tmp_path):
     committed_json = ROOT / "benchmarks" / "report.json"

@@ -2,8 +2,7 @@
 
 Документ фиксирует, как 16 логических компонентов §2.1 ложатся на
 существующий код, и правила §2.2–§2.3. Состояние кода актуализировано
-2026-12-20 по `feat/detector-backlog` (`5f99d8f`; 92 тест-файла, 1665
-тестов).
+2026-12-20 по `feat/detector-backlog` (92 тест-файла, 1670 тестов).
 
 Правило по §2.1 выполнено: компоненты — логические роли существующих
 модулей, а не 16 новых пакетов; параллельных реализаций нет.
@@ -27,7 +26,7 @@
 | 13 | Finding Correlation & Deduplication | `canonical.py`, `changes.py`, `backfill.py`, `correlation.py` (§9, `pqreadiness-correlation/1`) | есть: канонизация крипто-активов и стабильные ID; корреляции строятся только по доказанным связям (`attack_paths`/links, data-flow, call graph, sequence), эвристические совпадения остаются `related`, а не гипотезами; дубликаты гипотез подавляются с записью; подключено в `scan --deep` и `analysis-correlation.json` |
 | 14 | Risk and Exploitability Assessment | `score.py`, `context.py`, `profiles.py`, `finding.py` (exploitability), `risk.py` (§10, `crypto-defect-risk/1`) | есть для PQ/risk/bounty-шкал и per-class `risk.py`: рубрики по классам дефектов, `confirmed` только по статусу Verification Engine, каждый фактор с входом и баллами; отдельной метрики Exposure нет (`remote_exposure` — фактор предпосылок внутри рубрики) |
 | 15 | Reporting and Export | `report.py` (MD/HTML/PDF), `reporting.py` (карточки и разделы), `pdf/document.py`, `sarif.py`, `cbom.py`, `vex.py`, `snapshot.py` | есть, 8 форматов в `pqreadiness-out/`; `--deep`/`--verify` дополнительно пишут `analysis-*.json` |
-| 16 | Regression & Benchmark Infrastructure | golden-корпус `tests/corpus/`, 92 тест-файла (1665 тестов), `scripts/check_reports.py` в CI, `scripts/bench_*.py`, `benchmarks/dataset.json` + `scripts/run_benchmark.py` → `benchmarks/report.json`/`report.md` | есть |
+| 16 | Regression & Benchmark Infrastructure | golden-корпус `tests/corpus/`, 92 тест-файла (1670 тестов), `scripts/check_reports.py` в CI, `scripts/bench_*.py`, `benchmarks/dataset.json` + `scripts/run_benchmark.py` → `benchmarks/report.json`/`report.md` | есть |
 
 ## 2.2. Единая модель находки
 

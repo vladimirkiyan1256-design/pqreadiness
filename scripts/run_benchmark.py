@@ -116,8 +116,9 @@ def build_report(dataset_path: Path = DATASET) -> dict[str, Any]:
     report["metrics_scope"] = "static-detector"
     if llm_block is not None:
         report["llm"] = llm_block
-    report["dataset_file"] = Path(dataset_path).relative_to(ROOT).as_posix() \
-        if Path(dataset_path).resolve().is_relative_to(ROOT) else str(dataset_path)
+    resolved_dataset = Path(dataset_path).resolve()
+    report["dataset_file"] = resolved_dataset.relative_to(ROOT).as_posix() \
+        if resolved_dataset.is_relative_to(ROOT) else str(dataset_path)
     return report
 
 
