@@ -262,19 +262,54 @@ def test_correlation_graph_edges_carry_real_attack_path_reasons():
 def test_risk_refuses_unsandboxed_harness_run(tmp_path):
     from pqreadiness import harness
 
+    def _unescaped_probe(script: str, *, root, limits=None):
+        return harness.Run(
+            exit_code=0, result={"outcome": "reproduced", "detail": "fixed iv"},
+            limits=limits or harness.Limits(timeout=10),
+            probe_sha256=harness.hashlib.sha256(
+                (harness.PREAMBLE + "\n" + script).encode()).hexdigest(),
+            isolated=False, sandbox="", run_id=harness.secrets.token_hex(16),
+            started_at=harness._now_utc(),
+        )
+
+    def _stub_program(files, commands, *, root, limits=None, env=None):
+        return harness.Run(limits=limits or harness.Limits(timeout=10),
+                           isolated=False, sandbox="",
+                           error="program runner stub",
+                           run_id=harness.secrets.token_hex(16),
+                           started_at=harness._now_utc())
+
     finding = _finding("F-1", "uses random for key")
     finding["verification_status"] = "confirmed"
     assert risk.assess(finding)["status"] == "potential"
 
-    result = harness.run("finish('reproduced', 'fixed iv')\n", root=tmp_path,
-                         limits=harness.Limits(timeout=10))
-    if not result.isolated:
-        finding["tests"] = [{"method": "unit-test",
-                             "outcome": result.outcome or "reproduced",
-                             "probe_sha256": result.probe_sha256,
-                             "harness": result.provenance()}]
-        assert risk.assess(finding)["status"] == "potential"
-        assert risk.assess(finding)["confirmed"] is False
+    run, _run_program, provenance_for_run, verify = harness._make_authority(
+        _unescaped_probe, _stub_program)
+    result = run("finish('reproduced', 'fixed iv')\n", root=tmp_path,
+                 limits=harness.Limits(timeout=10))
+    assert result.isolated is False
+    provenance = provenance_for_run(result)
+    assert provenance["attested"] is False
+    assert verify(provenance) != ""
+
+    finding["tests"] = [{"method": "unit-test", "outcome": "reproduced",
+                         "probe_sha256": result.probe_sha256,
+                         "harness": provenance}]
+    assert risk.assess(finding)["status"] == "potential"
+    assert risk.assess(finding)["confirmed"] is False
+
+    forged = harness.Run(
+        exit_code=0, result={"outcome": "reproduced", "detail": "fixed iv"},
+        isolated=True, sandbox=harness.SANDBOX,
+        probe_sha256=result.probe_sha256,
+        run_id=harness.secrets.token_hex(16),
+        started_at=harness._now_utc(),
+    ).provenance()
+    finding["tests"] = [{"method": "unit-test", "outcome": "reproduced",
+                         "probe_sha256": result.probe_sha256,
+                         "harness": forged}]
+    assert risk.assess(finding)["status"] == "potential"
+    assert risk.assess(finding)["confirmed"] is False
 
 
 def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
