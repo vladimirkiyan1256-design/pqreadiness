@@ -15,13 +15,14 @@ function stays "unknown" instead of claiming there is no path.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass
 from pathlib import Path
 
 _IDENT = re.compile(r"[A-Za-z_$][\w$]*")
 
 _GO = re.compile(r"(?m)^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*\(([^)]*)\)")
-_RUST = re.compile(r"(?m)^\s*(pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)")
+_RUST = re.compile(r"(?m)^[ \t]*(pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)")
 _JAVA = re.compile(
     r"(?m)^[ \t]*(?:(public|protected|private|internal)\s+)?"
     r"(?:static\s+|final\s+|synchronized\s+|abstract\s+|virtual\s+|override\s+|async\s+)*"
@@ -100,7 +101,15 @@ def _line_text(info: FileFunctions, line: int | None) -> str:
     return lines[line - 1] if 0 < line <= len(lines) else ""
 
 
-def _brace_body(text: str, open_index: int) -> int:
+def _newlines(text: str) -> tuple[int, ...]:
+    return tuple(index for index, char in enumerate(text) if char == "\n")
+
+
+def _line_of(newlines: tuple[int, ...], pos: int) -> int:
+    return bisect_left(newlines, pos) + 1
+
+
+def _brace_body(text: str, open_index: int, newlines: tuple[int, ...]) -> int:
     depth = 0
     for pos in range(open_index, len(text)):
         char = text[pos]
@@ -109,13 +118,13 @@ def _brace_body(text: str, open_index: int) -> int:
         elif char == "}":
             depth -= 1
             if depth == 0:
-                return text.count("\n", 0, pos) + 1
-    return text.count("\n", 0, len(text)) + 1
+                return _line_of(newlines, pos)
+    return len(newlines) + 1
 
 
-def _python_body(text: str, match: re.Match[str]) -> int:
+def _python_body(text: str, match: re.Match[str], newlines: tuple[int, ...]) -> int:
     indent = len(match.group(1).expandtabs())
-    start_line = text.count("\n", 0, match.end()) + 1
+    start_line = _line_of(newlines, match.end())
     lines = text.splitlines()
     last = start_line
     for number in range(start_line, len(lines)):  # lines[number] is line number+1
@@ -148,6 +157,7 @@ def _params(raw: str, language: str) -> frozenset[str]:
 
 def _go_functions(text: str) -> list[Function]:
     found = []
+    newlines = _newlines(text)
     for match in _GO.finditer(text):
         name = match.group(1)
         if name in _KEYWORDS:
@@ -156,56 +166,60 @@ def _go_functions(text: str) -> list[Function]:
         if brace < 0:
             continue
         found.append(Function(name, _params(match.group(2), "go"),
-                              text.count("\n", 0, match.start()) + 1,
-                              _brace_body(text, brace), name[:1].isupper()))
+                              _line_of(newlines, match.start()),
+                              _brace_body(text, brace, newlines), name[:1].isupper()))
     return found
 
 
 def _rust_functions(text: str) -> list[Function]:
     found = []
+    newlines = _newlines(text)
     for match in _RUST.finditer(text):
         brace = text.find("{", match.end())
         if brace < 0:
             continue
         found.append(Function(match.group(2), _params(match.group(3), "rust"),
-                              text.count("\n", 0, match.start()) + 1,
-                              _brace_body(text, brace), bool(match.group(1))))
+                              _line_of(newlines, match.start()),
+                              _brace_body(text, brace, newlines), bool(match.group(1))))
     return found
 
 
 def _jvm_functions(text: str) -> list[Function]:
     found = []
+    newlines = _newlines(text)
     for match in _JAVA.finditer(text):
         name = match.group(2)
         if name in _KEYWORDS:
             continue
         found.append(Function(name, _params(match.group(3), "jvm"),
-                              text.count("\n", 0, match.start()) + 1,
-                              _brace_body(text, match.end() - 1),
+                              _line_of(newlines, match.start()),
+                              _brace_body(text, match.end() - 1, newlines),
                               (match.group(1) or "") in {"public", "protected"}))
     return found
 
 
 def _js_functions(text: str) -> list[Function]:
     found = []
+    newlines = _newlines(text)
     for match in _JS.finditer(text):
         if match.group(2):
             name, params, exported = match.group(2), match.group(3), bool(match.group(1))
         else:
             name, params, exported = match.group(5), match.group(6), bool(match.group(4))
         found.append(Function(name, _params(params, "js"),
-                              text.count("\n", 0, match.start()) + 1,
-                              _brace_body(text, match.end() - 1), exported))
+                              _line_of(newlines, match.start()),
+                              _brace_body(text, match.end() - 1, newlines), exported))
     return found
 
 
 def _python_functions(text: str) -> list[Function]:
     found = []
+    newlines = _newlines(text)
     for match in _PY.finditer(text):
         name = match.group(2)
         found.append(Function(name, _params(match.group(3), "python"),
-                              text.count("\n", 0, match.start()) + 1,
-                              _python_body(text, match),
+                              _line_of(newlines, match.start()),
+                              _python_body(text, match, newlines),
                               not name.startswith("_")))
     return found
 

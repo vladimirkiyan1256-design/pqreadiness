@@ -1,14 +1,245 @@
 {
   "version": 1,
-  "created": "2026-12-19 12:47 UTC",
+  "created": "2026-12-20 11:42 UTC",
   "target": ".",
   "grade": "A",
-  "score": 100.0,
+  "score": 85.0,
   "pq_grade": "A",
   "pq_score": 100.0,
   "profile": "enterprise",
   "zk_curve_count": 0,
   "findings": {
+    "575deca54f5f5fcb28e84b5ec0f8eabb#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 222,
+      "severity": "info"
+    },
+    "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 256,
+      "severity": "info"
+    },
+    "575deca54f5f5fcb28e84b5ec0f8eabb#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 474,
+      "severity": "info"
+    },
+    "575deca54f5f5fcb28e84b5ec0f8eabb#3": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 667,
+      "severity": "info"
+    },
+    "91e929a64571c72b5c692495c9f26d80#0": {
+      "algorithm": "Hash reused across contexts without a domain tag",
+      "surface": "source",
+      "location": "pqreadiness/harness.py",
+      "line": 667,
+      "severity": "medium"
+    },
+    "5fb129f121076e8ad4c62598681e7c16#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/cbom.py",
+      "line": 132,
+      "severity": "info"
+    },
+    "79fbc79b889c927a0a95383d0512fe77#0": {
+      "algorithm": "SHA-1",
+      "surface": "source",
+      "location": "pqreadiness/collect.py",
+      "line": 211,
+      "severity": "info"
+    },
+    "bb4e7e2b94aa5223209bf33e9fca2060#0": {
+      "algorithm": "SHA-1",
+      "surface": "source",
+      "location": "pqreadiness/bankdata.py",
+      "line": 332,
+      "severity": "info"
+    },
+    "f64b7ea1390761243bf7a987382a9992#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/memory.py",
+      "line": 54,
+      "severity": "info"
+    },
+    "f64b7ea1390761243bf7a987382a9992#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/memory.py",
+      "line": 62,
+      "severity": "info"
+    },
+    "7ab5057f14e0984fa45a482697844f4d#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/waivers.py",
+      "line": 20,
+      "severity": "info"
+    },
+    "e770e8428b99e729cb541b073a5c98a1#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/rulepack.py",
+      "line": 34,
+      "severity": "info"
+    },
+    "d5484ba6d2ba64aaeca046e81f14bc48#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/identity.py",
+      "line": 31,
+      "severity": "info"
+    },
+    "fc22b1e98211a87bd37496466e175c97#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/vex.py",
+      "line": 166,
+      "severity": "info"
+    },
+    "126592ff23701a64d436fd7e3c53bd6e#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/correlation.py",
+      "line": 114,
+      "severity": "info"
+    },
+    "ee1abf358bd0cc104880239ab30febde#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/cloud_live.py",
+      "line": 82,
+      "severity": "info"
+    },
+    "ee1abf358bd0cc104880239ab30febde#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/cloud_live.py",
+      "line": 108,
+      "severity": "info"
+    },
+    "320ef0033e6520485d76fc94b84329c6#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/llm/discovery.py",
+      "line": 474,
+      "severity": "info"
+    },
+    "4fc479c2a00ab68970904a69ec72e6d2#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/research/conflicts.py",
+      "line": 162,
+      "severity": "info"
+    },
+    "b9f6a666ef8164ca997c14cc9b8162da#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/research/sources.py",
+      "line": 247,
+      "severity": "info"
+    },
+    "b9f6a666ef8164ca997c14cc9b8162da#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/research/sources.py",
+      "line": 310,
+      "severity": "info"
+    },
+    "b9f6a666ef8164ca997c14cc9b8162da#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/research/sources.py",
+      "line": 557,
+      "severity": "info"
+    },
+    "6d54104dd7a5fbc79a5919b968d27a39#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/research/gate.py",
+      "line": 86,
+      "severity": "info"
+    },
+    "e63a5e4e8e7afbae3b6144b2e2eb404d#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/integration.py",
+      "line": 216,
+      "severity": "info"
+    },
+    "4b2f80263cb18e080607e883d952f494#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/graph.py",
+      "line": 317,
+      "severity": "info"
+    },
+    "4b2f80263cb18e080607e883d952f494#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/graph.py",
+      "line": 488,
+      "severity": "info"
+    },
+    "1aac1bb34215a50fa6baaa01be159e2d#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/properties.py",
+      "line": 136,
+      "severity": "info"
+    },
+    "1aac1bb34215a50fa6baaa01be159e2d#1": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/properties.py",
+      "line": 164,
+      "severity": "info"
+    },
+    "1aac1bb34215a50fa6baaa01be159e2d#2": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/properties.py",
+      "line": 179,
+      "severity": "info"
+    },
+    "5ecb2afa8eb131c7cbea22d10099a0b8#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/attack_paths.py",
+      "line": 386,
+      "severity": "info"
+    },
+    "c9dd844a8ddab00f3d48b50f14a6b5e6#0": {
+      "algorithm": "SHA-256",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/fuzzing.py",
+      "line": 175,
+      "severity": "info"
+    },
+    "37402d9848da8d056c1184e8affaa391#0": {
+      "algorithm": "Hash reused across contexts without a domain tag",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/languages.py",
+      "line": 537,
+      "severity": "medium"
+    },
+    "37402d9848da8d056c1184e8affaa391#1": {
+      "algorithm": "Hash reused across contexts without a domain tag",
+      "surface": "source",
+      "location": "pqreadiness/xmodule/languages.py",
+      "line": 565,
+      "severity": "medium"
+    },
     "67c0b593a1ccedb930bc6a3870a85884#0": {
       "algorithm": "SHA-256",
       "surface": "source",
@@ -42,209 +273,6 @@
       "surface": "source",
       "location": "scripts/build_corpus_citations.py",
       "line": 110,
-      "severity": "info"
-    },
-    "79fbc79b889c927a0a95383d0512fe77#0": {
-      "algorithm": "SHA-1",
-      "surface": "source",
-      "location": "pqreadiness/collect.py",
-      "line": 211,
-      "severity": "info"
-    },
-    "e770e8428b99e729cb541b073a5c98a1#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/rulepack.py",
-      "line": 34,
-      "severity": "info"
-    },
-    "7ab5057f14e0984fa45a482697844f4d#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/waivers.py",
-      "line": 20,
-      "severity": "info"
-    },
-    "d5484ba6d2ba64aaeca046e81f14bc48#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/identity.py",
-      "line": 31,
-      "severity": "info"
-    },
-    "bb4e7e2b94aa5223209bf33e9fca2060#0": {
-      "algorithm": "SHA-1",
-      "surface": "source",
-      "location": "pqreadiness/bankdata.py",
-      "line": 332,
-      "severity": "info"
-    },
-    "126592ff23701a64d436fd7e3c53bd6e#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/correlation.py",
-      "line": 114,
-      "severity": "info"
-    },
-    "fc22b1e98211a87bd37496466e175c97#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/vex.py",
-      "line": 166,
-      "severity": "info"
-    },
-    "f64b7ea1390761243bf7a987382a9992#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/memory.py",
-      "line": 54,
-      "severity": "info"
-    },
-    "f64b7ea1390761243bf7a987382a9992#1": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/memory.py",
-      "line": 62,
-      "severity": "info"
-    },
-    "575deca54f5f5fcb28e84b5ec0f8eabb#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/harness.py",
-      "line": 217,
-      "severity": "info"
-    },
-    "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/harness.py",
-      "line": 251,
-      "severity": "info"
-    },
-    "575deca54f5f5fcb28e84b5ec0f8eabb#2": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/harness.py",
-      "line": 462,
-      "severity": "info"
-    },
-    "5fb129f121076e8ad4c62598681e7c16#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/cbom.py",
-      "line": 132,
-      "severity": "info"
-    },
-    "ee1abf358bd0cc104880239ab30febde#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/cloud_live.py",
-      "line": 82,
-      "severity": "info"
-    },
-    "ee1abf358bd0cc104880239ab30febde#1": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/cloud_live.py",
-      "line": 108,
-      "severity": "info"
-    },
-    "4b2f80263cb18e080607e883d952f494#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/graph.py",
-      "line": 317,
-      "severity": "info"
-    },
-    "4b2f80263cb18e080607e883d952f494#1": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/graph.py",
-      "line": 488,
-      "severity": "info"
-    },
-    "e63a5e4e8e7afbae3b6144b2e2eb404d#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/integration.py",
-      "line": 211,
-      "severity": "info"
-    },
-    "1aac1bb34215a50fa6baaa01be159e2d#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/properties.py",
-      "line": 136,
-      "severity": "info"
-    },
-    "1aac1bb34215a50fa6baaa01be159e2d#1": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/properties.py",
-      "line": 164,
-      "severity": "info"
-    },
-    "1aac1bb34215a50fa6baaa01be159e2d#2": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/properties.py",
-      "line": 179,
-      "severity": "info"
-    },
-    "c9dd844a8ddab00f3d48b50f14a6b5e6#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/fuzzing.py",
-      "line": 175,
-      "severity": "info"
-    },
-    "5ecb2afa8eb131c7cbea22d10099a0b8#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/xmodule/attack_paths.py",
-      "line": 386,
-      "severity": "info"
-    },
-    "4fc479c2a00ab68970904a69ec72e6d2#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/research/conflicts.py",
-      "line": 162,
-      "severity": "info"
-    },
-    "6d54104dd7a5fbc79a5919b968d27a39#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/research/gate.py",
-      "line": 86,
-      "severity": "info"
-    },
-    "b9f6a666ef8164ca997c14cc9b8162da#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/research/sources.py",
-      "line": 247,
-      "severity": "info"
-    },
-    "b9f6a666ef8164ca997c14cc9b8162da#1": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/research/sources.py",
-      "line": 310,
-      "severity": "info"
-    },
-    "b9f6a666ef8164ca997c14cc9b8162da#2": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/research/sources.py",
-      "line": 557,
-      "severity": "info"
-    },
-    "320ef0033e6520485d76fc94b84329c6#0": {
-      "algorithm": "SHA-256",
-      "surface": "source",
-      "location": "pqreadiness/llm/discovery.py",
-      "line": 474,
       "severity": "info"
     }
   },

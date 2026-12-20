@@ -17,6 +17,7 @@ import pytest
 from pqreadiness import cli, harness, score
 from pqreadiness.canonical import canonical_scan
 from pqreadiness.cli import run_scan
+from pqreadiness.xmodule import runners
 
 ROOT = Path(__file__).parent / "fixtures" / "integration_smoke"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:Z| UTC)?")
@@ -208,7 +209,8 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     assert result.semantic.get("status") == "ok"
     assert result.integration["planned"] >= 3
     assert result.integration["executed"] >= 1
-    assert result.integration["unsupported"] >= 1
+    if not runners.supports("go"):
+        assert result.integration["unsupported"] >= 1
 
     assets = {a.location for a in result.assets}
     assert {"app.py", "pkg/keys.py", "legacy/legacy.go"} <= assets
@@ -233,7 +235,8 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     outcomes = {v.get("outcome"): v.get("status")
                 for a in result.assets for v in a.validation}
     assert outcomes.get("reached") == "under-analysis"
-    assert outcomes.get("unsupported") == "needs-manual-review"
+    if not runners.supports("go"):
+        assert outcomes.get("unsupported") == "needs-manual-review"
     assert "confirmed" not in outcomes.values()
 
     # 3. Correlation/dedup: duplicates merged, distinct findings preserved.

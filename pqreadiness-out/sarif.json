@@ -10,6 +10,28 @@
           "informationUri": "https://github.com/pqreadiness/pqreadiness",
           "rules": [
             {
+              "id": "PQ-HASH-DOMAIN-SEPARATION",
+              "name": "Hash reused across contexts without a domain tag",
+              "shortDescription": {
+                "text": "Hash reused across contexts without a domain tag (protocol)"
+              },
+              "fullDescription": {
+                "text": "Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported."
+              },
+              "help": {
+                "text": "Recommended replacement: Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+                "markdown": ""
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "severity": "medium",
+                "quantumVulnerable": false,
+                "deprecated": false
+              }
+            },
+            {
               "id": "PQ-SHA1",
               "name": "SHA-1",
               "shortDescription": {
@@ -60,6 +82,1029 @@
         "id": "pqreadiness/."
       },
       "results": [
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(_canonical(result).encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/harness.py"
+                },
+                "region": {
+                  "startLine": 222
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-0cb553e484c6cbe2"
+          },
+          "properties": {
+            "finding_id": "PQ-0cb553e484c6cbe2",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return len(raw) == hashlib.sha256().digest_size"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/harness.py"
+                },
+                "region": {
+                  "startLine": 256
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-402be6b1e4abd053"
+          },
+          "properties": {
+            "finding_id": "PQ-402be6b1e4abd053",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/harness.py"
+                },
+                "region": {
+                  "startLine": 474
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-50a041d89874f663"
+          },
+          "properties": {
+            "finding_id": "PQ-50a041d89874f663",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: probe_hash = hashlib.sha256(_canonical("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/harness.py"
+                },
+                "region": {
+                  "startLine": 667
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8f3fbf3cf7306104"
+          },
+          "properties": {
+            "finding_id": "PQ-8f3fbf3cf7306104",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-HASH-DOMAIN-SEPARATION",
+          "level": "warning",
+          "message": {
+            "text": "Hash reused across contexts without a domain tag on source surface: probe_hash = hashlib.sha256(_canonical("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/harness.py"
+                },
+                "region": {
+                  "startLine": 667
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d0c802da9d90290e"
+          },
+          "properties": {
+            "finding_id": "PQ-d0c802da9d90290e",
+            "surface": "source",
+            "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "_execute_program",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256(payload).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/cbom.py"
+                },
+                "region": {
+                  "startLine": 132
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3571a0c0fb73286c"
+          },
+          "properties": {
+            "finding_id": "PQ-3571a0c0fb73286c",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA1",
+          "level": "note",
+          "message": {
+            "text": "SHA-1 on source surface: return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + \".json\")"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/collect.py"
+                },
+                "region": {
+                  "startLine": 211
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-54d7fd8a21423ca7"
+          },
+          "properties": {
+            "finding_id": "PQ-54d7fd8a21423ca7",
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA1",
+          "level": "note",
+          "message": {
+            "text": "SHA-1 on source surface: digest = hashlib.sha1(usedforsecurity=False)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/bankdata.py"
+                },
+                "region": {
+                  "startLine": 332
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ce8932b9de2776e6"
+          },
+          "properties": {
+            "finding_id": "PQ-ce8932b9de2776e6",
+            "surface": "source",
+            "replacement": "SHA-256 or SHA-3",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/memory.py"
+                },
+                "region": {
+                  "startLine": 54
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-18f9d98e80e8bc45"
+          },
+          "properties": {
+            "finding_id": "PQ-18f9d98e80e8bc45",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(value.encode(\"utf-8\")).hexdigest()[:16]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/memory.py"
+                },
+                "region": {
+                  "startLine": 62
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3c5034e9c000187f"
+          },
+          "properties": {
+            "finding_id": "PQ-3c5034e9c000187f",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/waivers.py"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-06095c1a7593af5b"
+          },
+          "properties": {
+            "finding_id": "PQ-06095c1a7593af5b",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(canonical_json(value).encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/rulepack.py"
+                },
+                "region": {
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7cdfd9af35135bfa"
+          },
+          "properties": {
+            "finding_id": "PQ-7cdfd9af35135bfa",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return \"PQ-\" + hashlib.sha256(payload.encode(\"utf-8\")).hexdigest()[:16]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/identity.py"
+                },
+                "region": {
+                  "startLine": 31
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2826a33a8528f80e"
+          },
+          "properties": {
+            "finding_id": "PQ-2826a33a8528f80e",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/vex.py"
+                },
+                "region": {
+                  "startLine": 166
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-a9b8f8e021b2510a"
+          },
+          "properties": {
+            "finding_id": "PQ-a9b8f8e021b2510a",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/correlation.py"
+                },
+                "region": {
+                  "startLine": 114
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-aeb0543468f2927e"
+          },
+          "properties": {
+            "finding_id": "PQ-aeb0543468f2927e",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: payload_hash = hashlib.sha256(body).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/cloud_live.py"
+                },
+                "region": {
+                  "startLine": 82
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-66fad923feed4071"
+          },
+          "properties": {
+            "finding_id": "PQ-66fad923feed4071",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/cloud_live.py"
+                },
+                "region": {
+                  "startLine": 108
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-b54b8fdb1e1fca1b"
+          },
+          "properties": {
+            "finding_id": "PQ-b54b8fdb1e1fca1b",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/llm/discovery.py"
+                },
+                "region": {
+                  "startLine": 474
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-7f5a6be79fff0c02"
+          },
+          "properties": {
+            "finding_id": "PQ-7f5a6be79fff0c02",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: conflict_id = \"conf-\" + hashlib.sha256(seed.encode(\"utf-8\")).hexdigest()[:16]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/research/conflicts.py"
+                },
+                "region": {
+                  "startLine": 162
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ed9ee498f08dc7a1"
+          },
+          "properties": {
+            "finding_id": "PQ-ed9ee498f08dc7a1",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return \"doc:\" + hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/research/sources.py"
+                },
+                "region": {
+                  "startLine": 247
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-29855ac459d1997c"
+          },
+          "properties": {
+            "finding_id": "PQ-29855ac459d1997c",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return \"sha256:\" + hashlib.sha256(content).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/research/sources.py"
+                },
+                "region": {
+                  "startLine": 310
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-ce876a7d4eca9686"
+          },
+          "properties": {
+            "finding_id": "PQ-ce876a7d4eca9686",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: \"conflict_id\": \"conf-\" + hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/research/sources.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-590c653282a775d2"
+          },
+          "properties": {
+            "finding_id": "PQ-590c653282a775d2",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(encoded).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/research/gate.py"
+                },
+                "region": {
+                  "startLine": 86
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-e6ae91389ac98c2a"
+          },
+          "properties": {
+            "finding_id": "PQ-e6ae91389ac98c2a",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: content_hash = hashlib.sha256(identity.encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/integration.py"
+                },
+                "region": {
+                  "startLine": 216
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-d6888c29e80d59d1"
+          },
+          "properties": {
+            "finding_id": "PQ-d6888c29e80d59d1",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/graph.py"
+                },
+                "region": {
+                  "startLine": 317
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-fab34beed4abcb7d"
+          },
+          "properties": {
+            "finding_id": "PQ-fab34beed4abcb7d",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/graph.py"
+                },
+                "region": {
+                  "startLine": 488
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-da9d5fc40ad038a4"
+          },
+          "properties": {
+            "finding_id": "PQ-da9d5fc40ad038a4",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(\":\".join(parts).encode()).hexdigest()[:12]"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/properties.py"
+                },
+                "region": {
+                  "startLine": 136
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-2e07491cd6794de9"
+          },
+          "properties": {
+            "finding_id": "PQ-2e07491cd6794de9",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/properties.py"
+                },
+                "region": {
+                  "startLine": 164
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5e75a29d90f62c36"
+          },
+          "properties": {
+            "finding_id": "PQ-5e75a29d90f62c36",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/properties.py"
+                },
+                "region": {
+                  "startLine": 179
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-5e75a29d90f62c36-2"
+          },
+          "properties": {
+            "finding_id": "PQ-5e75a29d90f62c36-2",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: chain_id = \"AP-\" + hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/attack_paths.py"
+                },
+                "region": {
+                  "startLine": 386
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-feae9be00d0bf768"
+          },
+          "properties": {
+            "finding_id": "PQ-feae9be00d0bf768",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: digest = hashlib.sha256("
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/fuzzing.py"
+                },
+                "region": {
+                  "startLine": 175
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-3867f7a9c56ae192"
+          },
+          "properties": {
+            "finding_id": "PQ-3867f7a9c56ae192",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-HASH-DOMAIN-SEPARATION",
+          "level": "warning",
+          "message": {
+            "text": "Hash reused across contexts without a domain tag on source surface: public static String sha256(String text) {"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/languages.py"
+                },
+                "region": {
+                  "startLine": 537
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-8319644cd672de2e"
+          },
+          "properties": {
+            "finding_id": "PQ-8319644cd672de2e",
+            "surface": "source",
+            "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-HASH-DOMAIN-SEPARATION",
+          "level": "warning",
+          "message": {
+            "text": "Hash reused across contexts without a domain tag on source surface: String[] pair = new String[]{name, sha256(render(value))};"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/xmodule/languages.py"
+                },
+                "region": {
+                  "startLine": 565
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-62e2fd8f4ff6e5cd"
+          },
+          "properties": {
+            "finding_id": "PQ-62e2fd8f4ff6e5cd",
+            "surface": "source",
+            "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
+            "severity": "medium",
+            "reachability": "unknown",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
         {
           "ruleId": "PQ-SHA256",
           "level": "note",
@@ -214,905 +1259,6 @@
             "reach_entry": "",
             "tainted": false
           }
-        },
-        {
-          "ruleId": "PQ-SHA1",
-          "level": "note",
-          "message": {
-            "text": "SHA-1 on source surface: return self.root / (hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest() + \".json\")"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/collect.py"
-                },
-                "region": {
-                  "startLine": 211
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-54d7fd8a21423ca7"
-          },
-          "properties": {
-            "finding_id": "PQ-54d7fd8a21423ca7",
-            "surface": "source",
-            "replacement": "SHA-256 or SHA-3",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return hashlib.sha256(canonical_json(value).encode(\"utf-8\")).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/rulepack.py"
-                },
-                "region": {
-                  "startLine": 34
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-7cdfd9af35135bfa"
-          },
-          "properties": {
-            "finding_id": "PQ-7cdfd9af35135bfa",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/waivers.py"
-                },
-                "region": {
-                  "startLine": 20
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-06095c1a7593af5b"
-          },
-          "properties": {
-            "finding_id": "PQ-06095c1a7593af5b",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return \"PQ-\" + hashlib.sha256(payload.encode(\"utf-8\")).hexdigest()[:16]"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/identity.py"
-                },
-                "region": {
-                  "startLine": 31
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-2826a33a8528f80e"
-          },
-          "properties": {
-            "finding_id": "PQ-2826a33a8528f80e",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA1",
-          "level": "note",
-          "message": {
-            "text": "SHA-1 on source surface: digest = hashlib.sha1(usedforsecurity=False)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/bankdata.py"
-                },
-                "region": {
-                  "startLine": 332
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-ce8932b9de2776e6"
-          },
-          "properties": {
-            "finding_id": "PQ-ce8932b9de2776e6",
-            "surface": "source",
-            "replacement": "SHA-256 or SHA-3",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: fingerprint = hashlib.sha256(\"|\".join(sorted(member_ids)).encode(\"utf-8\")).hexdigest()[:12]"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/correlation.py"
-                },
-                "region": {
-                  "startLine": 114
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-aeb0543468f2927e"
-          },
-          "properties": {
-            "finding_id": "PQ-aeb0543468f2927e",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: digest = hashlib.sha256(f\"{scan_target}|{finding_id}\".encode(\"utf-8\")).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/vex.py"
-                },
-                "region": {
-                  "startLine": 166
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-a9b8f8e021b2510a"
-          },
-          "properties": {
-            "finding_id": "PQ-a9b8f8e021b2510a",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return hashlib.sha256(raw.encode(\"utf-8\")).hexdigest()[:32]"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/memory.py"
-                },
-                "region": {
-                  "startLine": 54
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-18f9d98e80e8bc45"
-          },
-          "properties": {
-            "finding_id": "PQ-18f9d98e80e8bc45",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return hashlib.sha256(value.encode(\"utf-8\")).hexdigest()[:16]"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/memory.py"
-                },
-                "region": {
-                  "startLine": 62
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-3c5034e9c000187f"
-          },
-          "properties": {
-            "finding_id": "PQ-3c5034e9c000187f",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return hashlib.sha256(_canonical(result).encode(\"utf-8\")).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/harness.py"
-                },
-                "region": {
-                  "startLine": 217
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-0cb553e484c6cbe2"
-          },
-          "properties": {
-            "finding_id": "PQ-0cb553e484c6cbe2",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return len(raw) == hashlib.sha256().digest_size"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/harness.py"
-                },
-                "region": {
-                  "startLine": 251
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-402be6b1e4abd053"
-          },
-          "properties": {
-            "finding_id": "PQ-402be6b1e4abd053",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/harness.py"
-                },
-                "region": {
-                  "startLine": 462
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-50a041d89874f663"
-          },
-          "properties": {
-            "finding_id": "PQ-50a041d89874f663",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: digest = hashlib.sha256(payload).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/cbom.py"
-                },
-                "region": {
-                  "startLine": 132
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-3571a0c0fb73286c"
-          },
-          "properties": {
-            "finding_id": "PQ-3571a0c0fb73286c",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: payload_hash = hashlib.sha256(body).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/cloud_live.py"
-                },
-                "region": {
-                  "startLine": 82
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-66fad923feed4071"
-          },
-          "properties": {
-            "finding_id": "PQ-66fad923feed4071",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/cloud_live.py"
-                },
-                "region": {
-                  "startLine": 108
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-b54b8fdb1e1fca1b"
-          },
-          "properties": {
-            "finding_id": "PQ-b54b8fdb1e1fca1b",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: digest=hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest(),"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/xmodule/graph.py"
-                },
-                "region": {
-                  "startLine": 317
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-fab34beed4abcb7d"
-          },
-          "properties": {
-            "finding_id": "PQ-fab34beed4abcb7d",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: content_hash = hashlib.sha256(text.encode(\"utf-8\", \"replace\")).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/xmodule/graph.py"
-                },
-                "region": {
-                  "startLine": 488
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-da9d5fc40ad038a4"
-          },
-          "properties": {
-            "finding_id": "PQ-da9d5fc40ad038a4",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: content_hash = hashlib.sha256(identity.encode(\"utf-8\")).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/xmodule/integration.py"
-                },
-                "region": {
-                  "startLine": 211
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-d6888c29e80d59d1"
-          },
-          "properties": {
-            "finding_id": "PQ-d6888c29e80d59d1",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return hashlib.sha256(\":\".join(parts).encode()).hexdigest()[:12]"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/xmodule/properties.py"
-                },
-                "region": {
-                  "startLine": 136
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-2e07491cd6794de9"
-          },
-          "properties": {
-            "finding_id": "PQ-2e07491cd6794de9",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: digest = hashlib.sha256("
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/xmodule/properties.py"
-                },
-                "region": {
-                  "startLine": 164
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-5e75a29d90f62c36"
-          },
-          "properties": {
-            "finding_id": "PQ-5e75a29d90f62c36",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: digest = hashlib.sha256("
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/xmodule/properties.py"
-                },
-                "region": {
-                  "startLine": 179
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-5e75a29d90f62c36-2"
-          },
-          "properties": {
-            "finding_id": "PQ-5e75a29d90f62c36-2",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: digest = hashlib.sha256("
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/xmodule/fuzzing.py"
-                },
-                "region": {
-                  "startLine": 175
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-3867f7a9c56ae192"
-          },
-          "properties": {
-            "finding_id": "PQ-3867f7a9c56ae192",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: chain_id = \"AP-\" + hashlib.sha256("
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/xmodule/attack_paths.py"
-                },
-                "region": {
-                  "startLine": 386
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-feae9be00d0bf768"
-          },
-          "properties": {
-            "finding_id": "PQ-feae9be00d0bf768",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: conflict_id = \"conf-\" + hashlib.sha256(seed.encode(\"utf-8\")).hexdigest()[:16]"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/research/conflicts.py"
-                },
-                "region": {
-                  "startLine": 162
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-ed9ee498f08dc7a1"
-          },
-          "properties": {
-            "finding_id": "PQ-ed9ee498f08dc7a1",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return hashlib.sha256(encoded).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/research/gate.py"
-                },
-                "region": {
-                  "startLine": 86
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-e6ae91389ac98c2a"
-          },
-          "properties": {
-            "finding_id": "PQ-e6ae91389ac98c2a",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return \"doc:\" + hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/research/sources.py"
-                },
-                "region": {
-                  "startLine": 247
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-29855ac459d1997c"
-          },
-          "properties": {
-            "finding_id": "PQ-29855ac459d1997c",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: return \"sha256:\" + hashlib.sha256(content).hexdigest()"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/research/sources.py"
-                },
-                "region": {
-                  "startLine": 310
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-ce876a7d4eca9686"
-          },
-          "properties": {
-            "finding_id": "PQ-ce876a7d4eca9686",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: \"conflict_id\": \"conf-\" + hashlib.sha256("
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/research/sources.py"
-                },
-                "region": {
-                  "startLine": 557
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-590c653282a775d2"
-          },
-          "properties": {
-            "finding_id": "PQ-590c653282a775d2",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
-        },
-        {
-          "ruleId": "PQ-SHA256",
-          "level": "note",
-          "message": {
-            "text": "SHA-256 on source surface: prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "pqreadiness/llm/discovery.py"
-                },
-                "region": {
-                  "startLine": 474
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "pqreadinessFinding": "PQ-7f5a6be79fff0c02"
-          },
-          "properties": {
-            "finding_id": "PQ-7f5a6be79fff0c02",
-            "surface": "source",
-            "replacement": "no change",
-            "severity": "info",
-            "reachability": "",
-            "reach_entry": "",
-            "tainted": false
-          }
         }
       ],
       "properties": {
@@ -1123,8 +1269,8 @@
           "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "9b8f6a6adb000b66f1e6140fca7a73c53007d427",
-          "fresh_as_of": "2026-12-19",
+          "project_commit": "aa931457b2915d030524e0592ecbfbc3d30cd423",
+          "fresh_as_of": "2026-12-20",
           "config": {
             "profile": "enterprise",
             "exclusions": [],

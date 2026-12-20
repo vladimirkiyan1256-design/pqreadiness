@@ -80,3 +80,21 @@ def test_python_return_annotation_and_multiline_signature_are_parsed(tmp_path):
     lite = reach_lite.analyze(tmp_path, ["m.py"])
     assert lite.classify("m.py", 2) == ("reachable", "verify", True)
     assert lite.classify("m.py", 8) == ("reachable", "helper", True)
+
+
+def test_line_numbers_after_multiline_and_crlf_sources(tmp_path):
+    _write(tmp_path, "lib.rs",
+           "pub fn first() -> u8 {\n    let a = 1;\n    a\n}\n\n"
+           "pub fn second(\n    nonce: u64,\n) -> u64 {\n    nonce + 1\n}")
+    lite = reach_lite.analyze(tmp_path, ["lib.rs"])
+    assert lite.classify("lib.rs", 3) == ("reachable", "first", False)
+    functions = {(item.name, item.first_line, item.last_line)
+                 for item in lite.files["lib.rs"].functions}
+    assert ("first", 1, 4) in functions
+    assert ("second", 6, 10) in functions
+
+    crlf = tmp_path / "Crlf.java"
+    crlf.write_bytes(b"class K {\r\n    public boolean check(byte[] t) {\r\n"
+                     b"        return t.length > 0;\r\n    }\r\n}\r\n")
+    crlf_lite = reach_lite.analyze(tmp_path, ["Crlf.java"])
+    assert crlf_lite.classify("Crlf.java", 3) == ("reachable", "check", True)
