@@ -901,7 +901,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 141
+                  "startLine": 151
                 }
               }
             }
@@ -932,7 +932,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 169
+                  "startLine": 179
                 }
               }
             }
@@ -963,7 +963,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 186
+                  "startLine": 197
                 }
               }
             }

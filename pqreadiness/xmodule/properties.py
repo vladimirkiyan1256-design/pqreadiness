@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -85,6 +86,15 @@ class PropertyCase:
         return data
 
 
+def _is_nonce_param(name: str) -> bool:
+    lower = name.lower()
+    if "nonce" in lower:
+        return True
+    tokens = re.split(r"[^a-z0-9]+",
+                      re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower())
+    return any(token in ("iv", "salt") for token in tokens)
+
+
 def _message_param(params: list[str]) -> str:
     for name in params:
         lower = name.lower()
@@ -103,7 +113,7 @@ def _default_args(params: list[str], message: bytes = b"pqreadiness message") ->
             continue
         if "key" in lower or "secret" in lower:
             args[name] = b"\x00" * 16
-        elif "nonce" in lower or lower in ("iv", "salt"):
+        elif _is_nonce_param(name):
             args[name] = b"\x00" * 12
         elif any(word in lower for word in ("data", "msg", "message", "plain",
                                             "payload", "text", "buf")):
@@ -180,11 +190,12 @@ def plan(graph: Graph, root: str = "", *, mode: str = "static-only") -> list[Pro
             params = [p for p in enc.get("params") or () if p not in ("self", "cls")]
             if len(params) < 2:
                 continue
-            if any("nonce" in p.lower() or p.lower() in ("iv", "salt") for p in params):
+            if any(_is_nonce_param(p) for p in params):
                 continue
             args = _default_args(params)
+            purpose = b"pqreadiness-nonce-"
             digest = hashlib.sha256(
-                f"{relative}:{enc_name}:nonce".encode()).hexdigest()[:12]
+                purpose + f"{relative}:{enc_name}".encode()).hexdigest()[:12]
             cases.append(PropertyCase(
                 case_id=f"p-{digest}", kind="nonce-uniqueness", file=relative,
                 function=enc_name, line=int(enc["line"]), args=args))

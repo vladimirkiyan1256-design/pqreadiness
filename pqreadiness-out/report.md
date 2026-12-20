@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-20 20:09 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-20 21:12 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -120,9 +120,9 @@ public static String sha256(String text) {
 | код | pqreadiness/xmodule/integration.py | 216 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/languages.py | 537 | Hash reused across contexts without a domain tag | средний |
 | код | pqreadiness/xmodule/languages.py | 565 | Hash reused across contexts without a domain tag | средний |
-| код | pqreadiness/xmodule/properties.py | 141 | SHA-256 | информационно |
-| код | pqreadiness/xmodule/properties.py | 169 | SHA-256 | информационно |
-| код | pqreadiness/xmodule/properties.py | 186 | SHA-256 | информационно |
+| код | pqreadiness/xmodule/properties.py | 151 | SHA-256 | информационно |
+| код | pqreadiness/xmodule/properties.py | 179 | SHA-256 | информационно |
+| код | pqreadiness/xmodule/properties.py | 197 | SHA-256 | информационно |
 | код | scripts/build_corpus_citations.py | 110 | SHA-256 | информационно |
 | код | scripts/build_crypto_corpus_v2.py | 758 | SHA-1 | информационно |
 | код | scripts/build_crypto_corpus_v2.py | 875 | SHA-256 | информационно |
@@ -301,7 +301,7 @@ public static String sha256(String text) {
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/xmodule/properties.py:141
+- **Расположение:** pqreadiness/xmodule/properties.py:151
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
@@ -445,7 +445,7 @@ public static String sha256(String text) {
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/xmodule/properties.py:169
+- **Расположение:** pqreadiness/xmodule/properties.py:179
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.

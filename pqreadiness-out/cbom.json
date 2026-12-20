@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:84572067-9754-5adb-94e7-7438e1716189",
+  "serialNumber": "urn:uuid:83310e66-8f11-5412-b053-ce9bf0dfa180",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-20T20:09:39Z",
+    "timestamp": "2026-12-20T21:12:28Z",
     "tools": {
       "components": [
         {
@@ -567,7 +567,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:80eb467d-d7c6-542b-a0d2-eabd4e63d02b",
+      "bom-ref": "urn:uuid:04cfc853-b799-59ac-830c-9dd42f3b712f",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -580,7 +580,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/properties.py",
-            "line": 141,
+            "line": 151,
             "additionalContext": "return hashlib.sha256(\":\".join(parts).encode()).hexdigest()[:12]"
           }
         ]
@@ -588,7 +588,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:48060ae2-1bd6-5097-a31e-dc1f4ff165f1",
+      "bom-ref": "urn:uuid:4d1e417e-25a5-5887-b4e3-7b79670ddaba",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -601,7 +601,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/properties.py",
-            "line": 169,
+            "line": 179,
             "additionalContext": "digest = hashlib.sha256("
           }
         ]
@@ -609,7 +609,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:f8200b32-6f6c-5c0b-aee5-78d84673bd1e",
+      "bom-ref": "urn:uuid:11f2af81-4f3f-5cc1-bb43-b623f78a88de",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -622,7 +622,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/properties.py",
-            "line": 186,
+            "line": 197,
             "additionalContext": "digest = hashlib.sha256("
           }
         ]

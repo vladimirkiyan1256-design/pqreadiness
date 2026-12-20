@@ -200,6 +200,22 @@ def open(key, data, nonce):
     assert not any(case.kind == "nonce-uniqueness" for case in cases)
 
 
+@pytest.mark.parametrize("nonce_param", ["iv_bytes", "salt_bytes", "ivBytes"])
+def test_nonce_uniqueness_is_not_planned_for_suffixed_nonce_params(tmp_path, nonce_param):
+    files = {"crypto.py": f'''\
+def seal(key, data, {nonce_param}):
+    return {nonce_param} + key + data
+
+
+def open(key, data, {nonce_param}):
+    return data[len({nonce_param}) + len(key):]
+'''}
+    root = _project(tmp_path / "plan", files)
+    cases = properties.plan(graphmod.build(root), str(root))
+    assert any(case.kind == "round-trip" and case.function == "seal" for case in cases)
+    assert not any(case.kind == "nonce-uniqueness" for case in cases)
+
+
 @pytest.mark.parametrize(("body", "expected"), [
     ('''\
     expected = hmac.new(key, message, hashlib.sha256).digest()
