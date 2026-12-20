@@ -659,6 +659,21 @@ def test_one_format_with_other_findings_count_is_reported(check_reports, monkeyp
     assert "рассинхронизация findings" in capsys.readouterr().out
 
 
+def test_stale_commit_in_committed_json_is_reported(check_reports, monkeypatch,
+                                                    tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        stale = "0" * 40
+        for name in ("scan.json", "sarif.json", "cbom.json"):
+            path = base / name
+            path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, stale),
+                            encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    output = capsys.readouterr().out
+    assert "scan.json" in output and "project_commit" in output
+
+
 def test_full_and_short_commit_are_the_same_snapshot(check_reports, monkeypatch,
                                                     tmp_path):
     def mutate(base: Path) -> None:

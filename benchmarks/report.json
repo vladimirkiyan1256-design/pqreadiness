@@ -1,0 +1,104 @@
+{
+  "schema": "pqreadiness-benchmark/1",
+  "dataset": "golden-corpus-and-llm-replay-v1",
+  "methodology": "Expected static findings are the committed labels in tests/corpus/golden/expected.json (regenerated only with a rule-pack version bump). The clean fixture tests/fixtures/llm_eval/project/safe.py must produce no findings. Each static case is one expected finding or one target false-positive check; time_s is the measured wall time of scan_path on that case's file on the recording host. The LLM block is the deterministic replay run of tests/fixtures/llm_eval/cases.json (recorded replies): it measures the validation and scoring path, not live model quality or network latency.",
+  "dataset_version": "pqreadiness-1",
+  "corpus_version": "golden-corpus-2026-12-19",
+  "rule_pack_version": "2026.12.1",
+  "cases": 9,
+  "counts": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 0,
+    "tn": 2
+  },
+  "metrics": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "coverage": 0.7778,
+    "verification_rate": null,
+    "avg_time_s": 0.0062
+  },
+  "by_detector": {
+    "aes": {
+      "counts": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0093
+    },
+    "des": {
+      "counts": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0031
+    },
+    "ecb-mode": {
+      "counts": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0093
+    },
+    "md5": {
+      "counts": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0025
+    },
+    "static": {
+      "counts": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 2
+      },
+      "precision": null,
+      "recall": null,
+      "avg_time_s": 0.0085
+    }
+  },
+  "llm": {
+    "cases": 4,
+    "scope": "llm-eval-hypotheses",
+    "counts": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    },
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "valid_hypothesis_rate": 0.6667,
+    "evidence_accuracy": 1.0,
+    "unsupported_claim_rate": 0.3333,
+    "avg_tokens": 878.25,
+    "cost_per_case": 0.0,
+    "avg_time_s": 0.0,
+    "avg_latency_ms": 0.0,
+    "replay": true,
+    "status": "ok"
+  },
+  "metrics_scope": "static-detector",
+  "dataset_file": "benchmarks/dataset.json"
+}

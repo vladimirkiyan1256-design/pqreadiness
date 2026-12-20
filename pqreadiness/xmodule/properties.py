@@ -369,6 +369,80 @@ except BaseException as exc:
 '''
 
 
+ASSESSMENT_LIMITS = (
+    "не заменяет доказательство свойства и не подтверждает криптографическую стойкость",
+    "не покрывает входы вне выбранных граничных и синтетических значений",
+    "не проверяет вызовы за пределами найденной по именам пары функций",
+    "не учитывает требования безопасности, не выраженные выбранным свойством",
+)
+
+_KIND_LIMITS = {
+    "round-trip": (
+        "совпадение исходного сообщения проверено только на трёх граничных "
+        "входах и не доказывает отсутствие побочных утечек"),
+    "nonce-uniqueness": (
+        "два вызова с одними аргументами не проверяют случайность nonce "
+        "на всей последовательности вызовов"),
+    "signature-verification": (
+        "проверены одно сообщение, одна подмена сообщения, подписи и ключа; "
+        "другие схемы атак не покрыты"),
+    "serialization-roundtrip": (
+        "проверена детерминированность и восстановление одного сообщения"),
+    "domain-separation": (
+        "проверены только два фиксированных контекста"),
+    "transcript-consistency": (
+        "проверена одна перестановка двух частей транскрипта"),
+}
+
+
+def _assessment(case: PropertyCase, status: str) -> dict[str, Any]:
+    return {
+        "input_completeness": {
+            "level": "partial",
+            "complete": False,
+            "reason": (
+                "аргументы выведены из имён параметров; значения по умолчанию "
+                "фиксированы, полный домен входов не перебирается"),
+            "message_param": case.message_param,
+            "peer_message_param": case.peer_message_param,
+        },
+        "scenario_quality": {
+            "selection": "name-heuristic over graph functions and parameters",
+            "kind": case.kind,
+            "scope": "одна сценарий-проверка на найденную пару/функцию",
+        },
+        "result_limitations": list(ASSESSMENT_LIMITS) + [_KIND_LIMITS.get(
+            case.kind, "сценарий проверяет только выбранное свойство")],
+        "interpretation": {
+            "confirmed": (
+                "нарушение свойства воспроизведено на выбранном сценарии; "
+                "это не доказывает нарушение для всех входов"),
+            "rejected": (
+                "гипотеза не подтвердилась на выбранном сценарии; это не "
+                "доказательство безопасности свойства"),
+            "needs-manual-review": (
+                "проверка не подтверждена; отсутствие дефекта не доказано"),
+            "not-verified": (
+                "проверка не выполнена; вывод о наличии или отсутствии "
+                "дефекта невозможен"),
+            "not-run": (
+                "проверка не запускалась; вывод о наличии или отсутствии "
+                "дефекта невозможен"),
+            # Legacy probe outcomes kept as aliases of the engine statuses.
+            "reproduced": (
+                "нарушение свойства воспроизведено на выбранном сценарии; "
+                "это не доказывает нарушение для всех входов"),
+            "not-reproduced": (
+                "гипотеза не подтвердилась на выбранном сценарии; это не "
+                "доказательство безопасности свойства"),
+            "inconclusive": (
+                "проверка не подтверждена; отсутствие дефекта не доказано"),
+        }.get(status, "результат ограничен выбранным сценарием"),
+        "proof": False,
+        "status": status,
+    }
+
+
 def run(graph: Graph, root: str, *, mode: str = "static-only",
         limits: harness.Limits | None = None) -> dict[str, Any]:
     config = mode_config(mode)
@@ -436,8 +510,17 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
             "function": case.function, "line": case.line,
             "status": verified["status"], "records": verified["records"],
             "finding": verified["finding"],
+            "assessment": _assessment(case, verified["status"]),
         })
     return {
         "schema": SCHEMA, "mode": mode, "planned": len(cases),
         "executed": executed, "results": results,
+        "assessment": {
+            "input_completeness": "partial",
+            "scenario_quality": "name-heuristic",
+            "proof": False,
+            "limitations": list(ASSESSMENT_LIMITS),
+            "note": ("property-проверки — сценарии регрессии; "
+                     "rejected не является доказательством свойства"),
+        },
     }

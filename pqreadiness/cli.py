@@ -15,7 +15,7 @@ from .cbom import build_cbom
 from .canonical import canonical_scan
 from .detect import source as source_detect
 from .detect import tls
-from .git import head_commit
+from .git import source_commit
 from .models import ScanResult
 from .report import to_html, to_markdown
 from .rulepack import build_manifest
@@ -134,7 +134,7 @@ def _manifest_target(result: ScanResult, target: str, *, profile: str,
     """The scan manifest: rule pack, configuration and source commit."""
     commit = ""
     try:
-        head = head_commit(target)
+        head = source_commit(target)
     except Exception:  # noqa: BLE001 - not a repository, or git is missing
         head = None
     if head is not None:

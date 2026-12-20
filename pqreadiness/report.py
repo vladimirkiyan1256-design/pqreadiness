@@ -344,7 +344,7 @@ def _project_commit(target: str) -> str:
     if target in {"-", "demo", "example"}:
         return ""
     try:
-        head = git.head_commit(target)
+        head = git.source_commit(target)
     except Exception:
         return ""
     return f"{head.sha[:12]} ({head.date})" if head else ""

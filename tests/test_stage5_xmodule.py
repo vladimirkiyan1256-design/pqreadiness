@@ -134,6 +134,20 @@ def test_round_trip_property_and_nonce_uniqueness(tmp_path):
     assert verify.CONFIRMED in by_kind["nonce-uniqueness"]
     assert all(item["records"][-1]["method"] == "property-based-test"
                for item in payload["results"])
+    assessment = payload["assessment"]
+    assert assessment["proof"] is False
+    assert assessment["input_completeness"] == "partial"
+    assert assessment["scenario_quality"] == "name-heuristic"
+    assert any("доказательство" in line for line in assessment["limitations"])
+    for item in payload["results"]:
+        case = item["assessment"]
+        assert case["proof"] is False
+        assert case["input_completeness"]["complete"] is False
+        assert case["result_limitations"]
+        if item["status"] == verify.CONFIRMED:
+            assert "нарушение" in case["interpretation"]
+        elif item["status"] == verify.REJECTED:
+            assert "не доказательство" in case["interpretation"]
 
 
 def test_properties_static_only_never_executes(tmp_path):
@@ -142,6 +156,46 @@ def test_properties_static_only_never_executes(tmp_path):
     payload = properties.run(graph, str(root), mode="static-only")
     assert payload["executed"] == 0
     assert all(item["status"] != verify.CONFIRMED for item in payload["results"])
+    assert payload["assessment"]["proof"] is False
+    assert all(item["assessment"]["interpretation"] ==
+               "проверка не подтверждена; отсутствие дефекта не доказано"
+               for item in payload["results"])
+
+
+@pytest.mark.parametrize(("status", "needle"), [
+    (verify.CONFIRMED, "нарушение"),
+    (verify.REJECTED, "не доказательство"),
+    (verify.MANUAL, "отсутствие дефекта не доказано"),
+    (verify.NOT_VERIFIED, "проверка не выполнена"),
+    ("not-run", "проверка не запускалась"),
+    ("reproduced", "нарушение"),
+    ("not-reproduced", "не доказательство"),
+])
+def test_property_assessment_interprets_every_status(status, needle):
+    case = properties.PropertyCase(
+        case_id="case-1", kind="round-trip", file="crypto.py",
+        function="encrypt", line=1)
+    assessment = properties._assessment(case, status)
+    assert needle in assessment["interpretation"]
+    assert assessment["proof"] is False
+    assert assessment["input_completeness"]["complete"] is False
+    assert assessment["result_limitations"]
+
+
+def test_property_assessment_distinguishes_verification_statuses():
+    case = properties.PropertyCase(
+        case_id="case-1", kind="round-trip", file="crypto.py",
+        function="encrypt", line=1)
+    texts = {
+        status: properties._assessment(case, status)["interpretation"]
+        for status in (verify.CONFIRMED, verify.REJECTED, verify.MANUAL,
+                       verify.NOT_VERIFIED, "not-run")
+    }
+    assert len(set(texts.values())) == len(texts)
+    assert texts[verify.CONFIRMED] != "результат ограничен выбранным сценарием"
+    assert texts[verify.REJECTED] != "результат ограничен выбранным сценарием"
+    assert "не доказывает нарушение для всех входов" in texts[verify.CONFIRMED]
+    assert "не доказательство безопасности" in texts[verify.REJECTED]
 
 
 def _finding(fid, title, file, line=1, severity="low"):

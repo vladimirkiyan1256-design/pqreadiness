@@ -82,9 +82,16 @@ def differences(committed: dict, fresh: dict) -> list[str]:
     return out
 
 
+def _short_commit(value):
+    """Полный SHA в JSON и первые 12 символов в тексте — один снимок."""
+    return value[:12] if isinstance(value, str) else value
+
+
 def _volatile_manifest_keys(manifest: dict) -> None:
-    for key in ("project_commit", "fresh_as_of"):
-        manifest.pop(key, None)
+    manifest.pop("fresh_as_of", None)
+    if "project_commit" in manifest:
+        # Коммит не выбрасывается: устаревший паспорт должен ловиться сверкой.
+        manifest["project_commit"] = _short_commit(manifest["project_commit"])
     config = manifest.get("config")
     if isinstance(config, dict):
         config.pop("fresh_as_of", None)
@@ -161,7 +168,7 @@ def normalize_sarif(data: dict) -> dict:
     return data
 
 
-CBOM_VOLATILE_PROPERTIES = ("pqreadiness:project_commit", "pqreadiness:fresh_as_of")
+CBOM_VOLATILE_PROPERTIES = ("pqreadiness:fresh_as_of",)
 
 
 def normalize_cbom(data: dict) -> dict:
@@ -174,6 +181,9 @@ def normalize_cbom(data: dict) -> dict:
     if isinstance(data.get("properties"), list):
         data["properties"] = [item for item in data["properties"]
                               if item.get("name") not in CBOM_VOLATILE_PROPERTIES]
+        for item in data["properties"]:
+            if item.get("name") == "pqreadiness:project_commit":
+                item["value"] = _short_commit(item.get("value"))
     for component in data.get("components") or []:
         component.pop("bom-ref", None)
         evidence = component.get("evidence") or {}

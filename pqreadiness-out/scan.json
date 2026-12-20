@@ -8,7 +8,7 @@
     "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "ef41b461df7a1629dfbd83d524d12a56f3cf8754",
+    "project_commit": "749fd184ae31c1621b980da87adbc2147f7b62c4",
     "fresh_as_of": "2026-12-20",
     "config": {
       "profile": "enterprise",
@@ -134,9 +134,9 @@
     "dependency_counts": {},
     "suppressed": 5,
     "duplicates": 0,
-    "scanned_files": 126,
+    "scanned_files": 127,
     "scanned_endpoints": 0,
-    "excluded": 20,
+    "excluded": 23,
     "errors": 0,
     "warnings": 0
   },
@@ -2707,10 +2707,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1546,
-        "edges": 2565,
+        "functions": 1554,
+        "edges": 2579,
         "crypto_calls": 35,
-        "unresolved": 6446,
+        "unresolved": 6510,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2756,7 +2756,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 6446 вызовов не разрешено статически"
+      "call-graph: 6510 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2766,9 +2766,9 @@
     "status_reason": [],
     "target": "",
     "files": {
-      "scanned": 126,
-      "excluded": 20,
-      "skipped_tests": 99,
+      "scanned": 127,
+      "excluded": 23,
+      "skipped_tests": 100,
       "endpoints": 0,
       "tls_in_scope": []
     },
@@ -2808,7 +2808,7 @@
     },
     "base": {
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
-      "path": "/tmp/pr58wt/pqreadiness/data/cve-nvd-full.json.gz",
+      "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
       "age_days": 12,
       "freshness": "fresh"
