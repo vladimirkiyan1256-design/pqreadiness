@@ -671,12 +671,44 @@ def identity_differences(documents: dict[str, dict]) -> list[str]:
         missing = sorted(set(fingerprints) - set(scan_ids))
         if missing:
             out.append(f"sarif.json: находок нет в scan.json: {', '.join(missing[:5])}")
+        absent = sorted(set(scan_ids) - set(fingerprints))
+        if absent:
+            out.append(f"sarif.json: в SARIF нет находок из scan.json: {', '.join(absent[:5])}")
 
     vex = documents.get("vex.json") or {}
-    statement_ids = [str(item.get("@id")) for item in vex.get("statements") or []
-                     if isinstance(item, dict)]
+    statements = [item for item in vex.get("statements") or [] if isinstance(item, dict)]
+    statement_ids = [str(item.get("@id")) for item in statements]
     for value in _repeated(statement_ids):
         out.append(f"vex.json: повторяется @id утверждения {value}")
+    vulnerability_ids = []
+    for item in statements:
+        vulnerability = item.get("vulnerability")
+        if not isinstance(vulnerability, dict) or not vulnerability.get("@id"):
+            out.append(f"vex.json: у утверждения {item.get('@id')} нет vulnerability.@id")
+            continue
+        vulnerability_ids.append(str(vulnerability["@id"]))
+    for value in _repeated(vulnerability_ids):
+        out.append(f"vex.json: повторяется vulnerability.@id {value}")
+    if scan_ids:
+        unknown = sorted(set(vulnerability_ids) - set(scan_ids))
+        # Подавленные находки дают отдельные утверждения с waiver-полями и
+        # отпечатками, которых нет в scan.json.
+        waiver_marks = ("justification", "impact_statement", "status_notes")
+        unknown_findings = sorted({
+            str(item["vulnerability"]["@id"])
+            for item in statements
+            if isinstance(item.get("vulnerability"), dict)
+            and item["vulnerability"].get("@id")
+            and str(item["vulnerability"]["@id"]) in unknown
+            and not any(mark in item for mark in waiver_marks)
+        })
+        if unknown_findings:
+            out.append(f"vex.json: утверждение ссылается на неизвестную находку: "
+                       f"{', '.join(unknown_findings[:5])}")
+        uncovered = sorted(set(scan_ids) - set(vulnerability_ids))
+        if uncovered:
+            out.append(f"vex.json: нет утверждений для находок scan.json: "
+                       f"{', '.join(uncovered[:5])}")
     return out
 
 

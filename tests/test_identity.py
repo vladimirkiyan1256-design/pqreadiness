@@ -131,6 +131,31 @@ def test_identical_sites_keep_their_ids_across_rescans(tmp_path):
     assert ids() == ids()
 
 
+def test_sarif_carries_findings_without_a_legacy_asset(tmp_path):
+    from pqreadiness.finding import from_xmodule
+    from pqreadiness.sarif import build_sarif
+
+    target = tmp_path / "app"
+    target.mkdir()
+    (target / "main.go").write_text(GO, encoding="utf-8")
+    result = scan_path(str(target))
+    extra = from_xmodule({
+        "sink": {"file": "flow.go", "line": 12},
+        "reason": "key flows into cipher",
+        "status": "confirmed",
+    })
+    result.add_finding(extra)
+    assert any(record.legacy_asset is None for record in result.findings)
+    report = score(result, [])
+    sarif = build_sarif(result, target=str(target))
+    scan = canonical_scan(result, report, target=str(target))
+    sarif_ids = {item["partialFingerprints"]["pqreadinessFinding"]
+                 for item in sarif["runs"][0]["results"]}
+    scan_ids = {finding["id"] for finding in scan["findings"]}
+    assert extra.id in scan_ids
+    assert sarif_ids == scan_ids
+
+
 def test_unique_ids_numbers_repeats_in_order():
     from pqreadiness.identity import unique_ids
 

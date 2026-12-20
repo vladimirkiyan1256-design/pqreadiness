@@ -22,12 +22,46 @@ def build_sarif(result: ScanResult, *, target: str, dependency_findings=None) ->
     # so a repeated fingerprint is "<id>-2" in both and SARIF never carries
     # two results with one partialFingerprints value.
     records = result.findings
-    numbered = {id(record.legacy_asset): uid
-                for record, uid in zip(records, unique_ids([record.id for record in records]))
-                if getattr(record, "legacy_asset", None) is not None}
-    for asset in result.assets:
+    numbered = list(zip(records, unique_ids([record.id for record in records])))
+    for record, finding_id in numbered:
+        asset = getattr(record, "legacy_asset", None)
+        if asset is None:
+            severity = record.severity
+            rule_id = f"PQ-{record.rule_id.replace(' ', '-').upper()}"
+            if rule_id not in rules:
+                rules[rule_id] = {
+                    "id": rule_id,
+                    "name": record.title,
+                    "shortDescription": {"text": record.title},
+                    "fullDescription": {"text": record.impact or record.title},
+                    "help": {"text": record.remediation, "markdown": ""},
+                    "defaultConfiguration": {"level": LEVELS.get(severity, "note")},
+                    "properties": {
+                        "severity": severity,
+                        "quantumVulnerable": False,
+                        "deprecated": False,
+                    },
+                }
+            physical_location: dict = {"artifactLocation": {"uri": record.file}}
+            if record.line_start:
+                physical_location["region"] = {"startLine": record.line_start}
+            results.append({
+                "ruleId": rule_id,
+                "level": LEVELS.get(severity, "note"),
+                "message": {"text": f"{record.title} on {record.surface} surface: "
+                                    f"{record.evidence or record.file}"},
+                "locations": [{"physicalLocation": physical_location}],
+                "partialFingerprints": {"pqreadinessFinding": finding_id},
+                "properties": {"finding_id": finding_id,
+                               "surface": record.surface,
+                               "replacement": record.remediation,
+                               "severity": severity,
+                               "reachability": record.reachability,
+                               "reach_entry": record.data_flow.entry,
+                               "tainted": record.data_flow.tainted},
+            })
+            continue
         info = asset.algorithm
-        finding_id = numbered.get(id(asset), asset.id)
         rule_id = f"PQ-{info.key.replace(' ', '-').upper()}"
         if rule_id not in rules:
             rules[rule_id] = {
