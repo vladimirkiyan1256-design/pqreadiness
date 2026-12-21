@@ -42,6 +42,7 @@ from typing import Any
 from .. import harness
 from ..verification import VerificationEngine
 from ..verification import engine as verification_engine
+from ..verification import evidence as probe_evidence
 from .graph import Graph
 from .modes import mode_config
 
@@ -278,6 +279,7 @@ def plan(graph: Graph, root: str = "", *, mode: str = "static-only") -> list[Pro
     return cases
 
 
+@probe_evidence._trusted_source_result
 def probe(case: PropertyCase, root: str) -> str:
     target = f"{str(root).rstrip('/')}/{case.file}"
     args = dict(case.args)

@@ -68,7 +68,9 @@ def _static_cases(dataset: dict[str, Any]) -> list[dict[str, Any]]:
         for row in expected:
             expected_by_file.setdefault(row["file"], []).append(row)
         files = [root] if root.is_file() else sorted(
-            p for p in root.rglob("*") if p.is_file())
+            p for p in root.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts
+            and p.suffix.lower() in _LANGUAGE_BY_SUFFIX)
         assets_by_file: dict[str, tuple[list[Any], float]] = {}
         for file_path in files:
             relative = (file_path.relative_to(root).as_posix()

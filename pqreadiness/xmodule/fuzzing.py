@@ -26,6 +26,7 @@ from typing import Any
 
 from .. import harness
 from ..verification import VerificationEngine
+from ..verification import evidence as probe_evidence
 from .graph import Graph
 from .modes import mode_config
 
@@ -184,6 +185,7 @@ def plan(graph: Graph, root: str = "", *, mode: str = "static-only",
     return cases
 
 
+@probe_evidence._trusted_source_result
 def probe(case: Case, root: str) -> str:
     target = f"{str(root).rstrip('/')}/{case.target_file}"
     args = {name: _decode(value) for name, value in case.args.items()}
@@ -216,12 +218,16 @@ for _ in range(CALLS):
     try:
         fn(**ARGS)
     except (ValueError, KeyError, OverflowError) as exc:
-        finish("not-reproduced", "weak value rejected: " + type(exc).__name__)
+        finish_evidence("signature-verification", [{{"inputs": {{"weak_param": WEAK}},
+            "observations": {{"expected": "reject", "accepted": "false"}}}}],
+            target=FUNCTION, detail="weak value rejected: " + type(exc).__name__)
         raise SystemExit(0)
     except BaseException as exc:
         finish("inconclusive", "call failed: " + type(exc).__name__ + ": " + str(exc)[:160])
         raise SystemExit(0)
-finish("reproduced", "weak boundary value accepted for parameter " + WEAK)
+finish_evidence("signature-verification", [{{"inputs": {{"weak_param": WEAK}},
+    "observations": {{"expected": "reject", "accepted": "true"}}}}],
+    target=FUNCTION, detail="weak boundary value accepted for parameter " + WEAK)
 '''
 
 

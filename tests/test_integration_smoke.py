@@ -275,12 +275,10 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     assert static_ver["counts"].get("confirmed", 0) == 0
     assert (out1 / "scan.json").read_text(encoding="utf-8") == scan_before_verify
 
-    # H-1 runs a real invariant check against the fixture: encrypting two
-    # distinct plaintexts with AES-GCM under the same key and the fixture's
-    # constant nonce reuses the keystream, so ciphertext XOR equals plaintext
-    # XOR. H-2 pins the unsupported status path without claiming a defect;
-    # H-3 keeps the detected weak primitive under manual review until usage
-    # context is known; H-4 is a refutable claim routed to rejected.
+    # JSON probes are caller-supplied, so none of their observations are
+    # trusted: H-1 and H-4 are downgraded to manual review instead of
+    # confirming or rejecting, H-2 pins the unsupported status path, and H-3
+    # keeps the detected weak primitive under manual review.
     probes = tmp_path / "probes.json"
     probes.write_text(json.dumps({
         "H-1": (
@@ -307,6 +305,7 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
             "    'inputs': {'message': 'message'},\n"
             "    'observations': {'expected': 'reject',\n"
             "                     'accepted': 'true' if md5_match else 'false'}}],\n"
+            "    target='authenticate',\n"
             "    detail='authenticate() uses HMAC-MD5' if md5_match\n"
             "    else 'authenticate() does not use MD5; output matches HMAC-SHA256')\n"
         ),
@@ -317,22 +316,16 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
                      "--probes", str(probes)]) == 0
     assisted = json.loads(assisted_out.read_text(encoding="utf-8"))
     assert assisted["mode"] == "test-assisted"
-    assert assisted["counts"] == {"confirmed": 1, "needs-manual-review": 2, "rejected": 1}
-    assert len(assisted["findings"]) == 1
-    promoted = assisted["findings"][0]
-    assert promoted["rule_id"] == "H-1"
-    assert promoted["verification_status"] == "confirmed"
-    assert promoted["file"] == "app.py" and promoted["line_start"] == 27
+    assert assisted["counts"] == {"needs-manual-review": 4}
+    assert assisted["findings"] == []
     statuses = {r["hypothesis_id"]: r["status"] for r in assisted["hypotheses"]}
     assert statuses == {
-        "H-1": "confirmed",
+        "H-1": "needs-manual-review",
         "H-2": "needs-manual-review",
         "H-3": "needs-manual-review",
-        "H-4": "rejected",
+        "H-4": "needs-manual-review",
     }
     assert any(f.algorithm == "SHA-1" for f in result.findings)
-    promoted_ids = {f["rule_id"] for f in assisted["findings"]}
-    assert promoted_ids == {"H-1"}
     assert (out1 / "scan.json").read_text(encoding="utf-8") == scan_before_verify
 
     # 5. Risk Today and PQ-readiness stay independent of analysis records.

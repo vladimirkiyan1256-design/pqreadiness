@@ -135,12 +135,19 @@ def program_probe(value: Any) -> tuple[dict[str, Any] | None, str]:
     env = _string_env(env_raw, "env probe")
     if isinstance(env, str):
         return None, env
-    return {
+    normalized = {
         "language": language,
         "files": normalized_files,
         "commands": normalized_commands,
         "env": env,
-    }, ""
+    }
+    source = value if probe_evidence.is_generated(value) else None
+    if source is None and isinstance(value, Mapping) \
+            and probe_evidence.is_generated(value.get("program")):
+        source = value.get("program")
+    if source is not None:
+        normalized = probe_evidence._adopt_program(source, normalized, language)
+    return normalized, ""
 
 
 def _string_env(value: Any, label: str) -> dict[str, str] | str:
@@ -260,7 +267,11 @@ def probe_assessment(run: Any, claim: str = "defect") -> tuple[str, str, dict[st
             or outcome in ("timeout", "error", "not-run", "unsupported"):
         return (outcome if outcome in methods.OUTCOMES else "error"), detail, {}
     assessed = probe_evidence.assess(result if isinstance(result, Mapping) else None)
-    return probe_evidence.outcome(assessed), assessed["detail"] or detail, assessed
+    derived = probe_evidence.outcome(assessed)
+    if derived in ("reproduced", "not-reproduced") and not bool(getattr(run, "generated", False)):
+        assessed = probe_evidence.untrusted_observations(assessed)
+        return "inconclusive", assessed["detail"], assessed
+    return derived, assessed["detail"] or detail, assessed
 
 
 def normalize_record(record: Mapping[str, Any], *,
@@ -297,14 +308,21 @@ def normalize_record(record: Mapping[str, Any], *,
         if outcome in ("reproduced", "not-reproduced") or record.get("probe_result") is not None:
             # The engine decides from the attested observations; a record's own
             # reproduced/confirmed fields never promote it.
+            prov = record.get("harness") if isinstance(record.get("harness"), Mapping) else {}
             assessed = probe_evidence.assess(record.get("probe_result"))
             outcome = probe_evidence.outcome(assessed)
+            evidence_block = {"verdict": assessed["verdict"],
+                              "property": assessed["property"],
+                              "calls": assessed["calls"],
+                              "ignored_claims": assessed["ignored_claims"]}
+            if outcome in ("reproduced", "not-reproduced") \
+                    and prov.get("generated") is not True:
+                assessed = probe_evidence.untrusted_observations(assessed)
+                outcome = "inconclusive"
+                evidence_block["observations_trusted"] = False
             record = {**record,
                       "detail": assessed["detail"] or record.get("detail", ""),
-                      "evidence": {"verdict": assessed["verdict"],
-                                   "property": assessed["property"],
-                                   "calls": assessed["calls"],
-                                   "ignored_claims": assessed["ignored_claims"]}}
+                      "evidence": evidence_block}
     status = verify.status_for(claim, outcome)
     normalized = {key: value for key, value in record.items() if key != "status"}
     normalized["method"] = method_name
@@ -412,17 +430,20 @@ class VerificationEngine:
                 limits=self.limits, env=program["env"])
         else:
             result = harness.run(probe, root=self.root, limits=self.limits)
-        outcome, detail, _assessed = probe_assessment(result, "defect")
+        outcome, detail, assessed = probe_assessment(result, "defect")
         raw_result = getattr(result, "result", None)
-        return {"method": "reproduction-harness", "claim": "defect",
-                "outcome": outcome, "detail": detail,
-                "limits": limits,
-                "seconds": round(result.seconds, 4) if hasattr(result, "seconds") else None,
-                "exit_code": getattr(result, "exit_code", None),
-                "probe_sha256": result.probe_sha256,
-                "run_id": result.run_id,
-                "probe_result": dict(raw_result) if isinstance(raw_result, Mapping) else None,
-                "harness": result.provenance()}
+        record = {"method": "reproduction-harness", "claim": "defect",
+                  "outcome": outcome, "detail": detail,
+                  "limits": limits,
+                  "seconds": round(result.seconds, 4) if hasattr(result, "seconds") else None,
+                  "exit_code": getattr(result, "exit_code", None),
+                  "probe_sha256": result.probe_sha256,
+                  "run_id": result.run_id,
+                  "probe_result": dict(raw_result) if isinstance(raw_result, Mapping) else None,
+                  "harness": result.provenance()}
+        if assessed:
+            record["evidence"] = dict(assessed)
+        return record
 
     def verify(self, item: Hypothesis | Mapping[str, Any], *,
                records: Iterable[Mapping[str, Any]] = (),

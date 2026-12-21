@@ -27,9 +27,14 @@ property).  Only an engine-validated ``violation`` can become ``reproduced``.
 """
 from __future__ import annotations
 
+import functools
+import hashlib
+import hmac
 import json
 import math
 import re
+import secrets
+import sys
 from typing import Any, Mapping
 
 PROTOCOL = "pqreadiness-probe/2"
@@ -270,7 +275,7 @@ def assess(payload: Any) -> dict[str, Any]:
     if calls is None:
         return _verdict("insufficient", problem, property_id=property_id, claims=claims)
     evaluator = _EVALUATORS[requirement]
-    if requirement == "distinct-across-calls":
+    if requirement in ("distinct-across-calls", "distinct-across-inputs"):
         verdict, detail = evaluator(calls, variables[0])
     else:
         verdict, detail = evaluator(calls)
@@ -281,4 +286,317 @@ def assess(payload: Any) -> dict[str, Any]:
 
 
 def outcome(assessment: Mapping[str, Any]) -> str:
+    if assessment.get("observations_trusted") is False:
+        return "inconclusive"
     return VERDICT_OUTCOME.get(str(assessment.get("verdict")), "inconclusive")
+
+
+# Engine generators allowed to mint trusted provenance.  The origin id is
+# ``<module>:<function>``; any other builder is refused at mint time.
+_TRUSTED_GENERATORS: dict[tuple[str, str], str] = {
+    ("pqreadiness.xmodule.integration", "probe"): "source",
+    ("pqreadiness.xmodule.properties", "probe"): "source",
+    ("pqreadiness.xmodule.fuzzing", "probe"): "source",
+    ("pqreadiness.xmodule.languages", "go_program"): "program",
+    ("pqreadiness.xmodule.languages", "java_program"): "program",
+    ("pqreadiness.xmodule.languages", "javascript_program"): "program",
+    ("pqreadiness.xmodule.languages", "typescript_program"): "program",
+    ("pqreadiness.xmodule.languages", "kotlin_program"): "program",
+    ("pqreadiness.xmodule.languages", "rust_program"): "program",
+    ("pqreadiness.xmodule.languages", "c_program"): "program",
+    ("pqreadiness.xmodule.languages", "cpp_program"): "program",
+    ("pqreadiness.xmodule.languages", "csharp_program"): "program",
+}
+
+
+def _make_origin_authority(allowed: Mapping[tuple[str, str], str]):
+    """Build the cookie-sealed origin marker and its read-only verifiers.
+
+    The signing key, marker classes and verifier closures live only in this
+    closure.  A marker binds the origin id and the SHA-256 of its content
+    under an HMAC, so copying a marker or editing a marked mapping does not
+    carry provenance to different content.  No public function wraps
+    arbitrary probe text into a trusted marker.
+    """
+    key = secrets.token_bytes(32)
+    source_origins = frozenset(
+        f"{module}:{qualname}" for (module, qualname), kind in allowed.items()
+        if kind == "source")
+    program_origins = frozenset(
+        f"{module}:{qualname}" for (module, qualname), kind in allowed.items()
+        if kind == "program")
+
+    class _TrustedSource(str):
+        __slots__ = ("_pqr_origin", "_pqr_mac")
+
+        def __new__(cls, value: str, origin: str, mac: str):
+            obj = str.__new__(cls, value)
+            obj._pqr_origin = origin
+            obj._pqr_mac = mac
+            return obj
+
+    class _TrustedProgram(dict):
+        __slots__ = ("_pqr_origin", "_pqr_mac", "_pqr_digest")
+
+    class _BoundFiles(dict):
+        __slots__ = ("_pqr_origin", "_pqr_mac", "_pqr_digest")
+
+    def _plain(value: Any) -> Any:
+        if isinstance(value, Mapping):
+            return {str(item_key): _plain(item)
+                    for item_key, item in dict.items(value)}
+        if isinstance(value, (list, tuple)):
+            return [_plain(item) for item in value]
+        return value
+
+    def _mac(kind: str, origin: str, digest: str) -> str:
+        body = f"{kind}\x00{origin}\x00{digest}".encode("utf-8")
+        return hmac.new(key, body, hashlib.sha256).hexdigest()
+
+    def _source_digest(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    def _program_digest(files: Any, commands: Any, env: Any) -> str:
+        body = {"files": _plain(files), "commands": _plain(commands),
+                "env": _plain(env or {})}
+        text = json.dumps(body, sort_keys=True, separators=(",", ":"),
+                          ensure_ascii=True, allow_nan=False)
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    registered: dict[tuple[str, str], Any] = {}
+
+    def _register_builder(builder: Any, kind: str) -> str:
+        if not callable(builder):
+            raise TypeError("engine generator must be callable")
+        module = str(getattr(builder, "__module__", ""))
+        qualname = str(getattr(builder, "__qualname__", ""))
+        if allowed.get((module, qualname)) != kind:
+            raise PermissionError(
+                f"{module}:{qualname} is not a trusted {kind} generator")
+        loaded = sys.modules.get(module)
+        if loaded is None \
+                or getattr(builder, "__globals__", None) is not vars(loaded):
+            raise PermissionError(
+                f"{module}:{qualname} is not the generator bound in {module}")
+        origin = f"{module}:{qualname}"
+        existing = registered.get((origin, kind))
+        if existing is None:
+            registered[(origin, kind)] = builder
+        elif existing is not builder:
+            raise PermissionError(
+                f"{module}:{qualname} is not the generator bound in {module}")
+        return origin
+
+    def _builder_origin(builder: Any, kind: str) -> str:
+        origin = _register_builder(builder, kind)
+        module, qualname = origin.rsplit(":", 1)
+        loaded = sys.modules.get(module)
+        target: Any = loaded
+        for part in qualname.split("."):
+            target = getattr(target, part, None) if target is not None else None
+        if registered.get((origin, kind)) is not builder \
+                or (target is not builder
+                    and getattr(target, "__wrapped__", None) is not builder):
+            raise PermissionError(
+                f"{module}:{qualname} is not the generator bound in {module}")
+        return origin
+
+    def _mint_source(builder: Any, value: Any) -> str:
+        origin = _builder_origin(builder, "source")
+        if not isinstance(value, str):
+            raise TypeError("probe source generator must return str")
+        text = str(value)
+        digest = _source_digest(text)
+        return _TrustedSource(text, origin, _mac("source", origin, digest))
+
+    def _mint_program_with_origin(origin: str, program: Mapping[str, Any]) -> dict:
+        files = program.get("files")
+        commands = program.get("commands", [])
+        env = program.get("env", {}) or {}
+        digest = _program_digest(files, commands, env)
+        mac = _mac("program", origin, digest)
+        top = _TrustedProgram()
+        for item_key, item in program.items():
+            top[item_key] = _BoundFiles(files) if item_key == "files" else item
+        top._pqr_origin = origin
+        top._pqr_mac = mac
+        top._pqr_digest = digest
+        top["files"]._pqr_origin = origin
+        top["files"]._pqr_mac = mac
+        top["files"]._pqr_digest = digest
+        return top
+
+    def _mint_program(builder: Any, value: Any) -> dict:
+        origin = _builder_origin(builder, "program")
+        if not isinstance(value, Mapping):
+            raise TypeError("probe program generator must return a mapping")
+        if not isinstance(value.get("files"), Mapping):
+            raise TypeError("probe program generator must return files")
+        return _mint_program_with_origin(origin, value)
+
+    def _origin_of_source(value: Any) -> str:
+        if type(value) is not _TrustedSource:
+            return ""
+        try:
+            origin = value._pqr_origin
+            mac = value._pqr_mac
+        except AttributeError:
+            return ""
+        if origin not in source_origins:
+            return ""
+        digest = _source_digest(str.__str__(value))
+        if not isinstance(mac, str) or not hmac.compare_digest(
+                mac, _mac("source", origin, digest)):
+            return ""
+        return origin
+
+    def _origin_of_program(value: Any) -> str:
+        if type(value) is not _TrustedProgram:
+            return ""
+        try:
+            origin = value._pqr_origin
+            mac = value._pqr_mac
+        except AttributeError:
+            return ""
+        if origin not in program_origins:
+            return ""
+        digest = _program_digest(dict.get(value, "files", {}),
+                                 dict.get(value, "commands", []),
+                                 dict.get(value, "env", {}))
+        if not isinstance(mac, str) or not hmac.compare_digest(
+                mac, _mac("program", origin, digest)):
+            return ""
+        return origin
+
+    def _origin_of_program_files(files: Any, commands: Any,
+                                 env: Any = None) -> str:
+        if type(files) is not _BoundFiles:
+            return ""
+        try:
+            origin = files._pqr_origin
+            mac = files._pqr_mac
+        except AttributeError:
+            return ""
+        if origin not in program_origins:
+            return ""
+        digest = _program_digest(files, commands, env)
+        if not isinstance(mac, str) or not hmac.compare_digest(
+                mac, _mac("program", origin, digest)):
+            return ""
+        return origin
+
+    def _origin_of(value: Any) -> str:
+        source_origin = _origin_of_source(value)
+        if source_origin:
+            return source_origin
+        return _origin_of_program(value)
+
+    def _known_origin(origin: Any) -> bool:
+        return isinstance(origin, str) and (
+            origin in source_origins or origin in program_origins)
+
+    def _adopt_program(source: Any, normalized: Mapping[str, Any],
+                       language: str | None = None) -> dict:
+        """Re-mark an engine-normalized program that equals a trusted source.
+
+        Normalization may add the language label and an empty env.  The
+        normalized mapping must be structurally identical to the trusted
+        source descriptor; otherwise the result is returned unmarked.
+        """
+        origin = _origin_of(source)
+        if not origin:
+            return dict(normalized)
+        if isinstance(source, Mapping):
+            if source.get("language") not in (None, language):
+                return dict(normalized)
+            candidate = {
+                "language": source.get("language", language),
+                "files": source.get("files", {}),
+                "commands": source.get("commands", []),
+                "env": source.get("env", {}) or {},
+            }
+        else:
+            return dict(normalized)
+        if _plain(candidate) != _plain(normalized):
+            return dict(normalized)
+        return _mint_program_with_origin(origin, normalized)
+
+    def _trusted_source_result(builder):
+        _register_builder(builder, "source")
+
+        @functools.wraps(builder)
+        def build(*args, **kwargs):
+            return _mint_source(builder, builder(*args, **kwargs))
+        return build
+
+    def _trusted_program_result(builder):
+        _register_builder(builder, "program")
+
+        @functools.wraps(builder)
+        def build(*args, **kwargs):
+            return _mint_program(builder, builder(*args, **kwargs))
+        return build
+
+    return {
+        "origin_of": _origin_of,
+        "origin_of_program_files": _origin_of_program_files,
+        "known_origin": _known_origin,
+        "adopt_program": _adopt_program,
+        "trusted_source_result": _trusted_source_result,
+        "trusted_program_result": _trusted_program_result,
+    }
+
+
+_ORIGIN = _make_origin_authority(_TRUSTED_GENERATORS)
+
+
+def origin_of(value: Any) -> str:
+    """Return the verified engine origin of a probe value, or an empty string."""
+    return _ORIGIN["origin_of"](value)
+
+
+def origin_of_program_files(files: Any, commands: Any, env: Any = None) -> str:
+    """Verify a bound program (files + commands + env) from the harness path."""
+    return _ORIGIN["origin_of_program_files"](files, commands, env)
+
+
+def is_generated(value: Any) -> bool:
+    return bool(origin_of(value))
+
+
+def _known_origin(origin: Any) -> bool:
+    return _ORIGIN["known_origin"](origin)
+
+
+def _adopt_program(source: Any, normalized: Mapping[str, Any],
+                   language: str | None = None) -> dict:
+    return _ORIGIN["adopt_program"](source, normalized, language)
+
+
+def _trusted_source_result(builder):
+    return _ORIGIN["trusted_source_result"](builder)
+
+
+def _trusted_program_result(builder):
+    return _ORIGIN["trusted_program_result"](builder)
+
+
+def untrusted_observations(assessment: Mapping[str, Any]) -> dict[str, Any]:
+    """Downgrade an assessment whose observations come from an outside probe.
+
+    The evaluator's verdict stays visible, but a probe-supplied program can
+    fabricate ``calls`` without ever invoking the target function, so its
+    observations cannot confirm or reject a defect on their own.
+    """
+    verdict = str(assessment.get("verdict") or "insufficient")
+    return {
+        **assessment,
+        "observations_trusted": False,
+        "observations_verdict": verdict,
+        "detail": (
+            "наблюдения получены из предоставленного извне probe; движок не может "
+            "подтвердить, что они сняты с исполнения целевой функции, поэтому такой "
+            "результат не подтверждает и не опровергает дефект "
+            f"(вывод по наблюдениям: {verdict}); {assessment.get('detail', '')}"
+        ),
+    }

@@ -45,6 +45,19 @@ def _root(tmp_path):
     return tmp_path
 
 
+def _generated_probe(root, *, file="cipher.py", kind="nonce-uniqueness",
+                     function="check_nonce", args=None, peer="",
+                     message_param="", peer_args=None):
+    from pqreadiness.xmodule import properties
+
+    case = properties.PropertyCase(
+        case_id="prop-1", kind=kind, file=file, function=function, line=2,
+        peer=peer, message_param=message_param,
+        args=args if args is not None else {"iv": b"\x00" * 12},
+        peer_args=peer_args or {})
+    return properties.probe(case, str(root))
+
+
 def test_methods_catalogue_covers_allowed_and_refuses_unknown():
     assert methods.is_allowed("unit-test")
     assert methods.is_allowed("cryptographic-invariant")
@@ -101,12 +114,8 @@ requires_sandbox = pytest.mark.skipif(
 @requires_sandbox
 def test_reproduced_probe_confirms_and_promotes_with_dossier(tmp_path):
     root = _root(tmp_path)
-    probe = ("import sys\n"
-             f"sys.path.insert(0, {str(root)!r})\n"
-             "import cipher\n"
-             "assert cipher.check_nonce(b'\\x00' * 16) is True\n"
-             "finish('reproduced', 'fixed IV detected')\n")
-    result = VerificationEngine(root, execute=True).verify(_hypothesis(), probe=probe)
+    result = VerificationEngine(root, execute=True).verify(
+        _hypothesis(), probe=_generated_probe(root))
     assert result["status"] == verify.CONFIRMED
     assert result["promoted"] is True
     finding = result["finding"]
@@ -121,7 +130,12 @@ def test_reproduced_probe_confirms_and_promotes_with_dossier(tmp_path):
 @requires_sandbox
 def test_not_reproduced_probe_rejects_without_promotion(tmp_path):
     root = _root(tmp_path)
-    probe = "finish('not-reproduced', 'no defect')\n"
+    (root / "identity.py").write_text(
+        "def encrypt(data):\n    return data\n\n"
+        "def decrypt(data):\n    return data\n", encoding="utf-8")
+    probe = _generated_probe(root, file="identity.py", kind="round-trip",
+                             function="encrypt", peer="decrypt",
+                             message_param="data", args={"data": b"hello"})
     result = VerificationEngine(root, execute=True).verify(_hypothesis(), probe=probe)
     assert result["status"] == verify.REJECTED
     assert result["finding"] is None
@@ -165,11 +179,18 @@ def test_cli_verify_static_and_test_assisted(tmp_path, monkeypatch):
     assert payload["findings"] == []
 
     probes = tmp_path / "probes.json"
-    probes.write_text(json.dumps({"H-1": "finish('reproduced', 'ok')\n"}), encoding="utf-8")
+    probes.write_text(json.dumps({"H-1": (
+        "finish_evidence('nonce-uniqueness', "
+        "[{'inputs': {'call': 0}, 'observations': {'iv': 'fixed'}}, "
+        "{'inputs': {'call': 1}, 'observations': {'iv': 'fixed'}}], "
+        "variable='iv', target='check_nonce', detail='ok')\n")}), encoding="utf-8")
     out2 = tmp_path / "verification-assisted.json"
     assert cli.main(["verify", str(hypotheses), "--root", str(root), "--out", str(out2),
                      "--probes", str(probes), "--test-assisted"]) == 0
     assisted = json.loads(out2.read_text(encoding="utf-8"))
     assert assisted["mode"] == "test-assisted"
-    assert assisted["counts"] == {"confirmed": 1}
-    assert len(assisted["findings"]) == 1
+    assert assisted["counts"] == {"needs-manual-review": 1}
+    assert assisted["findings"] == []
+    record = assisted["records"][-1]
+    assert record["outcome"] == "inconclusive"
+    assert record["evidence"]["observations_trusted"] is False

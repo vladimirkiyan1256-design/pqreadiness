@@ -37,7 +37,13 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from ..verification import evidence as probe_evidence
+
 CALLS = 2
+
+
+def _engine_generated(builder):
+    return probe_evidence._trusted_program_result(builder)
 
 
 class ToolchainMissing(RuntimeError):
@@ -573,6 +579,7 @@ func main() {}
 """
 
 
+@_engine_generated
 def go_program(test: Any, root: str) -> dict:
     _check("go", "go")
     lines = _target_lines(root, test)
@@ -799,6 +806,7 @@ def _java_enclosing_class(lines: list[str], before: int) -> str:
     return name or "Target"
 
 
+@_engine_generated
 def java_program(test: Any, root: str) -> dict:
     _check("javac", "java")
     lines = _target_lines(root, test)
@@ -928,6 +936,7 @@ def _js_literal(value: Any) -> str:
     return '"pqreadiness"'
 
 
+@_engine_generated
 def javascript_program(test: Any, root: str) -> dict:
     _check("node", "javascript")
     lines = _target_lines(root, test)
@@ -966,6 +975,7 @@ def _ts_params(lines: list[str], function: str, before: int) -> list[str]:
     return names
 
 
+@_engine_generated
 def typescript_program(test: Any, root: str) -> dict:
     _check("tsc", "typescript")
     _check("node", "typescript")
@@ -1236,6 +1246,7 @@ def _kotlin_literal(kind: str, enums: set[str] | None = None) -> str | None:
     }.get(kind)
 
 
+@_engine_generated
 def kotlin_program(test: Any, root: str) -> dict:
     _check("kotlinc", "kotlin")
     _check("java", "kotlin")
@@ -1470,6 +1481,7 @@ def _rust_literal(kind: str) -> str:
     return "Default::default()"
 
 
+@_engine_generated
 def rust_program(test: Any, root: str) -> dict:
     _check("rustc", "rust")
     lines = _target_lines(root, test)
@@ -2191,10 +2203,12 @@ def _c_program(test: Any, root: str, language: str, compiler: str) -> dict:
     }
 
 
+@_engine_generated
 def c_program(test: Any, root: str) -> dict:
     return _c_program(test, root, "c", "gcc")
 
 
+@_engine_generated
 def cpp_program(test: Any, root: str) -> dict:
     return _c_program(test, root, "c++", "g++")
 
@@ -2474,6 +2488,7 @@ def _csharp_enclosing_class(lines: list[str], before: int) -> str:
     return ".".join([*namespaces, type_name]) if namespaces else type_name
 
 
+@_engine_generated
 def csharp_program(test: Any, root: str) -> dict:
     compiler = _csharp_compiler()
     if compiler is None:

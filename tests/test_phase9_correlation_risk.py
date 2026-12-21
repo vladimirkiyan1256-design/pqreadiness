@@ -332,6 +332,16 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
         "{'inputs': {'call': 1}, 'observations': {'iv': 'a'}}],"
         " variable='iv', target='encrypt', detail='fixed iv')\n")
 
+    from pqreadiness.verification import engine as verification_engine
+    from pqreadiness.verification import evidence as probe_evidence
+    from pqreadiness.xmodule import properties
+    target = tmp_path / "cipher.py"
+    target.write_text("def encrypt(iv):\n    return b'fixed'\n",
+                      encoding="utf-8")
+    trusted_script = properties.probe(properties.PropertyCase(
+        case_id="prop-1", kind="nonce-uniqueness", file="cipher.py",
+        function="encrypt", line=2, args={"iv": b"\x00" * 16}), str(tmp_path))
+
     def _fake_probe(script: str, *, root, limits=None):
         return harness.Run(
             exit_code=0, result=evidence_payload,
@@ -351,24 +361,37 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
     originals = None
     try:
         if harness.available():
-            result = harness.run(probe_script,
+            result = harness.run(trusted_script,
                                  root=tmp_path,
                                  limits=harness.Limits(timeout=10))
             provenance = result.provenance()
+            outside = harness.run(probe_script,
+                                  root=tmp_path,
+                                  limits=harness.Limits(timeout=10))
         else:
             run, _run_program, provenance_for_run, verify = harness._make_authority(
                 _fake_probe, _fake_program)
             originals = (harness.run, harness.verify_provenance)
             harness.run, harness.verify_provenance = run, verify
-            result = harness.run(probe_script,
+            result = harness.run(trusted_script,
                                  root=tmp_path,
                                  limits=harness.Limits(timeout=10))
             provenance = provenance_for_run(result)
+            outside = harness.run(probe_script,
+                                  root=tmp_path,
+                                  limits=harness.Limits(timeout=10))
         assert result.isolated is True
+
+        # The same signed observations from a probe the engine did not
+        # generate cannot confirm a finding on their own.
+        outside_outcome, _detail, outside_assessment = \
+            verification_engine.probe_assessment(outside)
+        assert outside_outcome == "inconclusive"
+        assert outside_assessment["observations_trusted"] is False
+        assert outside_assessment["observations_verdict"] == "violation"
 
         finding = _finding("F-1", "uses random for key")
         finding["verification_status"] = "confirmed"
-        from pqreadiness.verification import evidence as probe_evidence
         derived = probe_evidence.outcome(probe_evidence.assess(result.result))
         finding["tests"] = [{"method": "unit-test", "outcome": derived,
                              "probe_result": result.result,

@@ -48,6 +48,7 @@ from typing import Any, Iterable
 
 from .. import harness
 from ..verify import status_for
+from ..verification import evidence as probe_evidence
 from . import runners
 
 MAX_TESTS = 25
@@ -292,6 +293,7 @@ def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
     return tests
 
 
+@probe_evidence._trusted_source_result
 def probe(test: Test, root: str) -> str:
     """The probe source: import the module, call the function twice, record
     what the tracked variables held on the sink line — as digests, so a key

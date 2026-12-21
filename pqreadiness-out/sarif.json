@@ -95,7 +95,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 236
+                  "startLine": 238
                 }
               }
             }
@@ -126,7 +126,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 270
+                  "startLine": 285
                 }
               }
             }
@@ -157,7 +157,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 488
+                  "startLine": 514
                 }
               }
             }
@@ -188,7 +188,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 681
+                  "startLine": 707
                 }
               }
             }
@@ -219,7 +219,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 681
+                  "startLine": 707
                 }
               }
             }
@@ -613,6 +613,68 @@
           "ruleId": "PQ-SHA256",
           "level": "note",
           "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/verification/evidence.py"
+                },
+                "region": {
+                  "startLine": 357
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-27703c1ff1cb1e3c"
+          },
+          "properties": {
+            "finding_id": "PQ-27703c1ff1cb1e3c",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
+            "text": "SHA-256 on source surface: return hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pqreadiness/verification/evidence.py"
+                },
+                "region": {
+                  "startLine": 364
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pqreadinessFinding": "PQ-27703c1ff1cb1e3c-2"
+          },
+          "properties": {
+            "finding_id": "PQ-27703c1ff1cb1e3c-2",
+            "surface": "source",
+            "replacement": "no change",
+            "severity": "info",
+            "reachability": "",
+            "reach_entry": "",
+            "tainted": false
+          }
+        },
+        {
+          "ruleId": "PQ-SHA256",
+          "level": "note",
+          "message": {
             "text": "SHA-256 on source surface: prompt_chars=len(prompt), prompt_sha256=hashlib.sha256(prompt.encode(\"utf-8\")).hexdigest(),"
           },
           "locations": [
@@ -808,7 +870,7 @@
                   "uri": "pqreadiness/xmodule/integration.py"
                 },
                 "region": {
-                  "startLine": 216
+                  "startLine": 217
                 }
               }
             }
@@ -901,7 +963,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 152
+                  "startLine": 153
                 }
               }
             }
@@ -932,7 +994,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 180
+                  "startLine": 181
                 }
               }
             }
@@ -963,7 +1025,7 @@
                   "uri": "pqreadiness/xmodule/properties.py"
                 },
                 "region": {
-                  "startLine": 198
+                  "startLine": 199
                 }
               }
             }
@@ -1025,7 +1087,7 @@
                   "uri": "pqreadiness/xmodule/fuzzing.py"
                 },
                 "region": {
-                  "startLine": 175
+                  "startLine": 176
                 }
               }
             }
@@ -1056,7 +1118,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 507
+                  "startLine": 513
                 }
               }
             }
@@ -1087,7 +1149,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 619
+                  "startLine": 626
                 }
               }
             }
@@ -1118,7 +1180,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 648
+                  "startLine": 655
                 }
               }
             }
