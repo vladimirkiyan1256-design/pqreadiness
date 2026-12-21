@@ -22,10 +22,12 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from .. import harness
 from ..verification import VerificationEngine
+from ..verification import evidence as probe_evidence
+from ..verification.engine import probe_assessment
 from .graph import Graph
 from .modes import mode_config
 
@@ -184,6 +186,7 @@ def plan(graph: Graph, root: str = "", *, mode: str = "static-only",
     return cases
 
 
+@probe_evidence._trusted_source_result
 def probe(case: Case, root: str) -> str:
     target = f"{str(root).rstrip('/')}/{case.target_file}"
     args = {name: _decode(value) for name, value in case.args.items()}
@@ -216,12 +219,16 @@ for _ in range(CALLS):
     try:
         fn(**ARGS)
     except (ValueError, KeyError, OverflowError) as exc:
-        finish("not-reproduced", "weak value rejected: " + type(exc).__name__)
+        finish_evidence("signature-verification", [{{"inputs": {{"weak_param": WEAK}},
+            "observations": {{"expected": "reject", "accepted": "false"}}}}],
+            target=FUNCTION, detail="weak value rejected: " + type(exc).__name__)
         raise SystemExit(0)
     except BaseException as exc:
         finish("inconclusive", "call failed: " + type(exc).__name__ + ": " + str(exc)[:160])
         raise SystemExit(0)
-finish("reproduced", "weak boundary value accepted for parameter " + WEAK)
+finish_evidence("signature-verification", [{{"inputs": {{"weak_param": WEAK}},
+    "observations": {{"expected": "reject", "accepted": "true"}}}}],
+    target=FUNCTION, detail="weak boundary value accepted for parameter " + WEAK)
 '''
 
 
@@ -261,17 +268,21 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
         if config["execute"]:
             run_result = harness.run(probe(case, root), root=root, limits=limits)
             executed += 1
+            outcome, detail, _assessed = probe_assessment(run_result, "defect")
+            raw_result = run_result.result
             records.append({
                 "method": "fuzzing",
                 "claim": "defect",
-                "outcome": run_result.outcome if run_result.outcome in
-                ("reproduced", "not-reproduced") else "inconclusive",
+                "outcome": outcome,
                 "case_id": case.case_id,
                 "sequence": case.sequence,
-                "detail": run_result.detail,
+                "detail": detail,
                 "limits": run_result.limits.to_dict(),
                 "seconds": run_result.seconds,
                 "probe_sha256": run_result.probe_sha256,
+                "run_id": run_result.run_id,
+                "exit_code": run_result.exit_code,
+                "probe_result": dict(raw_result) if isinstance(raw_result, Mapping) else None,
                 "harness": run_result.provenance(),
             })
         else:

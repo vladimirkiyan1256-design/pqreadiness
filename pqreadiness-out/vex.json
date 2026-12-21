@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-20T21:17:20Z",
+  "timestamp": "2026-12-21T16:34:25Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -282,6 +282,38 @@
       "status": "under_investigation"
     },
     {
+      "@id": "urn:uuid:0fd0e207-08e7-6b2a-c53b-58d69d9a4fcb",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-27703c1ff1cb1e3c"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:64e1e23a-fca4-a2c2-b9b8-8d07d952bd70",
+      "vulnerability": {
+        "name": "SHA-256",
+        "@id": "PQ-27703c1ff1cb1e3c-2"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
       "@id": "urn:uuid:a278d5be-eca1-ec1e-73f4-62fb61f669ce",
       "vulnerability": {
         "name": "SHA-256",
@@ -494,6 +526,22 @@
       "vulnerability": {
         "name": "SHA-256",
         "@id": "PQ-3867f7a9c56ae192"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "@id": "urn:uuid:9801842b-5036-9595-1ffa-fc7770b8eabe",
+      "vulnerability": {
+        "name": "Hash reused across contexts without a domain tag",
+        "@id": "PQ-91b7558b8a9040d6"
       },
       "products": [
         {

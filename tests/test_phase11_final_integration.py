@@ -235,9 +235,12 @@ def test_real_verifier_confirmation_reaches_risk_and_cards(tmp_path, monkeypatch
     """The real harness confirms a finding and it flows into risk and cards."""
     repo, _sha = _git_repo(tmp_path)
     (repo / "cipher.py").write_text(CIPHER_SOURCE, encoding="utf-8")
+    from pqreadiness.xmodule import properties
+    probe = properties.probe(properties.PropertyCase(
+        case_id="prop-1", kind="nonce-uniqueness", file="cipher.py",
+        function="check_nonce", line=2, args={"iv": b"\x00" * 16}), str(repo))
     result = run_verification(
-        [_hypothesis()], repo,
-        probes={"H-1": "finish('reproduced', 'fixed iv')\n"}, execute=True)
+        [_hypothesis()], repo, probes={"H-1": probe}, execute=True)
     assert result["execution"]["performed"] is True
     assert result["counts"] == {"confirmed": 1}
     promoted = result["findings"][0]

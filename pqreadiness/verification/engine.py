@@ -34,6 +34,7 @@ from typing import Any, Iterable, Mapping
 from .. import harness, verify
 from ..finding import from_hypothesis
 from ..llm.hypothesis import Hypothesis
+from . import evidence as probe_evidence
 from . import dossier, methods
 
 SCHEMA = "pqreadiness-verification/1"
@@ -41,6 +42,137 @@ MODES = ("static-only", "test-assisted")
 PROMOTED_STATUSES = frozenset({
     verify.CONFIRMED, verify.PROBABLE, verify.UNDER_ANALYSIS,
 })
+PROBE_LANGUAGE_ALIASES = {
+    "go": "go", "golang": "go",
+    "java": "java",
+    "js": "javascript", "javascript": "javascript", "node": "javascript",
+    "ts": "typescript", "typescript": "typescript",
+    "rust": "rust",
+    "c": "c",
+    "c++": "c++", "cpp": "c++", "cxx": "c++",
+    "cs": "csharp", "c#": "csharp", "csharp": "csharp",
+    "kt": "kotlin", "kotlin": "kotlin",
+}
+_PROBE_FIELDS = frozenset({"language", "files", "commands", "env", "program"})
+_COMMAND_FIELDS = frozenset({"argv", "phase", "memory_mb", "env"})
+
+
+def program_probe(value: Any) -> tuple[dict[str, Any] | None, str]:
+    """Validate a non-Python probe descriptor and normalize it.
+
+    Accepted shape: ``{"language": "go", "files": {"main.go": "..."},
+    "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}]}``.
+    ``program`` may wrap ``files``/``commands``/``env`` as returned by
+    :mod:`pqreadiness.xmodule.languages`.  The program follows the probe
+    protocol: it writes JSON ``{"outcome": ..., "detail": ...}`` to
+    ``$PQR_TEST_RESULT``.  Anything outside the shape is refused before
+    execution, never treated as a negative test.
+    """
+    if not isinstance(value, Mapping):
+        return None, "probe должен быть строкой Python или объектом программы"
+    unknown = sorted(set(value) - _PROBE_FIELDS)
+    if unknown:
+        return None, f"неизвестные поля probe: {', '.join(map(str, unknown))}"
+    body = value
+    if "program" in value:
+        nested = value["program"]
+        if not isinstance(nested, Mapping):
+            return None, "поле program должно быть объектом"
+        body = dict(nested)
+        if "language" in value:
+            body["language"] = value["language"]
+        unknown = sorted(set(body) - {"language", "files", "commands", "env"})
+        if unknown:
+            return None, f"неизвестные поля program: {', '.join(map(str, unknown))}"
+    language_raw = body.get("language")
+    if not isinstance(language_raw, str) or not language_raw.strip():
+        return None, "в probe не указан язык"
+    language = PROBE_LANGUAGE_ALIASES.get(language_raw.strip().lower())
+    if language is None:
+        return None, f"язык probe не поддерживается: {language_raw}"
+    files = body.get("files")
+    if not isinstance(files, Mapping) or not files:
+        return None, "в probe нет файлов программы"
+    normalized_files: dict[str, str] = {}
+    for name, text in files.items():
+        if not isinstance(name, str) or not name or "\x00" in name:
+            return None, "некорректное имя файла в probe"
+        if not isinstance(text, str):
+            return None, f"содержимое файла {name} должно быть строкой"
+        normalized_files[name] = text
+    commands = body.get("commands")
+    if not isinstance(commands, list) or not commands:
+        return None, "в probe нет команд запуска"
+    normalized_commands: list[dict[str, Any]] = []
+    for index, command in enumerate(commands, 1):
+        if not isinstance(command, Mapping):
+            return None, f"команда {index} должна быть объектом"
+        unknown = sorted(set(command) - _COMMAND_FIELDS)
+        if unknown:
+            return None, (f"неизвестные поля команды {index}: "
+                          f"{', '.join(map(str, unknown))}")
+        argv = command.get("argv")
+        if (not isinstance(argv, list) or not argv
+                or not all(isinstance(arg, str) and arg for arg in argv)):
+            return None, f"команда {index} должна содержать непустой argv"
+        item: dict[str, Any] = {"argv": list(argv)}
+        if "phase" in command:
+            phase = command["phase"]
+            if phase not in ("build", "run"):
+                return None, f"некорректная фаза команды {index}: {phase!r}"
+            item["phase"] = phase
+        if "memory_mb" in command:
+            memory = command["memory_mb"]
+            if isinstance(memory, bool) or not isinstance(memory, int) or memory <= 0:
+                return None, f"некорректный memory_mb команды {index}"
+            item["memory_mb"] = memory
+        if "env" in command:
+            item["env"] = _string_env(command["env"], f"env команды {index}")
+            if isinstance(item["env"], str):
+                return None, item["env"]
+        normalized_commands.append(item)
+    env_raw = body.get("env", {})
+    env = _string_env(env_raw, "env probe")
+    if isinstance(env, str):
+        return None, env
+    normalized = {
+        "language": language,
+        "files": normalized_files,
+        "commands": normalized_commands,
+        "env": env,
+    }
+    source = value if probe_evidence.is_generated(value) else None
+    if source is None and isinstance(value, Mapping) \
+            and probe_evidence.is_generated(value.get("program")):
+        source = value.get("program")
+    if source is not None:
+        normalized = probe_evidence._adopt_program(source, normalized, language)
+    return normalized, ""
+
+
+def _string_env(value: Any, label: str) -> dict[str, str] | str:
+    if value is None:
+        return {}
+    if not isinstance(value, Mapping):
+        return f"{label} должно быть объектом строк"
+    result: dict[str, str] = {}
+    for key, item in value.items():
+        if not isinstance(key, str) or not isinstance(item, str):
+            return f"{label} должно быть объектом строк"
+        result[key] = item
+    return result
+
+
+def probe_problem(value: Any) -> str:
+    """Return why a probe value is invalid, or an empty string."""
+    if isinstance(value, str) and value.strip():
+        return ""
+    if isinstance(value, Mapping):
+        _, reason = program_probe(value)
+        return reason
+    if isinstance(value, str):
+        return "probe пуст"
+    return "probe должен быть строкой Python или объектом программы"
 
 
 def _as_hypothesis(item: Hypothesis | Mapping[str, Any]) -> Hypothesis:
@@ -83,15 +215,18 @@ def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
     record_limits = dict(limits)
     record_probe = record.get("probe_sha256")
     record_run_id = record.get("run_id")
-    record_detail = record.get("detail")
+    # Execution attestation only: the harness signs that the probe ran in the
+    # sandbox, with these limits and exit code, and signs the digest of its
+    # result.  The record's outcome/detail are set by the engine from the
+    # evidence assessment, so they are deliberately not compared here.
     reason = harness.verify_provenance(
         dict(prov),
-        expected_outcome=outcome,
+        expected_outcome=None,
         expected_probe_sha256=record_probe if isinstance(record_probe, str) else prov.get("probe_sha256"),
         expected_exit_code=record.get("exit_code"),
         expected_run_id=record_run_id if isinstance(record_run_id, str) else None,
         expected_limits=record_limits,
-        expected_detail=record_detail if isinstance(record_detail, str) else prov.get("detail"),
+        expected_detail=None,
     )
     if reason:
         return f"динамический результат не прошёл проверку подлинности harness: {reason}"
@@ -100,7 +235,43 @@ def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
             return "динамический результат с таймаутом не может подтверждать вывод"
         if not harness._is_sha256_hex(prov.get("probe_sha256")):
             return "динамический результат без хеша выполняемой пробы"
+    payload = record.get("probe_result")
+    if payload is not None:
+        if not isinstance(payload, Mapping):
+            return "структурированный результат probe должен быть объектом"
+        spelled = prov.get("result_sha256")
+        if not spelled or harness._result_digest(dict(payload)) != spelled:
+            return ("структурированные наблюдения probe не совпадают с подписанным "
+                    "дайджестом результата harness")
     return ""
+
+
+def probe_assessment(run: Any, claim: str = "defect") -> tuple[str, str, dict[str, Any]]:
+    """Derive a probe outcome from execution state and structured evidence.
+
+    Execution failures (timeout, exit code, harness error) decide first; then
+    the engine — not the probe's own outcome or claim fields — evaluates the
+    observations written by the probe.  Returns ``(outcome, detail, assessment)``.
+    """
+    outcome = str(getattr(run, "outcome", "") or "")
+    result = getattr(run, "result", None)
+    detail = str(getattr(run, "detail", "") or "")
+    if claim == "reachability":
+        if outcome == "ok":
+            reached = bool(isinstance(result, Mapping) and result.get("reached"))
+            outcome = "reached" if reached else "not-reached"
+        return outcome or "inconclusive", detail, {}
+    if getattr(run, "timed_out", False):
+        return "timeout", detail, {}
+    if getattr(run, "error", "") or getattr(run, "exit_code", None) not in (None, 0) \
+            or outcome in ("timeout", "error", "not-run", "unsupported"):
+        return (outcome if outcome in methods.OUTCOMES else "error"), detail, {}
+    assessed = probe_evidence.assess(result if isinstance(result, Mapping) else None)
+    derived = probe_evidence.outcome(assessed)
+    if derived in ("reproduced", "not-reproduced") and not bool(getattr(run, "generated", False)):
+        assessed = probe_evidence.untrusted_observations(assessed)
+        return "inconclusive", assessed["detail"], assessed
+    return derived, assessed["detail"] or detail, assessed
 
 
 def normalize_record(record: Mapping[str, Any], *,
@@ -134,6 +305,26 @@ def normalize_record(record: Mapping[str, Any], *,
         reason = _harness_provenance_problem(record, outcome)
         if reason:
             return None, reason
+        if outcome in ("reproduced", "not-reproduced") or record.get("probe_result") is not None:
+            # The engine decides from the attested observations; a record's own
+            # reproduced/confirmed fields never promote it.
+            prov = record.get("harness") if isinstance(record.get("harness"), Mapping) else {}
+            assessed = probe_evidence.assess(record.get("probe_result"))
+            outcome = probe_evidence.outcome(assessed)
+            evidence_block = {"verdict": assessed["verdict"],
+                              "property": assessed["property"],
+                              "calls": assessed["calls"],
+                              "ignored_claims": assessed["ignored_claims"]}
+            if outcome in ("reproduced", "not-reproduced"):
+                if prov.get("generated") is not True:
+                    assessed = probe_evidence.untrusted_observations(assessed)
+                    outcome = "inconclusive"
+                    evidence_block["observations_trusted"] = False
+                else:
+                    evidence_block["observations_trusted"] = True
+            record = {**record,
+                      "detail": assessed["detail"] or record.get("detail", ""),
+                      "evidence": evidence_block}
     status = verify.status_for(claim, outcome)
     normalized = {key: value for key, value in record.items() if key != "status"}
     normalized["method"] = method_name
@@ -190,9 +381,27 @@ class VerificationEngine:
         self.limits = limits or harness.Limits()
         self.execute = execute
 
-    def _probe_record(self, probe: str | None) -> dict[str, Any] | None:
+    def _probe_record(self, probe: str | Mapping[str, Any] | None) -> dict[str, Any] | None:
         if probe is None:
             return None
+        limits = self.limits.to_dict() if hasattr(self.limits, "to_dict") else {
+            "timeout": self.limits.timeout,
+            "memory_mb": self.limits.memory_mb,
+            "cpu_seconds": getattr(self.limits, "cpu_seconds", None),
+        }
+        program: dict[str, Any] | None = None
+        if isinstance(probe, str):
+            if not probe.strip():
+                return {"method": "reproduction-harness", "claim": "defect",
+                        "outcome": "unsupported", "detail": "probe пуст",
+                        "limits": limits}
+        else:
+            program, reason = program_probe(probe)
+            if program is None:
+                return {"method": "reproduction-harness", "claim": "defect",
+                        "outcome": "unsupported",
+                        "detail": f"некорректный probe: {reason}",
+                        "limits": limits}
         if not self.execute:
             return {"method": "reproduction-harness", "claim": "defect",
                     "outcome": "not-run",
@@ -202,23 +411,45 @@ class VerificationEngine:
                     "outcome": "unsupported",
                     "detail": "исполнение отклонено: изолированный harness "
                               "недоступен на этой платформе",
-                    "limits": self.limits.to_dict()}
-        result = harness.run(probe, root=self.root, limits=self.limits)
-        return {"method": "reproduction-harness", "claim": "defect",
-                "outcome": result.outcome, "detail": result.detail,
-                "limits": self.limits.to_dict() if hasattr(self.limits, "to_dict")
-                else {"timeout": self.limits.timeout,
-                      "memory_mb": self.limits.memory_mb,
-                      "cpu_seconds": getattr(self.limits, "cpu_seconds", None)},
-                "seconds": round(result.seconds, 4) if hasattr(result, "seconds") else None,
-                "exit_code": getattr(result, "exit_code", None),
-                "probe_sha256": result.probe_sha256,
-                "run_id": result.run_id,
-                "harness": result.provenance()}
+                    "limits": limits}
+        if program is not None:
+            from ..xmodule import runners
+
+            language = program["language"]
+            runner = runners.runner_for(language)
+            if runner is None or runner.program is None:
+                return {"method": "reproduction-harness", "claim": "defect",
+                        "outcome": "unsupported",
+                        "detail": f"для языка {language} не зарегистрирован раннер",
+                        "limits": limits}
+            if not runners.supports(language):
+                return {"method": "reproduction-harness", "claim": "defect",
+                        "outcome": "unsupported",
+                        "detail": f"тулчейн для языка {language} недоступен",
+                        "limits": limits}
+            result = harness.run_program(
+                program["files"], program["commands"], root=self.root,
+                limits=self.limits, env=program["env"])
+        else:
+            result = harness.run(probe, root=self.root, limits=self.limits)
+        outcome, detail, assessed = probe_assessment(result, "defect")
+        raw_result = getattr(result, "result", None)
+        record = {"method": "reproduction-harness", "claim": "defect",
+                  "outcome": outcome, "detail": detail,
+                  "limits": limits,
+                  "seconds": round(result.seconds, 4) if hasattr(result, "seconds") else None,
+                  "exit_code": getattr(result, "exit_code", None),
+                  "probe_sha256": result.probe_sha256,
+                  "run_id": result.run_id,
+                  "probe_result": dict(raw_result) if isinstance(raw_result, Mapping) else None,
+                  "harness": result.provenance()}
+        if assessed:
+            record["evidence"] = dict(assessed)
+        return record
 
     def verify(self, item: Hypothesis | Mapping[str, Any], *,
                records: Iterable[Mapping[str, Any]] = (),
-               probe: str | None = None) -> dict[str, Any]:
+               probe: str | Mapping[str, Any] | None = None) -> dict[str, Any]:
         hypothesis = _as_hypothesis(item)
         raw = _as_mapping(hypothesis)
         admitted: list[dict[str, Any]] = []
@@ -260,7 +491,7 @@ class VerificationEngine:
         }
 
     def run(self, hypotheses: Iterable[Hypothesis | Mapping[str, Any]], *,
-            probes: Mapping[str, str] | None = None) -> dict[str, Any]:
+            probes: Mapping[str, str | Mapping[str, Any]] | None = None) -> dict[str, Any]:
         probes = dict(probes or {})
         results = []
         findings = []
@@ -308,7 +539,8 @@ def load_hypotheses(path: str | Path) -> list[dict[str, Any]]:
 
 
 def run_verification(hypotheses: Iterable[Hypothesis | Mapping[str, Any]],
-                     root: str | Path, *, probes: Mapping[str, str] | None = None,
+                     root: str | Path, *,
+                     probes: Mapping[str, str | Mapping[str, Any]] | None = None,
                      limits: harness.Limits | None = None,
                      execute: bool = False) -> dict[str, Any]:
     engine = VerificationEngine(root, limits=limits, execute=execute)

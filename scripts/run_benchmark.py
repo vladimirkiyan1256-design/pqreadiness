@@ -29,6 +29,26 @@ REPORT_JSON = ROOT / "benchmarks" / "report.json"
 REPORT_MD = ROOT / "benchmarks" / "report.md"
 
 
+_LANGUAGE_BY_SUFFIX = {
+    ".py": "python", ".java": "java", ".kt": "kotlin", ".kts": "kotlin",
+    ".js": "javascript", ".ts": "typescript", ".go": "go", ".rs": "rust",
+    ".c": "c", ".h": "c", ".cc": "c++", ".cpp": "c++", ".cxx": "c++",
+    ".hpp": "c++", ".cs": "csharp",
+}
+
+
+def _language_for(name: str) -> str:
+    return _LANGUAGE_BY_SUFFIX.get(Path(name).suffix.lower(), "unknown")
+
+
+def _matrix_meta(target: dict[str, Any], name: str) -> tuple[str, str]:
+    per_file = (target.get("files") or {}).get(name) or {}
+    language = str(per_file.get("language") or target.get("language")
+                   or _language_for(name))
+    library = str(per_file.get("library") or target.get("library") or "unknown")
+    return language, library
+
+
 def _scan_file(path: Path) -> tuple[list[Any], float]:
     started = time.perf_counter()
     result = scan_path(str(path))
@@ -44,57 +64,106 @@ def _static_cases(dataset: dict[str, Any]) -> list[dict[str, Any]]:
         if labels_path:
             labels = json.loads((ROOT / labels_path).read_text(encoding="utf-8"))
             expected = list(labels.get("findings") or [])
-        expected_ids = {row["id"] for row in expected}
+        expected_by_file: dict[str, list[dict[str, Any]]] = {}
+        for row in expected:
+            expected_by_file.setdefault(row["file"], []).append(row)
         files = [root] if root.is_file() else sorted(
-            p for p in root.rglob("*") if p.is_file())
+            p for p in root.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts
+            and p.suffix.lower() in _LANGUAGE_BY_SUFFIX)
         assets_by_file: dict[str, tuple[list[Any], float]] = {}
-        by_id: dict[str, Any] = {}
         for file_path in files:
             relative = (file_path.relative_to(root).as_posix()
                         if root.is_dir() else file_path.name)
-            assets, elapsed = _scan_file(file_path)
-            assets_by_file[relative] = (assets, elapsed)
-            for asset in assets:
-                by_id[asset.id] = asset
+            assets_by_file[relative] = _scan_file(file_path)
 
-        for row in expected:
-            asset = by_id.get(row["id"])
-            elapsed = assets_by_file.get(row["file"], (None, 0.0))[1]
-            cases.append({
-                "id": f"{target['name']}:{row['id']}",
-                "target": root.relative_to(ROOT).as_posix()
-                if root.is_relative_to(ROOT) else str(root),
-                "file": row["file"],
-                "expected": True,
-                "detected": asset is not None,
-                "detector": asset.algorithm.key if asset is not None else "unmatched",
-                "time_s": round(elapsed, 6),
-            })
-
-        unexpected = [asset for asset in by_id.values()
-                      if asset.id not in expected_ids]
-        target_time = sum(elapsed for _, elapsed in assets_by_file.values())
-        if unexpected:
-            for asset in unexpected:
+        target_rel = (root.relative_to(ROOT).as_posix()
+                      if root.is_relative_to(ROOT) else str(root))
+        for relative in sorted(assets_by_file):
+            assets, elapsed = assets_by_file[relative]
+            meta = (target.get("files") or {}).get(relative) or {}
+            language, library = _matrix_meta(target, relative)
+            rows = expected_by_file.get(relative, [])
+            if meta.get("supported", True) is False:
+                kind = str(meta.get("kind") or ("weak" if rows else "safe"))
                 cases.append({
-                    "id": f"{target['name']}:fp:{asset.id}",
-                    "target": target["path"],
-                    "file": asset.location,
-                    "expected": False,
-                    "detected": True,
-                    "detector": asset.algorithm.key,
-                    "time_s": round(assets_by_file.get(
-                        asset.location, (None, 0.0))[1], 6),
+                    "id": f"{target['name']}:{relative}:unsupported",
+                    "target": target_rel,
+                    "file": relative,
+                    "language": language,
+                    "library": library,
+                    "expected": kind == "weak",
+                    "detected": False,
+                    "detector": "unsupported",
+                    "supported": False,
+                    "reason": str(meta.get("note")
+                                  or "detector does not cover this library"),
+                    "time_s": round(elapsed, 6),
                 })
-        else:
-            cases.append({
-                "id": f"{target['name']}:clean",
-                "target": target["path"],
-                "expected": False,
-                "detected": False,
-                "detector": "static",
-                "time_s": round(target_time, 6),
-            })
+                continue
+            asset_by_id = {asset.id: asset for asset in assets}
+            for row in rows:
+                asset = asset_by_id.get(row["id"])
+                cases.append({
+                    "id": f"{target['name']}:{row['id']}",
+                    "target": target_rel,
+                    "file": relative,
+                    "language": language,
+                    "library": library,
+                    "expected": True,
+                    "detected": asset is not None,
+                    "detector": (asset.algorithm.key if asset is not None
+                                 else "unmatched"),
+                    "supported": True,
+                    "time_s": round(elapsed, 6),
+                })
+            row_ids = {row["id"] for row in rows}
+            unexpected = [asset for asset in assets
+                          if asset.id not in row_ids]
+            if unexpected:
+                for asset in unexpected:
+                    cases.append({
+                        "id": f"{target['name']}:fp:{asset.id}",
+                        "target": target_rel,
+                        "file": relative,
+                        "language": language,
+                        "library": library,
+                        "expected": False,
+                        "detected": True,
+                        "detector": asset.algorithm.key,
+                        "supported": True,
+                        "time_s": round(elapsed, 6),
+                    })
+            elif not rows:
+                cases.append({
+                    "id": f"{target['name']}:{relative}:clean",
+                    "target": target_rel,
+                    "file": relative,
+                    "language": language,
+                    "library": library,
+                    "expected": False,
+                    "detected": False,
+                    "detector": "static",
+                    "supported": True,
+                    "time_s": round(elapsed, 6),
+                })
+
+        missing_files = set(expected_by_file) - set(assets_by_file)
+        for relative in sorted(missing_files):
+            language, library = _matrix_meta(target, relative)
+            for row in expected_by_file[relative]:
+                cases.append({
+                    "id": f"{target['name']}:{row['id']}",
+                    "target": target_rel,
+                    "file": relative,
+                    "language": language,
+                    "library": library,
+                    "expected": True,
+                    "detected": False,
+                    "detector": "unmatched",
+                    "supported": True,
+                    "time_s": 0.0,
+                })
     return cases
 
 
@@ -120,6 +189,7 @@ def build_report(dataset_path: Path = DATASET) -> dict[str, Any]:
         dataset_version=str(dataset.get("dataset_version") or ""),
         corpus_version=str(dataset.get("corpus_version") or ""),
         rule_pack_version=RULE_PACK_VERSION,
+        limitations=str(dataset.get("limitations") or ""),
     )
     benchmark.require_publication_context(report)
     report["metrics_scope"] = "static-detector"

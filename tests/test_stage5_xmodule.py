@@ -10,6 +10,7 @@ import sys
 import pytest
 
 from pqreadiness import cli, harness, verify
+from pqreadiness.verification import evidence
 from pqreadiness.xmodule import attack_paths, fuzzing, graph as graphmod, modes, properties
 
 
@@ -182,7 +183,8 @@ def decrypt(key, data):
     case = next(case for case in properties.plan(graphmod.build(root), str(root))
                 if case.kind == "round-trip" and case.function == "encrypt")
     probe = _run_property_probe_direct(tmp_path, files, case)
-    assert probe["outcome"] == "not-reproduced"
+    assert probe["protocol"] == "pqreadiness-probe/2"
+    assert evidence.outcome(evidence.assess(probe)) == "not-reproduced"
 
 
 def test_nonce_uniqueness_is_not_planned_for_caller_supplied_nonce(tmp_path):
@@ -243,7 +245,8 @@ def verify(key, message, signature):
     case = next(case for case in properties.plan(graphmod.build(root), str(root))
                 if case.kind == "signature-verification")
     probe = _run_property_probe_direct(tmp_path, files, case)
-    assert probe["outcome"] == expected
+    assert probe["protocol"] == "pqreadiness-probe/2"
+    assert evidence.outcome(evidence.assess(probe)) == expected
 
 
 def test_properties_static_only_never_executes(tmp_path):

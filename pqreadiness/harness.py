@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-PROVENANCE_PROTOCOL = "pqreadiness-provenance/2"
+PROVENANCE_PROTOCOL = "pqreadiness-provenance/3"
 HARNESS_ID = "pqreadiness.harness"
 try:
     HARNESS_VERSION = importlib.metadata.version("pqreadiness")
@@ -126,6 +126,19 @@ def finish(outcome, detail="", extra=None):
         payload.update(extra)
     with open(RESULT_PATH, "w", encoding="utf-8") as handle:
         json.dump(payload, handle)
+
+def finish_evidence(property_id, calls, variable="", target="", detail=""):
+    """Write structured probe evidence (pqreadiness-probe/2).  The outcome is
+    derived by the verification engine from the observations, never here."""
+    prop = {"id": property_id}
+    if variable:
+        prop["variable"] = variable
+    payload = {"outcome": "evidence", "detail": detail,
+               "protocol": "pqreadiness-probe/2", "test_version": "1",
+               "property": prop, "target": {"function": target},
+               "calls": calls}
+    with open(RESULT_PATH, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle)
 '''
 
 
@@ -155,6 +168,8 @@ class Run:
     limits: Limits = field(default_factory=Limits)
     error: str = ""
     probe_sha256: str = ""
+    generated: bool = False
+    generated_origin: str = ""
     isolated: bool = False
     sandbox: str = ""
     unsupported: str = ""
@@ -185,7 +200,8 @@ class Run:
         if self.error or self.exit_code not in (None, 0):
             return "error"
         if self.result:
-            return str(self.result.get("outcome") or "error")
+            declared = str(self.result.get("outcome") or "error")
+            return "ok" if declared == "evidence" else declared
         return "error"
 
     @property
@@ -222,6 +238,17 @@ def _result_digest(result: dict | None) -> str:
     return hashlib.sha256(_canonical(result).encode("utf-8")).hexdigest()
 
 
+def _generated_probe_source(script: object) -> str:
+    from .verification import evidence as probe_evidence
+    return probe_evidence.origin_of(script)
+
+
+def _generated_probe_program(files: object, commands: object,
+                             env: object) -> str:
+    from .verification import evidence as probe_evidence
+    return probe_evidence.origin_of_program_files(files, commands, env)
+
+
 def _provenance_payload(run: "Run") -> dict:
     return {
         "engine": HARNESS_ID,
@@ -229,6 +256,8 @@ def _provenance_payload(run: "Run") -> dict:
         "harness_id": HARNESS_ID,
         "harness_version": HARNESS_VERSION,
         "isolated": run.isolated,
+        "generated": bool(run.generated),
+        "generated_origin": str(run.generated_origin),
         "probe_sha256": run.probe_sha256,
         "limits": run.limits.to_dict(),
         "seconds": run.seconds,
@@ -287,6 +316,17 @@ def _verify_provenance_impl(provenance: object, *, signing_key: bytes,
         return "provenance has no harness attestation (Run was not produced by harness.run)"
     if provenance.get("isolated") is not True:
         return "provenance does not record an isolated run"
+    if not isinstance(provenance.get("generated"), bool):
+        return "provenance has no signed generated flag"
+    generated_origin = provenance.get("generated_origin")
+    if not isinstance(generated_origin, str):
+        return "provenance has no signed generated origin"
+    from .verification import evidence as probe_evidence
+    if provenance.get("generated") is True:
+        if not probe_evidence._known_origin(generated_origin):
+            return "provenance generated flag has no trusted engine origin"
+    elif generated_origin:
+        return "provenance has a generated origin without the generated flag"
     if provenance.get("sandbox") != SANDBOX:
         return "provenance does not record an OS-level sandbox"
     if not _is_sha256_hex(provenance.get("probe_sha256")):
@@ -551,7 +591,7 @@ def _execute_probe(script: str, *, root: str | Path,
         elif not timed_out:
             finished.error = "the probe produced no result"
         finished.ok = (not timed_out and finished.error == ""
-                       and finished.outcome in ("reproduced", "not-reproduced"))
+                       and finished.outcome in ("reproduced", "not-reproduced", "ok"))
         return finished
     except OSError as exc:
         return Run(
@@ -882,7 +922,10 @@ def _make_authority(execute_probe, execute_program):
         overruns the limits yields ``ok=False`` with the reason, never a
         silent pass.  Only a record from a real sandbox run is sealed.
         """
+        origin = _generated_probe_source(script)
         finished = execute_probe(script, root=root, limits=limits)
+        finished.generated = bool(origin)
+        finished.generated_origin = origin
         if finished.isolated:
             return seal(finished)
         return finished
@@ -893,8 +936,11 @@ def _make_authority(execute_probe, execute_program):
                     env: Mapping[str, str] | None = None) -> Run:
         """Run a generated multi-step program (build, then probe) sealed the
         same way as :func:`run`; only a real sandbox run is attested."""
+        origin = _generated_probe_program(files, commands, env)
         finished = execute_program(files, commands, root=root, limits=limits,
                                    env=env)
+        finished.generated = bool(origin)
+        finished.generated_origin = origin
         if finished.isolated:
             return seal(finished)
         return finished

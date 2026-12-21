@@ -21,9 +21,9 @@ not a pass.
 
 Limits, stated:
 
-* Python, Go, Java, JavaScript, Rust, C, C++ and C# are supported when their
-  toolchain is installed; other languages (for example TypeScript or Kotlin)
-  are reported as ``unsupported`` with the reason, never as a pass;
+* Python, Go, Java, JavaScript, TypeScript, Kotlin, Rust, C, C++ and C# are
+  supported when their toolchain is installed; other languages are reported
+  as ``unsupported`` with the reason, never as a pass;
 * a function that needs an argument the synthesiser cannot guess fails at the
   first call, and the result is ``error`` — the finding keeps its status;
 * ``nonce-constant`` compares two calls with the same arguments.  That proves
@@ -48,6 +48,7 @@ from typing import Any, Iterable
 
 from .. import harness
 from ..verify import status_for
+from ..verification import evidence as probe_evidence
 from . import runners
 
 MAX_TESTS = 25
@@ -292,6 +293,7 @@ def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
     return tests
 
 
+@probe_evidence._trusted_source_result
 def probe(test: Test, root: str) -> str:
     """The probe source: import the module, call the function twice, record
     what the tracked variables held on the sink line — as digests, so a key
@@ -308,6 +310,7 @@ SINK_LINE = {int(test.line)}
 NAMES = {json.dumps(test.names)}
 ARGS = {test.args!r}
 CALLS = {CALLS}
+KIND = {json.dumps(test.kind)}
 
 spec = importlib.util.spec_from_file_location("pqr_target", TARGET)
 module = importlib.util.module_from_spec(spec)
@@ -374,8 +377,16 @@ if not state["hits"] and error:
     finish("error", error, payload)
 elif not state["hits"]:
     finish("not-reached", "", payload)
+elif KIND == "nonce-constant" and NAMES:
+    evidence_calls = []
+    for index, call in enumerate(calls[:CALLS]):
+        evidence_calls.append({{
+            "inputs": {{"arguments": digest(ARGS), "call": index}},
+            "observations": {{str(name): str(value) for name, value in call}}}})
+    finish_evidence("nonce-uniqueness", evidence_calls,
+                    variable=str(NAMES[0]), target=FUNCTION)
 else:
-    finish("ok", "", payload)
+    finish("reached", "", payload)
 '''
 
 
@@ -384,43 +395,37 @@ def _digests(call: list) -> dict[str, str]:
 
 
 def evaluate(test: Test, run: harness.Run) -> dict:
-    """The test result as it lands in the finding's ``validation``."""
-    outcome = run.outcome
+    """The test result as it lands in the finding's ``validation``.
+
+    The outcome is derived by the verification engine from the attested
+    execution state and the structured observations written by the probe
+    (``verification.evidence``); the probe's own outcome/claim fields are
+    never trusted.
+    """
+    from ..verification import engine as verification_engine
+
     detail = run.detail
-    calls = list((run.result or {}).get("calls") or ())
-    if outcome == "ok" and not (run.isolated and run.sandbox == harness.SANDBOX
-                                and run.exit_code in (None, 0) and not run.error):
+    if run.outcome not in ("timeout", "error", "not-run", "unsupported") and not (
+            run.isolated and run.sandbox == harness.SANDBOX
+            and run.exit_code in (None, 0) and not run.error):
         if run.unsupported:
-            outcome = "unsupported"
-            detail = run.unsupported
+            outcome, detail = "unsupported", run.unsupported
         elif not run.isolated:
-            outcome = "unsupported"
-            detail = detail or "запуск не подтверждён песочницей"
+            outcome, detail = "unsupported", detail or "запуск не подтверждён песочницей"
         else:
             outcome = "error"
-    if outcome == "ok":
-        if test.kind == "nonce-constant":
-            pairs = [_digests(call) for call in calls[:2]]
-            observed = [name for name in test.names
-                        if len(pairs) == 2 and name in pairs[0] and name in pairs[1]]
-            if len(pairs) < 2 or not observed:
-                outcome = "inconclusive"
-                detail = "переменная nonce не наблюдалась на строке приёмника"
-            elif any(pairs[0][name] == pairs[1][name] for name in observed):
-                outcome = "reproduced"
-                detail = "значение на строке приёмника совпало в двух вызовах"
-            else:
-                outcome = "not-reproduced"
-                detail = "значение изменилось между двумя одинаковыми вызовами"
-        else:
-            outcome = "reached" if (run.result or {}).get("reached") else "not-reached"
-            detail = "строка приёмника выполнена" if outcome == "reached" else \
-                "строка приёмника не выполнена с синтезированными аргументами"
+    else:
+        outcome, detail, _assessed = verification_engine.probe_assessment(
+            run, test.claim)
+    if test.claim == "reachability" and outcome in ("reached", "not-reached"):
+        detail = "строка приёмника выполнена" if outcome == "reached" else \
+            "строка приёмника не выполнена с синтезированными аргументами"
     record = test.plan_record()
     record.update({"outcome": outcome, "status": status_for(test.claim, outcome),
                    "detail": detail, "seconds": run.seconds,
                    "limits": run.limits.to_dict(),
                    "probe_sha256": run.probe_sha256,
+                   "probe_result": dict(run.result) if isinstance(run.result, dict) else None,
                    "harness": run.provenance()})
     return record
 
@@ -504,8 +509,9 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
                             getattr(test.asset, "validation", ()) or ()) + [record]
                     inconclusive += 1
                     continue
-                result = harness.run_program(program["files"], program["commands"],
-                                             root=root, limits=limits)
+                result = harness.run_program(
+                    program["files"], program["commands"], root=root,
+                    limits=limits, env=program.get("env"))
             else:
                 result = harness.run(probe(test, root), root=root, limits=limits)
             record = evaluate(test, result)

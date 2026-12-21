@@ -64,7 +64,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap mono-devel rustc gcc g++ \
-            golang-go default-jdk-headless nodejs
+            golang-go default-jdk-headless nodejs unzip
+          sudo npm install -g typescript
+          curl -sL -o /tmp/kotlin-compiler.zip \
+            https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
+          sudo unzip -q /tmp/kotlin-compiler.zip -d /opt
+          sudo ln -sf /opt/kotlinc/bin/kotlinc /usr/local/bin/kotlinc
 
       - name: Require a working bubblewrap sandbox and all toolchains
         # Песочница и каждый toolchain — обязательное условие CI: проверка
@@ -75,12 +80,14 @@ jobs:
           from pqreadiness import harness
           from pqreadiness.xmodule import languages
           assert harness.available(), "bubblewrap sandbox unavailable in CI"
-          for language in ("c", "c++", "go", "java", "javascript", "rust", "csharp"):
+          for language in ("c", "c++", "go", "java", "javascript", "typescript",
+                           "kotlin", "rust", "csharp"):
               assert languages.toolchain_available(language), (
                   f"toolchain for {language} is unavailable in CI")
           print("sandbox:", harness.available(),
                 "toolchains:", {l: languages.toolchain_available(l)
-                                for l in ("c", "c++", "go", "java", "javascript", "rust", "csharp")})
+                                for l in ("c", "c++", "go", "java", "javascript",
+                                          "typescript", "kotlin", "rust", "csharp")})
           PY
 
       - name: Run the test suite

@@ -275,28 +275,24 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     assert static_ver["counts"].get("confirmed", 0) == 0
     assert (out1 / "scan.json").read_text(encoding="utf-8") == scan_before_verify
 
-    # H-1 runs a real invariant check against the fixture: encrypting two
-    # distinct plaintexts with AES-GCM under the same key and the fixture's
-    # constant nonce reuses the keystream, so ciphertext XOR equals plaintext
-    # XOR. H-2 pins the unsupported status path without claiming a defect;
-    # H-3 keeps the detected weak primitive under manual review until usage
-    # context is known; H-4 is a refutable claim routed to rejected.
+    # JSON probes are caller-supplied, so none of their observations are
+    # trusted: H-1 and H-4 are downgraded to manual review instead of
+    # confirming or rejecting, H-2 pins the unsupported status path, and H-3
+    # keeps the detected weak primitive under manual review.
     probes = tmp_path / "probes.json"
     probes.write_text(json.dumps({
         "H-1": (
-            "import app\n"
+            "import hashlib, app\n"
             "key = b'K' * 16\n"
             "first = b'alpha-payload-0000000000000000000000001'\n"
             "second = b'omega-payload-0000000000000000000000002'\n"
-            "c1 = app.seal(key, first)\n"
-            "c2 = app.seal(key, second)\n"
-            "body1, body2 = c1[:-16], c2[:-16]\n"
-            "cipher_xor = bytes(a ^ b for a, b in zip(body1, body2))\n"
-            "plain_xor = bytes(a ^ b for a, b in zip(first, second))\n"
-            "if c1 != c2 and cipher_xor == plain_xor:\n"
-            "    finish('reproduced', 'AES-GCM reused keystream: ciphertext XOR equals plaintext XOR')\n"
-            "else:\n"
-            "    finish('not-reproduced', 'no keystream reuse observed')\n"
+            "calls = []\n"
+            "for i, plaintext in enumerate((first, second)):\n"
+            "    app.seal(key, plaintext)\n"
+            "    calls.append({'inputs': {'call': i}, 'observations': {\n"
+            "        'iv': hashlib.sha256(app.STATIC_NONCE).hexdigest()}})\n"
+            "finish_evidence('nonce-uniqueness', calls, variable='iv', target='seal',\n"
+            "    detail='AES-GCM seal reuses the module constant STATIC_NONCE')\n"
         ),
         "H-2": "finish('unsupported', 'caller context is outside this fixture')",
         "H-3": "finish('unsupported', 'SHA-1 detected; exploitability needs usage context')",
@@ -304,10 +300,14 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
             "import hashlib, hmac, app\n"
             "key, message = b'K' * 16, b'message'\n"
             "actual = app.authenticate(key, message)\n"
-            "if actual == hmac.new(key, message, hashlib.md5).digest():\n"
-            "    finish('reproduced', 'authenticate() matches HMAC-MD5')\n"
-            "else:\n"
-            "    finish('not-reproduced', 'authenticate() does not use MD5; cite uses SHA-256')\n"
+            "md5_match = actual == hmac.new(key, message, hashlib.md5).digest()\n"
+            "finish_evidence('signature-verification', [{\n"
+            "    'inputs': {'message': 'message'},\n"
+            "    'observations': {'expected': 'reject',\n"
+            "                     'accepted': 'true' if md5_match else 'false'}}],\n"
+            "    target='authenticate',\n"
+            "    detail='authenticate() uses HMAC-MD5' if md5_match\n"
+            "    else 'authenticate() does not use MD5; output matches HMAC-SHA256')\n"
         ),
     }), encoding="utf-8")
     assisted_out = tmp_path / "verification-assisted.json"
@@ -316,22 +316,16 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
                      "--probes", str(probes)]) == 0
     assisted = json.loads(assisted_out.read_text(encoding="utf-8"))
     assert assisted["mode"] == "test-assisted"
-    assert assisted["counts"] == {"confirmed": 1, "needs-manual-review": 2, "rejected": 1}
-    assert len(assisted["findings"]) == 1
-    promoted = assisted["findings"][0]
-    assert promoted["rule_id"] == "H-1"
-    assert promoted["verification_status"] == "confirmed"
-    assert promoted["file"] == "app.py" and promoted["line_start"] == 27
+    assert assisted["counts"] == {"needs-manual-review": 4}
+    assert assisted["findings"] == []
     statuses = {r["hypothesis_id"]: r["status"] for r in assisted["hypotheses"]}
     assert statuses == {
-        "H-1": "confirmed",
+        "H-1": "needs-manual-review",
         "H-2": "needs-manual-review",
         "H-3": "needs-manual-review",
-        "H-4": "rejected",
+        "H-4": "needs-manual-review",
     }
     assert any(f.algorithm == "SHA-1" for f in result.findings)
-    promoted_ids = {f["rule_id"] for f in assisted["findings"]}
-    assert promoted_ids == {"H-1"}
     assert (out1 / "scan.json").read_text(encoding="utf-8") == scan_before_verify
 
     # 5. Risk Today and PQ-readiness stay independent of analysis records.

@@ -7,11 +7,15 @@ tracked variables (never the values themselves).  The generated program is
 built and run inside the §6.4 bubblewrap sandbox through
 ``harness.run_program`` — nothing runs on the host.
 
-The digest is SHA-256 (64 hex chars) over the language's own value
+The digest is SHA-256 (64 hex chars) over a domain-separated language value
 representation (Go ``%#v``, Java ``String.valueOf``/``Arrays``, JS
-``JSON.stringify``, Rust ``{:?}``, raw bytes for C/C++).  Equality between
-the two calls decides ``reproduced``/``not-reproduced``, so a collision must
-not be feasible; the digest also keeps secrets out of reports.
+``JSON.stringify``, Rust ``{:?}``, raw bytes for C/C++).  Property probes emit
+typed observations under protocol ``pqreadiness-probe/2`` with inputs, target,
+property and per-call observations; the verification engine evaluates the
+property and derives the outcome, so the probe's own outcome text is never
+trusted.  Equality between the two calls decides
+``reproduced``/``not-reproduced``, so a collision must not be feasible; the
+digest also keeps secrets out of reports.
 
 Arguments are zero-like values typed from the target function's own signature.
 A signature or type the generator cannot understand makes the program fail to
@@ -24,6 +28,7 @@ with the missing compiler's name.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -32,7 +37,13 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from ..verification import evidence as probe_evidence
+
 CALLS = 2
+
+
+def _engine_generated(builder):
+    return probe_evidence._trusted_program_result(builder)
 
 
 class ToolchainMissing(RuntimeError):
@@ -222,6 +233,8 @@ TOOLCHAINS = {
     "c": ("gcc",),
     "c++": ("g++",),
     "csharp": ("mono",),
+    "typescript": ("node", "tsc"),
+    "kotlin": ("kotlinc", "java"),
 }
 
 _SMOKE_TIMEOUT = 30
@@ -237,6 +250,8 @@ _SMOKE_GO = (
 )
 _SMOKE_RUST = 'fn main() { println!("pqr-ok"); }\n'
 _SMOKE_JS = 'console.log("pqr-ok");\n'
+_SMOKE_TS = 'const smoke: string = "pqr-ok";\nconsole.log(smoke);\n'
+_SMOKE_KT = 'fun main() { println("pqr-ok") }\n'
 _SMOKE_JAVA = (
     'public class Smoke {\n'
     '    public static void main(String[] args) { System.out.println("pqr-ok"); }\n'
@@ -302,6 +317,30 @@ def _run_smoke(binary: str, path: str) -> bool:
             source = folder / "smoke.js"
             source.write_text(_SMOKE_JS, encoding="utf-8")
             return passed(execute([path, str(source)]))
+        if binary == "tsc":
+            node = shutil.which("node")
+            if not node:
+                return False
+            source = folder / "Smoke.ts"
+            source.write_text(_SMOKE_TS, encoding="utf-8")
+            build = execute([path, "--target", "ES2020", "--module", "commonjs",
+                             "--skipLibCheck", "--outDir", str(folder / "out"),
+                             str(source)])
+            emitted = folder / "out" / "Smoke.js"
+            if build is None or build.returncode != 0 or not emitted.is_file():
+                return False
+            return passed(execute([node, str(emitted)]))
+        if binary == "kotlinc":
+            java = shutil.which("java")
+            if not java:
+                return False
+            source = folder / "Smoke.kt"
+            source.write_text(_SMOKE_KT, encoding="utf-8")
+            output = folder / "Smoke.jar"
+            build = execute([path, str(source), "-include-runtime", "-d", str(output)])
+            if build is None or build.returncode != 0 or not output.is_file():
+                return False
+            return passed(execute([java, "-jar", str(output)]))
         if binary == "javac":
             source = folder / "Smoke.java"
             source.write_text(_SMOKE_JAVA, encoding="utf-8")
@@ -384,6 +423,18 @@ def _quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def _probe_property(test: Any) -> tuple[str, str]:
+    """Property id and observed variable a probe must report as evidence.
+
+    Reachability probes keep the plain reached/not-reached payload; only
+    property checks go through the structured evidence protocol.
+    """
+    if getattr(test, "kind", "") in ("nonce-constant", "nonce-uniqueness"):
+        names = list(getattr(test, "names", ()) or ())
+        return "nonce-uniqueness", (names[0] if names else "")
+    return "", ""
+
+
 # --------------------------------------------------------------------- Go ----
 
 def _go_params(lines: list[str], function: str, before: int) -> list[tuple[str, str]]:
@@ -444,8 +495,21 @@ var __pqrCalls [][][2]string
 var __pqrCurrent [][2]string
 var __pqrReached bool
 var __pqrError string
+var __pqrPropertyID = __PQR_PROPERTY_ID__
+var __pqrPropertyVariable = __PQR_PROPERTY_VARIABLE__
+var __pqrTarget = __PQR_TARGET_NAME__
 
+type __pqrCall struct {
+\tInputs       map[string]interface{} `json:"inputs"`
+\tObservations map[string]string      `json:"observations"`
+}
+
+// __pqrSha256 domain-separates probe observation digests from any other hash.
 func __pqrSha256(text string) string {
+\treturn __pqrDigest("pqreadiness-probe/observe/v1\\x00" + text)
+}
+
+func __pqrDigest(text string) string {
 \tsum := sha256.Sum256([]byte(text))
 \treturn hex.EncodeToString(sum[:])
 }
@@ -461,7 +525,7 @@ func __pqrObserve(name string, value interface{}) {
 \t__pqrCurrent = append(__pqrCurrent, pair)
 }
 
-func __pqrCall() {
+func __pqrInvoke() {
 \tdefer func() {
 \t\tif recovered := recover(); recovered != nil {
 \t\t\t__pqrError = fmt.Sprint("panic: ", recovered)
@@ -475,7 +539,7 @@ func __pqrCall() {
 func init() {
 \tfor i := 0; i < CALL_COUNT; i++ {
 \t\t__pqrCurrent = nil
-\t\t__pqrCall()
+\t\t__pqrInvoke()
 \t}
 \toutcome := "ok"
 \tdetail := ""
@@ -485,9 +549,26 @@ func init() {
 \t} else if !__pqrReached {
 \t\toutcome = "not-reached"
 \t}
+\tstructured := make([]__pqrCall, 0, len(__pqrCalls))
+\tfor i, call := range __pqrCalls {
+\t\tobs := map[string]string{}
+\t\tfor _, pair := range call {
+\t\t\tobs[pair[0]] = pair[1]
+\t\t}
+\t\tstructured = append(structured, __pqrCall{
+\t\t\tInputs: map[string]interface{}{"call": i}, Observations: obs})
+\t}
 \tpayload := map[string]interface{}{
 \t\t"outcome": outcome, "detail": detail, "reached": __pqrReached,
-\t\t"calls": __pqrCalls, "error": __pqrError,
+\t\t"calls": structured, "error": __pqrError,
+\t}
+\tif __pqrPropertyID != "" && outcome == "ok" {
+\t\tpayload["outcome"] = "evidence"
+\t\tpayload["protocol"] = "pqreadiness-probe/2"
+\t\tpayload["test_version"] = "1"
+\t\tpayload["property"] = map[string]interface{}{
+\t\t\t"id": __pqrPropertyID, "variable": __pqrPropertyVariable}
+\t\tpayload["target"] = map[string]interface{}{"function": __pqrTarget}
 \t}
 \tdata, _ := json.Marshal(payload)
 \t_ = os.WriteFile(os.Getenv("PQR_TEST_RESULT"), data, 0644)
@@ -498,6 +579,7 @@ func main() {}
 """
 
 
+@_engine_generated
 def go_program(test: Any, root: str) -> dict:
     _check("go", "go")
     lines = _target_lines(root, test)
@@ -506,9 +588,13 @@ def go_program(test: Any, root: str) -> dict:
     source = re.sub(r"^(\s*package\s+)\w+", r"\1main", "".join(patched), count=1, flags=re.M)
     params = _go_params(lines, test.function, test.line)
     args = ", ".join(_go_literal(kind) for _, kind in params)
+    property_id, variable = _probe_property(test)
     helper = (_GO_HELPER.replace("TARGET_FUNCTION", test.function)
               .replace("CALL_ARGS", args)
-              .replace("CALL_COUNT", str(CALLS)))
+              .replace("CALL_COUNT", str(CALLS))
+              .replace("__PQR_PROPERTY_ID__", _quote(property_id))
+              .replace("__PQR_PROPERTY_VARIABLE__", _quote(variable))
+              .replace("__PQR_TARGET_NAME__", _quote(test.function)))
     return {
         "files": {"main.go": source, "pqr_probe.go": helper},
         "commands": [
@@ -528,6 +614,9 @@ import java.nio.file.*;
 import java.util.*;
 
 public class __PqrProbe {
+    public static final String PROPERTY_ID = __PQR_PROPERTY_ID__;
+    public static final String PROPERTY_VARIABLE = __PQR_PROPERTY_VARIABLE__;
+    public static final String TARGET_NAME = __PQR_TARGET_NAME__;
     public static final List<String[]> current = new ArrayList<>();
     public static final List<List<String[]>> calls = new ArrayList<>();
     public static boolean started = false;
@@ -537,7 +626,8 @@ public class __PqrProbe {
     public static String sha256(String text) {
         try {
             byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
-                .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                .digest(("pqreadiness-probe/observe/v1\\u0000" + text)
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
             StringBuilder out = new StringBuilder();
             for (byte b : digest) out.append(String.format("%02x", b & 0xff));
             return out.toString();
@@ -592,22 +682,32 @@ public class __PqrProbe {
         String outcome = "ok", detail = "";
         if (!reached && !error.isEmpty()) { outcome = "error"; detail = error; }
         else if (!reached) { outcome = "not-reached"; }
+        boolean evidence = !PROPERTY_ID.isEmpty() && outcome.equals("ok");
         StringBuilder json = new StringBuilder();
-        json.append("{\\"outcome\\":\\"").append(outcome)
+        json.append("{\\"outcome\\":\\"").append(evidence ? "evidence" : outcome)
             .append("\\",\\"detail\\":\\"").append(escape(detail))
-            .append("\\",\\"reached\\":").append(reached)
-            .append(",\\"error\\":\\"").append(escape(error))
+            .append("\\",\\"reached\\":").append(reached);
+        if (evidence) {
+            json.append(",\\"protocol\\":\\"pqreadiness-probe/2\\",\\"test_version\\":\\"1\\"");
+            json.append(",\\"property\\":{\\"id\\":\\"").append(escape(PROPERTY_ID))
+                .append("\\",\\"variable\\":\\"").append(escape(PROPERTY_VARIABLE))
+                .append("\\"},\\"target\\":{\\"function\\":\\"").append(escape(TARGET_NAME))
+                .append("\\"}");
+        }
+        json.append(",\\"error\\":\\"").append(escape(error))
             .append("\\",\\"calls\\":[");
         for (int i = 0; i < calls.size(); i++) {
             if (i > 0) json.append(',');
-            json.append('[');
-            List<String[]> call = calls.get(i);
-            for (int j = 0; j < call.size(); j++) {
-                if (j > 0) json.append(',');
-                json.append("[\\"").append(escape(call.get(j)[0]))
-                    .append("\\",\\"").append(escape(call.get(j)[1])).append("\\"]");
+            json.append("{\\"inputs\\":{\\"call\\":").append(i).append("},\\"observations\\":{");
+            Map<String, String> seen = new LinkedHashMap<>();
+            for (String[] pair : calls.get(i)) seen.putIfAbsent(pair[0], pair[1]);
+            int j = 0;
+            for (Map.Entry<String, String> item : seen.entrySet()) {
+                if (j++ > 0) json.append(',');
+                json.append("\\"").append(escape(item.getKey())).append("\\":\\"")
+                    .append(escape(item.getValue())).append("\\"");
             }
-            json.append(']');
+            json.append("}}");
         }
         json.append("]}");
         try {
@@ -706,6 +806,7 @@ def _java_enclosing_class(lines: list[str], before: int) -> str:
     return name or "Target"
 
 
+@_engine_generated
 def java_program(test: Any, root: str) -> dict:
     _check("javac", "java")
     lines = _target_lines(root, test)
@@ -722,7 +823,11 @@ def java_program(test: Any, root: str) -> dict:
     prefix = (directory + "/") if directory else ""
     filename = test.file.rsplit("/", 1)[-1]
     qualified = f"{package}.{cls}" if package else cls
-    probe = _JAVA_PROBE.replace("PACKAGE", package_line)
+    property_id, variable = _probe_property(test)
+    probe = (_JAVA_PROBE.replace("PACKAGE", package_line)
+             .replace("__PQR_PROPERTY_ID__", _quote(property_id))
+             .replace("__PQR_PROPERTY_VARIABLE__", _quote(variable))
+             .replace("__PQR_TARGET_NAME__", _quote(test.function)))
     driver = (_JAVA_DRIVER.replace("PACKAGE", package_line)
               .replace("TARGET_CLASS", f'"{qualified}"')
               .replace("TARGET_FUNCTION", f'"{test.function}"')
@@ -755,8 +860,9 @@ var __pqrCurrent = [];
 var __pqrReached = false;
 var __pqrError = "";
 var __pqrCrypto = require("crypto");
+var __pqrDomain = "pqreadiness-probe/observe/v1\\u0000";
 function __pqrSha256(text) {
-  return __pqrCrypto.createHash("sha256").update(String(text), "utf8").digest("hex");
+  return __pqrCrypto.createHash("sha256").update(__pqrDomain + String(text), "utf8").digest("hex");
 }
 function __pqrObserve(name, value) {
   __pqrReached = true;
@@ -784,10 +890,29 @@ var __outcome = "ok";
 var __detail = "";
 if (!__pqrReached && __pqrError) { __outcome = "error"; __detail = __pqrError; }
 else if (!__pqrReached) { __outcome = "not-reached"; }
-require("fs").writeFileSync(process.env.PQR_TEST_RESULT, JSON.stringify({
+var __payload = {
   outcome: __outcome, detail: __detail, reached: __pqrReached,
   calls: __pqrCalls, error: __pqrError
-}));
+};
+var __property = __PQR_PROPERTY_ID__;
+if (__property !== "" && __outcome === "ok") {
+  var __structured = [];
+  for (var __c = 0; __c < __pqrCalls.length; __c++) {
+    var __obs = {};
+    for (var __j = 0; __j < __pqrCalls[__c].length; __j++) {
+      __obs[__pqrCalls[__c][__j][0]] = __pqrCalls[__c][__j][1];
+    }
+    __structured.push({inputs: {call: __c}, observations: __obs});
+  }
+  __payload = {
+    outcome: "evidence", detail: __detail, reached: __pqrReached, error: __pqrError,
+    protocol: "pqreadiness-probe/2", test_version: "1",
+    property: {id: __property, variable: __PQR_VARIABLE__},
+    target: {function: __PQR_TARGET__},
+    calls: __structured
+  };
+}
+require("fs").writeFileSync(process.env.PQR_TEST_RESULT, JSON.stringify(__payload));
 """
 
 
@@ -811,6 +936,7 @@ def _js_literal(value: Any) -> str:
     return '"pqreadiness"'
 
 
+@_engine_generated
 def javascript_program(test: Any, root: str) -> dict:
     _check("node", "javascript")
     lines = _target_lines(root, test)
@@ -818,8 +944,12 @@ def javascript_program(test: Any, root: str) -> dict:
                           lambda name: f"__pqrObserve({_quote(name)}, {name});")
     params = _js_params(lines, test.function, test.line)
     args = ", ".join(_js_literal(test.args.get(name)) for name in params)
+    property_id, variable = _probe_property(test)
     driver = (_JS_DRIVER.replace("TARGET_CALL", f"{test.function}({args});")
-              .replace("CALL_COUNT", str(CALLS)))
+              .replace("CALL_COUNT", str(CALLS))
+              .replace("__PQR_PROPERTY_ID__", json.dumps(property_id))
+              .replace("__PQR_VARIABLE__", json.dumps(variable))
+              .replace("__PQR_TARGET__", json.dumps(test.function)))
     source = _JS_HELPER + "".join(patched) + "\n" + driver
     return {
         "files": {"probe.js": source},
@@ -828,9 +958,353 @@ def javascript_program(test: Any, root: str) -> dict:
     }
 
 
+# ------------------------------------------------------------- TypeScript ----
+
+_TS_PREAMBLE = "declare var require: any;\ndeclare var process: any;\n"
+
+
+def _ts_params(lines: list[str], function: str, before: int) -> list[str]:
+    found = _signature(lines, function, before)
+    if found is None:
+        return []
+    names = []
+    for part in _split_params(_clear(found[1])):
+        token = part.split("=")[0].split(":")[0].strip().rstrip("?").lstrip(".").strip()
+        if re.fullmatch(r"[A-Za-z_$][\w$]*", token):
+            names.append(token)
+    return names
+
+
+@_engine_generated
+def typescript_program(test: Any, root: str) -> dict:
+    _check("tsc", "typescript")
+    _check("node", "typescript")
+    lines = _target_lines(root, test)
+    patched = _instrument(lines, test.line, test.names,
+                          lambda name: f"__pqrObserve({_quote(name)}, {name});")
+    params = _ts_params(lines, test.function, test.line)
+    args = ", ".join(_js_literal(test.args.get(name)) for name in params)
+    property_id, variable = _probe_property(test)
+    driver = (_JS_DRIVER.replace("catch (e)", "catch (e: any)")
+              .replace("var __payload = {", "var __payload: any = {")
+              .replace("TARGET_CALL", f"{test.function}({args});")
+              .replace("CALL_COUNT", str(CALLS))
+              .replace("__PQR_PROPERTY_ID__", json.dumps(property_id))
+              .replace("__PQR_VARIABLE__", json.dumps(variable))
+              .replace("__PQR_TARGET__", json.dumps(test.function)))
+    source = _TS_PREAMBLE + _JS_HELPER + "".join(patched) + "\n" + driver
+    return {
+        "files": {"probe.ts": source},
+        "commands": [
+            {"argv": ["tsc", "--target", "ES2020", "--module", "commonjs",
+                      "--strict", "false", "--noImplicitAny", "false",
+                      "--skipLibCheck", "--outDir", "out", "probe.ts"],
+             "phase": "build", "memory_mb": 2048},
+            {"argv": ["node", "out/probe.js"], "phase": "run",
+             "memory_mb": 1024},
+        ],
+    }
+
+
+# ---------------------------------------------------------------- Kotlin ----
+
+_KT_PROBE = r"""PACKAGE_LINE
+import java.lang.reflect.*
+
+object __PqrProbe {
+    val current = ArrayList<Array<String>>()
+    val calls = ArrayList<ArrayList<Array<String>>>()
+    var started = false
+    var reached = false
+    var error = ""
+
+    fun sha256(text: String): String {
+        try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(("pqreadiness-probe/observe/v1\\u0000" + text).toByteArray(Charsets.UTF_8))
+            val out = StringBuilder()
+            for (b in digest) out.append(String.format("%02x", b.toInt() and 0xff))
+            return out.toString()
+        } catch (exc: Exception) {
+            return "unhashable"
+        }
+    }
+
+    fun render(value: Any?): String = when (value) {
+        null -> "null"
+        is ByteArray -> java.util.Arrays.toString(value)
+        is IntArray -> java.util.Arrays.toString(value)
+        is LongArray -> java.util.Arrays.toString(value)
+        is ShortArray -> java.util.Arrays.toString(value)
+        is CharArray -> java.util.Arrays.toString(value)
+        is BooleanArray -> java.util.Arrays.toString(value)
+        is FloatArray -> java.util.Arrays.toString(value)
+        is DoubleArray -> java.util.Arrays.toString(value)
+        is Array<*> -> java.util.Arrays.deepToString(value)
+        else -> value.toString()
+    }
+
+    fun observe(name: String, value: Any?) {
+        reached = true
+        val pair = arrayOf(name, sha256(render(value)))
+        for (item in current) {
+            if (item[0] == pair[0] && item[1] == pair[1]) return
+        }
+        current.add(pair)
+    }
+
+    fun reset() {
+        if (started) calls.add(ArrayList(current))
+        current.clear()
+        started = true
+    }
+
+    fun escape(text: String): String {
+        val out = StringBuilder()
+        for (ch in text) {
+            when {
+                ch == '"' || ch == '\\' -> out.append('\\').append(ch)
+                ch == '\n' -> out.append("\\n")
+                ch == '\r' -> out.append("\\r")
+                ch < ' ' -> out.append(' ')
+                else -> out.append(ch)
+            }
+        }
+        return out.toString()
+    }
+
+    fun write() {
+        if (started) { calls.add(ArrayList(current)); started = false }
+        var outcome = "ok"
+        var detail = ""
+        if (!reached && error.isNotEmpty()) { outcome = "error"; detail = error }
+        else if (!reached) { outcome = "not-reached" }
+        val propertyId = __PQR_PROPERTY_ID__
+        val json = StringBuilder()
+        if (propertyId.isNotEmpty() && outcome == "ok") {
+            json.append("{\"outcome\":\"evidence\",\"detail\":\"").append(escape(detail))
+                .append("\",\"reached\":").append(reached)
+                .append(",\"error\":\"").append(escape(error))
+                .append("\",\"protocol\":\"pqreadiness-probe/2\",\"test_version\":\"1\"")
+                .append(",\"property\":{\"id\":\"").append(escape(propertyId))
+                .append("\",\"variable\":\"").append(escape(__PQR_VARIABLE__))
+                .append("\"},\"target\":{\"function\":\"").append(escape(__PQR_TARGET__))
+                .append("\"},\"calls\":[")
+            for (i in calls.indices) {
+                if (i > 0) json.append(',')
+                json.append("{\"inputs\":{\"call\":").append(i).append("},\"observations\":{")
+                val call = calls[i]
+                for (j in call.indices) {
+                    if (j > 0) json.append(',')
+                    json.append("\"").append(escape(call[j][0]))
+                        .append("\":\"").append(escape(call[j][1])).append("\"")
+                }
+                json.append("}}")
+            }
+            json.append("]}")
+        } else {
+            json.append("{\"outcome\":\"").append(outcome)
+                .append("\",\"detail\":\"").append(escape(detail))
+                .append("\",\"reached\":").append(reached)
+                .append(",\"error\":\"").append(escape(error))
+                .append("\",\"calls\":[")
+            for (i in calls.indices) {
+                if (i > 0) json.append(',')
+                json.append('[')
+                val call = calls[i]
+                for (j in call.indices) {
+                    if (j > 0) json.append(',')
+                    json.append("[\"").append(escape(call[j][0]))
+                        .append("\",\"").append(escape(call[j][1])).append("\"]")
+                }
+                json.append(']')
+            }
+            json.append("]}")
+        }
+        try {
+            java.nio.file.Files.writeString(
+                java.nio.file.Paths.get(System.getenv("PQR_TEST_RESULT")),
+                json.toString())
+        } catch (exc: Exception) {
+            throw RuntimeException(exc)
+        }
+    }
+}
+
+fun main() {
+    try {
+        val target = Class.forName(TARGET_CLASS)
+        var method: Method? = null
+        for (candidate in target.declaredMethods) {
+            if (candidate.name == TARGET_FUNCTION
+                    && candidate.parameterCount == ARG_COUNT) {
+                method = candidate
+                break
+            }
+        }
+        if (method == null) {
+            __PqrProbe.error = "method not found: " + TARGET_FUNCTION
+            __PqrProbe.write()
+            return
+        }
+        method.isAccessible = true
+        var instance: Any? = null
+        if (!Modifier.isStatic(method.modifiers)) {
+            val instanceField = try { target.getDeclaredField("INSTANCE") } catch (exc: Throwable) { null }
+            if (instanceField != null) {
+                instanceField.isAccessible = true
+                instance = instanceField.get(null)
+            } else {
+                val ctor = target.getDeclaredConstructor()
+                ctor.isAccessible = true
+                instance = ctor.newInstance()
+            }
+        }
+        for (i in 0 until CALL_COUNT) {
+            __PqrProbe.reset()
+            try {
+                method.invoke(instance, *arrayOf<Any?>(ARGS))
+            } catch (exc: Throwable) {
+                val cause = if (exc is java.lang.reflect.InvocationTargetException
+                        && exc.cause != null) exc.cause!! else exc
+                __PqrProbe.error = cause.javaClass.simpleName + ": " + cause.message
+            }
+        }
+    } catch (exc: Throwable) {
+        __PqrProbe.error = exc.javaClass.simpleName + ": " + exc.message
+    }
+    __PqrProbe.write()
+}
+"""
+
+
+def _kotlin_enclosing_class(lines: list[str], before: int) -> str:
+    depth = 0
+    pending = ""
+    stack: list[tuple[int, str]] = []
+    for index in range(min(before, len(lines))):
+        text = _clear(lines[index])
+        if not pending:
+            match = re.search(r"\b(?:class|object|interface)\s+([A-Za-z_]\w*)", text)
+            if match:
+                pending = match.group(1)
+        for char in text:
+            if char == "{":
+                depth += 1
+                if pending:
+                    stack.append((depth, pending))
+                    pending = ""
+            elif char == "}":
+                depth -= 1
+                if stack and stack[-1][0] > depth:
+                    stack.pop()
+    return stack[-1][1] if stack else ""
+
+
+def _kotlin_params(lines: list[str], function: str, before: int) -> list[tuple[str, str]]:
+    found = _signature(lines, function, before)
+    if found is None:
+        return []
+    params: list[tuple[str, str]] = []
+    annotation = r"(?:@\w+(?:\([^)]*\))?\s+)*"
+    for part in _split_params(_clear(found[1])):
+        part = part.split("=")[0].strip()
+        match = re.match(
+            annotation + r"(?:vararg\s+)?" + annotation
+            + r"([A-Za-z_]\w*)\s*:\s*(.+)$", part)
+        if match:
+            params.append((match.group(1), match.group(2).strip()))
+    return params
+
+
+def _kotlin_literal(kind: str, enums: set[str] | None = None) -> str | None:
+    kind = kind.strip()
+    if kind.endswith("?"):
+        inner = _kotlin_literal(kind[:-1], enums)
+        return "null" if inner is not None else None
+    if enums and kind in enums:
+        return f"{kind}.values()[0]"
+    return {
+        "String": '"pqreadiness"',
+        "ByteArray": "byteArrayOf(1, 2, 3)",
+        "IntArray": "intArrayOf(1, 2, 3)",
+        "LongArray": "longArrayOf(1, 2, 3)",
+        "ShortArray": "shortArrayOf(1, 2, 3)",
+        "CharArray": "charArrayOf('a', 'b')",
+        "FloatArray": "floatArrayOf(0.0f)",
+        "DoubleArray": "doubleArrayOf(0.0)",
+        "BooleanArray": "booleanArrayOf(false)",
+        "Boolean": "false",
+        "Int": "1",
+        "Long": "1L",
+        "Short": "1.toShort()",
+        "Byte": "1.toByte()",
+        "Double": "0.0",
+        "Float": "0.0f",
+        "Char": "'a'",
+        "Array<Byte>": "arrayOf<Byte>(1, 2, 3)",
+    }.get(kind)
+
+
+@_engine_generated
+def kotlin_program(test: Any, root: str) -> dict:
+    _check("kotlinc", "kotlin")
+    _check("java", "kotlin")
+    lines = _target_lines(root, test)
+    original = "".join(lines)
+    pkg = re.search(r"^\s*package\s+([\w.]+)", original, re.M)
+    package = pkg.group(1) if pkg else ""
+    package_line = f"package {package}" if package else ""
+    filename = test.file.rsplit("/", 1)[-1]
+    stem = filename.rsplit(".", 1)[0]
+    facade = (stem[:1].upper() + stem[1:] + "Kt") if stem else "TargetKt"
+    cls = _kotlin_enclosing_class(lines, test.line) or facade
+    qualified = f"{package}.{cls}" if package else cls
+    patched = _instrument(lines, test.line, test.names,
+                          lambda name: f'__PqrProbe.observe("{name}", {name});')
+    params = _kotlin_params(lines, test.function, test.line)
+    enums = set(re.findall(r"\benum\s+class\s+([A-Za-z_]\w*)", original))
+    literals = []
+    for _, kind in params:
+        literal = _kotlin_literal(kind, enums)
+        if literal is None:
+            raise TargetUnresolved(
+                f"unsupported: параметр Kotlin типа {kind} не поддерживается")
+        literals.append(literal)
+    args = ", ".join(literals)
+    property_id, variable = _probe_property(test)
+    probe = (_KT_PROBE.replace("PACKAGE_LINE", package_line)
+             .replace("TARGET_CLASS", f'"{qualified}"')
+             .replace("TARGET_FUNCTION", f'"{test.function}"')
+             .replace("__PQR_PROPERTY_ID__", json.dumps(property_id))
+             .replace("__PQR_VARIABLE__", json.dumps(variable))
+             .replace("__PQR_TARGET__", json.dumps(test.function))
+             .replace("ARG_COUNT", str(len(params)))
+             .replace("ARGS", args)
+             .replace("CALL_COUNT", str(CALLS)))
+    target = f"src/{filename}"
+    probe_path = "src/__PqrProbe.kt"
+    return {
+        "files": {target: "".join(patched), probe_path: probe},
+        "commands": [
+            {"argv": ["kotlinc", "-J-Xmx512m", "-J-XX:MaxMetaspaceSize=256m",
+                      "-J-XX:ReservedCodeCacheSize=64m", target, probe_path,
+                      "-include-runtime", "-d", "probe.jar"],
+             "phase": "build", "memory_mb": 4096},
+            {"argv": ["java", "-Xmx256m", "-XX:MaxMetaspaceSize=128m",
+                      "-XX:ReservedCodeCacheSize=64m", "-jar", "probe.jar"],
+             "phase": "run", "memory_mb": 4096},
+        ],
+    }
+
+
 # ------------------------------------------------------------------- Rust ----
 
 _RUST_HELPER = """use std::io::Write;
+
+const __PQR_PROPERTY_VALUE: &str = __PQR_PROPERTY_LITERAL__;
+const __PQR_VARIABLE_VALUE: &str = __PQR_VARIABLE_LITERAL__;
+const __PQR_TARGET_VALUE: &str = __PQR_TARGET_LITERAL__;
 
 static __PQR_CALLS: std::sync::Mutex<Vec<Vec<(String, String)>>> =
     std::sync::Mutex::new(Vec::new());
@@ -892,7 +1366,8 @@ fn __pqr_sha256(text: &str) -> String {
 
 fn __pqr_observe<T: std::fmt::Debug>(name: &str, value: &T) {
     __PQR_REACHED.store(true, std::sync::atomic::Ordering::SeqCst);
-    let pair = (name.to_string(), __pqr_sha256(&format!("{:?}", value)));
+    let pair = (name.to_string(),
+                __pqr_sha256(&format!("pqreadiness-probe/observe/v1\\u{0}{:?}", value)));
     let mut current = __PQR_CURRENT.lock().unwrap();
     if current.iter().any(|item| item == &pair) {
         return;
@@ -937,20 +1412,35 @@ fn main() {
     } else {
         ("ok", String::new())
     };
-    let mut json = format!(
-        "{{\\"outcome\\":\\"{}\\",\\"detail\\":\\"{}\\",\\"reached\\":{},\\"error\\":\\"{}\\",\\"calls\\":[",
-        outcome, __pqr_escape(&detail), reached, __pqr_escape(&error));
     let calls = __PQR_CALLS.lock().unwrap().clone();
-    let mut rendered = Vec::new();
-    for call in calls {
-        let pairs: Vec<String> = call.iter()
-            .map(|(name, digest)| format!("[\\"{}\\",\\"{}\\"]",
-                                           __pqr_escape(name), __pqr_escape(digest)))
-            .collect();
-        rendered.push(format!("[{}]", pairs.join(",")));
-    }
-    json.push_str(&rendered.join(","));
-    json.push_str("]}");
+    let mut json = if !__PQR_PROPERTY_VALUE.is_empty() && outcome == "ok" {
+        let mut rendered = Vec::new();
+        for (index, call) in calls.iter().enumerate() {
+            let pairs: Vec<String> = call.iter()
+                .map(|(name, digest)| format!("\\"{}\\":\\"{}\\"",
+                                               __pqr_escape(name), __pqr_escape(digest)))
+                .collect();
+            rendered.push(format!("{{\\"inputs\\":{{\\"call\\":{}}},\\"observations\\":{{{}}}}}",
+                                  index, pairs.join(",")));
+        }
+        format!(
+            "{{\\"outcome\\":\\"evidence\\",\\"detail\\":\\"{}\\",\\"reached\\":{},\\"error\\":\\"{}\\",\\"protocol\\":\\"pqreadiness-probe/2\\",\\"test_version\\":\\"1\\",\\"property\\":{{\\"id\\":\\"{}\\",\\"variable\\":\\"{}\\"}},\\"target\\":{{\\"function\\":\\"{}\\"}},\\"calls\\":[{}]}}",
+            __pqr_escape(&detail), reached, __pqr_escape(&error),
+            __pqr_escape(__PQR_PROPERTY_VALUE), __pqr_escape(__PQR_VARIABLE_VALUE),
+            __pqr_escape(__PQR_TARGET_VALUE), rendered.join(","))
+    } else {
+        let mut rendered = Vec::new();
+        for call in calls {
+            let pairs: Vec<String> = call.iter()
+                .map(|(name, digest)| format!("[\\"{}\\",\\"{}\\"]",
+                                               __pqr_escape(name), __pqr_escape(digest)))
+                .collect();
+            rendered.push(format!("[{}]", pairs.join(",")));
+        }
+        format!(
+            "{{\\"outcome\\":\\"{}\\",\\"detail\\":\\"{}\\",\\"reached\\":{},\\"error\\":\\"{}\\",\\"calls\\":[{}]}}",
+            outcome, __pqr_escape(&detail), reached, __pqr_escape(&error), rendered.join(","))
+    };
     let path = std::env::var("PQR_TEST_RESULT").unwrap_or_default();
     if let Ok(mut file) = std::fs::File::create(path) {
         let _ = file.write_all(json.as_bytes());
@@ -991,6 +1481,7 @@ def _rust_literal(kind: str) -> str:
     return "Default::default()"
 
 
+@_engine_generated
 def rust_program(test: Any, root: str) -> dict:
     _check("rustc", "rust")
     lines = _target_lines(root, test)
@@ -1000,8 +1491,12 @@ def rust_program(test: Any, root: str) -> dict:
     source = re.sub(r"\bfn\s+main\s*\(", "fn __pqr_original_main(", source, count=1)
     params = _rust_params(lines, test.function, test.line)
     args = ", ".join(_rust_literal(kind) for _, kind in params)
+    property_id, variable = _probe_property(test)
     helper = (_RUST_HELPER.replace("TARGET_CALL", f"{test.function}({args})")
-              .replace("CALL_COUNT", str(CALLS)))
+              .replace("CALL_COUNT", str(CALLS))
+              .replace("__PQR_PROPERTY_LITERAL__", _quote(property_id))
+              .replace("__PQR_VARIABLE_LITERAL__", _quote(variable))
+              .replace("__PQR_TARGET_LITERAL__", _quote(test.function)))
     return {
         "files": {"main.rs": source + "\n" + helper},
         "commands": [
@@ -1020,6 +1515,10 @@ _C_HELPER = """#include <stdio.h>
 #define __PQR_MAX_CALLS 64
 #define __PQR_MAX_PAIRS 16
 #define __PQR_NAME_LEN 64
+
+static const char *__pqr_property_id = __PQR_PROPERTY_LITERAL__;
+static const char *__pqr_variable = __PQR_VARIABLE_LITERAL__;
+static const char *__pqr_target = __PQR_TARGET_LITERAL__;
 
 static int __pqr_reached = 0;
 static char __pqr_error[256] = "";
@@ -1100,7 +1599,16 @@ static void __pqr_sha256(const unsigned char *data, unsigned long long len, char
 static void __pqr_observe(const char *name, const void *value, unsigned long long size) {
     __pqr_reached = 1;
     char digest[65];
-    __pqr_sha256((const unsigned char *) value, size, digest);
+    unsigned long long plen = sizeof("pqreadiness-probe/observe/v1") - 1;
+    unsigned char *buf = (unsigned char *)malloc((size_t)(plen + 1 + size));
+    if (!buf) { snprintf(digest, 65, "unhashable"); }
+    else {
+        memcpy(buf, "pqreadiness-probe/observe/v1", (size_t)plen);
+        buf[plen] = 0;
+        memcpy(buf + plen + 1, value, (size_t)size);
+        __pqr_sha256(buf, plen + 1 + size, digest);
+        free(buf);
+    }
     for (int i = 0; i < __pqr_current_len; i++) {
         if (strncmp(__pqr_current_name[i], name, __PQR_NAME_LEN - 1) == 0
                 && strcmp(__pqr_current_digest[i], digest) == 0) return;
@@ -1151,6 +1659,27 @@ static void __pqr_finish(void) {
     __pqr_escape(source_detail, detail, 512);
     const char *outcome = __pqr_inconclusive[0] ? "inconclusive"
         : (__pqr_reached ? "ok" : (__pqr_error[0] ? "error" : "not-reached"));
+    if (__pqr_property_id[0] && strcmp(outcome, "ok") == 0) {
+        fprintf(file, "{\\"outcome\\":\\"evidence\\",\\"detail\\":\\"%s\\",\\"reached\\":true,"
+                       "\\"error\\":\\"%s\\",\\"protocol\\":\\"pqreadiness-probe/2\\","
+                       "\\"test_version\\":\\"1\\",\\"property\\":{\\"id\\":\\"%s\\","
+                       "\\"variable\\":\\"%s\\"},\\"target\\":{\\"function\\":\\"%s\\"},"
+                       "\\"calls\\":[",
+                detail, detail, __pqr_property_id, __pqr_variable, __pqr_target);
+        for (int i = 0; i < __pqr_call_count; i++) {
+            if (i) fputc(',', file);
+            fprintf(file, "{\\"inputs\\":{\\"call\\":%d},\\"observations\\":{", i);
+            for (int j = 0; j < __pqr_call_len[i]; j++) {
+                if (j) fputc(',', file);
+                fprintf(file, "\\"%s\\":\\"%s\\"",
+                        __pqr_call_name[i][j], __pqr_call_digest[i][j]);
+            }
+            fputs("}}", file);
+        }
+        fputs("]}", file);
+        fclose(file);
+        return;
+    }
     fprintf(file, "{\\"outcome\\":\\"%s\\",\\"detail\\":\\"%s\\",\\"reached\\":%s,"
                    "\\"error\\":\\"%s\\",\\"calls\\":[",
             outcome, (__pqr_reached && !__pqr_inconclusive[0]) ? "" : detail,
@@ -1658,11 +2187,15 @@ def _c_program(test: Any, root: str, language: str, compiler: str) -> dict:
     if re.search(r"\bint\s+main\s*\(", source):
         source = re.sub(r"\bint\s+main\s*\(", "int __pqr_original_main(", source, count=1)
     args = ", ".join(_c_literal(kind) for _, kind in params)
+    property_id, variable = _probe_property(test)
+    helper = (_C_HELPER.replace("__PQR_PROPERTY_LITERAL__", _quote(property_id))
+              .replace("__PQR_VARIABLE_LITERAL__", _quote(variable))
+              .replace("__PQR_TARGET_LITERAL__", _quote(test.function)))
     main = (_C_MAIN.replace("CALL_LINE", f"{test.function}({args});")
             .replace("CALL_COUNT", str(CALLS)))
     filename = "probe.cpp" if language == "c++" else "probe.c"
     return {
-        "files": {filename: _C_HELPER + "\n" + source + "\n" + main},
+        "files": {filename: helper + "\n" + source + "\n" + main},
         "commands": [
             {"argv": [compiler, "-w", "-o", "probe", filename], "phase": "build"},
             {"argv": ["./probe"], "phase": "run"},
@@ -1670,10 +2203,12 @@ def _c_program(test: Any, root: str, language: str, compiler: str) -> dict:
     }
 
 
+@_engine_generated
 def c_program(test: Any, root: str) -> dict:
     return _c_program(test, root, "c", "gcc")
 
 
+@_engine_generated
 def cpp_program(test: Any, root: str) -> dict:
     return _c_program(test, root, "c++", "g++")
 
@@ -1691,6 +2226,9 @@ public static class __PqrProbe {
     public static bool started = false;
     public static bool reached = false;
     public static string error = "";
+    public static string propertyId = __PQR_PROPERTY_LITERAL__;
+    public static string variable = __PQR_VARIABLE_LITERAL__;
+    public static string target = __PQR_TARGET_LITERAL__;
 
     public static string Sha256(string text) {
         using (var sha = System.Security.Cryptography.SHA256.Create()) {
@@ -1713,7 +2251,7 @@ public static class __PqrProbe {
 
     public static void Observe(string name, object value) {
         reached = true;
-        string[] pair = new string[] { name, Sha256(Render(value)) };
+        string[] pair = new string[] { name, Sha256("pqreadiness-probe/observe/v1\\0" + Render(value)) };
         foreach (string[] item in current) {
             if (item[0] == pair[0] && item[1] == pair[1]) return;
         }
@@ -1744,6 +2282,30 @@ public static class __PqrProbe {
         if (!reached && error.Length > 0) { outcome = "error"; detail = error; }
         else if (!reached) { outcome = "not-reached"; }
         var json = new StringBuilder();
+        if (propertyId.Length > 0 && outcome == "ok") {
+            json.Append("{\\"outcome\\":\\"evidence\\",\\"detail\\":\\"").Append(Escape(detail))
+                .Append("\\",\\"reached\\":true,\\"error\\":\\"").Append(Escape(error))
+                .Append("\\",\\"protocol\\":\\"pqreadiness-probe/2\\",\\"test_version\\":\\"1\\"")
+                .Append(",\\"property\\":{\\"id\\":\\"").Append(Escape(propertyId))
+                .Append("\\",\\"variable\\":\\"").Append(Escape(variable))
+                .Append("\\"},\\"target\\":{\\"function\\":\\"").Append(Escape(target))
+                .Append("\\"},\\"calls\\":[");
+            for (int i = 0; i < calls.Count; i++) {
+                if (i > 0) json.Append(',');
+                json.Append("{\\"inputs\\":{\\"call\\":").Append(i).Append("},\\"observations\\":{");
+                List<string[]> call = calls[i];
+                for (int j = 0; j < call.Count; j++) {
+                    if (j > 0) json.Append(',');
+                    json.Append("\\"").Append(Escape(call[j][0]))
+                        .Append("\\":\\"").Append(Escape(call[j][1])).Append("\\"");
+                }
+                json.Append("}}");
+            }
+            json.Append("]}");
+            File.WriteAllText(Environment.GetEnvironmentVariable("PQR_TEST_RESULT"),
+                              json.ToString());
+            return;
+        }
         json.Append("{\\"outcome\\":\\"").Append(outcome)
             .Append("\\",\\"detail\\":\\"").Append(Escape(detail))
             .Append("\\",\\"reached\\":").Append(reached ? "true" : "false")
@@ -1926,6 +2488,7 @@ def _csharp_enclosing_class(lines: list[str], before: int) -> str:
     return ".".join([*namespaces, type_name]) if namespaces else type_name
 
 
+@_engine_generated
 def csharp_program(test: Any, root: str) -> dict:
     compiler = _csharp_compiler()
     if compiler is None:
@@ -1943,13 +2506,17 @@ def csharp_program(test: Any, root: str) -> dict:
             f"inconclusive: generic-класс C# {cls} требует аргументы типа, проверка невозможна")
     params = _csharp_params(lines, test.function, test.line)
     args = ", ".join(_csharp_literal(kind) for _, kind in params)
+    property_id, variable = _probe_property(test)
+    probe = (_CSHARP_PROBE.replace("__PQR_PROPERTY_LITERAL__", _quote(property_id))
+             .replace("__PQR_VARIABLE_LITERAL__", _quote(variable))
+             .replace("__PQR_TARGET_LITERAL__", _quote(test.function)))
     driver = (_CSHARP_DRIVER.replace("TARGET_CLASS", f'"{cls}"')
               .replace("TARGET_FUNCTION", f'"{test.function}"')
               .replace("ARG_COUNT", str(len(params)))
               .replace("ARGS", args)
               .replace("CALL_COUNT", str(CALLS)))
     return {
-        "files": {"Probe.cs": _CSHARP_PROBE + "\n" + driver,
+        "files": {"Probe.cs": probe + "\n" + driver,
                   "Target.cs": "".join(patched)},
         "commands": [
             {"argv": [compiler, "-nologo", "-main:__PqrDriver", "-out:probe.exe",

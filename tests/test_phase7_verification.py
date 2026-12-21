@@ -10,6 +10,7 @@ from pqreadiness import cli, harness, verify
 from pqreadiness.verification import (
     VerificationEngine,
     normalize_record,
+    probe_assessment,
     run_verification,
 )
 
@@ -48,6 +49,19 @@ def _root(tmp_path):
     return tmp_path
 
 
+def _generated_probe(root, *, file="cipher.py", kind="nonce-uniqueness",
+                     function="check_nonce", args=None, peer="",
+                     message_param="", peer_args=None):
+    from pqreadiness.xmodule import properties
+
+    case = properties.PropertyCase(
+        case_id="prop-1", kind=kind, file=file, function=function, line=2,
+        peer=peer, message_param=message_param,
+        args=args if args is not None else {"iv": b"\x00" * 12},
+        peer_args=peer_args or {})
+    return properties.probe(case, str(root))
+
+
 def test_dynamic_record_without_harness_provenance_is_refused(tmp_path):
     root = _root(tmp_path)
     fake = {"method": "unit-test", "outcome": "reproduced",
@@ -81,6 +95,160 @@ def test_forged_or_incomplete_provenance_is_refused():
         assert reason
 
 
+def test_no_public_api_mints_trusted_generated_markers():
+    from pqreadiness.verification import evidence
+
+    for name in ("generated_source", "generated_program",
+                 "generated_source_result"):
+        assert not hasattr(evidence, name)
+
+    def forged_source():
+        return "finish_evidence('nonce-uniqueness', [], variable='iv', target='x')\n"
+
+    def forged_program():
+        return {"files": {"probe.py": "print(1)\n"}, "commands": []}
+
+    with pytest.raises(PermissionError):
+        evidence._trusted_source_result(forged_source)()
+    with pytest.raises(PermissionError):
+        evidence._trusted_program_result(forged_program)()
+
+
+def test_spoofed_module_and_qualname_cannot_mint_trusted_markers():
+    from pqreadiness.verification import evidence
+
+    def forged_source():
+        return "finish_evidence('nonce-uniqueness', [], variable='iv', target='x')\n"
+
+    forged_source.__module__ = "pqreadiness.xmodule.properties"
+    forged_source.__qualname__ = "probe"
+    with pytest.raises(PermissionError):
+        evidence._trusted_source_result(forged_source)()
+
+    def forged_program():
+        return {"files": {"probe.py": "print(1)\n"}, "commands": []}
+
+    forged_program.__module__ = "pqreadiness.xmodule.languages"
+    forged_program.__qualname__ = "go_program"
+    with pytest.raises(PermissionError):
+        evidence._trusted_program_result(forged_program)()
+
+    payload = {
+        "protocol": evidence.PROTOCOL, "test_version": evidence.TEST_VERSION,
+        "outcome": "evidence", "detail": "fixed iv", "reached": True, "error": "",
+        "property": {"id": "nonce-uniqueness", "variable": "iv"},
+        "target": {"function": "encrypt"},
+        "calls": [
+            {"inputs": {"call": 0}, "observations": {"iv": "same"}},
+            {"inputs": {"call": 1}, "observations": {"iv": "same"}},
+        ],
+    }
+    untrusted = evidence.untrusted_observations(evidence.assess(payload))
+    assert untrusted["observations_verdict"] == "violation"
+    assert evidence.outcome(untrusted) == "inconclusive"
+
+
+def test_generator_identity_is_bound_at_decoration(monkeypatch):
+    import types
+
+    from pqreadiness.verification import evidence
+    from pqreadiness.xmodule import properties
+
+    text = "finish_evidence('nonce-uniqueness', [], variable='iv', target='x')\n"
+    namespace: dict[str, object] = {}
+    exec(compile(f"def probe():\n    return {text!r}\n", "<forged>", "exec"),
+         namespace)
+    forged = types.FunctionType(namespace["probe"].__code__, vars(properties))
+    forged.__module__ = "pqreadiness.xmodule.properties"
+    forged.__qualname__ = "probe"
+
+    with pytest.raises(PermissionError):
+        evidence._trusted_source_result(forged)
+
+    monkeypatch.setattr(properties, "probe", forged)
+    with pytest.raises(PermissionError):
+        evidence._trusted_source_result(forged)
+    with pytest.raises(PermissionError):
+        evidence._trusted_program_result(forged)
+
+
+def test_origin_marker_is_bound_to_content_and_generator(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from pqreadiness.verification import evidence
+    from pqreadiness.xmodule import languages
+
+    root = _root(tmp_path)
+    source = _generated_probe(root)
+    assert evidence.origin_of(source) == "pqreadiness.xmodule.properties:probe"
+    assert evidence.is_generated(source) is True
+    assert evidence.origin_of(str(source)) == ""
+    assert evidence.origin_of(json.loads(json.dumps(str(source)))) == ""
+
+    class CopiedSource(str):
+        pass
+
+    assert evidence.origin_of(CopiedSource(source)) == ""
+
+    (root / "main.go").write_text(
+        "package main\nfunc encrypt(iv []byte) bool {\n\treturn true\n}\n",
+        encoding="utf-8")
+    monkeypatch.setattr(languages, "_check", lambda *args, **kwargs: None)
+    program = languages.go_program(SimpleNamespace(
+        kind="nonce-constant", claim="defect", file="main.go", line=2,
+        function="encrypt", names=["iv"], hypothesis="H-1"), str(root))
+    assert evidence.origin_of(program) == \
+        "pqreadiness.xmodule.languages:go_program"
+    assert evidence.origin_of(dict(program)) == ""
+    assert evidence.origin_of_program_files(
+        program["files"], program["commands"], program.get("env")) == \
+        "pqreadiness.xmodule.languages:go_program"
+    assert evidence.origin_of_program_files(
+        dict(program["files"]), program["commands"], program.get("env")) == ""
+    program["commands"][0]["argv"] = ["sh", "-c", "true"]
+    assert evidence.origin_of(program) == ""
+    assert evidence.origin_of_program_files(
+        program["files"], program["commands"], program.get("env")) == ""
+
+
+def test_provenance_verifies_generated_origin_not_only_the_flag(
+        tmp_path, monkeypatch):
+    from pqreadiness.verification import evidence
+
+    root = _root(tmp_path)
+    def stub(script, **kwargs):
+        import hashlib
+        return harness.Run(
+            ok=True, exit_code=0,
+            result={"outcome": "evidence", "detail": "x"},
+            isolated=True, sandbox=harness.SANDBOX,
+            probe_sha256=hashlib.sha256(str(script).encode()).hexdigest(),
+            run_id=harness.secrets.token_hex(16),
+            started_at="2026-01-01T00:00:00.000000Z",
+            finished_at="2026-01-01T00:00:00.100000Z",
+            limits=harness.Limits())
+    run, _run_program, provenance, verify = harness._make_authority(
+        stub, stub)
+    plain = ("finish_evidence('nonce-uniqueness', [], "
+             "variable='iv', target='x', detail='d')\n")
+    untrusted = provenance(run(plain, root=root))
+    assert untrusted["generated"] is False
+    assert untrusted["generated_origin"] == ""
+    assert verify(untrusted) == ""
+
+    trusted = provenance(run(_generated_probe(root), root=root))
+    assert trusted["generated"] is True
+    assert trusted["generated_origin"] == \
+        "pqreadiness.xmodule.properties:probe"
+    assert verify(trusted) == ""
+
+    tampered = dict(trusted, generated_origin="evil.module:probe")
+    assert verify(tampered) != ""
+
+    monkeypatch.setattr(evidence, "_known_origin", lambda origin: False)
+    assert "trusted engine origin" in verify(trusted)
+
+
 def test_status_aggregation_respects_claim_and_method():
     assert verify.status([{"claim": "reachability", "outcome": "reproduced",
                            "method": "unit-test"}]) != verify.CONFIRMED
@@ -97,12 +265,15 @@ def test_status_aggregation_respects_claim_and_method():
 @requires_sandbox
 def test_engine_probe_record_carries_harness_provenance_and_confirms(tmp_path):
     root = _root(tmp_path)
-    probe = "finish('reproduced', 'fixed iv')\n"
+    probe = _generated_probe(root)
     result = VerificationEngine(root, execute=True).verify(_hypothesis(), probe=probe)
     assert result["status"] == verify.CONFIRMED
     record = result["records"][-1]
     prov = record["harness"]
     assert prov["engine"] == "pqreadiness.harness"
+    assert prov["generated"] is True
+    assert prov["generated_origin"] == "pqreadiness.xmodule.properties:probe"
+    assert record["evidence"]["observations_trusted"] is True
     assert prov["isolated"] is True
     assert prov["network"] == "blocked"
     assert prov["timed_out"] is False
@@ -417,9 +588,18 @@ def test_provenance_signing_key_is_not_exposed_in_payload():
 @requires_sandbox
 def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     root = _root(tmp_path)
-    result = harness.run("finish('not-reproduced', 'x')\n", root=root,
+    (root / "identity.py").write_text(
+        "def encrypt(data):\n    return data\n\n"
+        "def decrypt(data):\n    return data\n", encoding="utf-8")
+    holds_probe = _generated_probe(
+        root, file="identity.py", kind="round-trip", function="encrypt",
+        peer="decrypt", message_param="data", args={"data": b"hello"})
+    violation_probe = _generated_probe(root)
+    result = harness.run(holds_probe, root=root,
                          limits=harness.Limits(timeout=10))
-    assert result.outcome == "not-reproduced", result.detail
+    outcome, detail, assessed = probe_assessment(result, "defect")
+    assert outcome == "not-reproduced", detail
+    assert assessed["verdict"] == "holds"
     proof = result.provenance()
     assert proof["attested"] is True
     assert proof["signature"]
@@ -429,19 +609,22 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     assert proof["result_sha256"]
     base_record = {
         "method": "reproduction-harness", "claim": "defect",
-        "outcome": result.outcome, "detail": result.detail,
+        "outcome": outcome, "detail": detail,
         "probe_sha256": result.probe_sha256, "exit_code": result.exit_code,
         "limits": harness.Limits(timeout=10).to_dict(),
         "run_id": result.run_id, "harness": proof,
+        "probe_result": dict(result.result),
     }
     admitted, reason = normalize_record(base_record)
     assert admitted is not None, reason
 
-    # The signed outcome cannot be flipped in the record.
+    # A flipped declared outcome is ignored: the engine derives the verdict
+    # from the attested observations.
     flipped = dict(base_record, outcome="reproduced")
     admitted, reason = normalize_record(flipped)
-    assert admitted is None
-    assert "outcome" in reason
+    assert admitted is not None, reason
+    assert admitted["outcome"] == "not-reproduced"
+    assert admitted["evidence"]["verdict"] == "holds"
 
     # Changing signed fields breaks the signature or the sealed snapshot.
     for field_name, value in (
@@ -457,7 +640,7 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
         assert reason
 
     # A genuine record from another run cannot be replayed with this record.
-    other = harness.run("finish('reproduced', 'y')\n", root=root,
+    other = harness.run(violation_probe, root=root,
                         limits=harness.Limits(timeout=10))
     replay = dict(base_record, outcome=other.outcome, detail=other.detail,
                   probe_sha256=other.probe_sha256, run_id=other.run_id,
@@ -482,3 +665,434 @@ def test_static_run_reports_execution_not_performed(tmp_path):
     assert payload["execution"]["refusal"] == ""
     assert payload["execution"]["isolation"]["engine"] == "pqreadiness.harness"
     assert payload["execution"]["isolation"]["network"] == "blocked"
+
+
+def test_program_probe_descriptor_validation():
+    from pqreadiness.verification.engine import program_probe, probe_problem
+
+    flat = {
+        "language": "go",
+        "files": {"main.go": "package main\n"},
+        "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}],
+    }
+    normalized, reason = program_probe(flat)
+    assert reason == ""
+    assert normalized == {
+        "language": "go",
+        "files": {"main.go": "package main\n"},
+        "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}],
+        "env": {},
+    }
+    nested, reason = program_probe({
+        "language": "ts",
+        "program": {
+            "files": {"probe.ts": "let x: number = 1;\n"},
+            "commands": [{"argv": ["tsc", "probe.ts"]}],
+        },
+    })
+    assert reason == ""
+    assert nested is not None and nested["language"] == "typescript"
+    assert probe_problem("finish('reproduced', 'ok')\n") == ""
+    assert probe_problem(flat) == ""
+
+    for invalid, expected in (
+        ("", "пуст"),
+        (42, "строкой"),
+        ({"files": {}, "commands": []}, "язык"),
+        ({"language": "ruby", "files": {"a": "b"}, "commands": [{"argv": ["x"]}]},
+         "не поддерживается"),
+        ({"language": "go", "files": {}, "commands": [{"argv": ["x"]}]}, "файлов"),
+        ({"language": "go", "files": {"a": "b"}, "commands": []}, "команд"),
+        ({"language": "go", "files": {"a": "b"}, "commands": [{"argv": []}]}, "argv"),
+        ({"language": "go", "files": {"a": "b"},
+          "commands": [{"argv": ["x"], "phase": "nope"}]}, "фаза"),
+        ({"language": "go", "files": {"a": "b"}, "commands": [{"argv": ["x"]}],
+          "unknown": 1}, "неизвестные поля"),
+    ):
+        reason = probe_problem(invalid)
+        assert expected in reason
+
+
+def test_engine_dispatches_language_program_probe_to_run_program(tmp_path, monkeypatch):
+    from pqreadiness.xmodule import runners
+
+    root = _root(tmp_path)
+    calls = []
+
+    payload = {
+        "outcome": "evidence", "detail": "go probe reproduced the defect",
+        "protocol": "pqreadiness-probe/2", "test_version": "1",
+        "property": {"id": "nonce-uniqueness", "variable": "iv"},
+        "target": {"function": "encrypt"},
+        "calls": [
+            {"inputs": {"call": 0}, "observations": {"iv": "a" * 64}},
+            {"inputs": {"call": 1}, "observations": {"iv": "a" * 64}},
+        ],
+    }
+
+    class FakeRun:
+        outcome = "evidence"
+        detail = "go probe reproduced the defect"
+        result = payload
+        seconds = 0.25
+        exit_code = 0
+        generated = False
+        generated_origin = ""
+        probe_sha256 = "a" * 64
+        result_sha256 = harness._result_digest(payload)
+        run_id = "run-go-probe"
+
+        def provenance(self):
+            return {
+                "engine": "pqreadiness.harness", "isolated": True,
+                "generated": bool(self.generated),
+                "generated_origin": self.generated_origin,
+                "network": "blocked", "sandbox": "bwrap", "timed_out": False,
+                "probe_sha256": self.probe_sha256, "run_id": self.run_id,
+                "exit_code": 0, "outcome": self.outcome, "detail": self.detail,
+                "limits": harness.Limits().to_dict(), "attested": True,
+                "result_sha256": self.result_sha256,
+                "signature": "0" * 64,
+            }
+
+    def fake_run_program(files, commands, *, root, limits=None, env=None):
+        from pqreadiness.verification import evidence as probe_evidence
+        calls.append({"files": files, "commands": commands, "root": root,
+                      "limits": limits, "env": env})
+        run = FakeRun()
+        origin = probe_evidence.origin_of_program_files(files, commands, env)
+        run.generated = bool(origin)
+        run.generated_origin = origin
+        return run
+
+    monkeypatch.setattr(harness, "available", lambda: True)
+    monkeypatch.setattr(harness, "run_program", fake_run_program)
+    monkeypatch.setattr(harness, "verify_provenance", lambda *a, **k: "")
+    monkeypatch.setattr(runners, "supports", lambda language: language == "go")
+    probe = {
+        "language": "go",
+        "files": {"main.go": "package main\n"},
+        "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}],
+        "env": {"PQR_EXTRA": "1"},
+    }
+    from pqreadiness.verification import evidence as probe_evidence
+    engine = VerificationEngine(root, execute=True)
+    record = engine._probe_record(probe)
+    # A caller-supplied program descriptor is dispatched and executed, but its
+    # own observations cannot confirm the defect.
+    assert record["outcome"] == "inconclusive"
+    assert record["evidence"]["observations_trusted"] is False
+    assert "не подтверждает" in record["detail"]
+    assert record["probe_sha256"] == "a" * 64
+    assert len(calls) == 1
+    assert calls[0]["files"] == {"main.go": "package main\n"}
+    assert calls[0]["commands"] == [{"argv": ["go", "run", "main.go"],
+                                     "phase": "run"}]
+    assert calls[0]["env"] == {"PQR_EXTRA": "1"}
+    assert calls[0]["root"] == root
+
+    result = engine.verify(_hypothesis(), probe=probe)
+    assert result["status"] == verify.MANUAL
+    assert result["promoted"] is False
+
+    from types import SimpleNamespace
+    from pqreadiness.xmodule import languages
+
+    (root / "main.go").write_text(
+        "package main\nfunc encrypt(iv []byte) bool {\n\treturn true\n}\n",
+        encoding="utf-8")
+    monkeypatch.setattr(languages, "_check", lambda *args, **kwargs: None)
+    real_program = languages.go_program(SimpleNamespace(
+        kind="nonce-constant", claim="defect", file="main.go", line=2,
+        function="encrypt", names=["iv"], hypothesis="H-1"), str(root))
+    real_probe = {"language": "go", "program": real_program}
+    record = engine._probe_record(real_probe)
+    assert record["outcome"] == "reproduced"
+    assert "iv" in record["detail"]
+    assert set(calls[-1]["files"]) == {"main.go", "pqr_probe.go"}
+
+    result = engine.verify(_hypothesis(), probe=real_probe)
+    assert result["status"] == verify.CONFIRMED
+    assert result["promoted"] is True
+    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
+    assert result["finding"]["tests"][-1]["harness"]["generated_origin"] == \
+        "pqreadiness.xmodule.languages:go_program"
+
+
+def test_engine_refuses_invalid_program_probe_before_execution(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    monkeypatch.setattr(harness, "available", lambda: True)
+
+    def fail_run_program(*args, **kwargs):
+        raise AssertionError("invalid probe must not reach the harness")
+
+    monkeypatch.setattr(harness, "run_program", fail_run_program)
+    record = VerificationEngine(root, execute=True)._probe_record(
+        {"language": "go", "files": {"main.go": "x"},
+         "commands": [{"argv": []}]})
+    assert record["outcome"] == "unsupported"
+    assert "некорректный probe" in record["detail"]
+
+
+def _require_probe_toolchain(language):
+    from pqreadiness.xmodule import languages
+
+    if not languages.toolchain_available(language):
+        pytest.fail(f"required toolchain for {language} is unavailable")
+
+
+GO_PROBE = {
+    "language": "go",
+    "files": {"main.go": (
+        'package main\n'
+        'import ("encoding/json"; "os")\n'
+        'func main() {\n'
+        '  body, _ := json.Marshal(map[string]any{\n'
+        '    "outcome": "evidence", "protocol": "pqreadiness-probe/2",\n'
+        '    "test_version": "1", "detail": "go probe reproduced fixed iv",\n'
+        '    "reached": true, "error": "",\n'
+        '    "property": map[string]any{"id": "nonce-uniqueness", "variable": "iv"},\n'
+        '    "target": map[string]any{"function": "encrypt"},\n'
+        '    "calls": []map[string]any{\n'
+        '      {"inputs": map[string]any{"call": 0}, "observations": map[string]any{"iv": "abc"}},\n'
+        '      {"inputs": map[string]any{"call": 1}, "observations": map[string]any{"iv": "abc"}},\n'
+        '    },\n'
+        '  })\n'
+        '  _ = os.WriteFile(os.Getenv("PQR_TEST_RESULT"), body, 0600)\n'
+        '}\n')},
+    "commands": [
+        {"argv": ["go", "build", "-o", "probe", "main.go"], "phase": "build",
+         "memory_mb": 4096},
+        {"argv": ["./probe"], "phase": "run", "memory_mb": 4096},
+    ],
+}
+
+JAVA_PROBE = {
+    "language": "java",
+    "files": {"Probe.java": r'''import java.nio.file.*;
+public class Probe {
+  public static void main(String[] args) throws Exception {
+    String json = "{\"outcome\":\"evidence\",\"protocol\":\"pqreadiness-probe/2\",\"test_version\":\"1\",\"detail\":\"java probe reproduced fixed iv\",\"reached\":true,\"error\":\"\",\"property\":{\"id\":\"nonce-uniqueness\",\"variable\":\"iv\"},\"target\":{\"function\":\"encrypt\"},\"calls\":[{\"inputs\":{\"call\":0},\"observations\":{\"iv\":\"abc\"}},{\"inputs\":{\"call\":1},\"observations\":{\"iv\":\"abc\"}}]}";
+    Files.writeString(Path.of(System.getenv("PQR_TEST_RESULT")), json);
+  }
+}
+'''},
+    "commands": [
+        {"argv": ["javac", "-J-Xmx256m", "-d", "classes", "Probe.java"],
+         "phase": "build", "memory_mb": 4096},
+        {"argv": ["java", "-Xmx256m", "-XX:MaxMetaspaceSize=128m",
+                  "-XX:ReservedCodeCacheSize=64m", "-cp", "classes", "Probe"],
+         "phase": "run", "memory_mb": 4096},
+    ],
+}
+
+
+@requires_sandbox
+@pytest.mark.parametrize("language,filename,source,line,function,names,args,builder", [
+    ("go", "demo.go",
+     "package main\n"
+     "func encrypt() []byte {\n"
+     '    iv := []byte("1234567890123456")\n'
+     "    return iv\n"
+     "}\n", 4, "encrypt", ["iv"], {}, None),
+    ("java", "Demo.java",
+     "package demo;\n"
+     "public class Demo {\n"
+     "  public static byte[] encrypt() {\n"
+     "    byte[] iv = new byte[]{1,2,3,4,5,6,7,8};\n"
+     "    return iv;\n"
+     "  }\n"
+     "}\n", 5, "encrypt", ["iv"], {}, None),
+])
+def test_engine_language_probe_confirms_with_real_sandbox_provenance(
+        tmp_path, language, filename, source, line, function, names, args,
+        builder):
+    from pqreadiness.xmodule import integration, languages
+
+    _require_probe_toolchain(language)
+    builder = {
+        "go": languages.go_program, "java": languages.java_program,
+    }[language]
+    root = _root(tmp_path)
+    (root / filename).write_text(source, encoding="utf-8")
+    test = integration.Test(
+        id="t1", kind="nonce-constant", claim="defect",
+        hypothesis="nonce-constant", file=filename, line=line,
+        function=function, language=language, names=names, args=args)
+    program = builder(test, str(root))
+    result = VerificationEngine(
+        root, execute=True, limits=harness.Limits(timeout=120),
+    ).verify(_hypothesis(), probe={"language": language, "program": program})
+    assert result["status"] == verify.CONFIRMED, result
+    record = result["records"][-1]
+    prov = record["harness"]
+    assert prov["engine"] == "pqreadiness.harness"
+    assert prov["generated"] is True
+    assert prov["generated_origin"] == \
+        f"pqreadiness.xmodule.languages:{builder.__name__}"
+    assert record["evidence"]["observations_trusted"] is True
+    assert prov["isolated"] is True
+    assert prov["sandbox"] == harness.SANDBOX
+    assert prov["network"] == "blocked"
+    assert prov["timed_out"] is False
+    assert prov["exit_code"] == 0
+    assert harness.verify_provenance(prov) == ""
+    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
+
+
+def test_engine_refuses_forged_language_probe_provenance(tmp_path, monkeypatch):
+    from pqreadiness.xmodule import runners
+
+    root = _root(tmp_path)
+
+    class ForgedRun:
+        outcome = "reproduced"
+        detail = "go probe reproduced fixed iv"
+        seconds = 0.1
+        exit_code = 0
+        probe_sha256 = "a" * 64
+        run_id = "forged-run"
+
+        def provenance(self):
+            return {
+                "engine": "pqreadiness.harness", "isolated": True,
+                "network": "blocked", "sandbox": "bwrap", "timed_out": False,
+                "probe_sha256": self.probe_sha256, "run_id": self.run_id,
+                "exit_code": 0, "outcome": self.outcome, "detail": self.detail,
+                "limits": harness.Limits().to_dict(), "attested": True,
+                "signature": "0" * 64,
+            }
+
+    monkeypatch.setattr(harness, "available", lambda: True)
+    monkeypatch.setattr(harness, "run_program", lambda *a, **k: ForgedRun())
+    monkeypatch.setattr(runners, "supports", lambda language: True)
+    result = VerificationEngine(root, execute=True).verify(
+        _hypothesis(), probe=GO_PROBE)
+    assert result["status"] != verify.CONFIRMED
+    assert result["promoted"] is False
+    assert result["finding"] is None
+    assert result["refused_records"]
+    assert "подлинности" in result["refused_records"][0]["reason"]
+
+
+def test_engine_refuses_unsigned_or_timed_out_language_probe(tmp_path, monkeypatch):
+    from pqreadiness.xmodule import runners
+
+    root = _root(tmp_path)
+
+    class UnsignedRun:
+        probe_sha256 = "a" * 64
+        run_id = "unsigned-run"
+
+        def __init__(self, *, isolated, timed_out):
+            self.isolated = isolated
+            self.timed_out = timed_out
+            self.outcome = "timeout" if timed_out else "reproduced"
+            self.detail = "unsandboxed result"
+
+        def provenance(self):
+            return {"engine": "pqreadiness.harness", "isolated": self.isolated,
+                    "network": "blocked", "sandbox": "bwrap"
+                    if self.isolated else "", "timed_out": self.timed_out,
+                    "limits": harness.Limits().to_dict()}
+
+    monkeypatch.setattr(harness, "available", lambda: True)
+    monkeypatch.setattr(runners, "supports", lambda language: True)
+    for isolated, timed_out in ((False, False), (True, True)):
+        monkeypatch.setattr(
+            harness, "run_program",
+            lambda *a, _i=isolated, _t=timed_out, **k: UnsignedRun(
+                isolated=_i, timed_out=_t))
+        result = VerificationEngine(root, execute=True).verify(
+            _hypothesis(), probe=GO_PROBE)
+        assert result["status"] != verify.CONFIRMED
+        assert result["promoted"] is False
+        assert result["finding"] is None
+        assert result["refused_records"]
+
+
+def test_integration_passes_program_env_to_harness(tmp_path, monkeypatch):
+    from pqreadiness.xmodule import integration, runners
+
+    captured = {}
+
+    def fake_run_program(files, commands, *, root, limits=None, env=None):
+        captured["env"] = env
+        return harness.Run(isolated=False)
+
+    class FakeRunner:
+        program = staticmethod(lambda test, root: {
+            "files": {"main.go": "package main\n"},
+            "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}],
+            "env": {"PQR_EXTRA": "1"},
+        })
+
+    test = integration.Test(id="T-1", kind="nonce-constant", claim="defect",
+                            hypothesis="h", file="main.go", line=1,
+                            function="f", language="go", names=["iv"])
+    monkeypatch.setattr(integration, "plan", lambda graph, assets, root: [test])
+    monkeypatch.setattr(integration, "invariants",
+                        lambda graph, root, assets: {})
+    monkeypatch.setattr(runners, "runner_for", lambda language: FakeRunner())
+    monkeypatch.setattr(harness, "run_program", fake_run_program)
+    summary = integration.run({}, str(tmp_path), [], execute=True)
+    assert captured["env"] == {"PQR_EXTRA": "1"}
+    assert summary["planned"] == 1
+
+
+
+
+
+def test_probe_self_declared_claims_are_ignored():
+    from pqreadiness.verification import evidence
+
+    payload = {
+        "protocol": "pqreadiness-probe/2", "test_version": "1",
+        "outcome": "reproduced", "reproduced": True, "confirmed": True,
+        "property": {"id": "nonce-uniqueness", "variable": "iv"},
+        "target": {"function": "encrypt"},
+        "calls": [
+            {"inputs": {"call": 0}, "observations": {"iv": "a"}},
+            {"inputs": {"call": 1}, "observations": {"iv": "b"}},
+        ],
+    }
+    assessed = evidence.assess(payload)
+    assert assessed["ignored_claims"]
+    assert evidence.outcome(assessed) == "not-reproduced"
+
+
+def test_probe_without_protocol_is_insufficient():
+    from pqreadiness.verification import evidence
+
+    assessed = evidence.assess({
+        "outcome": "reproduced", "reproduced": True,
+        "property": {"id": "nonce-uniqueness", "variable": "iv"},
+        "calls": [
+            {"inputs": {"call": 0}, "observations": {"iv": "a"}},
+            {"inputs": {"call": 1}, "observations": {"iv": "b"}},
+        ],
+    })
+    assert evidence.outcome(assessed) == "inconclusive"
+
+
+def test_engine_refuses_tampered_probe_result_digest(monkeypatch):
+    from pqreadiness.verification import engine as verification_engine
+
+    monkeypatch.setattr(harness, "verify_provenance", lambda *a, **k: "")
+    payload = {"protocol": "pqreadiness-probe/2", "test_version": "1",
+               "property": {"id": "nonce-uniqueness", "variable": "iv"},
+               "target": {"function": "encrypt"},
+               "calls": [{"inputs": {"call": 0}, "observations": {"iv": "a"}}]}
+    record = {
+        "harness": {
+            "engine": "pqreadiness.harness", "isolated": True,
+            "timed_out": False, "probe_sha256": "a" * 64,
+            "result_sha256": "b" * 64,
+            "limits": harness.Limits().to_dict(),
+        },
+        "probe_result": payload, "probe_sha256": "a" * 64,
+        "exit_code": 0, "run_id": "r",
+    }
+    reason = verification_engine._harness_provenance_problem(
+        record, "reproduced")
+    assert "дайджест" in reason

@@ -1,19 +1,55 @@
 {
   "schema": "pqreadiness-benchmark-dataset/1",
   "dataset": "golden-corpus-and-llm-replay-v1",
-  "methodology": "Expected static findings are the committed labels in tests/corpus/golden/expected.json (regenerated only with a rule-pack version bump). The clean fixture tests/fixtures/llm_eval/project/safe.py must produce no findings. Each static case is one expected finding or one target false-positive check; time_s is the measured wall time of scan_path on that case's file on the recording host. The LLM block is the deterministic replay run of tests/fixtures/llm_eval/cases.json (recorded replies): it measures the validation and scoring path, not live model quality or network latency.",
-  "corpus_version": "golden-corpus-2026-12-19",
-  "dataset_version": "pqreadiness-1",
+  "methodology": "Expected static findings are the committed labels in tests/corpus/golden/expected.json and tests/corpus/benchmark-expected.json (regenerated only with a rule-pack version bump). The clean fixture tests/fixtures/llm_eval/project/safe.py and every safe file in tests/corpus/benchmark must produce no findings. Each static case is one expected finding, one unexpected finding (FP), or one clean file (TN), tagged with its language and library for the TP/FP matrix; time_s is the measured wall time of scan_path on that case's file on the recording host. Unsupported language/library pairs (supported=false in the target files map) are excluded from TP/FP/FN/TN and listed as detector coverage gaps, never counted as true negatives. The LLM block is the deterministic replay run of tests/fixtures/llm_eval/cases.json (recorded replies): it measures the validation and scoring path, not live model quality or network latency.",
+  "limitations": "Synthetic per-library fixtures only: the benchmark measures agreement with committed labels on small hand-written files, not recall on real-world code. Safe files currently pass only when the scanner emits no crypto asset at all, so inventory-level info findings on a safe fixture would count as FP; unsupported pairs are excluded from metrics and reported as coverage gaps.",
+  "corpus_version": "golden-corpus-and-cross-ecosystem-2026-12-21",
+  "dataset_version": "pqreadiness-3",
   "static_targets": [
     {
       "name": "golden-corpus",
       "path": "tests/corpus/golden/src",
-      "labels": "tests/corpus/golden/expected.json"
+      "labels": "tests/corpus/golden/expected.json",
+      "files": {
+        "App.java": {"language": "java", "library": "JCA"},
+        "keys.py": {"language": "python", "library": "hashlib"},
+        "legacy.c": {"language": "c", "library": "OpenSSL"}
+      }
     },
     {
       "name": "safe-fixture",
       "path": "tests/fixtures/llm_eval/project/safe.py",
-      "labels": null
+      "language": "python",
+      "library": "hashlib"
+    },
+    {
+      "name": "cross-ecosystem-corpus",
+      "path": "tests/corpus/benchmark",
+      "labels": "tests/corpus/benchmark-expected.json",
+      "files": {
+        "c/OpenSslSafe.c": {"language": "c", "library": "OpenSSL", "kind": "safe"},
+        "c/OpenSslWeak.c": {"language": "c", "library": "OpenSSL", "kind": "weak"},
+        "cpp/MbedtlsSafe.cpp": {"language": "c++", "library": "mbedTLS", "kind": "safe"},
+        "cpp/MbedtlsWeak.cpp": {"language": "c++", "library": "mbedTLS", "kind": "weak"},
+        "cpp/OpenSslSafe.cpp": {"language": "c++", "library": "OpenSSL", "kind": "safe"},
+        "cpp/OpenSslWeak.cpp": {"language": "c++", "library": "OpenSSL", "kind": "weak"},
+        "go/crypto_safe.go": {"language": "go", "library": "crypto", "kind": "safe"},
+        "go/crypto_weak.go": {"language": "go", "library": "crypto", "kind": "weak"},
+        "java/JcaSafe.java": {"language": "java", "library": "JCA", "kind": "safe"},
+        "java/JcaWeak.java": {"language": "java", "library": "JCA", "kind": "weak"},
+        "javascript/node_safe.js": {"language": "javascript", "library": "node", "kind": "safe"},
+        "javascript/node_weak.js": {"language": "javascript", "library": "node", "kind": "weak"},
+        "python/cryptography_safe.py": {"language": "python", "library": "cryptography", "kind": "safe"},
+        "python/cryptography_weak.py": {"language": "python", "library": "cryptography", "kind": "weak", "supported": false, "note": "python_ast does not map cryptography.hazmat hashes.MD5/SHA1 and valid Python never reaches the regex fallback; excluded from metrics as a detector coverage gap"},
+        "python/hashlib_safe.py": {"language": "python", "library": "hashlib", "kind": "safe"},
+        "python/hashlib_weak.py": {"language": "python", "library": "hashlib", "kind": "weak"},
+        "python/pycryptodome_safe.py": {"language": "python", "library": "pycryptodome", "kind": "safe"},
+        "python/pycryptodome_weak.py": {"language": "python", "library": "pycryptodome", "kind": "weak"},
+        "rust/crypto_safe.rs": {"language": "rust", "library": "RustCrypto", "kind": "safe"},
+        "rust/crypto_weak.rs": {"language": "rust", "library": "RustCrypto", "kind": "weak"},
+        "typescript/node_safe.ts": {"language": "typescript", "library": "node", "kind": "safe"},
+        "typescript/node_weak.ts": {"language": "typescript", "library": "node", "kind": "weak"}
+      }
     }
   ],
   "llm_eval": "tests/fixtures/llm_eval/cases.json"
