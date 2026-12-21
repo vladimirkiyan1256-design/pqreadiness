@@ -599,7 +599,7 @@ def _parse_payload(raw: bytes) -> tuple[dict | None, str]:
     if "\n" in text or "\r" in text:
         return None, "probe output contains extra lines"
     if not text.startswith(PAYLOAD_PREFIX):
-        return None, "probe output has no payload frame"
+        return None, "no result: probe output has no payload frame"
     try:
         payload = json.loads(text[len(PAYLOAD_PREFIX):])
     except ValueError as exc:

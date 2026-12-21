@@ -284,7 +284,8 @@ def test_engine_probe_record_carries_harness_provenance_and_confirms(tmp_path):
     assert set(prov["limits"]) >= {"timeout", "cpu_seconds", "memory_mb", "file_mb"}
     assert len(prov["probe_sha256"]) == 64
     assert prov["probe_sha256"] == record["probe_sha256"]
-    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
+    assert result["promoted"] is False
+    assert result["finding"] is None
 
 
 def test_engine_refuses_execution_when_harness_is_unavailable(tmp_path, monkeypatch):
@@ -602,7 +603,7 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     result = harness.run(holds_probe, root=root,
                          limits=harness.Limits(timeout=10))
     outcome, detail, assessed = probe_assessment(result, "defect")
-    assert outcome == "not-reproduced", detail
+    assert outcome == "inconclusive", detail
     assert assessed["verdict"] == "holds"
     proof = result.provenance()
     assert proof["attested"] is True
@@ -627,8 +628,9 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     flipped = dict(base_record, outcome="reproduced")
     admitted, reason = normalize_record(flipped)
     assert admitted is not None, reason
-    assert admitted["outcome"] == "not-reproduced"
+    assert admitted["outcome"] == "inconclusive"
     assert admitted["evidence"]["verdict"] == "holds"
+    assert admitted["evidence"]["observations_verdict"] == "not-reproduced"
 
     # Changing signed fields breaks the signature or the sealed snapshot.
     for field_name, value in (
@@ -950,7 +952,8 @@ def test_engine_language_probe_confirms_with_real_sandbox_provenance(
     assert prov["timed_out"] is False
     assert prov["exit_code"] == 0
     assert harness.verify_provenance(prov) == ""
-    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
+    assert result["promoted"] is False
+    assert result["finding"] is None
 
 
 def test_engine_refuses_forged_language_probe_provenance(tmp_path, monkeypatch):

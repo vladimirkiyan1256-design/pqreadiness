@@ -1091,10 +1091,14 @@ ADVISORY_RU = {
                   "не подтверждает дефект",
     "not-reproduced": "наблюдение без подтверждения (untrusted-worker): не сработало; "
                       "не доказывает безопасность",
-    "reached": "наблюдение без подтверждения (untrusted-worker): вызов достигнут; "
-               "не подтверждает достигаемость",
-    "not-reached": "наблюдение без подтверждения (untrusted-worker): вызов не достигнут; "
-                   "не доказывает недостижимость",
+    "reached": "наблюдение без подтверждения (untrusted-worker): криптографический "
+               "вызов достигнут; не подтверждает достигаемость",
+    "not-reached": "наблюдение без подтверждения (untrusted-worker): криптографический "
+                   "вызов не достигнут; не доказывает недостижимость",
+    "inconclusive": "наблюдение без подтверждения (untrusted-worker): недостаточно "
+                    "данных; не подтверждает и не опровергает дефект",
+    "insufficient": "наблюдение без подтверждения (untrusted-worker): недостаточно "
+                    "данных; не подтверждает и не опровергает дефект",
 }
 
 
@@ -1107,7 +1111,8 @@ def _record_untrusted(record: dict) -> bool:
 def _validation_verdict(record: dict) -> str:
     outcome = record.get("outcome")
     if _record_untrusted(record):
-        return ADVISORY_RU.get(outcome, VALIDATION_RU.get(outcome, outcome or ""))
+        key = record.get("observations_verdict") or outcome
+        return ADVISORY_RU.get(key, VALIDATION_RU.get(outcome, outcome or ""))
     return VALIDATION_RU.get(outcome, outcome or "")
 
 

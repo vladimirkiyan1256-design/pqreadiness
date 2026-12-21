@@ -317,7 +317,18 @@ def normalize_record(record: Mapping[str, Any], *,
             # The engine decides from the attested observations; a record's own
             # reproduced/confirmed fields never promote it.
             prov = record.get("harness") if isinstance(record.get("harness"), Mapping) else {}
-            assessed = probe_evidence.assess(record.get("probe_result"))
+            probe_result = record.get("probe_result")
+            if claim == "reachability" and isinstance(probe_result, Mapping) \
+                    and isinstance(probe_result.get("reached"), bool):
+                assessed = {
+                    "verdict": "reached" if probe_result["reached"] else "not-reached",
+                    "detail": str(record.get("detail") or ""),
+                    "property": "",
+                    "calls": [],
+                    "ignored_claims": [],
+                }
+            else:
+                assessed = probe_evidence.assess(probe_result)
             evidence_block = {"verdict": assessed["verdict"],
                               "property": assessed["property"],
                               "calls": assessed["calls"],
@@ -335,7 +346,8 @@ def normalize_record(record: Mapping[str, Any], *,
                 evidence_block["observations_trusted"] = False
                 evidence_block["observations_integrity"] = "untrusted-worker"
                 evidence_block["advisory"] = True
-                evidence_block["observations_verdict"] = assessed["observations_verdict"]
+            evidence_block["observations_verdict"] = probe_evidence.VERDICT_OUTCOME.get(
+                assessed["verdict"], assessed["verdict"])
             record = {**record,
                       "detail": assessed["detail"] or record.get("detail", ""),
                       "evidence": evidence_block}
@@ -512,6 +524,7 @@ class VerificationEngine:
             "refused_records": refused,
             "promoted": promoted is not None,
             "finding": promoted,
+            "counts": {status: 1},
             "dossier": dossier.build(raw, primary, promoted) if admitted else None,
         }
 

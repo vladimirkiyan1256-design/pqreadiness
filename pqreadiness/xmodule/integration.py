@@ -418,8 +418,12 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     else:
         outcome, detail, _assessed = verification_engine.probe_assessment(
             run, test.claim)
-    if test.claim == "reachability" and outcome in ("reached", "not-reached"):
-        detail = "строка приёмника выполнена" if outcome == "reached" else \
+    raw_observed = _assessed.get("observations_verdict", "")
+    observed = verification_engine.probe_evidence.VERDICT_OUTCOME.get(
+        raw_observed, raw_observed)
+    reach = observed if observed in ("reached", "not-reached") else outcome
+    if test.claim == "reachability" and reach in ("reached", "not-reached"):
+        detail = "строка приёмника выполнена" if reach == "reached" else \
             "строка приёмника не выполнена с синтезированными аргументами"
     status = status_for(test.claim, outcome)
     if outcome in ("reproduced", "not-reproduced", "reached", "not-reached"):
@@ -432,7 +436,7 @@ def evaluate(test: Test, run: harness.Run) -> dict:
                    "observations_integrity": "untrusted-worker",
                    "observations_trusted": False,
                    "advisory": True,
-                   "observations_verdict": _assessed.get("observations_verdict", ""),
+                   "observations_verdict": observed,
                    "probe_result": dict(run.result) if isinstance(run.result, dict) else None,
                    "harness": run.provenance()})
     return record

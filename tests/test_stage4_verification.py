@@ -206,3 +206,26 @@ def test_cli_verify_static_and_test_assisted(tmp_path, monkeypatch):
     record = assisted["hypotheses"][0]["records"][-1]
     assert record["outcome"] == "inconclusive"
     assert record["evidence"]["observations_trusted"] is False
+
+
+def test_reachability_record_keeps_reached_verdict_and_detail(monkeypatch):
+    from pqreadiness.verification import engine
+
+    monkeypatch.setattr(engine, "_harness_provenance_problem",
+                        lambda *_args, **_kwargs: "")
+    record, reason = engine.normalize_record({
+        "method": "reproduction-harness",
+        "claim": "reachability",
+        "outcome": "inconclusive",
+        "detail": "строка приёмника выполнена",
+        "probe_result": {"reached": True, "calls": [["app.py", 3]], "error": ""},
+        "harness": {"isolated": True},
+    })
+    assert reason == ""
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == "needs-manual-review"
+    assert record["advisory"] is True
+    assert record["observations_trusted"] is False
+    assert record["observations_integrity"] == "untrusted-worker"
+    assert record["evidence"]["observations_verdict"] == "reached"
+    assert "строка приёмника выполнена" in record["detail"]

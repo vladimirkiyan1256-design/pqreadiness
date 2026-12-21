@@ -73,8 +73,10 @@ def test_a_static_iv_is_reproduced_by_running_the_function(tmp_path):
     assert len(records) == 1
     record = records[0]
     assert record["kind"] == "nonce-constant"
-    assert record["outcome"] == "reproduced"
-    assert record["status"] == "confirmed"
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == "needs-manual-review"
+    assert record["observations_verdict"] == "reproduced"
+    assert record["advisory"] is True
     assert record["limits"]["timeout"] == harness.DEFAULT_TIMEOUT
 
 
@@ -82,8 +84,10 @@ def test_a_static_iv_is_reproduced_by_running_the_function(tmp_path):
 def test_a_fresh_iv_is_refuted_and_the_value_never_reaches_the_record(tmp_path):
     records = _run(tmp_path, FRESH_IV)
     record = records[0]
-    assert record["outcome"] == "not-reproduced"
-    assert record["status"] == "rejected"
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == "needs-manual-review"
+    assert record["observations_verdict"] == "not-reproduced"
+    assert record["advisory"] is True
     payload = str(record)
     assert "\\x00" not in payload and "IV = " not in payload
 
@@ -255,11 +259,13 @@ def test_a_static_nonce_is_confirmed_end_to_end(tmp_path):
     result = run_scan([str(tmp_path)], [], 0.5, integration=True)
     records = [record for asset in result.assets
                for record in asset.validation if record["kind"] == "nonce-constant"]
-    assert records and records[0]["outcome"] == "reproduced"
-    assert records[0]["status"] == "confirmed"
+    assert records and records[0]["outcome"] == "inconclusive"
+    assert records[0]["status"] == "needs-manual-review"
+    assert records[0]["observations_verdict"] == "reproduced"
+    assert records[0]["advisory"] is True
     asset = next(asset for asset in result.assets
                  if any(r is records[0] for r in asset.validation))
-    assert finding(asset)["verification_status"] == "confirmed"
+    assert finding(asset)["verification_status"] == "needs-manual-review"
 
 
 def test_the_finding_carries_the_evidence_and_the_status(tmp_path):
