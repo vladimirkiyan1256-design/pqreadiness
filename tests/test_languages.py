@@ -1298,7 +1298,11 @@ def test_typescript_and_kotlin_timeout_is_not_confirmed(tmp_path, spec):
     assert run.isolated is True
     assert run.timed_out is True
     assert run.outcome == "timeout"
-    assert harness.verify_provenance(run.provenance()) == ""
+    provenance = run.provenance()
+    assert provenance["isolated"] is True
+    assert provenance["timed_out"] is True
+    assert harness.verify_provenance(provenance) == \
+        "provenance records a timed-out probe"
     record = integration.evaluate(test, run)
     assert record["outcome"] == "timeout"
     assert record["status"] != "confirmed"

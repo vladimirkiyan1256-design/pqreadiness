@@ -1027,7 +1027,9 @@ fun main() {
             try {
                 method.invoke(instance, *arrayOf<Any?>(ARGS))
             } catch (exc: Throwable) {
-                __PqrProbe.error = exc.javaClass.simpleName + ": " + exc.message
+                val cause = if (exc is java.lang.reflect.InvocationTargetException
+                        && exc.cause != null) exc.cause!! else exc
+                __PqrProbe.error = cause.javaClass.simpleName + ": " + cause.message
             }
         }
     } catch (exc: Throwable) {

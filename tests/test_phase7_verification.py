@@ -623,7 +623,9 @@ GO_PROBE = {
         '  _ = os.WriteFile(os.Getenv("PQR_TEST_RESULT"), body, 0600)\n'
         '}\n')},
     "commands": [
-        {"argv": ["go", "run", "main.go"], "phase": "run", "memory_mb": 4096},
+        {"argv": ["go", "build", "-o", "probe", "main.go"], "phase": "build",
+         "memory_mb": 4096},
+        {"argv": ["./probe"], "phase": "run", "memory_mb": 4096},
     ],
 }
 
@@ -636,15 +638,16 @@ JAVA_PROBE = {
         '    String json = "{\\"outcome\\":\\"reproduced\\","'
         '\\"detail\\":\\"java probe reproduced fixed iv\\","'
         '\\"reached\\":true,\\"error\\":\\"\\","'
-        '\\"calls\\":[[[\\"iv\\",\\"abc\\"]],[\\"iv\\",\\"abc\\"]]}";\n'
+        '\\"calls\\":[[\\"iv\\",\\"abc\\"],[\\"iv\\",\\"abc\\"]]}";\n'
         '    Files.writeString(Path.of(System.getenv("PQR_TEST_RESULT")), json);\n'
         '  }\n'
         '}\n')},
     "commands": [
-        {"argv": ["javac", "-d", ".", "Probe.java"], "phase": "build",
-         "memory_mb": 4096},
-        {"argv": ["java", "-cp", ".", "Probe"], "phase": "run",
-         "memory_mb": 1024},
+        {"argv": ["javac", "-J-Xmx256m", "-d", "classes", "Probe.java"],
+         "phase": "build", "memory_mb": 4096},
+        {"argv": ["java", "-Xmx256m", "-XX:MaxMetaspaceSize=128m",
+                  "-XX:ReservedCodeCacheSize=64m", "-cp", "classes", "Probe"],
+         "phase": "run", "memory_mb": 4096},
     ],
 }
 
