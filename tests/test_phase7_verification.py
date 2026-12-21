@@ -603,15 +603,10 @@ def test_engine_refuses_invalid_program_probe_before_execution(tmp_path, monkeyp
 
 
 def _require_probe_toolchain(language):
-    import os
-
     from pqreadiness.xmodule import languages
 
-    if languages.toolchain_available(language):
-        return
-    if os.environ.get("PQR_REQUIRE_TOOLCHAINS") == "1":
+    if not languages.toolchain_available(language):
         pytest.fail(f"required toolchain for {language} is unavailable")
-    pytest.skip(f"toolchain for {language} is unavailable")
 
 
 GO_PROBE = {
