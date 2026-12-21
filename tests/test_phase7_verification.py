@@ -631,17 +631,14 @@ GO_PROBE = {
 
 JAVA_PROBE = {
     "language": "java",
-    "files": {"Probe.java": (
-        'import java.nio.file.*;\n'
-        'public class Probe {\n'
-        '  public static void main(String[] args) throws Exception {\n'
-        '    String json = "{\\"outcome\\":\\"reproduced\\","'
-        '\\"detail\\":\\"java probe reproduced fixed iv\\","'
-        '\\"reached\\":true,\\"error\\":\\"\\","'
-        '\\"calls\\":[[\\"iv\\",\\"abc\\"],[\\"iv\\",\\"abc\\"]]}";\n'
-        '    Files.writeString(Path.of(System.getenv("PQR_TEST_RESULT")), json);\n'
-        '  }\n'
-        '}\n')},
+    "files": {"Probe.java": r'''import java.nio.file.*;
+public class Probe {
+  public static void main(String[] args) throws Exception {
+    String json = "{\"outcome\":\"reproduced\",\"detail\":\"java probe reproduced fixed iv\",\"reached\":true,\"error\":\"\",\"calls\":[[\"iv\",\"abc\"],[\"iv\",\"abc\"]]}";
+    Files.writeString(Path.of(System.getenv("PQR_TEST_RESULT")), json);
+  }
+}
+'''},
     "commands": [
         {"argv": ["javac", "-J-Xmx256m", "-d", "classes", "Probe.java"],
          "phase": "build", "memory_mb": 4096},
