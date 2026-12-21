@@ -1086,6 +1086,42 @@ VALIDATION_RU = {
     "not-run": "только спланирован",
 }
 
+ADVISORY_RU = {
+    "reproduced": "наблюдение без подтверждения (untrusted-worker): сработало; "
+                  "не подтверждает дефект",
+    "not-reproduced": "наблюдение без подтверждения (untrusted-worker): не сработало; "
+                      "не доказывает безопасность",
+    "reached": "наблюдение без подтверждения (untrusted-worker): вызов достигнут; "
+               "не подтверждает достигаемость",
+    "not-reached": "наблюдение без подтверждения (untrusted-worker): вызов не достигнут; "
+                   "не доказывает недостижимость",
+}
+
+
+def _record_untrusted(record: dict) -> bool:
+    return (record.get("advisory") is True
+            or record.get("observations_integrity") == "untrusted-worker"
+            or record.get("observations_trusted") is False)
+
+
+def _validation_verdict(record: dict) -> str:
+    outcome = record.get("outcome")
+    if _record_untrusted(record):
+        return ADVISORY_RU.get(outcome, VALIDATION_RU.get(outcome, outcome or ""))
+    return VALIDATION_RU.get(outcome, outcome or "")
+
+
+def _validation_trust_columns(record: dict) -> tuple[str, str, str]:
+    return (
+        str(record.get("observations_integrity", "—")),
+        str(record.get("observations_trusted", "—")).lower()
+        if isinstance(record.get("observations_trusted"), bool)
+        else str(record.get("observations_trusted", "—")),
+        str(record.get("advisory", "—")).lower()
+        if isinstance(record.get("advisory"), bool)
+        else str(record.get("advisory", "—")),
+    )
+
 
 def _validation_rows(result: ScanResult) -> list[tuple[CryptoAsset, dict]]:
     rows = []
@@ -1101,8 +1137,10 @@ def _validation_md(result: ScanResult) -> list[str]:
     if not rows:
         return []
     summary = result.integration or {}
-    executed = sum(1 for _, record in rows if record.get("outcome") not in
-                   ("unsupported", "not-run", "inconclusive"))
+    advisory = sum(1 for _, record in rows if _record_untrusted(record))
+    executed = sum(1 for _, record in rows
+                   if not _record_untrusted(record)
+                   and record.get("outcome") not in ("unsupported", "not-run", "inconclusive"))
     inconclusive = sum(1 for _, record in rows if record.get("outcome") == "inconclusive")
     lines = [
         ("Тесты §7.5 проверяют гипотезы §7.3 о взаимодействии компонентов: "
@@ -1111,20 +1149,28 @@ def _validation_md(result: ScanResult) -> list[str]:
          f"Спланировано {len(rows)}, выполнено {executed}"
          + (f", без исполнения {summary.get('unsupported', 0)}" if summary.get("unsupported") else "")
          + (f", неубедительно {inconclusive}" if inconclusive else "")
+         + (f", наблюдений без подтверждения (untrusted-worker) {advisory}" if advisory else "")
          + "."),
         "",
-        "| Тест | Где | Гипотеза | Итог | Статус |",
-        "|---|---|---|---|---|",
+        "| Тест | Где | Гипотеза | Итог | Статус | observations_integrity | "
+        "observations_trusted | advisory |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for asset, record in rows:
         where = f"{record.get('file')}:{record.get('line')} ({record.get('function')})"
-        lines.append("| {} | `{}` | {} | {} | {} |".format(
+        integrity, trusted, adv = _validation_trust_columns(record)
+        lines.append("| {} | `{}` | {} | {} | {} | {} | {} | {} |".format(
             record.get("id", ""), where, record.get("hypothesis", ""),
-            VALIDATION_RU.get(record.get("outcome"), record.get("outcome", "")),
-            record.get("status", "")))
+            _validation_verdict(record), record.get("status", ""),
+            integrity, trusted, adv))
     lines += ["",
-              "Ограничения: сравниваются два вызова с одинаковыми аргументами, поэтому "
-              "повтор nonce доказывается, а свежесть — только для этой пары входов. "
+              "Ограничения: наблюдения динамических тестов сообщает процесс worker, "
+              "разделённый с проверяемым кодом (observations_integrity=untrusted-worker, "
+              "observations_trusted=false, advisory=true), поэтому они носят "
+              "вспомогательный характер и не подтверждают дефект и не доказывают "
+              "безопасность; ни «сработало», ни «не сработало» не меняет риск. "
+              "Сравниваются два вызова с одинаковыми аргументами, поэтому повтор nonce "
+              "наблюдаем, а свежесть — только для этой пары входов. "
               "Функция, которой нужен неподбираемый аргумент, даёт «ошибка исполнения», "
               "а не вывод о безопасности; такой тест переводит находку в ручную проверку. "
               "Статус назначает движок верификации §6, а не межмодульный анализ."]
@@ -1139,18 +1185,29 @@ def _validation_html(result: ScanResult) -> str:
         "<tr><td data-label='Тест'><code>{}</code></td>"
         "<td data-label='Где'><code>{}:{}</code></td>"
         "<td data-label='Гипотеза'>{}</td>"
-        "<td data-label='Итог'>{}</td><td data-label='Статус'>{}</td></tr>".format(
+        "<td data-label='Итог'>{}</td><td data-label='Статус'>{}</td>"
+        "<td data-label='observations_integrity'>{}</td>"
+        "<td data-label='observations_trusted'>{}</td>"
+        "<td data-label='advisory'>{}</td></tr>".format(
             html.escape(str(record.get("id", ""))), html.escape(str(record.get("file", ""))),
             html.escape(str(record.get("line", ""))), html.escape(record.get("hypothesis", "")),
-            html.escape(VALIDATION_RU.get(record.get("outcome"), str(record.get("outcome", "")))),
-            html.escape(str(record.get("status", ""))))
+            html.escape(_validation_verdict(record)),
+            html.escape(str(record.get("status", ""))),
+            html.escape(_validation_trust_columns(record)[0]),
+            html.escape(_validation_trust_columns(record)[1]),
+            html.escape(_validation_trust_columns(record)[2]))
         for _, record in rows)
     return ("<h2>Проверяющие тесты</h2>"
             "<p>Тесты §7.5 проверяют гипотезы §7.3: изолированное исполнение, без сети, "
             "с ограничениями времени, памяти и процессора; аргументы синтезируются по "
-            f"именам параметров. Записано {len(rows)}.</p>"
+            f"именам параметров. Записано {len(rows)}. Наблюдения поступают из процесса "
+            "worker, разделённого с проверяемым кодом (observations_integrity="
+            "untrusted-worker, observations_trusted=false, advisory=true): они "
+            "вспомогательные и не подтверждают дефект и не доказывают безопасность.</p>"
             "<table class='validation'><thead><tr><th>Тест</th><th>Где</th><th>Гипотеза</th>"
-            f"<th>Итог</th><th>Статус</th></tr></thead><tbody>{items}</tbody></table>")
+            "<th>Итог</th><th>Статус</th><th>observations_integrity</th>"
+            "<th>observations_trusted</th><th>advisory</th></tr></thead>"
+            f"<tbody>{items}</tbody></table>")
 
 
 def _threat_model_md(result: ScanResult, score: ScoreReport, versions) -> list[str]:

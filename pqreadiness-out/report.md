@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-21 16:34 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-21 19:38 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -22,7 +22,7 @@
 
 | Актив | Где | Риск | Контекст | Замена |
 |---|---|---|---|---|
-| Hash reused across contexts without a domain tag | pqreadiness/harness.py:707 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
+| Hash reused across contexts without a domain tag | pqreadiness/harness.py:805 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
 | Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:513 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
 | Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:626 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
 | Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:655 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
@@ -53,7 +53,7 @@
 
 ### pqreadiness/harness.py
 
-**код · строка 707 · Hash reused across contexts without a domain tag · средний**
+**код · строка 805 · Hash reused across contexts without a domain tag · средний**
 
 Причина: Ошибка реализации: алгоритм может быть верным, но код ослабляет его.
 
@@ -97,11 +97,11 @@ probe_hash = hashlib.sha256(_canonical(
 | код | pqreadiness/cloud_live.py | 108 | SHA-256 | информационно |
 | код | pqreadiness/collect.py | 211 | SHA-1 | информационно |
 | код | pqreadiness/correlation.py | 114 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 238 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 285 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 514 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 707 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 707 | Hash reused across contexts without a domain tag | средний |
+| код | pqreadiness/harness.py | 248 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 296 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 617 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 805 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 805 | Hash reused across contexts without a domain tag | средний |
 | код | pqreadiness/identity.py | 31 | SHA-256 | информационно |
 | код | pqreadiness/llm/discovery.py | 474 | SHA-256 | информационно |
 | код | pqreadiness/memory.py | 54 | SHA-256 | информационно |
@@ -112,8 +112,8 @@ probe_hash = hashlib.sha256(_canonical(
 | код | pqreadiness/research/sources.py | 310 | SHA-256 | информационно |
 | код | pqreadiness/research/sources.py | 557 | SHA-256 | информационно |
 | код | pqreadiness/rulepack.py | 34 | SHA-256 | информационно |
-| код | pqreadiness/verification/evidence.py | 357 | SHA-256 | информационно |
-| код | pqreadiness/verification/evidence.py | 364 | SHA-256 | информационно |
+| код | pqreadiness/verification/evidence.py | 361 | SHA-256 | информационно |
+| код | pqreadiness/verification/evidence.py | 368 | SHA-256 | информационно |
 | код | pqreadiness/vex.py | 166 | SHA-256 | информационно |
 | код | pqreadiness/waivers.py | 20 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/attack_paths.py | 386 | SHA-256 | информационно |
@@ -225,7 +225,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** medium
 - **Уверенность:** unknown
 - **Компонент:** Hash reused across contexts without a domain tag
-- **Расположение:** pqreadiness/harness.py:707
+- **Расположение:** pqreadiness/harness.py:805
 - **Описание:** Hash reused across contexts without a domain tag
 - **Техническое объяснение:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
 - **Почему это проблема безопасности:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
@@ -257,7 +257,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/harness.py:238
+- **Расположение:** pqreadiness/harness.py:248
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
@@ -289,7 +289,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/verification/evidence.py:357
+- **Расположение:** pqreadiness/verification/evidence.py:361
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
@@ -417,7 +417,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/harness.py:285
+- **Расположение:** pqreadiness/harness.py:296
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
@@ -433,7 +433,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/harness.py:514
+- **Расположение:** pqreadiness/harness.py:617
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
@@ -563,7 +563,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/harness.py:707
+- **Расположение:** pqreadiness/harness.py:805
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.

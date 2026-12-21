@@ -571,7 +571,7 @@ func init() {
 \t\tpayload["target"] = map[string]interface{}{"function": __pqrTarget}
 \t}
 \tdata, _ := json.Marshal(payload)
-\t_ = os.WriteFile(os.Getenv("PQR_TEST_RESULT"), data, 0644)
+\tfmt.Println("PQR_PROBE_PAYLOAD_V1:" + string(data))
 \tos.Exit(0)
 }
 
@@ -710,11 +710,8 @@ public class __PqrProbe {
             json.append("}}");
         }
         json.append("]}");
-        try {
-            Files.writeString(Paths.get(System.getenv("PQR_TEST_RESULT")), json.toString());
-        } catch (IOException exc) {
-            throw new RuntimeException(exc);
-        }
+        System.out.println("PQR_PROBE_PAYLOAD_V1:" + json.toString());
+        System.out.flush();
     }
 }
 """
@@ -912,7 +909,7 @@ if (__property !== "" && __outcome === "ok") {
     calls: __structured
   };
 }
-require("fs").writeFileSync(process.env.PQR_TEST_RESULT, JSON.stringify(__payload));
+process.stdout.write("PQR_PROBE_PAYLOAD_V1:" + JSON.stringify(__payload) + "\\n");
 """
 
 
@@ -1121,13 +1118,8 @@ object __PqrProbe {
             }
             json.append("]}")
         }
-        try {
-            java.nio.file.Files.writeString(
-                java.nio.file.Paths.get(System.getenv("PQR_TEST_RESULT")),
-                json.toString())
-        } catch (exc: Exception) {
-            throw RuntimeException(exc)
-        }
+        System.out.println("PQR_PROBE_PAYLOAD_V1:" + json.toString())
+        System.out.flush()
     }
 }
 
@@ -1441,10 +1433,7 @@ fn main() {
             "{{\\"outcome\\":\\"{}\\",\\"detail\\":\\"{}\\",\\"reached\\":{},\\"error\\":\\"{}\\",\\"calls\\":[{}]}}",
             outcome, __pqr_escape(&detail), reached, __pqr_escape(&error), rendered.join(","))
     };
-    let path = std::env::var("PQR_TEST_RESULT").unwrap_or_default();
-    if let Ok(mut file) = std::fs::File::create(path) {
-        let _ = file.write_all(json.as_bytes());
-    }
+    println!("PQR_PROBE_PAYLOAD_V1:{}", json);
 }
 """
 
@@ -1648,10 +1637,8 @@ static void __pqr_escape(const char *in, char *out, int cap) {
 }
 
 static void __pqr_finish(void) {
-    const char *path = getenv("PQR_TEST_RESULT");
-    if (!path) return;
-    FILE *file = fopen(path, "w");
-    if (!file) return;
+    FILE *file = stdout;
+    fputs("PQR_PROBE_PAYLOAD_V1:", file);
     char detail[512];
     char source_detail[256] = "";
     if (__pqr_inconclusive[0]) snprintf(source_detail, sizeof(source_detail), "%s", __pqr_inconclusive);
@@ -1676,8 +1663,8 @@ static void __pqr_finish(void) {
             }
             fputs("}}", file);
         }
-        fputs("]}", file);
-        fclose(file);
+        fputs("]}\\n", file);
+        fflush(file);
         return;
     }
     fprintf(file, "{\\"outcome\\":\\"%s\\",\\"detail\\":\\"%s\\",\\"reached\\":%s,"
@@ -1694,8 +1681,8 @@ static void __pqr_finish(void) {
         }
         fputc(']', file);
     }
-    fputs("]}", file);
-    fclose(file);
+    fputs("]}\\n", file);
+    fflush(file);
 }
 """
 
@@ -2302,8 +2289,7 @@ public static class __PqrProbe {
                 json.Append("}}");
             }
             json.Append("]}");
-            File.WriteAllText(Environment.GetEnvironmentVariable("PQR_TEST_RESULT"),
-                              json.ToString());
+            Console.WriteLine("PQR_PROBE_PAYLOAD_V1:" + json.ToString());
             return;
         }
         json.Append("{\\"outcome\\":\\"").Append(outcome)
@@ -2323,8 +2309,7 @@ public static class __PqrProbe {
             json.Append(']');
         }
         json.Append("]}");
-        File.WriteAllText(Environment.GetEnvironmentVariable("PQR_TEST_RESULT"),
-                          json.ToString());
+        Console.WriteLine("PQR_PROBE_PAYLOAD_V1:" + json.ToString());
     }
 }
 """

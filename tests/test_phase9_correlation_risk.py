@@ -398,8 +398,12 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
                              "probe_sha256": result.probe_sha256,
                              "harness": provenance}]
         item = risk.assess(finding)
-        assert item["status"] == "confirmed"
-        assert item["confirmed"] is True
+        assert item["status"] == "potential"
+        assert item["confirmed"] is False
+        normalized, reason = verification_engine.normalize_record(finding["tests"][0])
+        assert normalized is not None, reason
+        assert normalized["observations_trusted"] is False
+        assert normalized["status"] == "needs-manual-review"
 
         forged = dict(provenance)
         forged["signature"] = "0" * 64

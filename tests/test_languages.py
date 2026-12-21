@@ -24,8 +24,12 @@ def _observations(result, index: int = 0) -> dict:
 
 
 def _probe_outcome(result) -> str:
+    # Worker-reported observations are untrusted testimony: evidence.outcome()
+    # always says "inconclusive".  These tests verify the generated probe itself,
+    # so they read the advisory verdict the engine derives from the observations.
     if result.get("protocol") == "pqreadiness-probe/2":
-        return evidence.outcome(evidence.assess(result))
+        assessed = evidence.assess(result)
+        return evidence.VERDICT_OUTCOME.get(str(assessed.get("verdict")), "inconclusive")
     return str(result.get("outcome"))
 
 
@@ -128,7 +132,6 @@ def _require_sandbox():
 def _direct_env(workdir):
     env = dict(os.environ)
     env.update({
-        "PQR_TEST_RESULT": str(workdir / "result.json"),
         "GO111MODULE": "off", "GOCACHE": str(workdir / ".gocache"),
         "GOPATH": str(workdir / ".gopath"),
     })
@@ -143,11 +146,16 @@ def _run_direct(program, workdir):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
     env = _direct_env(workdir)
+    run_stdout = []
     for step in program["commands"]:
         done = subprocess.run(step["argv"], cwd=workdir, env=env,
                               capture_output=True, text=True, timeout=90)
         assert done.returncode == 0, done.stderr
-    return json.loads((workdir / "result.json").read_text(encoding="utf-8"))
+        if step.get("phase", "run") != "build":
+            run_stdout.append(done.stdout)
+    payload, parse_error = harness._parse_payload("".join(run_stdout).encode("utf-8"))
+    assert payload is not None, parse_error
+    return payload
 
 
 @pytest.mark.parametrize("language", sorted(SOURCES))
@@ -193,7 +201,12 @@ def test_generated_probe_runs_inside_real_sandbox(tmp_path, language):
     assert run.exit_code == 0
     assert harness.verify_provenance(run.provenance()) == ""
     record = integration.evaluate(test, run)
-    assert record["outcome"] == "reproduced"
+    assert record["outcome"] == "inconclusive"
+    assert record["observations_trusted"] is False
+    assert record["observations_integrity"] == "untrusted-worker"
+    assert record["advisory"] is True
+    assert record["probe_result"]["protocol"] == "pqreadiness-probe/2"
+    assert evidence.assess(record["probe_result"])["verdict"] == "violation"
 
 
 def test_different_values_between_calls_are_not_reproduced(tmp_path):
@@ -529,8 +542,10 @@ def test_changing_value_is_not_reproduced_inside_real_sandbox(tmp_path, language
     assert run.exit_code == 0
     assert harness.verify_provenance(run.provenance()) == ""
     record = integration.evaluate(test, run)
-    assert record["outcome"] == "not-reproduced"
-    assert record["status"] != "confirmed"
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == "needs-manual-review"
+    assert record["advisory"] is True
+    assert evidence.assess(record["probe_result"])["verdict"] == "holds"
 
 
 def test_c_pointer_string_literal_hashes_content(tmp_path):

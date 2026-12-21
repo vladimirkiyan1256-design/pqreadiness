@@ -64,8 +64,8 @@ def program_probe(value: Any) -> tuple[dict[str, Any] | None, str]:
     "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}]}``.
     ``program`` may wrap ``files``/``commands``/``env`` as returned by
     :mod:`pqreadiness.xmodule.languages`.  The program follows the probe
-    protocol: it writes JSON ``{"outcome": ..., "detail": ...}`` to
-    ``$PQR_TEST_RESULT``.  Anything outside the shape is refused before
+    protocol: it writes one JSON frame prefixed with
+    ``PQR_PROBE_PAYLOAD_V1:`` to stdout.  Anything outside the shape is refused before
     execution, never treated as a negative test.
     """
     if not isinstance(value, Mapping):
@@ -256,21 +256,28 @@ def probe_assessment(run: Any, claim: str = "defect") -> tuple[str, str, dict[st
     outcome = str(getattr(run, "outcome", "") or "")
     result = getattr(run, "result", None)
     detail = str(getattr(run, "detail", "") or "")
-    if claim == "reachability":
-        if outcome == "ok":
-            reached = bool(isinstance(result, Mapping) and result.get("reached"))
-            outcome = "reached" if reached else "not-reached"
-        return outcome or "inconclusive", detail, {}
     if getattr(run, "timed_out", False):
         return "timeout", detail, {}
     if getattr(run, "error", "") or getattr(run, "exit_code", None) not in (None, 0) \
             or outcome in ("timeout", "error", "not-run", "unsupported"):
         return (outcome if outcome in methods.OUTCOMES else "error"), detail, {}
+    if claim == "reachability":
+        reached = bool(isinstance(result, Mapping) and result.get("reached"))
+        observed = "reached" if reached else "not-reached"
+        provenance = run.provenance() if hasattr(run, "provenance") else {}
+        assessment = {"verdict": observed, "detail": detail}
+        if probe_evidence.verified_observations(provenance, assessment):
+            assessment = probe_evidence.trusted_observations(assessment)
+            return observed, detail, assessment
+        assessment = probe_evidence.untrusted_observations(assessment)
+        return "inconclusive", assessment["detail"], assessment
     assessed = probe_evidence.assess(result if isinstance(result, Mapping) else None)
-    derived = probe_evidence.outcome(assessed)
-    if derived in ("reproduced", "not-reproduced") and not bool(getattr(run, "generated", False)):
+    provenance = run.provenance() if hasattr(run, "provenance") else {}
+    if not probe_evidence.verified_observations(provenance, assessed):
         assessed = probe_evidence.untrusted_observations(assessed)
         return "inconclusive", assessed["detail"], assessed
+    assessed = probe_evidence.trusted_observations(assessed)
+    derived = probe_evidence.outcome(assessed)
     return derived, assessed["detail"] or detail, assessed
 
 
@@ -289,6 +296,7 @@ def normalize_record(record: Mapping[str, Any], *,
     cannot be admitted.
     """
     method_name = str(record.get("method") or default_method or "").strip()
+    trusted = False
     method = methods.get(method_name)
     if method is None:
         return None, f"недопустимый метод подтверждения: {method_name or 'не указан'}"
@@ -310,18 +318,24 @@ def normalize_record(record: Mapping[str, Any], *,
             # reproduced/confirmed fields never promote it.
             prov = record.get("harness") if isinstance(record.get("harness"), Mapping) else {}
             assessed = probe_evidence.assess(record.get("probe_result"))
-            outcome = probe_evidence.outcome(assessed)
             evidence_block = {"verdict": assessed["verdict"],
                               "property": assessed["property"],
                               "calls": assessed["calls"],
                               "ignored_claims": assessed["ignored_claims"]}
-            if outcome in ("reproduced", "not-reproduced"):
-                if prov.get("generated") is not True:
-                    assessed = probe_evidence.untrusted_observations(assessed)
-                    outcome = "inconclusive"
-                    evidence_block["observations_trusted"] = False
-                else:
-                    evidence_block["observations_trusted"] = True
+            if probe_evidence.verified_observations(prov, assessed):
+                trusted = True
+                assessed = probe_evidence.trusted_observations(assessed)
+                outcome = probe_evidence.outcome(assessed)
+                evidence_block["observations_trusted"] = True
+                evidence_block["observations_integrity"] = "verified"
+                evidence_block["advisory"] = False
+            else:
+                assessed = probe_evidence.untrusted_observations(assessed)
+                outcome = "inconclusive"
+                evidence_block["observations_trusted"] = False
+                evidence_block["observations_integrity"] = "untrusted-worker"
+                evidence_block["advisory"] = True
+                evidence_block["observations_verdict"] = assessed["observations_verdict"]
             record = {**record,
                       "detail": assessed["detail"] or record.get("detail", ""),
                       "evidence": evidence_block}
@@ -332,6 +346,17 @@ def normalize_record(record: Mapping[str, Any], *,
     normalized["claim"] = claim
     normalized["outcome"] = outcome
     normalized["status"] = status
+    if method.kind == methods.DYNAMIC:
+        if trusted:
+            normalized["observations_integrity"] = "verified"
+            normalized["observations_trusted"] = True
+            normalized["advisory"] = False
+        else:
+            normalized["observations_integrity"] = "untrusted-worker"
+            normalized["observations_trusted"] = False
+            normalized["advisory"] = True
+            if outcome in ("reproduced", "not-reproduced", "reached", "not-reached"):
+                normalized["status"] = verify.MANUAL
     return normalized, ""
 
 

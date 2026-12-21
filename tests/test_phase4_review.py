@@ -7,6 +7,7 @@ import pytest
 
 from pqreadiness import harness, verify
 from pqreadiness.cli import run_scan
+from pqreadiness.verification import evidence as probe_evidence
 from pqreadiness.xmodule import (attack_paths, flow, graph as graphmod, integration,
                                  modes, properties, sequence)
 
@@ -403,11 +404,20 @@ def test_properties_signature_domain_transcript_serialization(tmp_path):
             "domain-separation"} <= kinds
     payload = properties.run(graph, str(root), mode="generated-tests")
     by_kind = {}
+    verdicts = {}
     for item in payload["results"]:
         by_kind.setdefault(item["kind"], set()).add(item["status"])
-    assert by_kind["signature-verification"] == {verify.REJECTED}
-    assert by_kind["serialization-roundtrip"] == {verify.REJECTED}
-    assert by_kind["domain-separation"] == {verify.REJECTED}
+        record = item["records"][-1]
+        assert record["advisory"] is True
+        assert record["outcome"] == "inconclusive"
+        assert probe_evidence.assess(record["probe_result"])["verdict"] == "holds"
+        verdicts.setdefault(item["kind"], set()).add(
+            record["evidence"]["observations_verdict"])
+    assert by_kind["signature-verification"] == {verify.MANUAL}
+    assert by_kind["serialization-roundtrip"] == {verify.MANUAL}
+    assert by_kind["domain-separation"] == {verify.MANUAL}
+    # Worker observations stay advisory: the raw "holds" verdict never rejects.
+    assert all(values == {"not-reproduced"} for values in verdicts.values())
 
 
 @requires_sandbox
@@ -420,8 +430,13 @@ def test_properties_signature_verification_catches_accept_everything(tmp_path):
     ), "caller.py": "import crypto\n"})
     graph = graphmod.build(root)
     payload = properties.run(graph, str(root), mode="generated-tests")
-    assert any(item["kind"] == "signature-verification"
-               and item["status"] == verify.CONFIRMED for item in payload["results"])
+    matches = [item for item in payload["results"]
+               if item["kind"] == "signature-verification"]
+    assert matches
+    assert all(item["status"] == verify.MANUAL and item["finding"] is None
+               for item in matches)
+    assert any(item["records"][-1]["evidence"]["observations_verdict"] == "reproduced"
+               for item in matches)
 
 
 def test_integration_reports_cross_module_invariants(tmp_path):
@@ -473,8 +488,13 @@ def test_properties_signature_rejects_invalid_key_case(tmp_path):
     sig_cases = [case for case in cases if case.kind == "signature-verification"]
     assert sig_cases and sig_cases[0].key_param == "key"
     payload = properties.run(graph, str(root), mode="generated-tests")
-    assert any(item["kind"] == "signature-verification"
-               and item["status"] == verify.CONFIRMED for item in payload["results"])
+    matches = [item for item in payload["results"]
+               if item["kind"] == "signature-verification"]
+    assert matches
+    assert all(item["status"] == verify.MANUAL and item["finding"] is None
+               for item in matches)
+    assert any(item["records"][-1]["evidence"]["observations_verdict"] == "reproduced"
+               for item in matches)
 
 
 @requires_sandbox
@@ -488,9 +508,12 @@ def test_properties_domain_separation_and_transcript_negative_cases(tmp_path):
     ), "caller.py": "import crypto\n"})
     graph = graphmod.build(root)
     payload = properties.run(graph, str(root), mode="generated-tests")
-    statuses = {(item["kind"], item["status"]) for item in payload["results"]}
-    assert ("domain-separation", verify.CONFIRMED) in statuses
-    assert ("transcript-consistency", verify.REJECTED) in statuses
+    assert all(item["status"] == verify.MANUAL and item["finding"] is None
+               for item in payload["results"])
+    observed = {(item["kind"], item["records"][-1]["evidence"]["observations_verdict"])
+                for item in payload["results"]}
+    assert ("domain-separation", "reproduced") in observed
+    assert ("transcript-consistency", "not-reproduced") in observed
     bad = _tree(tmp_path / "bad", {"crypto.py": (
         "import hashlib\n\n"
         "def transcript(messages, part):\n"
@@ -500,7 +523,8 @@ def test_properties_domain_separation_and_transcript_negative_cases(tmp_path):
     bad_graph = graphmod.build(bad)
     bad_payload = properties.run(bad_graph, str(bad), mode="generated-tests")
     assert any(item["kind"] == "transcript-consistency"
-               and item["status"] == verify.CONFIRMED
+               and item["status"] == verify.MANUAL
+               and item["records"][-1]["evidence"]["observations_verdict"] == "reproduced"
                for item in bad_payload["results"])
 
 

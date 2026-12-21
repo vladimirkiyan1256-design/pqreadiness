@@ -405,6 +405,7 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     from ..verification import engine as verification_engine
 
     detail = run.detail
+    _assessed: dict[str, Any] = {}
     if run.outcome not in ("timeout", "error", "not-run", "unsupported") and not (
             run.isolated and run.sandbox == harness.SANDBOX
             and run.exit_code in (None, 0) and not run.error):
@@ -420,11 +421,18 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     if test.claim == "reachability" and outcome in ("reached", "not-reached"):
         detail = "строка приёмника выполнена" if outcome == "reached" else \
             "строка приёмника не выполнена с синтезированными аргументами"
+    status = status_for(test.claim, outcome)
+    if outcome in ("reproduced", "not-reproduced", "reached", "not-reached"):
+        status = "needs-manual-review"
     record = test.plan_record()
-    record.update({"outcome": outcome, "status": status_for(test.claim, outcome),
+    record.update({"outcome": outcome, "status": status,
                    "detail": detail, "seconds": run.seconds,
                    "limits": run.limits.to_dict(),
                    "probe_sha256": run.probe_sha256,
+                   "observations_integrity": "untrusted-worker",
+                   "observations_trusted": False,
+                   "advisory": True,
+                   "observations_verdict": _assessed.get("observations_verdict", ""),
                    "probe_result": dict(run.result) if isinstance(run.result, dict) else None,
                    "harness": run.provenance()})
     return record
@@ -522,9 +530,8 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
             inconclusive += 1
         if test.asset is not None:
             test.asset.validation = list(getattr(test.asset, "validation", ()) or ()) + [record]
-            if record["outcome"] == "reached" and not test.asset.reachability:
-                test.asset.reachability = "reachable"
     return {"mode": "generated-tests" if execute else "static-only",
             "planned": len(tests), "executed": executed,
+            "advisory": executed,
             "unsupported": unsupported, "inconclusive": inconclusive,
             "invariants": invariants(graph, root, assets)}

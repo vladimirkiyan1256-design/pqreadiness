@@ -91,6 +91,11 @@ def _status_class(record: Mapping[str, Any], *, hypothesis: bool = False) -> str
     if hypothesis:
         return "ai_hypothesis"
     status = str(record.get("verification_status") or "").strip().lower()
+    untrusted = (record.get("advisory") is True
+                 or record.get("observations_integrity") == "untrusted-worker"
+                 or record.get("observations_trusted") is False)
+    if status == verify.CONFIRMED and untrusted:
+        return "probable"
     if status == verify.CONFIRMED:
         return "confirmed"
     if status in (verify.PROBABLE, verify.UNDER_ANALYSIS, verify.MANUAL):
@@ -165,7 +170,11 @@ def _evidence(record: Mapping[str, Any], verification: Mapping[str, Any] | None)
             outcome = _text(item.get("outcome"))
             method = _text(item.get("method"))
             if method or outcome:
-                lines.append(f"{method}: {outcome}" + (f" — {detail}" if detail else ""))
+                line = f"{method}: {outcome}" + (f" — {detail}" if detail else "")
+                if item.get("advisory") is True or item.get("observations_trusted") is False \
+                        or item.get("observations_integrity") == "untrusted-worker":
+                    line += " (advisory, untrusted-worker)"
+                lines.append(line)
     if verification:
         for item in verification.get("records") or ():
             if isinstance(item, Mapping):
@@ -173,6 +182,9 @@ def _evidence(record: Mapping[str, Any], verification: Mapping[str, Any] | None)
                 outcome = _text(item.get("outcome"))
                 method = _text(item.get("method"))
                 text = f"{method}: {outcome}" + (f" — {detail}" if detail else "")
+                if item.get("advisory") is True or item.get("observations_trusted") is False \
+                        or item.get("observations_integrity") == "untrusted-worker":
+                    text += " (advisory, untrusted-worker)"
                 if text not in lines:
                     lines.append(text)
     return lines

@@ -63,6 +63,11 @@ def _record_status(record: dict[str, Any]) -> str:
             return UNDER_ANALYSIS
     if outcome == "not-run":
         return NOT_VERIFIED
+    if (record.get("observations_integrity") == "untrusted-worker"
+            or record.get("advisory") is True
+            or record.get("observations_trusted") is False) and outcome in (
+                "reproduced", "not-reproduced", "reached", "not-reached"):
+        return MANUAL
     if claim == "reachability":
         return MANUAL
     return status_for(claim, outcome)
