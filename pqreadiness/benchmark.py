@@ -28,9 +28,12 @@ def _mean(values: list[float]) -> float | None:
 
 def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
              methodology: str = "", dataset_version: str = "",
-             corpus_version: str = "", rule_pack_version: str = "") -> dict[str, Any]:
+             corpus_version: str = "", rule_pack_version: str = "",
+             limitations: str = "") -> dict[str, Any]:
     items = [dict(case) for case in cases]
     tp = fp = fn = tn = 0
+    excluded = 0
+    unsupported: list[dict[str, Any]] = []
     times: list[float] = []
     detected = 0
     verified_cases = 0
@@ -45,6 +48,17 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
         if marked is None:
             marked = bool(case.get("findings") or case.get("hypotheses"))
         marked = bool(marked)
+        if case.get("supported", True) is False:
+            excluded += 1
+            unsupported.append({
+                "id": str(case.get("id") or ""),
+                "file": str(case.get("file") or ""),
+                "language": str(case.get("language") or ""),
+                "library": str(case.get("library") or ""),
+                "expected": expected,
+                "reason": str(case.get("reason") or ""),
+            })
+            continue
         if expected and marked:
             tp += 1
         elif expected and not marked:
@@ -100,21 +114,26 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
                     except (TypeError, ValueError):
                         pass
     total_expected = tp + fn
+    evaluated = len(items) - excluded
     return {
         "schema": SCHEMA,
         "dataset": dataset,
         "methodology": methodology,
+        "limitations": limitations,
         "dataset_version": dataset_version,
         "corpus_version": corpus_version,
         "rule_pack_version": rule_pack_version,
         "cases": len(items),
+        "evaluated_cases": evaluated,
+        "excluded_cases": excluded,
+        "unsupported": unsupported,
         "counts": {"tp": tp, "fp": fp, "fn": fn, "tn": tn},
         "metrics": {
             "precision": _ratio(tp, tp + fp),
             "recall": _ratio(tp, total_expected),
             "f1": (_ratio(2 * tp, 2 * tp + fp + fn)
                    if 2 * tp + fp + fn else None),
-            "coverage": _ratio(detected, len(items)),
+            "coverage": _ratio(detected, evaluated),
             "verification_rate": _ratio(confirmed, verified_cases),
             "avg_time_s": _mean(times),
         },
@@ -128,6 +147,7 @@ def evaluate(cases: Iterable[Mapping[str, Any]], *, dataset: str = "",
         "matrix": {
             language: {
                 library: {
+                    "cases": sum(counts[k] for k in ("tp", "fp", "fn", "tn")),
                     "counts": {k: counts[k] for k in ("tp", "fp", "fn", "tn")},
                     "precision": _ratio(counts["tp"],
                                         counts["tp"] + counts["fp"]),
@@ -227,6 +247,10 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     for key in ("dataset_version", "corpus_version", "rule_pack_version"):
         if report.get(key):
             lines.append(f"- {key.replace('_', ' ').capitalize()}: {report[key]}")
+    if report.get("limitations"):
+        lines.append(f"- Limitations: {report['limitations']}")
+    if report.get("excluded_cases"):
+        lines.append(f"- Excluded unsupported cases: {report['excluded_cases']}")
     scope = report.get("metrics_scope")
     title = "Static detector metrics" if scope == "static-detector" else "Detection quality"
     cases_label = f"Static detector cases: {report.get('cases', 0)}" \
@@ -251,16 +275,27 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     matrix = report.get("matrix") or {}
     if matrix:
         lines += ["", "## TP/FP matrix by language and library", "",
-                  "| Language | Library | TP | FP | FN | TN | Precision | Recall |",
-                  "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+                  "| Language | Library | Cases | TP | FP | FN | TN | Precision | Recall |",
+                  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
         for language, libraries in matrix.items():
             for library, item in libraries.items():
                 counts = item.get("counts") or {}
                 lines.append(
-                    f"| {language} | {library} | {counts.get('tp', 0)} | "
+                    f"| {language} | {library} | {item.get('cases', 0)} | "
+                    f"{counts.get('tp', 0)} | "
                     f"{counts.get('fp', 0)} | {counts.get('fn', 0)} | "
                     f"{counts.get('tn', 0)} | {_fmt(item.get('precision'))} | "
                     f"{_fmt(item.get('recall'))} |")
+    unsupported = report.get("unsupported") or []
+    if unsupported:
+        lines += ["", "## Detector coverage gaps (excluded from metrics)", "",
+                  "| File | Language | Library | Expected | Reason |",
+                  "| --- | --- | --- | --- | --- |"]
+        for item in unsupported:
+            kind = "weak finding" if item.get("expected") else "clean file"
+            lines.append(
+                f"| {item.get('file', '')} | {item.get('language', '')} | "
+                f"{item.get('library', '')} | {kind} | {item.get('reason', '')} |")
     llm = report.get("llm") or {}
     if llm.get("cases"):
         lines += ["", f"## LLM metrics ({llm.get('cases')} cases, not combined "
@@ -283,6 +318,7 @@ def run(path: str | Path) -> dict[str, Any]:
     report = evaluate(payload["cases"], dataset=str(payload.get("dataset") or ""),
                       methodology=str(payload.get("methodology") or ""),
                       corpus_version=str(payload.get("corpus_version") or ""),
-                      rule_pack_version=str(payload.get("rule_pack_version") or ""))
+                      rule_pack_version=str(payload.get("rule_pack_version") or ""),
+                      limitations=str(payload.get("limitations") or ""))
     require_publication_context(report)
     return report

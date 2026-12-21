@@ -65,12 +65,27 @@ def test_committed_benchmark_dataset_and_report_are_reproducible():
     assert (ROOT / "benchmarks" / "report.md").read_text(
         encoding="utf-8").startswith("# Benchmark report")
     matrix = committed["matrix"]
-    assert matrix["java"]["JCA"]["counts"] == {"tp": 3, "fp": 0, "fn": 0, "tn": 0}
-    assert matrix["c"]["OpenSSL"]["counts"] == {"tp": 3, "fp": 0, "fn": 0, "tn": 0}
+    assert matrix["java"]["JCA"]["counts"] == {
+        "tp": 6, "fp": 0, "fn": 0, "tn": 1}
+    assert matrix["c"]["OpenSSL"]["counts"] == {
+        "tp": 6, "fp": 0, "fn": 0, "tn": 1}
     assert matrix["python"]["hashlib"]["counts"] == {
-        "tp": 1, "fp": 0, "fn": 0, "tn": 1}
-    assert "## TP/FP matrix by language and library" in (
-        ROOT / "benchmarks" / "report.md").read_text(encoding="utf-8")
+        "tp": 2, "fp": 0, "fn": 0, "tn": 2}
+    for language, library in (("c++", "OpenSSL"), ("c++", "mbedTLS"),
+                              ("go", "crypto"), ("javascript", "node"),
+                              ("python", "pycryptodome"),
+                              ("rust", "RustCrypto"),
+                              ("typescript", "node")):
+        assert matrix[language][library]["counts"]["tp"] > 0
+        assert matrix[language][library]["counts"]["tn"] > 0
+    assert committed["excluded_cases"] == 1
+    assert committed["unsupported"][0]["file"] == "python/cryptography_weak.py"
+    assert committed["unsupported"][0]["expected"] is True
+    assert committed["limitations"]
+    text = (ROOT / "benchmarks" / "report.md").read_text(encoding="utf-8")
+    assert "## TP/FP matrix by language and library" in text
+    assert "## Detector coverage gaps (excluded from metrics)" in text
+    assert "- Limitations: " in text
 
 
 def test_benchmark_matrix_groups_tp_fp_by_language_and_library():
@@ -92,10 +107,12 @@ def test_benchmark_matrix_groups_tp_fp_by_language_and_library():
     report = benchmark.evaluate(cases, dataset="matrix-fixture",
                                 methodology="fixture")
     matrix = report["matrix"]
+    assert matrix["java"]["JCA"]["cases"] == 2
     assert matrix["java"]["JCA"]["counts"] == {
         "tp": 1, "fp": 0, "fn": 1, "tn": 0}
     assert matrix["java"]["JCA"]["precision"] == 1.0
     assert matrix["java"]["JCA"]["recall"] == 0.5
+    assert matrix["go"]["crypto"]["cases"] == 2
     assert matrix["go"]["crypto"]["counts"] == {
         "tp": 0, "fp": 1, "fn": 0, "tn": 1}
     assert matrix["go"]["crypto"]["precision"] == 0.0
@@ -105,8 +122,48 @@ def test_benchmark_matrix_groups_tp_fp_by_language_and_library():
     assert "unknown" not in matrix
     markdown = benchmark.render_markdown(report)
     assert "## TP/FP matrix by language and library" in markdown
-    assert "| java | JCA | 1 | 0 | 1 | 0 | 1 | 0.5 |" in markdown
-    assert "| go | crypto | 0 | 1 | 0 | 1 | 0 | n/a |" in markdown
+    assert "| java | JCA | 2 | 1 | 0 | 1 | 0 | 1 | 0.5 |" in markdown
+    assert "| go | crypto | 2 | 0 | 1 | 0 | 1 | 0 | n/a |" in markdown
+
+
+def test_benchmark_unsupported_cases_are_excluded_not_counted_as_tn():
+    from pqreadiness import benchmark
+
+    cases = [
+        {"id": "gap:weak", "file": "cryptography_weak.py",
+         "expected": True, "detected": False, "language": "python",
+         "library": "cryptography", "supported": False,
+         "reason": "python_ast does not map cryptography hashes"},
+        {"id": "gap:safe", "file": "cryptography_safe.py",
+         "expected": False, "detected": False, "language": "python",
+         "library": "cryptography", "supported": False,
+         "reason": "library not modelled"},
+        {"id": "go:tp", "expected": True, "detected": True,
+         "language": "go", "library": "crypto"},
+        {"id": "go:tn", "expected": False, "detected": False,
+         "language": "go", "library": "crypto"},
+    ]
+    report = benchmark.evaluate(cases, dataset="gap-fixture",
+                                methodology="fixture",
+                                limitations="synthetic fixtures only")
+    assert report["cases"] == 4
+    assert report["evaluated_cases"] == 2
+    assert report["excluded_cases"] == 2
+    assert report["counts"] == {"tp": 1, "fp": 0, "fn": 0, "tn": 1}
+    assert report["metrics"]["precision"] == 1.0
+    assert report["metrics"]["recall"] == 1.0
+    assert report["metrics"]["coverage"] == 0.5
+    assert "python" not in report["matrix"]
+    assert [item["id"] for item in report["unsupported"]] == [
+        "gap:weak", "gap:safe"]
+    markdown = benchmark.render_markdown(report)
+    assert "- Limitations: synthetic fixtures only" in markdown
+    assert "- Excluded unsupported cases: 2" in markdown
+    assert "## Detector coverage gaps (excluded from metrics)" in markdown
+    assert "| cryptography_weak.py | python | cryptography | weak finding | " \
+        "python_ast does not map cryptography hashes |" in markdown
+    matrix_part = markdown.split("## Detector coverage gaps")[0]
+    assert "| python | cryptography |" not in matrix_part
 
 
 def test_benchmark_report_keeps_static_and_llm_metrics_separate(tmp_path):

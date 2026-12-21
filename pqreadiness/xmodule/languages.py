@@ -1066,9 +1066,12 @@ def _kotlin_params(lines: list[str], function: str, before: int) -> list[tuple[s
     if found is None:
         return []
     params: list[tuple[str, str]] = []
+    annotation = r"(?:@\w+(?:\([^)]*\))?\s+)*"
     for part in _split_params(_clear(found[1])):
         part = part.split("=")[0].strip()
-        match = re.match(r"(?:vararg\s+)?([A-Za-z_]\w*)\s*:\s*(.+)$", part)
+        match = re.match(
+            annotation + r"(?:vararg\s+)?" + annotation
+            + r"([A-Za-z_]\w*)\s*:\s*(.+)$", part)
         if match:
             params.append((match.group(1), match.group(2).strip()))
     return params
@@ -1083,6 +1086,10 @@ def _kotlin_literal(kind: str) -> str:
         "ByteArray": "byteArrayOf(1, 2, 3)",
         "IntArray": "intArrayOf(1, 2, 3)",
         "LongArray": "longArrayOf(1, 2, 3)",
+        "ShortArray": "shortArrayOf(1, 2, 3)",
+        "CharArray": "charArrayOf('a', 'b')",
+        "FloatArray": "floatArrayOf(0.0f)",
+        "DoubleArray": "doubleArrayOf(0.0)",
         "BooleanArray": "booleanArrayOf(false)",
         "Boolean": "false",
         "Int": "1",

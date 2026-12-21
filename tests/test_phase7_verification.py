@@ -602,4 +602,180 @@ def test_engine_refuses_invalid_program_probe_before_execution(tmp_path, monkeyp
     assert "некорректный probe" in record["detail"]
 
 
+def _require_probe_toolchain(language):
+    import os
+
+    from pqreadiness.xmodule import languages
+
+    if languages.toolchain_available(language):
+        return
+    if os.environ.get("PQR_REQUIRE_TOOLCHAINS") == "1":
+        pytest.fail(f"required toolchain for {language} is unavailable")
+    pytest.skip(f"toolchain for {language} is unavailable")
+
+
+GO_PROBE = {
+    "language": "go",
+    "files": {"main.go": (
+        'package main\n'
+        'import ("encoding/json"; "os")\n'
+        'func main() {\n'
+        '  body, _ := json.Marshal(map[string]any{\n'
+        '    "outcome": "reproduced", "detail": "go probe reproduced fixed iv",\n'
+        '    "reached": true, "error": "",\n'
+        '    "calls": [][]string{{"iv", "abc"}, {"iv", "abc"}},\n'
+        '  })\n'
+        '  _ = os.WriteFile(os.Getenv("PQR_TEST_RESULT"), body, 0600)\n'
+        '}\n')},
+    "commands": [
+        {"argv": ["go", "run", "main.go"], "phase": "run", "memory_mb": 4096},
+    ],
+}
+
+JAVA_PROBE = {
+    "language": "java",
+    "files": {"Probe.java": (
+        'import java.nio.file.*;\n'
+        'public class Probe {\n'
+        '  public static void main(String[] args) throws Exception {\n'
+        '    String json = "{\\"outcome\\":\\"reproduced\\","'
+        '\\"detail\\":\\"java probe reproduced fixed iv\\","'
+        '\\"reached\\":true,\\"error\\":\\"\\","'
+        '\\"calls\\":[[[\\"iv\\",\\"abc\\"]],[\\"iv\\",\\"abc\\"]]}";\n'
+        '    Files.writeString(Path.of(System.getenv("PQR_TEST_RESULT")), json);\n'
+        '  }\n'
+        '}\n')},
+    "commands": [
+        {"argv": ["javac", "-d", ".", "Probe.java"], "phase": "build",
+         "memory_mb": 4096},
+        {"argv": ["java", "-cp", ".", "Probe"], "phase": "run",
+         "memory_mb": 1024},
+    ],
+}
+
+
+@requires_sandbox
+@pytest.mark.parametrize("language,probe", [
+    ("go", GO_PROBE), ("java", JAVA_PROBE),
+])
+def test_engine_language_probe_confirms_with_real_sandbox_provenance(
+        tmp_path, language, probe):
+    _require_probe_toolchain(language)
+    root = _root(tmp_path)
+    result = VerificationEngine(
+        root, execute=True, limits=harness.Limits(timeout=120),
+    ).verify(_hypothesis(), probe=probe)
+    assert result["status"] == verify.CONFIRMED, result
+    record = result["records"][-1]
+    prov = record["harness"]
+    assert prov["engine"] == "pqreadiness.harness"
+    assert prov["isolated"] is True
+    assert prov["sandbox"] == harness.SANDBOX
+    assert prov["network"] == "blocked"
+    assert prov["timed_out"] is False
+    assert prov["exit_code"] == 0
+    assert harness.verify_provenance(prov) == ""
+    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
+
+
+def test_engine_refuses_forged_language_probe_provenance(tmp_path, monkeypatch):
+    from pqreadiness.xmodule import runners
+
+    root = _root(tmp_path)
+
+    class ForgedRun:
+        outcome = "reproduced"
+        detail = "go probe reproduced fixed iv"
+        seconds = 0.1
+        exit_code = 0
+        probe_sha256 = "a" * 64
+        run_id = "forged-run"
+
+        def provenance(self):
+            return {
+                "engine": "pqreadiness.harness", "isolated": True,
+                "network": "blocked", "sandbox": "bwrap", "timed_out": False,
+                "probe_sha256": self.probe_sha256, "run_id": self.run_id,
+                "exit_code": 0, "outcome": self.outcome, "detail": self.detail,
+                "limits": harness.Limits().to_dict(), "attested": True,
+                "signature": "0" * 64,
+            }
+
+    monkeypatch.setattr(harness, "available", lambda: True)
+    monkeypatch.setattr(harness, "run_program", lambda *a, **k: ForgedRun())
+    monkeypatch.setattr(runners, "supports", lambda language: True)
+    result = VerificationEngine(root, execute=True).verify(
+        _hypothesis(), probe=GO_PROBE)
+    assert result["status"] != verify.CONFIRMED
+    assert result["promoted"] is False
+    assert result["finding"] is None
+    assert result["refused_records"]
+    assert "подлинности" in result["refused_records"][0]["reason"]
+
+
+def test_engine_refuses_unsigned_or_timed_out_language_probe(tmp_path, monkeypatch):
+    from pqreadiness.xmodule import runners
+
+    root = _root(tmp_path)
+
+    class UnsignedRun:
+        probe_sha256 = "a" * 64
+        run_id = "unsigned-run"
+
+        def __init__(self, *, isolated, timed_out):
+            self.isolated = isolated
+            self.timed_out = timed_out
+            self.outcome = "timeout" if timed_out else "reproduced"
+            self.detail = "unsandboxed result"
+
+        def provenance(self):
+            return {"engine": "pqreadiness.harness", "isolated": self.isolated,
+                    "network": "blocked", "sandbox": "bwrap"
+                    if self.isolated else "", "timed_out": self.timed_out,
+                    "limits": harness.Limits().to_dict()}
+
+    monkeypatch.setattr(harness, "available", lambda: True)
+    monkeypatch.setattr(runners, "supports", lambda language: True)
+    for isolated, timed_out in ((False, False), (True, True)):
+        monkeypatch.setattr(
+            harness, "run_program",
+            lambda *a, _i=isolated, _t=timed_out, **k: UnsignedRun(
+                isolated=_i, timed_out=_t))
+        result = VerificationEngine(root, execute=True).verify(
+            _hypothesis(), probe=GO_PROBE)
+        assert result["status"] != verify.CONFIRMED
+        assert result["promoted"] is False
+        assert result["finding"] is None
+        assert result["refused_records"]
+
+
+def test_integration_passes_program_env_to_harness(tmp_path, monkeypatch):
+    from pqreadiness.xmodule import integration, runners
+
+    captured = {}
+
+    def fake_run_program(files, commands, *, root, limits=None, env=None):
+        captured["env"] = env
+        return harness.Run(isolated=False)
+
+    class FakeRunner:
+        program = staticmethod(lambda test, root: {
+            "files": {"main.go": "package main\n"},
+            "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}],
+            "env": {"PQR_EXTRA": "1"},
+        })
+
+    test = integration.Test(id="T-1", kind="nonce-constant", claim="defect",
+                            hypothesis="h", file="main.go", line=1,
+                            function="f", language="go", names=["iv"])
+    monkeypatch.setattr(integration, "plan", lambda graph, assets, root: [test])
+    monkeypatch.setattr(integration, "invariants",
+                        lambda graph, root, assets: {})
+    monkeypatch.setattr(runners, "runner_for", lambda language: FakeRunner())
+    monkeypatch.setattr(harness, "run_program", fake_run_program)
+    summary = integration.run({}, str(tmp_path), [], execute=True)
+    assert captured["env"] == {"PQR_EXTRA": "1"}
+    assert summary["planned"] == 1
+
+
 

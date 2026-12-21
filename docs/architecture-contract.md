@@ -26,7 +26,7 @@
 | 13 | Finding Correlation & Deduplication | `canonical.py`, `changes.py`, `backfill.py`, `correlation.py` (§9, `pqreadiness-correlation/1`) | есть: канонизация крипто-активов и стабильные ID; корреляции строятся только по доказанным связям (`attack_paths`/links, data-flow, call graph, sequence), эвристические совпадения остаются `related`, а не гипотезами; дубликаты гипотез подавляются с записью; подключено в `scan --deep` и `analysis-correlation.json` |
 | 14 | Risk and Exploitability Assessment | `score.py`, `context.py`, `profiles.py`, `finding.py` (exploitability), `risk.py` (§10, `crypto-defect-risk/1`) | есть для PQ/risk/bounty-шкал и per-class `risk.py`: рубрики по классам дефектов, `confirmed` только по статусу Verification Engine, каждый фактор с входом и баллами; отдельной метрики Exposure нет (`remote_exposure` — фактор предпосылок внутри рубрики) |
 | 15 | Reporting and Export | `report.py` (MD/HTML/PDF), `reporting.py` (карточки и разделы), `pdf/document.py`, `sarif.py`, `cbom.py`, `vex.py`, `snapshot.py` | есть, 8 форматов в `pqreadiness-out/`; `--deep`/`--verify` дополнительно пишут `analysis-*.json` |
-| 16 | Regression & Benchmark Infrastructure | golden-корпус `tests/corpus/`, 92 тест-файла (1705 тестов), `scripts/check_reports.py` в CI, `scripts/bench_*.py`, `benchmarks/dataset.json` + `scripts/run_benchmark.py` → `benchmarks/report.json`/`report.md` (включая TP/FP-матрицу по языку и библиотеке) | есть |
+| 16 | Regression & Benchmark Infrastructure | golden-корпус `tests/corpus/`, 92 тест-файла, `scripts/check_reports.py` в CI, `scripts/bench_*.py`, `benchmarks/dataset.json` + `scripts/run_benchmark.py` → `benchmarks/report.json`/`report.md` (включая TP/FP-матрицу «язык × библиотека» по golden-корпусу и `tests/corpus/benchmark`, число случаев и исключённые пробелы покрытия) | есть |
 
 ## 2.2. Единая модель находки
 
@@ -115,8 +115,16 @@ bounty-находок; bounty-ось считается отдельной шк�
 Структура отчёта (`pqreadiness-benchmark/1`):
 
 * `counts` — `tp`/`fp`/`fn`/`tn` по помеченным случаям;
+* `cases`/`evaluated_cases`/`excluded_cases` — всего случаев, учтено в метриках,
+  исключено как неподдерживаемые комбинации (не считаются `TN`);
+* `unsupported` — список исключённых пробелов покрытия (`file`, `language`,
+  `library`, `expected`, `reason`), в markdown — раздел «Detector coverage gaps
+  (excluded from metrics)»;
+* `limitations` — ограничения датасета, выводятся строкой в markdown;
 * `metrics` — `precision = tp/(tp+fp)`, `recall = tp/(tp+fn)`,
   `f1 = 2tp/(2tp+fp+fn)`, `coverage`, `verification_rate`, `avg_time_s`;
+* `matrix` — ячейки «язык × библиотека» с `cases`, `counts`, precision/recall;
+  в markdown — таблица с колонкой `Cases`;
 * `by_detector` — те же счётчики, precision/recall и `avg_time_s` по
   детекторам (`static`, `llm`, …);
 * `llm` — отдельный блок (`scope: llm-eval-hypotheses`): доля валидных
@@ -126,12 +134,17 @@ bounty-находок; bounty-ось считается отдельной шк�
 * в отчёте скрипта `metrics_scope: static-detector` для статического блока.
 
 Семантика `metrics.coverage` (важно при чтении отчёта):
-`coverage = detected / все случаи`, где `detected` — число случаев, в которых
-детектор что-то пометил, то есть `TP + FP`; знаменатель включает **все**
-случаи, в том числе чистые (`TN`) и пропущенные (`FN`). Поэтому `coverage` —
-это доля случаев с срабатыванием, а не полнота обнаружения: при наличии
-чистых случаев она не может достичь 1 (на текущем датасете 7 из 9 = 0.7778
-при precision = recall = f1 = 1 и двух `TN`). Полноту по размеченным
+`coverage = detected / evaluated_cases`, где `detected` — число случаев, в
+которых детектор что-то пометил, то есть `TP + FP`; знаменатель включает
+оцениваемые случаи, в том числе чистые (`TN`) и пропущенные (`FN`), но не
+исключённые неподдерживаемые (`excluded_cases`). Поэтому `coverage` — это
+доля случаев с срабатыванием, а не полнота обнаружения: при наличии чистых
+случаев она не может достичь 1 (на текущем датасете 27 из 39 = 0.6923 при
+precision = recall = f1 = 1, 12 `TN` и 1 исключённом пробеле покрытия —
+`python/cryptography_weak.py`). Датасет включает golden-корпус, безопасную
+фикстуру и `cross-ecosystem-corpus` (`tests/corpus/benchmark`) с парами
+weak/safe для Python (hashlib, cryptography, pycryptodome), Java JCA, C/C++
+(OpenSSL, mbedTLS), JavaScript/TypeScript (node), Go и Rust. Полноту по размеченным
 позитивам даёт `recall`. Имя `coverage` сохранено для совместимости схемы;
 более точное имя `case_detection_rate` рассматривалось и не вводилось, чтобы
 не ломать поле отчёта. Формула закреплена тестом

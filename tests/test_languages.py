@@ -1178,3 +1178,153 @@ def test_java_program_raises_memory_and_sandbox_binds_usr_share(monkeypatch, tmp
     go_test = _test("demo.go", 4, "Encrypt", ["iv"], {"plain": "x"}, "go")
     go_program = languages.go_program(go_test, str(tmp_path))
     assert [command["memory_mb"] for command in go_program["commands"]] == [4096, 4096]
+
+
+def test_typescript_params_handle_annotations_optional_and_defaults():
+    lines = [
+        "export function encrypt(data: string, key: Buffer,"
+        " rounds: number = 3, optional?: number,"
+        " cb: (x: number) => void): string {\n",
+        "  return data;\n",
+        "}\n",
+    ]
+    assert languages._ts_params(lines, "encrypt", 3) == [
+        "data", "key", "rounds", "optional", "cb"]
+
+
+def test_kotlin_params_handle_nullable_defaults_vararg_and_annotations():
+    lines = [
+        "fun encrypt(@Suppress(\"UNUSED\") data: ByteArray, key: String?,"
+        " mode: String = \"GCM\", vararg extra: Byte): ByteArray {\n",
+        "    return data\n",
+        "}\n",
+    ]
+    assert languages._kotlin_params(lines, "encrypt", 3) == [
+        ("data", "ByteArray"), ("key", "String?"),
+        ("mode", "String"), ("extra", "Byte")]
+
+
+def test_kotlin_literal_maps_arrays_and_marks_unknown_types():
+    assert languages._kotlin_literal("String?") == "null"
+    assert languages._kotlin_literal("ShortArray") == "shortArrayOf(1, 2, 3)"
+    assert languages._kotlin_literal("DoubleArray") == "doubleArrayOf(0.0)"
+    assert languages._kotlin_literal("javax.crypto.Cipher") == "null"
+
+
+TS_RUNTIME_ERROR = (
+    "demo.ts",
+    "function encrypt(plain: string): string {\n"
+    '  if (plain) { throw new Error("boom"); }\n'
+    '  const iv: string = "1234567890123456";\n'
+    "  return iv + plain;\n"
+    "}\n",
+    4, "encrypt", {"plain": "x"}, languages.typescript_program,
+)
+
+KT_RUNTIME_ERROR = (
+    "demo.kt",
+    "fun encrypt(plain: ByteArray): ByteArray {\n"
+    '    if (plain.isNotEmpty()) throw IllegalStateException("boom")\n'
+    "    val iv = byteArrayOf(1, 2, 3)\n"
+    "    return iv\n"
+    "}\n",
+    4, "encrypt", {"plain": "x"}, languages.kotlin_program,
+)
+
+
+@pytest.mark.parametrize("spec", [TS_RUNTIME_ERROR, KT_RUNTIME_ERROR],
+                         ids=["typescript", "kotlin"])
+def test_typescript_and_kotlin_runtime_error_is_error_not_confirmed(
+        tmp_path, spec):
+    filename, source, line, function, args, builder = spec
+    language = "typescript" if filename.endswith(".ts") else "kotlin"
+    _require_toolchain(language)
+    src = tmp_path / "src" / filename
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test(f"src/{filename}", line, function, ["iv"], args, language)
+    program = builder(test, str(tmp_path))
+    result = _run_direct(program, tmp_path / "work")
+    assert result["outcome"] == "error"
+    assert "boom" in result["detail"]
+    run = harness.Run(isolated=True, sandbox=harness.SANDBOX, exit_code=0,
+                      result=result)
+    record = integration.evaluate(test, run)
+    assert record["outcome"] == "error"
+    assert record["status"] != "confirmed"
+
+
+@pytest.mark.parametrize("language", ["typescript", "kotlin"])
+def test_typescript_and_kotlin_compile_error_never_confirms(tmp_path, language):
+    test = _test("demo.ts" if language == "typescript" else "demo.kt",
+                 1, "encrypt", ["iv"], {"plain": "x"}, language)
+    run = harness.Run(isolated=True, sandbox=harness.SANDBOX, exit_code=1,
+                      error="error: compilation failed")
+    record = integration.evaluate(test, run)
+    assert record["outcome"] == "error"
+    assert record["status"] != "confirmed"
+
+
+@pytest.mark.parametrize("spec", [
+    ("demo.ts",
+     "function encrypt(plain: string): string {\n"
+     '  const iv: string = "1234567890123456";\n'
+     "  const end = Date.now() + 10000;\n"
+     "  while (Date.now() < end) {}\n"
+     "  return iv + plain;\n"
+     "}\n", 5, "encrypt", {"plain": "x"}, languages.typescript_program,
+     "typescript"),
+    ("demo.kt",
+     "fun encrypt(plain: ByteArray): ByteArray {\n"
+     "    val iv = byteArrayOf(1, 2, 3)\n"
+     "    val end = System.currentTimeMillis() + 10000\n"
+     "    while (System.currentTimeMillis() < end) {}\n"
+     "    return iv\n"
+     "}\n", 5, "encrypt", {"plain": "x"}, languages.kotlin_program,
+     "kotlin"),
+], ids=["typescript", "kotlin"])
+def test_typescript_and_kotlin_timeout_is_not_confirmed(tmp_path, spec):
+    filename, source, line, function, args, builder, language = spec
+    _require_sandbox()
+    _require_toolchain(language)
+    src = tmp_path / "src" / filename
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test(f"src/{filename}", line, function, ["iv"], args, language)
+    program = builder(test, str(tmp_path))
+    run = harness.run_program(program["files"], program["commands"],
+                              root=tmp_path,
+                              limits=harness.Limits(timeout=2))
+    assert run.isolated is True
+    assert run.timed_out is True
+    assert run.outcome == "timeout"
+    assert harness.verify_provenance(run.provenance()) == ""
+    record = integration.evaluate(test, run)
+    assert record["outcome"] == "timeout"
+    assert record["status"] != "confirmed"
+
+
+@pytest.mark.parametrize("spec", [TS_RUNTIME_ERROR, KT_RUNTIME_ERROR],
+                         ids=["typescript", "kotlin"])
+def test_typescript_and_kotlin_probe_runs_isolated_with_provenance(
+        tmp_path, spec):
+    filename, source, line, function, args, builder = spec
+    language = "typescript" if filename.endswith(".ts") else "kotlin"
+    _require_sandbox()
+    _require_toolchain(language)
+    src = tmp_path / "src" / filename
+    src.parent.mkdir(parents=True)
+    src.write_text(source, encoding="utf-8")
+    test = _test(f"src/{filename}", line, function, ["iv"], args, language)
+    program = builder(test, str(tmp_path))
+    run = harness.run_program(program["files"], program["commands"],
+                              root=tmp_path,
+                              limits=harness.Limits(timeout=60))
+    assert run.isolated is True
+    assert run.sandbox == harness.SANDBOX
+    prov = run.provenance()
+    assert prov["network"] == "blocked"
+    assert harness.verify_provenance(prov) == ""
+    record = integration.evaluate(test, run)
+    assert record["outcome"] == "error"
+    assert record["status"] != "confirmed"

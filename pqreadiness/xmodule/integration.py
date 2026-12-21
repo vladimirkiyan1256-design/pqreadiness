@@ -21,9 +21,9 @@ not a pass.
 
 Limits, stated:
 
-* Python, Go, Java, JavaScript, Rust, C, C++ and C# are supported when their
-  toolchain is installed; other languages (for example TypeScript or Kotlin)
-  are reported as ``unsupported`` with the reason, never as a pass;
+* Python, Go, Java, JavaScript, TypeScript, Kotlin, Rust, C, C++ and C# are
+  supported when their toolchain is installed; other languages are reported
+  as ``unsupported`` with the reason, never as a pass;
 * a function that needs an argument the synthesiser cannot guess fails at the
   first call, and the result is ``error`` — the finding keeps its status;
 * ``nonce-constant`` compares two calls with the same arguments.  That proves
@@ -504,8 +504,9 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
                             getattr(test.asset, "validation", ()) or ()) + [record]
                     inconclusive += 1
                     continue
-                result = harness.run_program(program["files"], program["commands"],
-                                             root=root, limits=limits)
+                result = harness.run_program(
+                    program["files"], program["commands"], root=root,
+                    limits=limits, env=program.get("env"))
             else:
                 result = harness.run(probe(test, root), root=root, limits=limits)
             record = evaluate(test, result)
