@@ -976,6 +976,7 @@ def typescript_program(test: Any, root: str) -> dict:
     args = ", ".join(_js_literal(test.args.get(name)) for name in params)
     property_id, variable = _probe_property(test)
     driver = (_JS_DRIVER.replace("catch (e)", "catch (e: any)")
+              .replace("var __payload = {", "var __payload: any = {")
               .replace("TARGET_CALL", f"{test.function}({args});")
               .replace("CALL_COUNT", str(CALLS))
               .replace("__PQR_PROPERTY_ID__", json.dumps(property_id))

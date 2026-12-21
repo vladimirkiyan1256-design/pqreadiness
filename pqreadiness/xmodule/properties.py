@@ -41,6 +41,7 @@ from typing import Any
 
 from .. import harness
 from ..verification import VerificationEngine
+from ..verification import engine as verification_engine
 from .graph import Graph
 from .modes import mode_config
 
@@ -537,7 +538,8 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
         if config["execute"]:
             run_result = harness.run(probe(case, root), root=root, limits=limits)
             executed += 1
-            outcome, detail, _assessed = engine.probe_assessment(run_result, "defect")
+            outcome, detail, _assessed = verification_engine.probe_assessment(
+                run_result, "defect")
             if outcome not in ("reproduced", "not-reproduced"):
                 outcome = "inconclusive"
             records.append({

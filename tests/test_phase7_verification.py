@@ -97,7 +97,10 @@ def test_status_aggregation_respects_claim_and_method():
 @requires_sandbox
 def test_engine_probe_record_carries_harness_provenance_and_confirms(tmp_path):
     root = _root(tmp_path)
-    probe = "finish('reproduced', 'fixed iv')\n"
+    probe = ("finish_evidence('nonce-uniqueness', "
+             "[{'inputs': {'call': 0}, 'observations': {'iv': 'fixed'}}, "
+             "{'inputs': {'call': 1}, 'observations': {'iv': 'fixed'}}], "
+             "variable='iv', target='encrypt', detail='fixed iv')\n")
     result = VerificationEngine(root, execute=True).verify(_hypothesis(), probe=probe)
     assert result["status"] == verify.CONFIRMED
     record = result["records"][-1]
@@ -417,7 +420,15 @@ def test_provenance_signing_key_is_not_exposed_in_payload():
 @requires_sandbox
 def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     root = _root(tmp_path)
-    result = harness.run("finish('not-reproduced', 'x')\n", root=root,
+    holds_probe = ("finish_evidence('nonce-uniqueness', "
+                   "[{'inputs': {'call': 0}, 'observations': {'iv': 'first'}}, "
+                   "{'inputs': {'call': 1}, 'observations': {'iv': 'second'}}], "
+                   "variable='iv', target='encrypt', detail='iv differs')\n")
+    violation_probe = ("finish_evidence('nonce-uniqueness', "
+                       "[{'inputs': {'call': 0}, 'observations': {'iv': 'same'}}, "
+                       "{'inputs': {'call': 1}, 'observations': {'iv': 'same'}}], "
+                       "variable='iv', target='encrypt', detail='fixed iv')\n")
+    result = harness.run(holds_probe, root=root,
                          limits=harness.Limits(timeout=10))
     assert result.outcome == "not-reproduced", result.detail
     proof = result.provenance()
@@ -437,11 +448,13 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     admitted, reason = normalize_record(base_record)
     assert admitted is not None, reason
 
-    # The signed outcome cannot be flipped in the record.
+    # A flipped declared outcome is ignored: the engine derives the verdict
+    # from the attested observations.
     flipped = dict(base_record, outcome="reproduced")
     admitted, reason = normalize_record(flipped)
-    assert admitted is None
-    assert "outcome" in reason
+    assert admitted is not None, reason
+    assert admitted["outcome"] == "not-reproduced"
+    assert admitted["evidence"]["verdict"] == "holds"
 
     # Changing signed fields breaks the signature or the sealed snapshot.
     for field_name, value in (
@@ -457,7 +470,7 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
         assert reason
 
     # A genuine record from another run cannot be replayed with this record.
-    other = harness.run("finish('reproduced', 'y')\n", root=root,
+    other = harness.run(violation_probe, root=root,
                         limits=harness.Limits(timeout=10))
     replay = dict(base_record, outcome=other.outcome, detail=other.detail,
                   probe_sha256=other.probe_sha256, run_id=other.run_id,
@@ -630,9 +643,15 @@ GO_PROBE = {
         'import ("encoding/json"; "os")\n'
         'func main() {\n'
         '  body, _ := json.Marshal(map[string]any{\n'
-        '    "outcome": "reproduced", "detail": "go probe reproduced fixed iv",\n'
+        '    "outcome": "evidence", "protocol": "pqreadiness-probe/2",\n'
+        '    "test_version": "1", "detail": "go probe reproduced fixed iv",\n'
         '    "reached": true, "error": "",\n'
-        '    "calls": [][]string{{"iv", "abc"}, {"iv", "abc"}},\n'
+        '    "property": map[string]any{"id": "nonce-uniqueness", "variable": "iv"},\n'
+        '    "target": map[string]any{"function": "encrypt"},\n'
+        '    "calls": []map[string]any{\n'
+        '      {"inputs": map[string]any{"call": 0}, "observations": map[string]any{"iv": "abc"}},\n'
+        '      {"inputs": map[string]any{"call": 1}, "observations": map[string]any{"iv": "abc"}},\n'
+        '    },\n'
         '  })\n'
         '  _ = os.WriteFile(os.Getenv("PQR_TEST_RESULT"), body, 0600)\n'
         '}\n')},
@@ -648,7 +667,7 @@ JAVA_PROBE = {
     "files": {"Probe.java": r'''import java.nio.file.*;
 public class Probe {
   public static void main(String[] args) throws Exception {
-    String json = "{\"outcome\":\"reproduced\",\"detail\":\"java probe reproduced fixed iv\",\"reached\":true,\"error\":\"\",\"calls\":[[\"iv\",\"abc\"],[\"iv\",\"abc\"]]}";
+    String json = "{\"outcome\":\"evidence\",\"protocol\":\"pqreadiness-probe/2\",\"test_version\":\"1\",\"detail\":\"java probe reproduced fixed iv\",\"reached\":true,\"error\":\"\",\"property\":{\"id\":\"nonce-uniqueness\",\"variable\":\"iv\"},\"target\":{\"function\":\"encrypt\"},\"calls\":[{\"inputs\":{\"call\":0},\"observations\":{\"iv\":\"abc\"}},{\"inputs\":{\"call\":1},\"observations\":{\"iv\":\"abc\"}}]}";
     Files.writeString(Path.of(System.getenv("PQR_TEST_RESULT")), json);
   }
 }

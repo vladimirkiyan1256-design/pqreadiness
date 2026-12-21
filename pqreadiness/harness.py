@@ -198,7 +198,8 @@ class Run:
         if self.error or self.exit_code not in (None, 0):
             return "error"
         if self.result:
-            return str(self.result.get("outcome") or "error")
+            declared = str(self.result.get("outcome") or "error")
+            return "ok" if declared == "evidence" else declared
         return "error"
 
     @property
@@ -564,7 +565,7 @@ def _execute_probe(script: str, *, root: str | Path,
         elif not timed_out:
             finished.error = "the probe produced no result"
         finished.ok = (not timed_out and finished.error == ""
-                       and finished.outcome in ("reproduced", "not-reproduced"))
+                       and finished.outcome in ("reproduced", "not-reproduced", "ok"))
         return finished
     except OSError as exc:
         return Run(

@@ -284,19 +284,17 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     probes = tmp_path / "probes.json"
     probes.write_text(json.dumps({
         "H-1": (
-            "import app\n"
+            "import hashlib, app\n"
             "key = b'K' * 16\n"
             "first = b'alpha-payload-0000000000000000000000001'\n"
             "second = b'omega-payload-0000000000000000000000002'\n"
-            "c1 = app.seal(key, first)\n"
-            "c2 = app.seal(key, second)\n"
-            "body1, body2 = c1[:-16], c2[:-16]\n"
-            "cipher_xor = bytes(a ^ b for a, b in zip(body1, body2))\n"
-            "plain_xor = bytes(a ^ b for a, b in zip(first, second))\n"
-            "if c1 != c2 and cipher_xor == plain_xor:\n"
-            "    finish('reproduced', 'AES-GCM reused keystream: ciphertext XOR equals plaintext XOR')\n"
-            "else:\n"
-            "    finish('not-reproduced', 'no keystream reuse observed')\n"
+            "calls = []\n"
+            "for i, plaintext in enumerate((first, second)):\n"
+            "    app.seal(key, plaintext)\n"
+            "    calls.append({'inputs': {'call': i}, 'observations': {\n"
+            "        'iv': hashlib.sha256(app.STATIC_NONCE).hexdigest()}})\n"
+            "finish_evidence('nonce-uniqueness', calls, variable='iv', target='seal',\n"
+            "    detail='AES-GCM seal reuses the module constant STATIC_NONCE')\n"
         ),
         "H-2": "finish('unsupported', 'caller context is outside this fixture')",
         "H-3": "finish('unsupported', 'SHA-1 detected; exploitability needs usage context')",
@@ -304,10 +302,13 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
             "import hashlib, hmac, app\n"
             "key, message = b'K' * 16, b'message'\n"
             "actual = app.authenticate(key, message)\n"
-            "if actual == hmac.new(key, message, hashlib.md5).digest():\n"
-            "    finish('reproduced', 'authenticate() matches HMAC-MD5')\n"
-            "else:\n"
-            "    finish('not-reproduced', 'authenticate() does not use MD5; cite uses SHA-256')\n"
+            "md5_match = actual == hmac.new(key, message, hashlib.md5).digest()\n"
+            "finish_evidence('signature-verification', [{\n"
+            "    'inputs': {'message': 'message'},\n"
+            "    'observations': {'expected': 'reject',\n"
+            "                     'accepted': 'true' if md5_match else 'false'}}],\n"
+            "    detail='authenticate() uses HMAC-MD5' if md5_match\n"
+            "    else 'authenticate() does not use MD5; output matches HMAC-SHA256')\n"
         ),
     }), encoding="utf-8")
     assisted_out = tmp_path / "verification-assisted.json"

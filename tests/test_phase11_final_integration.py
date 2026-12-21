@@ -237,7 +237,12 @@ def test_real_verifier_confirmation_reaches_risk_and_cards(tmp_path, monkeypatch
     (repo / "cipher.py").write_text(CIPHER_SOURCE, encoding="utf-8")
     result = run_verification(
         [_hypothesis()], repo,
-        probes={"H-1": "finish('reproduced', 'fixed iv')\n"}, execute=True)
+        probes={"H-1": (
+            "finish_evidence('nonce-uniqueness', "
+            "[{'inputs': {'call': 0}, 'observations': {'iv': 'fixed'}}, "
+            "{'inputs': {'call': 1}, 'observations': {'iv': 'fixed'}}], "
+            "variable='iv', target='check_nonce', detail='fixed iv')\n")},
+        execute=True)
     assert result["execution"]["performed"] is True
     assert result["counts"] == {"confirmed": 1}
     promoted = result["findings"][0]
