@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-21 03:03 UTC",
+  "created": "2026-12-21 11:41 UTC",
   "target": ".",
   "grade": "B",
   "score": 83.5,
@@ -13,35 +13,35 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 235,
+      "line": 236,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 269,
+      "line": 270,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#2": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 487,
+      "line": 488,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#3": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 680,
+      "line": 681,
       "severity": "info"
     },
     "91e929a64571c72b5c692495c9f26d80#0": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 680,
+      "line": 681,
       "severity": "medium"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
@@ -195,21 +195,21 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 151,
+      "line": 152,
       "severity": "info"
     },
     "1aac1bb34215a50fa6baaa01be159e2d#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 179,
+      "line": 180,
       "severity": "info"
     },
     "1aac1bb34215a50fa6baaa01be159e2d#2": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/xmodule/properties.py",
-      "line": 197,
+      "line": 198,
       "severity": "info"
     },
     "5ecb2afa8eb131c7cbea22d10099a0b8#0": {
