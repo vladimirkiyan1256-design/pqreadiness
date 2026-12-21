@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-21 01:27 UTC",
+  "created": "2026-12-21 02:56 UTC",
   "target": ".",
   "grade": "B",
   "score": 83.5,
@@ -13,35 +13,35 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 222,
+      "line": 235,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 256,
+      "line": 269,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#2": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 474,
+      "line": 487,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#3": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 667,
+      "line": 680,
       "severity": "info"
     },
     "91e929a64571c72b5c692495c9f26d80#0": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 667,
+      "line": 680,
       "severity": "medium"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
@@ -230,21 +230,21 @@
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 565,
+      "line": 507,
       "severity": "medium"
     },
     "37402d9848da8d056c1184e8affaa391#1": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 593,
+      "line": 619,
       "severity": "medium"
     },
     "37402d9848da8d056c1184e8affaa391#2": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 913,
+      "line": 648,
       "severity": "medium"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {

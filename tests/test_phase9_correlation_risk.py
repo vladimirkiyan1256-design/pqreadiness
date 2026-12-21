@@ -316,9 +316,25 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
     import importlib
     from pqreadiness import harness
 
+    evidence_payload = {
+        "outcome": "evidence", "detail": "fixed iv",
+        "protocol": "pqreadiness-probe/2", "test_version": "1",
+        "property": {"id": "nonce-uniqueness", "variable": "iv"},
+        "target": {"function": "encrypt"},
+        "calls": [
+            {"inputs": {"call": 0}, "observations": {"iv": "a"}},
+            {"inputs": {"call": 1}, "observations": {"iv": "a"}},
+        ],
+    }
+    probe_script = (
+        "finish_evidence('nonce-uniqueness', ["
+        "{'inputs': {'call': 0}, 'observations': {'iv': 'a'}}, "
+        "{'inputs': {'call': 1}, 'observations': {'iv': 'a'}}],"
+        " variable='iv', target='encrypt', detail='fixed iv')\n")
+
     def _fake_probe(script: str, *, root, limits=None):
         return harness.Run(
-            exit_code=0, result={"outcome": "reproduced", "detail": "fixed iv"},
+            exit_code=0, result=evidence_payload,
             limits=limits or harness.Limits(timeout=10),
             probe_sha256=harness.hashlib.sha256(
                 (harness.PREAMBLE + "\n" + script).encode()).hexdigest(),
@@ -335,7 +351,7 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
     originals = None
     try:
         if harness.available():
-            result = harness.run("finish('reproduced', 'fixed iv')\n",
+            result = harness.run(probe_script,
                                  root=tmp_path,
                                  limits=harness.Limits(timeout=10))
             provenance = result.provenance()
@@ -344,7 +360,7 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
                 _fake_probe, _fake_program)
             originals = (harness.run, harness.verify_provenance)
             harness.run, harness.verify_provenance = run, verify
-            result = harness.run("finish('reproduced', 'fixed iv')\n",
+            result = harness.run(probe_script,
                                  root=tmp_path,
                                  limits=harness.Limits(timeout=10))
             provenance = provenance_for_run(result)
@@ -352,7 +368,10 @@ def test_risk_confirmed_only_with_genuine_harness_attestation(tmp_path):
 
         finding = _finding("F-1", "uses random for key")
         finding["verification_status"] = "confirmed"
-        finding["tests"] = [{"method": "unit-test", "outcome": result.outcome,
+        from pqreadiness.verification import evidence as probe_evidence
+        derived = probe_evidence.outcome(probe_evidence.assess(result.result))
+        finding["tests"] = [{"method": "unit-test", "outcome": derived,
+                             "probe_result": result.result,
                              "probe_sha256": result.probe_sha256,
                              "harness": provenance}]
         item = risk.assess(finding)

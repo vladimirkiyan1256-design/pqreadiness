@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-21T01:27:17Z",
+  "timestamp": "2026-12-21T02:56:35Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -506,6 +506,22 @@
       "status": "under_investigation"
     },
     {
+      "@id": "urn:uuid:9801842b-5036-9595-1ffa-fc7770b8eabe",
+      "vulnerability": {
+        "name": "Hash reused across contexts without a domain tag",
+        "@id": "PQ-91b7558b8a9040d6"
+      },
+      "products": [
+        {
+          "@id": ".",
+          "identifiers": {
+            "purl": "pkg:generic/."
+          }
+        }
+      ],
+      "status": "under_investigation"
+    },
+    {
       "@id": "urn:uuid:014495a1-e277-30cb-6a74-ea36511fb4d6",
       "vulnerability": {
         "name": "Hash reused across contexts without a domain tag",
@@ -526,22 +542,6 @@
       "vulnerability": {
         "name": "Hash reused across contexts without a domain tag",
         "@id": "PQ-62e2fd8f4ff6e5cd"
-      },
-      "products": [
-        {
-          "@id": ".",
-          "identifiers": {
-            "purl": "pkg:generic/."
-          }
-        }
-      ],
-      "status": "under_investigation"
-    },
-    {
-      "@id": "urn:uuid:6fd49368-cd66-a7d9-84a2-b5be34d32d97",
-      "vulnerability": {
-        "name": "Hash reused across contexts without a domain tag",
-        "@id": "PQ-d0f3786eda2f08fe"
       },
       "products": [
         {

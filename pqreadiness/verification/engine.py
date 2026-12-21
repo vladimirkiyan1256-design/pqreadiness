@@ -34,6 +34,7 @@ from typing import Any, Iterable, Mapping
 from .. import harness, verify
 from ..finding import from_hypothesis
 from ..llm.hypothesis import Hypothesis
+from . import evidence as probe_evidence
 from . import dossier, methods
 
 SCHEMA = "pqreadiness-verification/1"
@@ -207,15 +208,18 @@ def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
     record_limits = dict(limits)
     record_probe = record.get("probe_sha256")
     record_run_id = record.get("run_id")
-    record_detail = record.get("detail")
+    # Execution attestation only: the harness signs that the probe ran in the
+    # sandbox, with these limits and exit code, and signs the digest of its
+    # result.  The record's outcome/detail are set by the engine from the
+    # evidence assessment, so they are deliberately not compared here.
     reason = harness.verify_provenance(
         dict(prov),
-        expected_outcome=outcome,
+        expected_outcome=None,
         expected_probe_sha256=record_probe if isinstance(record_probe, str) else prov.get("probe_sha256"),
         expected_exit_code=record.get("exit_code"),
         expected_run_id=record_run_id if isinstance(record_run_id, str) else None,
         expected_limits=record_limits,
-        expected_detail=record_detail if isinstance(record_detail, str) else prov.get("detail"),
+        expected_detail=None,
     )
     if reason:
         return f"динамический результат не прошёл проверку подлинности harness: {reason}"
@@ -224,7 +228,39 @@ def _harness_provenance_problem(record: Mapping[str, Any], outcome: str) -> str:
             return "динамический результат с таймаутом не может подтверждать вывод"
         if not harness._is_sha256_hex(prov.get("probe_sha256")):
             return "динамический результат без хеша выполняемой пробы"
+    payload = record.get("probe_result")
+    if payload is not None:
+        if not isinstance(payload, Mapping):
+            return "структурированный результат probe должен быть объектом"
+        spelled = prov.get("result_sha256")
+        if not spelled or harness._result_digest(dict(payload)) != spelled:
+            return ("структурированные наблюдения probe не совпадают с подписанным "
+                    "дайджестом результата harness")
     return ""
+
+
+def probe_assessment(run: Any, claim: str = "defect") -> tuple[str, str, dict[str, Any]]:
+    """Derive a probe outcome from execution state and structured evidence.
+
+    Execution failures (timeout, exit code, harness error) decide first; then
+    the engine — not the probe's own outcome or claim fields — evaluates the
+    observations written by the probe.  Returns ``(outcome, detail, assessment)``.
+    """
+    outcome = str(getattr(run, "outcome", "") or "")
+    result = getattr(run, "result", None)
+    detail = str(getattr(run, "detail", "") or "")
+    if claim == "reachability":
+        if outcome == "ok":
+            reached = bool(isinstance(result, Mapping) and result.get("reached"))
+            outcome = "reached" if reached else "not-reached"
+        return outcome or "inconclusive", detail, {}
+    if getattr(run, "timed_out", False):
+        return "timeout", detail, {}
+    if getattr(run, "error", "") or getattr(run, "exit_code", None) not in (None, 0) \
+            or outcome in ("timeout", "error", "not-run", "unsupported"):
+        return (outcome if outcome in methods.OUTCOMES else "error"), detail, {}
+    assessed = probe_evidence.assess(result if isinstance(result, Mapping) else None)
+    return probe_evidence.outcome(assessed), assessed["detail"] or detail, assessed
 
 
 def normalize_record(record: Mapping[str, Any], *,
@@ -258,6 +294,17 @@ def normalize_record(record: Mapping[str, Any], *,
         reason = _harness_provenance_problem(record, outcome)
         if reason:
             return None, reason
+        if outcome in ("reproduced", "not-reproduced") or record.get("probe_result") is not None:
+            # The engine decides from the attested observations; a record's own
+            # reproduced/confirmed fields never promote it.
+            assessed = probe_evidence.assess(record.get("probe_result"))
+            outcome = probe_evidence.outcome(assessed)
+            record = {**record,
+                      "detail": assessed["detail"] or record.get("detail", ""),
+                      "evidence": {"verdict": assessed["verdict"],
+                                   "property": assessed["property"],
+                                   "calls": assessed["calls"],
+                                   "ignored_claims": assessed["ignored_claims"]}}
     status = verify.status_for(claim, outcome)
     normalized = {key: value for key, value in record.items() if key != "status"}
     normalized["method"] = method_name
@@ -365,13 +412,16 @@ class VerificationEngine:
                 limits=self.limits, env=program["env"])
         else:
             result = harness.run(probe, root=self.root, limits=self.limits)
+        outcome, detail, _assessed = probe_assessment(result, "defect")
+        raw_result = getattr(result, "result", None)
         return {"method": "reproduction-harness", "claim": "defect",
-                "outcome": result.outcome, "detail": result.detail,
+                "outcome": outcome, "detail": detail,
                 "limits": limits,
                 "seconds": round(result.seconds, 4) if hasattr(result, "seconds") else None,
                 "exit_code": getattr(result, "exit_code", None),
                 "probe_sha256": result.probe_sha256,
                 "run_id": result.run_id,
+                "probe_result": dict(raw_result) if isinstance(raw_result, Mapping) else None,
                 "harness": result.provenance()}
 
     def verify(self, item: Hypothesis | Mapping[str, Any], *,

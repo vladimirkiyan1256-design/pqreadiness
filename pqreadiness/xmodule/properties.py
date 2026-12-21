@@ -282,6 +282,7 @@ def probe(case: PropertyCase, root: str) -> str:
     args = dict(case.args)
     peer_args = dict(case.peer_args)
     return f'''\
+import hashlib
 import importlib.util
 import sys
 
@@ -312,6 +313,13 @@ if not callable(fn) or (KIND in ("round-trip", "signature-verification",
     finish("inconclusive", "target function not found")
     raise SystemExit(0)
 
+def digest(value):
+    try:
+        raw = repr(value).encode("utf-8", "replace")
+    except BaseException:
+        return "unrepresentable"
+    return hashlib.sha256(raw).hexdigest()
+
 def accepts(kwargs):
     try:
         result = peer(**kwargs)
@@ -325,19 +333,21 @@ try:
         call_args = dict(PEER_ARGS)
         call_args[PEER_MESSAGE] = first
         back = peer(**call_args)
-        if back == ARGS.get(MESSAGE_PARAM):
-            finish("not-reproduced", "round-trip preserved the message")
-        else:
-            finish("reproduced", "round-trip did not preserve the message")
+        finish_evidence("round-trip", [{{"inputs": {{"call": 0}},
+            "observations": {{"input": digest(ARGS.get(MESSAGE_PARAM)),
+                              "output": digest(back)}}}}], target=FUNCTION)
     elif KIND == "serialization-roundtrip":
         second = fn(**ARGS)
         call_args = dict(PEER_ARGS)
         call_args[PEER_MESSAGE] = first
         back = peer(**call_args)
-        if back == ARGS.get(MESSAGE_PARAM) and first == second:
-            finish("not-reproduced", "round-trip preserved the message")
-        else:
-            finish("reproduced", "round-trip or deterministic serialization failed")
+        call_args[PEER_MESSAGE] = second
+        back2 = peer(**call_args)
+        finish_evidence("serialization-roundtrip", [
+            {{"inputs": {{"call": 0}}, "observations": {{"input": digest(ARGS.get(MESSAGE_PARAM)),
+                                                       "output": digest(back)}}}},
+            {{"inputs": {{"call": 0}}, "observations": {{"input": digest(ARGS.get(MESSAGE_PARAM)),
+                                                       "output": digest(back2)}}}}], target=FUNCTION)
     elif KIND == "signature-verification":
         message = ARGS.get(MESSAGE_PARAM, b"pqreadiness message")
         good = dict(PEER_ARGS)
@@ -364,46 +374,46 @@ try:
                 key_tamperable = bad_key[KEY_PARAM] != good[KEY_PARAM]
             except BaseException:
                 key_tamperable = False
-        accepted_good = accepts(good)
-        accepted_bad_message = accepts(bad_message)
-        accepted_bad_signature = accepts(bad_signature) if tamperable else False
-        accepted_bad_key = accepts(bad_key) if key_tamperable else False
-        problems = []
-        if not accepted_good:
-            problems.append("valid input rejected")
-        if accepted_bad_message:
-            problems.append("tampered message accepted")
-        if accepted_bad_signature:
-            problems.append("tampered signature accepted")
-        if accepted_bad_key:
-            problems.append("invalid key accepted")
-        if problems:
-            finish("reproduced", "verification: " + ", ".join(problems))
-        else:
-            finish("not-reproduced",
-                   "valid accepted, tampered message, signature and key rejected")
+        evidence_calls = [
+            {{"inputs": {{"case": "valid"}}, "observations": {{
+                "expected": "accept", "accepted": "true" if accepts(good) else "false"}}}},
+            {{"inputs": {{"case": "tampered-message"}}, "observations": {{
+                "expected": "reject",
+                "accepted": "true" if accepts(bad_message) else "false"}}}},
+        ]
+        if tamperable:
+            evidence_calls.append({{"inputs": {{"case": "tampered-signature"}}, "observations": {{
+                "expected": "reject",
+                "accepted": "true" if accepts(bad_signature) else "false"}}}})
+        if key_tamperable:
+            evidence_calls.append({{"inputs": {{"case": "invalid-key"}}, "observations": {{
+                "expected": "reject",
+                "accepted": "true" if accepts(bad_key) else "false"}}}})
+        finish_evidence("signature-verification", evidence_calls, target=FUNCTION)
     elif KIND == "domain-separation":
         again = fn(**ARGS)
         second = fn(**PEER_ARGS)
-        if first != again or first == second:
-            finish("reproduced",
-                   "context output is nondeterministic or identical across contexts")
-        else:
-            finish("not-reproduced",
-                   "same context is stable and outputs differ across contexts")
+        finish_evidence("domain-separation", [
+            {{"inputs": {{"context": "primary"}}, "observations": {{"output": digest(first)}}}},
+            {{"inputs": {{"context": "primary"}}, "observations": {{"output": digest(again)}}}},
+            {{"inputs": {{"context": "secondary"}}, "observations": {{"output": digest(second)}}}}],
+            target=FUNCTION)
     elif KIND == "transcript-consistency":
         again = fn(**ARGS)
         swapped = fn(**PEER_ARGS)
-        if first != again or first == swapped:
-            finish("reproduced", "transcript is not deterministic or ignores order")
-        else:
-            finish("not-reproduced", "transcript binds order deterministically")
+        finish_evidence("transcript-consistency", [
+            {{"inputs": {{"order": "original"}}, "observations": {{"output": digest(first)}}}},
+            {{"inputs": {{"order": "original"}}, "observations": {{"output": digest(again)}}}},
+            {{"inputs": {{"order": "swapped"}}, "observations": {{"output": digest(swapped)}}}}],
+            target=FUNCTION)
     else:
         second = fn(**ARGS)
-        if first == second:
-            finish("reproduced", "two identical calls returned the same output")
-        else:
-            finish("not-reproduced", "two identical calls returned different outputs")
+        finish_evidence("nonce-uniqueness", [
+            {{"inputs": {{"arguments": digest(ARGS), "call": 0}},
+              "observations": {{"output": digest(first)}}}},
+            {{"inputs": {{"arguments": digest(ARGS), "call": 1}},
+              "observations": {{"output": digest(second)}}}}],
+            variable="output", target=FUNCTION)
 except BaseException as exc:
     finish("inconclusive", "call failed: " + type(exc).__name__ + ": " + str(exc)[:160])
 '''
@@ -527,15 +537,17 @@ def run(graph: Graph, root: str, *, mode: str = "static-only",
         if config["execute"]:
             run_result = harness.run(probe(case, root), root=root, limits=limits)
             executed += 1
-            outcome = run_result.outcome
+            outcome, detail, _assessed = engine.probe_assessment(run_result, "defect")
             if outcome not in ("reproduced", "not-reproduced"):
                 outcome = "inconclusive"
             records.append({
                 "method": "property-based-test", "claim": "defect",
                 "outcome": outcome, "case_id": case.case_id, "property": case.kind,
-                "detail": run_result.detail, "limits": run_result.limits.to_dict(),
+                "detail": detail, "limits": run_result.limits.to_dict(),
                 "seconds": run_result.seconds,
                 "probe_sha256": run_result.probe_sha256,
+                "probe_result": (dict(run_result.result)
+                                 if isinstance(run_result.result, dict) else None),
                 "harness": run_result.provenance(),
             })
         else:

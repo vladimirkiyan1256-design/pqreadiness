@@ -536,12 +536,25 @@ def test_engine_dispatches_language_program_probe_to_run_program(tmp_path, monke
     root = _root(tmp_path)
     calls = []
 
+    payload = {
+        "outcome": "evidence", "detail": "go probe reproduced the defect",
+        "protocol": "pqreadiness-probe/2", "test_version": "1",
+        "property": {"id": "nonce-uniqueness", "variable": "iv"},
+        "target": {"function": "encrypt"},
+        "calls": [
+            {"inputs": {"call": 0}, "observations": {"iv": "a" * 64}},
+            {"inputs": {"call": 1}, "observations": {"iv": "a" * 64}},
+        ],
+    }
+
     class FakeRun:
-        outcome = "reproduced"
+        outcome = "evidence"
         detail = "go probe reproduced the defect"
+        result = payload
         seconds = 0.25
         exit_code = 0
         probe_sha256 = "a" * 64
+        result_sha256 = harness._result_digest(payload)
         run_id = "run-go-probe"
 
         def provenance(self):
@@ -551,6 +564,7 @@ def test_engine_dispatches_language_program_probe_to_run_program(tmp_path, monke
                 "probe_sha256": self.probe_sha256, "run_id": self.run_id,
                 "exit_code": 0, "outcome": self.outcome, "detail": self.detail,
                 "limits": harness.Limits().to_dict(), "attested": True,
+                "result_sha256": self.result_sha256,
                 "signature": "0" * 64,
             }
 
@@ -572,7 +586,7 @@ def test_engine_dispatches_language_program_probe_to_run_program(tmp_path, monke
     engine = VerificationEngine(root, execute=True)
     record = engine._probe_record(probe)
     assert record["outcome"] == "reproduced"
-    assert record["detail"] == "go probe reproduced the defect"
+    assert "iv" in record["detail"]
     assert record["probe_sha256"] == "a" * 64
     assert len(calls) == 1
     assert calls[0]["files"] == {"main.go": "package main\n"}
@@ -774,3 +788,58 @@ def test_integration_passes_program_env_to_harness(tmp_path, monkeypatch):
 
 
 
+
+
+def test_probe_self_declared_claims_are_ignored():
+    from pqreadiness.verification import evidence
+
+    payload = {
+        "protocol": "pqreadiness-probe/2", "test_version": "1",
+        "outcome": "reproduced", "reproduced": True, "confirmed": True,
+        "property": {"id": "nonce-uniqueness", "variable": "iv"},
+        "target": {"function": "encrypt"},
+        "calls": [
+            {"inputs": {"call": 0}, "observations": {"iv": "a"}},
+            {"inputs": {"call": 1}, "observations": {"iv": "b"}},
+        ],
+    }
+    assessed = evidence.assess(payload)
+    assert assessed["ignored_claims"]
+    assert evidence.outcome(assessed) == "not-reproduced"
+
+
+def test_probe_without_protocol_is_insufficient():
+    from pqreadiness.verification import evidence
+
+    assessed = evidence.assess({
+        "outcome": "reproduced", "reproduced": True,
+        "property": {"id": "nonce-uniqueness", "variable": "iv"},
+        "calls": [
+            {"inputs": {"call": 0}, "observations": {"iv": "a"}},
+            {"inputs": {"call": 1}, "observations": {"iv": "b"}},
+        ],
+    })
+    assert evidence.outcome(assessed) == "inconclusive"
+
+
+def test_engine_refuses_tampered_probe_result_digest(monkeypatch):
+    from pqreadiness.verification import engine as verification_engine
+
+    monkeypatch.setattr(harness, "verify_provenance", lambda *a, **k: "")
+    payload = {"protocol": "pqreadiness-probe/2", "test_version": "1",
+               "property": {"id": "nonce-uniqueness", "variable": "iv"},
+               "target": {"function": "encrypt"},
+               "calls": [{"inputs": {"call": 0}, "observations": {"iv": "a"}}]}
+    record = {
+        "harness": {
+            "engine": "pqreadiness.harness", "isolated": True,
+            "timed_out": False, "probe_sha256": "a" * 64,
+            "result_sha256": "b" * 64,
+            "limits": harness.Limits().to_dict(),
+        },
+        "probe_result": payload, "probe_sha256": "a" * 64,
+        "exit_code": 0, "run_id": "r",
+    }
+    reason = verification_engine._harness_provenance_problem(
+        record, "reproduced")
+    assert "дайджест" in reason

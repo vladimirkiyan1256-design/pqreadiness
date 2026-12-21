@@ -126,6 +126,19 @@ def finish(outcome, detail="", extra=None):
         payload.update(extra)
     with open(RESULT_PATH, "w", encoding="utf-8") as handle:
         json.dump(payload, handle)
+
+def finish_evidence(property_id, calls, variable="", target="", detail=""):
+    """Write structured probe evidence (pqreadiness-probe/2).  The outcome is
+    derived by the verification engine from the observations, never here."""
+    prop = {"id": property_id}
+    if variable:
+        prop["variable"] = variable
+    payload = {"outcome": "evidence", "detail": detail,
+               "protocol": "pqreadiness-probe/2", "test_version": "1",
+               "property": prop, "target": {"function": target},
+               "calls": calls}
+    with open(RESULT_PATH, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle)
 '''
 
 

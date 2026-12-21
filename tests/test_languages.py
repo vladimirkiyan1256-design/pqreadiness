@@ -9,7 +9,24 @@ from pathlib import Path
 import pytest
 
 from pqreadiness import harness
+from pqreadiness.verification import evidence
 from pqreadiness.xmodule import integration, languages
+
+OBSERVE_DOMAIN = b"pqreadiness-probe/observe/v1\x00"
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(OBSERVE_DOMAIN + data).hexdigest()
+
+
+def _observations(result, index: int = 0) -> dict:
+    return dict(result["calls"][index]["observations"])
+
+
+def _probe_outcome(result) -> str:
+    if result.get("protocol") == "pqreadiness-probe/2":
+        return evidence.outcome(evidence.assess(result))
+    return str(result.get("outcome"))
 
 
 SOURCES = {
@@ -146,9 +163,10 @@ def test_generated_probe_runs_and_observes_sink(tmp_path, language):
         assert not languages.toolchain_available(language)
         _require_toolchain(language)
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
+    assert _probe_outcome(result) == "reproduced"
     assert result["reached"] is True
-    assert result["calls"][0] == result["calls"][1]
+    assert result["calls"][0]["observations"] == result["calls"][1]["observations"]
+    assert result["property"] == {"id": "nonce-uniqueness", "variable": "iv"}
     assert "1234567890123456" not in json.dumps(result)
 
     direct = harness.Run(isolated=False, exit_code=0, result=result)
@@ -192,8 +210,8 @@ def test_different_values_between_calls_are_not_reproduced(tmp_path):
     except languages.ToolchainMissing:
         _require_toolchain("javascript")
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
-    assert result["calls"][0] != result["calls"][1]
+    assert _probe_outcome(result) == "not-reproduced"
+    assert result["calls"][0]["observations"] != result["calls"][1]["observations"]
     record = integration.evaluate(
         test, harness.Run(isolated=False, exit_code=0, result=result))
     assert record["outcome"] == "unsupported"
@@ -408,12 +426,12 @@ def test_java_snapshots_two_calls_independently(tmp_path):
     test = _test("src/Demo.java", 5, "encrypt", ["iv"], {"plain": "x"}, "java")
     program = languages.java_program(test, str(tmp_path))
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
+    assert _probe_outcome(result) == "not-reproduced"
     assert len(result["calls"]) == 2
-    first = dict(result["calls"][0])["iv"]
-    second = dict(result["calls"][1])["iv"]
-    assert first == hashlib.sha256(b"0").hexdigest()
-    assert second == hashlib.sha256(b"1").hexdigest()
+    first = _observations(result, 0)["iv"]
+    second = _observations(result, 1)["iv"]
+    assert first == _digest(b"0")
+    assert second == _digest(b"1")
     assert first != second
 
 
@@ -487,9 +505,9 @@ def test_changing_value_between_calls_is_detected(tmp_path, language):
     test = _test(f"src/{filename}", line, function, ["iv"], args, language)
     program = builder(test, str(tmp_path))
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok", result.get("detail")
-    first = dict(result["calls"][0])["iv"]
-    second = dict(result["calls"][1])["iv"]
+    assert _probe_outcome(result) == "not-reproduced", result.get("detail")
+    first = _observations(result, 0)["iv"]
+    second = _observations(result, 1)["iv"]
     assert first != second
 
 
@@ -531,8 +549,8 @@ def test_c_pointer_string_literal_hashes_content(tmp_path):
     assert '__pqr_observe_ptr("iv", iv, 6);' in all_files
     assert "__pqr_observe_str" not in all_files
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
-    assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"abcdef").hexdigest()
+    assert _probe_outcome(result) == "reproduced"
+    assert _observations(result)["iv"] == _digest(b"abcdef")
 
 
 def test_c_pointer_without_safe_length_is_inconclusive(tmp_path):
@@ -572,8 +590,8 @@ def test_c_pointer_calloc_uses_known_length(tmp_path):
     all_files = "\n".join(program["files"].values())
     assert '__pqr_observe_ptr("iv", iv, 8);' in all_files
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
-    assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"\0" * 8).hexdigest()
+    assert _probe_outcome(result) == "reproduced"
+    assert _observations(result)["iv"] == _digest(b"\0" * 8)
 
 
 def test_c_known_length_buffer_hashes_internal_nul_bytes(tmp_path):
@@ -593,8 +611,8 @@ def test_c_known_length_buffer_hashes_internal_nul_bytes(tmp_path):
     all_files = "\n".join(program["files"].values())
     assert '__pqr_observe_ptr("iv", iv, 4);' in all_files
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
-    assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"A\x00B\x00").hexdigest()
+    assert _probe_outcome(result) == "reproduced"
+    assert _observations(result)["iv"] == _digest(b"A\x00B\x00")
 
 
 def test_c_string_literal_with_embedded_nul_hashes_every_literal_byte(tmp_path):
@@ -613,8 +631,8 @@ def test_c_string_literal_with_embedded_nul_hashes_every_literal_byte(tmp_path):
     assert '__pqr_observe_ptr("iv", iv, 5);' in all_files
     assert "__pqr_observe_str" not in all_files
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
-    assert dict(result["calls"][0])["iv"] == hashlib.sha256(b"ab\x00cd").hexdigest()
+    assert _probe_outcome(result) == "reproduced"
+    assert _observations(result)["iv"] == _digest(b"ab\x00cd")
 
 
 @pytest.mark.parametrize("expr, expected", [
@@ -788,10 +806,10 @@ def test_c_pointer_multiline_assignment_keeps_known_pointer_size(tmp_path):
     all_files = "\n".join(program["files"].values())
     assert '__pqr_observe_ptr("iv", iv, 8);' in all_files
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
-    expected = hashlib.sha256(b"A" * 8).hexdigest()
+    assert _probe_outcome(result) == "reproduced"
+    expected = _digest(b"A" * 8)
     for call in result["calls"]:
-        assert dict(call)["iv"] == expected
+        assert dict(call["observations"])["iv"] == expected
 
 
 def test_cpp_new_array_observes_bytes_not_element_count(tmp_path):
@@ -811,10 +829,10 @@ def test_cpp_new_array_observes_bytes_not_element_count(tmp_path):
     all_files = "\n".join(program["files"].values())
     assert '__pqr_observe_ptr("iv", iv, 32);' in all_files
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
-    expected = hashlib.sha256(b"DCBA" * 8).hexdigest()
-    assert dict(result["calls"][0])["iv"] == expected
-    assert dict(result["calls"][1])["iv"] == expected
+    assert _probe_outcome(result) == "reproduced"
+    expected = _digest(b"DCBA" * 8)
+    assert _observations(result, 0)["iv"] == expected
+    assert _observations(result, 1)["iv"] == expected
 
 
 def test_cpp_new_array_of_abi_type_uses_target_sizeof(tmp_path):
@@ -833,9 +851,9 @@ def test_cpp_new_array_of_abi_type_uses_target_sizeof(tmp_path):
     all_files = "\n".join(program["files"].values())
     assert '__pqr_observe_ptr("iv", iv, 4 * sizeof(int));' in all_files
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
-    expected = hashlib.sha256(struct.pack("=4i", *([0x41424344] * 4))).hexdigest()
-    assert dict(result["calls"][0])["iv"] == expected
+    assert _probe_outcome(result) == "reproduced"
+    expected = _digest(struct.pack("=4i", *([0x41424344] * 4)))
+    assert _observations(result)["iv"] == expected
 
 
 def test_cpp_new_array_of_unknown_type_is_inconclusive(tmp_path):
@@ -1027,7 +1045,7 @@ def test_java_zero_argument_call_compiles_and_runs(tmp_path):
     test = _test("Demo.java", 4, "iv", ["iv"], {}, "java")
     program = languages.java_program(test, str(tmp_path))
     result = _run_direct(program, tmp_path / "work")
-    assert result["outcome"] == "ok"
+    assert _probe_outcome(result) == "reproduced"
     assert result["reached"] is True
 
 
@@ -1044,7 +1062,8 @@ def test_c_probe_digest_is_sha256(tmp_path):
     test = _test("demo.c", 4, "f", ["iv"], {"plain": "x"}, "c")
     program = languages.c_program(test, str(tmp_path))
     result = _run_direct(program, tmp_path / "work")
-    assert result["calls"][0][0][1] == hashlib.sha256(b"abc\x00").hexdigest()
+    assert _probe_outcome(result) == "reproduced"
+    assert _observations(result)["iv"] == _digest(b"abc\x00")
 
 
 def test_program_launcher_resolves_command_from_path(tmp_path):
@@ -1204,11 +1223,13 @@ def test_kotlin_params_handle_nullable_defaults_vararg_and_annotations():
         ("mode", "String"), ("extra", "Byte")]
 
 
-def test_kotlin_literal_maps_arrays_and_marks_unknown_types():
+def test_kotlin_literal_maps_arrays_and_rejects_unknown_types():
     assert languages._kotlin_literal("String?") == "null"
     assert languages._kotlin_literal("ShortArray") == "shortArrayOf(1, 2, 3)"
     assert languages._kotlin_literal("DoubleArray") == "doubleArrayOf(0.0)"
-    assert languages._kotlin_literal("javax.crypto.Cipher") == "null"
+    assert languages._kotlin_literal("javax.crypto.Cipher") is None
+    assert languages._kotlin_literal("Cipher?") is None
+    assert languages._kotlin_literal("Mode", {"Mode"}) == "Mode.values()[0]"
 
 
 TS_RUNTIME_ERROR = (
