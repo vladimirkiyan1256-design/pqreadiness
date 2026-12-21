@@ -8,7 +8,7 @@
     "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "6fdb5fe7d8e5388422850bd2ca19aea70f3896f6",
+    "project_commit": "836e17e2b07f39367b8616e86c4b4afe8a3b9021",
     "fresh_as_of": "2026-12-21",
     "config": {
       "profile": "enterprise",
@@ -2221,14 +2221,14 @@
     },
     {
       "id": "PQ-3867f7a9c56ae192",
-      "asset_id": "source|pqreadiness/xmodule/fuzzing.py|SHA-256|176",
+      "asset_id": "source|pqreadiness/xmodule/fuzzing.py|SHA-256|177",
       "algorithm": "SHA-256",
       "family": "hash",
       "primitive": "hash",
       "parameter": "",
       "surface": "source",
       "location": "pqreadiness/xmodule/fuzzing.py",
-      "line": 176,
+      "line": 177,
       "category": "weak_primitive",
       "usage_context": "hash",
       "risk": "No post-quantum exposure for this use today.",
@@ -2251,8 +2251,8 @@
         "surface": "source",
         "language": "python",
         "file": "pqreadiness/xmodule/fuzzing.py",
-        "line_start": 176,
-        "line_end": 176,
+        "line_start": 177,
+        "line_end": 177,
         "evidence": "digest = hashlib.sha256(",
         "related_locations": [],
         "data_flow": {
@@ -2892,9 +2892,9 @@
       "call-graph": {
         "status": "ok",
         "functions": 1610,
-        "edges": 2658,
+        "edges": 2659,
         "crypto_calls": 37,
-        "unresolved": 6672,
+        "unresolved": 6673,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2940,7 +2940,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 6672 вызовов не разрешено статически"
+      "call-graph: 6673 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -3307,7 +3307,7 @@
       "status_class": "recommendation",
       "confidence": "unknown",
       "affected_component": "SHA-256",
-      "location": "pqreadiness/xmodule/fuzzing.py:176",
+      "location": "pqreadiness/xmodule/fuzzing.py:177",
       "description": "SHA-256",
       "technical_explanation": "No post-quantum exposure for this use today.",
       "why_security_issue": "No post-quantum exposure for this use today.",

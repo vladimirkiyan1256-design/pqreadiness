@@ -10,6 +10,7 @@ from pqreadiness import cli, harness, verify
 from pqreadiness.verification import (
     VerificationEngine,
     normalize_record,
+    probe_assessment,
     run_verification,
 )
 
@@ -596,7 +597,7 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     violation_probe = _generated_probe(root)
     result = harness.run(holds_probe, root=root,
                          limits=harness.Limits(timeout=10))
-    outcome, detail, assessed = VerificationEngine.probe_assessment(result, "defect")
+    outcome, detail, assessed = probe_assessment(result, "defect")
     assert outcome == "not-reproduced", detail
     assert assessed["verdict"] == "holds"
     proof = result.provenance()
@@ -612,6 +613,7 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
         "probe_sha256": result.probe_sha256, "exit_code": result.exit_code,
         "limits": harness.Limits(timeout=10).to_dict(),
         "run_id": result.run_id, "harness": proof,
+        "probe_result": dict(result.result),
     }
     admitted, reason = normalize_record(base_record)
     assert admitted is not None, reason
@@ -892,7 +894,7 @@ public class Probe {
      "func encrypt() []byte {\n"
      '    iv := []byte("1234567890123456")\n'
      "    return iv\n"
-     "}\n", 3, "encrypt", ["iv"], {}, None),
+     "}\n", 4, "encrypt", ["iv"], {}, None),
     ("java", "Demo.java",
      "package demo;\n"
      "public class Demo {\n"
@@ -900,7 +902,7 @@ public class Probe {
      "    byte[] iv = new byte[]{1,2,3,4,5,6,7,8};\n"
      "    return iv;\n"
      "  }\n"
-     "}\n", 4, "encrypt", ["iv"], {}, None),
+     "}\n", 5, "encrypt", ["iv"], {}, None),
 ])
 def test_engine_language_probe_confirms_with_real_sandbox_provenance(
         tmp_path, language, filename, source, line, function, names, args,

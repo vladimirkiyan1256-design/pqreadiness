@@ -296,7 +296,7 @@ KIND = {json.dumps(case.kind)}
 ARGS = {args!r}
 PEER_ARGS = {peer_args!r}
 MESSAGE_PARAM = {json.dumps(case.message_param)}
-PEER_MESSAGE = {json.dumps(case.peer_message_param)}
+PEER_MESSAGE = {json.dumps(case.peer_message_param or case.message_param)}
 SIGNATURE_PARAM = {json.dumps(case.signature_param)}
 KEY_PARAM = {json.dumps(case.key_param)}
 

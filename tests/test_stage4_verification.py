@@ -191,6 +191,6 @@ def test_cli_verify_static_and_test_assisted(tmp_path, monkeypatch):
     assert assisted["mode"] == "test-assisted"
     assert assisted["counts"] == {"needs-manual-review": 1}
     assert assisted["findings"] == []
-    record = assisted["records"][-1]
+    record = assisted["results"][0]["records"][-1]
     assert record["outcome"] == "inconclusive"
     assert record["evidence"]["observations_trusted"] is False

@@ -315,11 +315,13 @@ def normalize_record(record: Mapping[str, Any], *,
                               "property": assessed["property"],
                               "calls": assessed["calls"],
                               "ignored_claims": assessed["ignored_claims"]}
-            if outcome in ("reproduced", "not-reproduced") \
-                    and prov.get("generated") is not True:
-                assessed = probe_evidence.untrusted_observations(assessed)
-                outcome = "inconclusive"
-                evidence_block["observations_trusted"] = False
+            if outcome in ("reproduced", "not-reproduced"):
+                if prov.get("generated") is not True:
+                    assessed = probe_evidence.untrusted_observations(assessed)
+                    outcome = "inconclusive"
+                    evidence_block["observations_trusted"] = False
+                else:
+                    evidence_block["observations_trusted"] = True
             record = {**record,
                       "detail": assessed["detail"] or record.get("detail", ""),
                       "evidence": evidence_block}

@@ -7,11 +7,12 @@ from .engine import (
     VerificationEngine,
     load_hypotheses,
     normalize_record,
+    probe_assessment,
     run_verification,
 )
 
 __all__ = [
     "MODES", "PROMOTED_STATUSES", "SCHEMA", "VerificationEngine",
     "dossier", "load_hypotheses", "methods", "normalize_record",
-    "run_verification",
+    "probe_assessment", "run_verification",
 ]
