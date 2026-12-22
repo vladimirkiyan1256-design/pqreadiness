@@ -3,6 +3,11 @@
 Nine fields are always present.  A field the analyzer cannot fill is written
 as an explicit gap, never invented: the dossier is the record of what was
 actually proved and what was not.
+
+The engine builds a dossier only for a promoted finding.  An admitted
+evidence record by itself — a static check, or an advisory worker
+observation that left the hypothesis in needs-manual-review — does not
+produce one.
 """
 from __future__ import annotations
 

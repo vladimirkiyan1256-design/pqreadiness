@@ -86,6 +86,9 @@ def test_static_only_evidence_leaves_hypothesis_manual_and_unpromoted(tmp_path):
     assert result["finding"] is None
     assert result["records"][0]["method"] == "static-evidence"
     assert result["records"][0]["status"] == verify.UNDER_ANALYSIS
+    # An admitted static record alone does not create a dossier.
+    assert len(result["records"]) == 1
+    assert result["dossier"] is None
 
 
 def test_fabricated_citation_is_not_promoted(tmp_path):
@@ -94,6 +97,7 @@ def test_fabricated_citation_is_not_promoted(tmp_path):
     assert result["status"] == verify.MANUAL
     assert result["records"][0]["outcome"] == "not-reached"
     assert result["promoted"] is False
+    assert result["dossier"] is None
 
 
 def test_static_only_mode_never_runs_probe(tmp_path):
@@ -103,6 +107,23 @@ def test_static_only_mode_never_runs_probe(tmp_path):
     assert result["status"] == verify.MANUAL
     assert result["promoted"] is False
     assert all(record["outcome"] != "reproduced" for record in result["records"])
+    assert result["dossier"] is None
+
+
+def test_promoted_finding_carries_dossier_with_all_nine_fields(tmp_path, monkeypatch):
+    from pqreadiness.verification import engine
+
+    root = _root(tmp_path)
+    # No trusted oracle is registered yet, so stand in at the status seam:
+    # a promoted status is exactly what makes the engine build the dossier.
+    monkeypatch.setattr(engine.verify, "status", lambda _records: verify.CONFIRMED)
+    result = VerificationEngine(root).verify(_hypothesis())
+    assert result["status"] == verify.CONFIRMED
+    assert result["promoted"] is True
+    assert result["finding"] is not None
+    assert isinstance(result["dossier"], dict)
+    assert set(result["dossier"]) == set(dossier.FIELDS)
+    assert len(result["dossier"]) == 9
 
 
 requires_sandbox = pytest.mark.skipif(
@@ -145,12 +166,16 @@ def test_not_reproduced_probe_is_advisory_and_never_rejects(tmp_path):
     result = VerificationEngine(root, execute=True).verify(_hypothesis(), probe=probe)
     assert result["status"] == verify.MANUAL
     assert result["finding"] is None
+    assert result["counts"] == {"needs-manual-review": 1}
     record = result["records"][-1]
     assert record["outcome"] == "inconclusive"
     assert record["status"] == verify.MANUAL
     assert record["advisory"] is True
     assert record["evidence"]["observations_verdict"] == "not-reproduced"
     assert record["status"] != verify.REJECTED
+    assert result["status"] != verify.REJECTED
+    assert result["promoted"] is False
+    assert result["dossier"] is None
 
 
 def test_invariant_confirmation_requires_deterministic_check(tmp_path):

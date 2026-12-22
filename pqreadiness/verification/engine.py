@@ -8,16 +8,28 @@ and decides one lifecycle status (§6.2):
 * no evidence at all — ``candidate`` (the hypothesis stays unverified);
 * only static checks of the cited code — ``needs-manual-review``: the snippet
   matching today's code gives no proof that the defect is exploitable;
-* an executable test run through :mod:`pqreadiness.harness` (§6.4) — the
-  outcome decides: ``reproduced`` → ``confirmed``, ``not-reproduced`` →
-  ``rejected``, everything else (timeout, error, unsupported) → manual review;
+* an executable test run through :mod:`pqreadiness.harness` (§6.4) — its
+  outcome is an *observation*, not a confirmation: the worker shares the
+  process boundary with the code under test, so the observation stays
+  advisory/untrusted (``observations_integrity=untrusted-worker``,
+  ``observations_trusted=false``, ``advisory=true``) and the record is kept
+  as ``inconclusive`` → ``needs-manual-review``.  A worker-reported
+  ``reproduced`` never confirms a finding and ``not-reproduced`` never
+  rejects it; ``inconclusive``/``needs-manual-review`` is the expected
+  outcome while no trusted oracle is registered
+  (:func:`pqreadiness.verification.evidence.verified_observations`);
 * a deterministic invariant check recorded as ``cryptographic-invariant``
   may confirm without executing project code only when the engine itself
   produced the check (§6.3); a caller-supplied record with an arbitrary
   ``check`` string is refused;
-* ``confirmed``/``probable``/``under-analysis`` hypotheses are promoted to a
-  :class:`pqreadiness.finding.Finding`; ``candidate``, ``rejected`` and
-  manual-review ones stay out of the findings list.
+* promotion happens only through the designed trusted path: a status in
+  :data:`PROMOTED_STATUSES` (``confirmed``/``probable``/``under-analysis``)
+  backed by trusted evidence, never by a worker observation alone;
+  ``candidate``, ``rejected`` and manual-review hypotheses stay out of the
+  findings list;
+* an evidence dossier (§6.5) is built for a promoted finding only; an
+  admitted evidence record by itself (for example the static record) does
+  not create one.
 
 The caller-supplied ``status`` on a record, LLM confidence and a record with
 a method outside §6.3 are never trusted.  Execution always uses the OS-level
@@ -525,7 +537,7 @@ class VerificationEngine:
             "promoted": promoted is not None,
             "finding": promoted,
             "counts": {status: 1},
-            "dossier": dossier.build(raw, primary, promoted) if admitted else None,
+            "dossier": dossier.build(raw, primary, promoted) if promoted else None,
         }
 
     def run(self, hypotheses: Iterable[Hypothesis | Mapping[str, Any]], *,
