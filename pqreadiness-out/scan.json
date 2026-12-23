@@ -8,8 +8,8 @@
     "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "2c4fb5101f6b020b1a4aef8fb5efc4476cb93c61",
-    "fresh_as_of": "2026-12-21",
+    "project_commit": "0bc1815fe4d950a7d5581aaa326919080b784335",
+    "fresh_as_of": "2026-12-23",
     "config": {
       "profile": "enterprise",
       "exclusions": [],
@@ -2994,7 +2994,7 @@
       "source": "снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей",
       "path": "/vercel/sandbox/repo/pqreadiness/data/cve-nvd-full.json.gz",
       "date": "2026-12-08",
-      "age_days": 13,
+      "age_days": 15,
       "freshness": "fresh"
     },
     "limits": {
