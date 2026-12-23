@@ -409,6 +409,19 @@ def test_every_data_flow_path_gets_a_test_record(tmp_path):
     assert {test.line for test in tests} == {4, 5}
 
 
+def test_paths_differing_only_by_sink_channel_are_deduplicated(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    first = _path("cipher.py", "seal", 5, "iv", "nonce")
+    second = _path("cipher.py", "seal", 5, "iv", "nonce")
+    first["sink"]["channel"] = "global"
+    second["sink"]["channel"] = "sink"
+    asset.data_flow_paths = [first, second]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 1
+
+
 def test_path_without_sink_location_is_recorded_not_dropped(tmp_path):
     (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
     graph = build(tmp_path)

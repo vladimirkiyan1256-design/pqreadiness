@@ -7,15 +7,18 @@ tracked variables (never the values themselves).  The generated program is
 built and run inside the §6.4 bubblewrap sandbox through
 ``harness.run_program`` — nothing runs on the host.
 
-The digest is SHA-256 (64 hex chars) over a domain-separated language value
-representation (Go ``%#v``, Java ``String.valueOf``/``Arrays``, JS
-``JSON.stringify``, Rust ``{:?}``, raw bytes for C/C++).  Property probes emit
-typed observations under protocol ``pqreadiness-probe/2`` with inputs, target,
-property and per-call observations; the verification engine evaluates the
-property and derives the outcome, so the probe's own outcome text is never
-trusted.  Equality between the two calls decides
-``reproduced``/``not-reproduced``, so a collision must not be feasible; the
-digest also keeps secrets out of reports.
+Observation digests are SHA-256 (64 hex chars) over a domain-separated language
+value representation (Go ``%#v``, Java ``String.valueOf``/``Arrays``, Kotlin
+``toString``/``java.util.Arrays``, C# ``Convert.ToString`` with recursive
+arrays, JS ``JSON.stringify`` with ``String`` fallback, Rust ``{:?}``, raw bytes
+for C/C++); Java, Kotlin and C/C++ emit the literal ``unhashable`` when hashing
+or allocation fails.  Property probes emit typed observations under protocol
+``pqreadiness-probe/2`` with inputs, target, property and per-call observations;
+the verification engine evaluates the property and derives
+``reproduced``/``not-reproduced`` from them, so the probe's own outcome text is
+never trusted.  Digest collisions are computationally infeasible under normal
+assumptions about SHA-256; the digest avoids including raw observed values in
+reports, but it does not guarantee that low-entropy values cannot be inferred.
 
 Arguments are zero-like values typed from the target function's own signature.
 A signature or type the generator cannot understand makes the program fail to

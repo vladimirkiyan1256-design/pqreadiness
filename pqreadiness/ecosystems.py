@@ -44,6 +44,7 @@ STAGE_RANK = {"dev": -5, "a": -4, "alpha": -4, "b": -3, "beta": -3,
               "post": 1, "rev": 1, "r": 1}
 _TOKEN = re.compile(r"\d+|[a-zA-Z]+")
 _cache: dict[str, dict | None] = {}
+_index_cache: dict[str, dict[str, list]] = {}
 
 
 @dataclass(frozen=True)
@@ -118,17 +119,43 @@ def normalize(name: str, ecosystem: str) -> str:
         text = text.lower()
     if key == "PyPI":
         text = re.sub(r"[-_.]+", "-", text)
+    if key == "crates.io":
+        text = text.replace("_", "-")
     return text
 
 
-def advisories(name: str, ecosystem: str) -> list[Advisory]:
+def _package_index(ecosystem: str) -> dict[str, list]:
+    key = MANIFEST_TO_OSV.get(ecosystem, ecosystem)
+    if key in _index_cache:
+        return _index_cache[key]
     document = load(ecosystem)
-    if not document:
-        return []
-    package = document.get("packages", {}).get(normalize(name, ecosystem))
+    index: dict[str, list] = {}
+    if document:
+        for name, items in document.get("packages", {}).items():
+            index.setdefault(normalize(name, ecosystem), []).extend(items)
+    _index_cache[key] = index
+    return index
+
+
+def advisories(name: str, ecosystem: str) -> list[Advisory]:
+    package = _package_index(ecosystem).get(normalize(name, ecosystem))
     if not package:
         return []
-    return [_advisory(item) for item in package]
+    merged: dict[str, dict] = {}
+    for item in package:
+        current = merged.get(item["id"])
+        if current is None:
+            current = {**item,
+                       "ranges": list(item.get("ranges") or []),
+                       "versions": list(item.get("versions") or []),
+                       "aliases": list(item.get("aliases") or [])}
+            merged[item["id"]] = current
+            continue
+        for field in ("ranges", "versions", "aliases"):
+            for value in item.get(field) or []:
+                if value not in current[field]:
+                    current[field].append(value)
+    return [_advisory(item) for item in merged.values()]
 
 
 def findings(dependencies) -> list[tuple]:

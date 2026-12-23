@@ -182,8 +182,11 @@ def _path_identity(asset_id: str, path: dict) -> str:
 def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
     """One test per unique (asset, §7.3 path).
 
-    Only genuinely identical paths — same asset, material, source, sink and
-    ordered steps — are deduplicated.  Every distinct path gets its own Test
+    Only genuinely identical paths — same asset, material, source, sink
+    (file, line, function, name) and ordered steps (each with its channel) —
+    are deduplicated.  A ``channel`` key on the sink dict itself is ignored:
+    producers do not emit it, and the sink step's channel is already part of
+    the ordered steps.  Every distinct path gets its own Test
     record with a stable identifier derived from that identity, so no path
     disappears before its fate is explicit: a path the graph calls
     ``unreachable``, one without a sink location or graph function

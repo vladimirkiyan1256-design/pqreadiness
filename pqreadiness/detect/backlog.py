@@ -6,9 +6,10 @@ rest of the misuse scanner. Suppression is textual and scoped to the finding
 line and up to five lines above it; a non-matching lint name such as
 `//nolint:other` or `//nolint:gosecfoo` does not suppress. Per-rule codes are
 not mapped: `# nosec B303` (and any `nosec`/`nolint:gosec`/`lgtm[`) suppresses
-all backlog rules in that scope. The heuristics (transcript label, custom
-crypto, secret branch, key reuse across protocols) say so in their registry
-note.
+all backlog rules in that scope. Suppression matching is case-insensitive and
+textual; `nosec` is not required to begin at a word boundary. The heuristics
+(transcript label, custom crypto, secret branch, key reuse across protocols)
+say so in their registry note.
 """
 from __future__ import annotations
 

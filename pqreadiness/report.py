@@ -1108,11 +1108,21 @@ def _record_untrusted(record: dict) -> bool:
             or record.get("observations_trusted") is False)
 
 
+ADVISORY_UNKNOWN_RU = ("наблюдение без подтверждения (untrusted-worker): "
+                       "результат не распознан; не подтверждает и не опровергает дефект")
+
+
 def _validation_verdict(record: dict) -> str:
     outcome = record.get("outcome")
     if _record_untrusted(record):
-        key = record.get("observations_verdict") or outcome
-        return ADVISORY_RU.get(key, VALIDATION_RU.get(outcome, outcome or ""))
+        observed = record.get("observations_verdict")
+        if observed is not None:
+            if isinstance(observed, str) and observed in ADVISORY_RU:
+                return ADVISORY_RU[observed]
+            return ADVISORY_UNKNOWN_RU
+        if isinstance(outcome, str) and outcome in ADVISORY_RU:
+            return ADVISORY_RU[outcome]
+        return ADVISORY_UNKNOWN_RU
     return VALIDATION_RU.get(outcome, outcome or "")
 
 
