@@ -272,6 +272,10 @@ SANDBOX = "bwrap"
 _SANDBOX_AVAILABLE: bool | None = None
 
 
+def _supervisor_failure(payload: dict) -> bool:
+    return payload.get("outcome") == "error" and payload.get("supervisor") is True
+
+
 def _now_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
@@ -734,8 +738,12 @@ def _execute_probe(script: str, *, root: str | Path,
             finished.error = f"probe output exceeds {MAX_STDOUT_BYTES} bytes"
         elif not timed_out:
             payload, parse_error = _parse_payload(stdout)
-            if exit_code == 0 and payload is not None:
+            if exit_code == 0 and payload is not None and not _supervisor_failure(payload):
                 finished.result = payload
+            elif payload is not None and _supervisor_failure(payload):
+                detail = str(payload.get("detail") or "supervisor error")
+                finished.error = (detail if detail.startswith("no result")
+                                  else "no result: " + detail)
             elif parse_error:
                 finished.error = parse_error
             elif exit_code != 0:
@@ -772,9 +780,10 @@ PROTOCOL_FD = 3
 DENY = 0x00050001
 ALLOW = 0x7FFF0000
 BLOCKED = {
-    "x86_64": (62, 101, 129, 200, 234, 297, 302, 310, 311, 424),
-    "aarch64": (117, 129, 130, 131, 138, 240, 261, 270, 271, 424),
+    "x86_64": (62, 101, 129, 200, 234, 297, 310, 311, 424),
+    "aarch64": (117, 129, 130, 131, 138, 240, 270, 271, 424),
 }
+PRLIMIT64 = {"x86_64": 302, "aarch64": 261}
 
 def _become_non_dumpable():
     try:
@@ -783,8 +792,10 @@ def _become_non_dumpable():
         pass
 
 def _install_child_filter():
-    numbers = BLOCKED.get(platform.machine())
-    if not numbers:
+    machine = platform.machine()
+    numbers = BLOCKED.get(machine)
+    prlimit = PRLIMIT64.get(machine)
+    if not numbers or not prlimit:
         raise OSError("unsupported architecture for child signal filter")
     class Filter(ctypes.Structure):
         _fields_ = [("code", ctypes.c_ushort), ("jt", ctypes.c_ubyte),
@@ -792,7 +803,14 @@ def _install_child_filter():
     class Program(ctypes.Structure):
         _fields_ = [("len", ctypes.c_ushort),
                     ("filter", ctypes.POINTER(Filter))]
-    code = []
+    code = [Filter(0x20, 0, 0, 0),
+            Filter(0x15, 0, 6, prlimit),
+            Filter(0x20, 0, 0, 16),
+            Filter(0x15, 0, 2, 0),
+            Filter(0x20, 0, 0, 20),
+            Filter(0x15, 1, 0, 0),
+            Filter(0x06, 0, 0, DENY),
+            Filter(0x06, 0, 0, ALLOW)]
     for number in numbers:
         code.append(Filter(0x20, 0, 0, 0))
         code.append(Filter(0x15, 0, 1, number))
@@ -813,7 +831,7 @@ def _emit(payload):
                                    allow_nan=False) + "\\n"
     except (TypeError, ValueError):
         text = PREFIX + json.dumps(
-            {"outcome": "error",
+            {"outcome": "error", "supervisor": True,
              "detail": "supervisor: unserializable child payload"},
             ensure_ascii=True) + "\\n"
     view = memoryview(text.encode("ascii"))
@@ -827,11 +845,11 @@ def _emit(payload):
         view = view[written:]
 
 def _error(detail):
-    _emit({"outcome": "error", "detail": detail})
+    _emit({"outcome": "error", "detail": detail, "supervisor": True})
 
 def _parse_ipc(raw):
     if not raw:
-        return None, "untrusted child produced no payload"
+        return None, "no result: untrusted child produced no payload"
     if len(raw) > MAX_PAYLOAD:
         return None, "untrusted child payload exceeds %d bytes" % MAX_PAYLOAD
     try:
@@ -1312,7 +1330,11 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
                                   f"program exited with code {exit_code}")[:300]
             else:
                 payload, parse_error = _parse_payload(bytes(run_output))
-                if payload is not None:
+                if payload is not None and _supervisor_failure(payload):
+                    detail = str(payload.get("detail") or "supervisor error")
+                    finished.error = (detail if detail.startswith("no result")
+                                      else "no result: " + detail)
+                elif payload is not None:
                     finished.result = payload
                 else:
                     finished.error = parse_error or "the probe produced no result"

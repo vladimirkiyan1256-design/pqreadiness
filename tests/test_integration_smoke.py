@@ -362,9 +362,13 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
         assert (f["location"], f["line"], f["algorithm"]) in cbom_places
 
     vex = json.loads((out1 / "vex.json").read_text(encoding="utf-8"))
-    assert len(vex["statements"]) == n
+    advisory_deps = [dep for dep in dependencies
+                     if dep.get("id") and dep.get("advisory")
+                     and dep.get("source") != "git"]
+    assert len(vex["statements"]) == n + len(advisory_deps)
     vex_by_id = {s["vulnerability"]["@id"]: s for s in vex["statements"]}
-    assert set(vex_by_id) == {f["id"] for f in findings}
+    assert set(vex_by_id) == ({f["id"] for f in findings}
+                              | {dep["id"] for dep in advisory_deps})
     assert all(vex_by_id[f["id"]]["vulnerability"]["name"] == f["algorithm"]
                for f in findings)
     assert all(s["status"] in {"affected", "not_affected", "under_investigation"}

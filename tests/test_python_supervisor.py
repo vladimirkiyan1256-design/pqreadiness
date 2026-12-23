@@ -101,6 +101,18 @@ def test_child_cannot_change_supervisor_resource_limits(tmp_path):
     assert "PRLIMIT_ERR 1" in proc.stderr
 
 
+def test_child_can_still_set_its_own_resource_limits(tmp_path):
+    proc = _run_supervised(tmp_path, (
+        "import resource, sys\n"
+        "resource.setrlimit(resource.RLIMIT_CPU, (5, 5))\n"
+        "print('SETRLIMIT_OK', file=sys.stderr)\n"
+        "finish('not-reproduced', 'real')\n"
+    ))
+    payload = _payload(proc)
+    assert payload == {"outcome": "not-reproduced", "detail": "real"}
+    assert "SETRLIMIT_OK" in proc.stderr
+
+
 def test_child_forked_grandchild_also_gets_no_fd3(tmp_path):
     proc = _run_supervised(tmp_path, (
         "import os, sys\n"
