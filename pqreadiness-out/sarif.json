@@ -95,7 +95,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 248
+                  "startLine": 287
                 }
               }
             }
@@ -126,7 +126,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 296
+                  "startLine": 335
                 }
               }
             }
@@ -157,7 +157,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 617
+                  "startLine": 662
                 }
               }
             }
@@ -188,7 +188,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 805
+                  "startLine": 1183
                 }
               }
             }
@@ -219,7 +219,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 805
+                  "startLine": 1183
                 }
               }
             }
@@ -1118,7 +1118,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 516
+                  "startLine": 517
                 }
               }
             }
@@ -1149,7 +1149,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 629
+                  "startLine": 634
                 }
               }
             }
@@ -1180,7 +1180,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 658
+                  "startLine": 663
                 }
               }
             }
@@ -1362,7 +1362,7 @@
           "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "18eaaa5013daaa06c71937b68a31bed5968ac680",
+          "project_commit": "414a9766fe9db5b994b3905957b8146e33d57b56",
           "fresh_as_of": "2026-12-23",
           "config": {
             "profile": "enterprise",
