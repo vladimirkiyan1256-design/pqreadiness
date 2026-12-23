@@ -175,6 +175,42 @@ def _status(finding: dict) -> str:
     return UNDER_INVESTIGATION
 
 
+def _dependency_statements(scan: dict, target: str) -> list[dict]:
+    """Advisory matches from ``scan.json`` as ``under_investigation`` statements.
+
+    A version match is a range match, not a verdict on this project: the scan does
+    not test reachability of the vulnerable package code, so the statement claims
+    neither ``affected`` nor ``not_affected`` and carries no justification.
+    """
+    statements = []
+    for dependency in scan.get("dependencies", []):
+        if not isinstance(dependency, dict):
+            continue
+        finding_id = str(dependency.get("id") or "").strip()
+        advisory = str(dependency.get("advisory") or "").strip()
+        if not finding_id or not advisory or dependency.get("source") == "git":
+            continue
+        name = str(dependency.get("dependency") or "").strip()
+        version = str(dependency.get("version") or "").strip()
+        ecosystem = str(dependency.get("ecosystem") or "").strip()
+        purl = (f"pkg:{ecosystem}/{name}@{version}" if ecosystem and name and version
+                else f"pkg:generic/{target}")
+        notes = (f"version {name} {version} matches the advisory range; "
+                 "applicability of the vulnerable code to this project is not established")
+        fixed = str(dependency.get("fixed") or "").strip()
+        if fixed:
+            notes += f"; fixed in {fixed}"
+        product = {"@id": purl, "identifiers": {"purl": purl}}
+        statements.append({
+            "@id": _statement_id(target, finding_id),
+            "vulnerability": {"name": advisory, "@id": finding_id},
+            "products": [product],
+            "status": UNDER_INVESTIGATION,
+            "status_notes": notes,
+        })
+    return statements
+
+
 def build_vex(scan: dict, *, timestamp: str | None = None) -> dict:
     target = scan.get("target") or "unknown"
     manifest = scan.get("manifest") or {}
@@ -187,6 +223,7 @@ def build_vex(scan: dict, *, timestamp: str | None = None) -> dict:
             "products": [{"@id": target, "identifiers": {"purl": f"pkg:generic/{target}"}}],
             "status": status,
         })
+    statements.extend(_dependency_statements(scan, target))
     return {
         "@context": VEX_CONTEXT,
         "@id": _statement_id(target, "document"),

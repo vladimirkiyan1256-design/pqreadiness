@@ -699,18 +699,39 @@ def identity_differences(documents: dict[str, dict]) -> list[str]:
         vulnerability_ids.append(str(vulnerability["@id"]))
     for value in _repeated(vulnerability_ids):
         out.append(f"vex.json: повторяется vulnerability.@id {value}")
-    if scan_ids:
-        unknown = sorted(set(vulnerability_ids) - set(scan_ids))
-        # Подавленные находки дают отдельные утверждения с waiver-полями и
-        # отпечатками, которых нет в scan.json.
-        waiver_marks = ("justification", "impact_statement", "status_notes")
+    dependency_entries = [item for item in scan.get("dependencies") or []
+                          if isinstance(item, dict) and item.get("id")]
+    dependency_ids = [str(item["id"]) for item in dependency_entries
+                      if item.get("advisory") and item.get("source") != "git"]
+    for value in _repeated(dependency_ids):
+        out.append(f"scan.json: повторяется id зависимости {value}")
+    target = str(scan.get("target") or "")
+
+    def has_waiver(item: dict) -> bool:
+        if any(str(item.get(mark) or "").strip()
+               for mark in ("justification", "impact_statement")):
+            return True
+        products = item.get("products")
+        if not target or not isinstance(products, list) or not products:
+            return False
+        for product in products:
+            if not isinstance(product, dict) or product.get("@id") != target:
+                return False
+            identifiers = product.get("identifiers")
+            if isinstance(identifiers, dict) and identifiers.get("purl"):
+                return False
+        return bool(str(item.get("status_notes") or "").strip())
+
+    known_ids = set(scan_ids) | set(dependency_ids)
+    if known_ids:
+        unknown = sorted(set(vulnerability_ids) - known_ids)
         unknown_findings = sorted({
             str(item["vulnerability"]["@id"])
             for item in statements
             if isinstance(item.get("vulnerability"), dict)
             and item["vulnerability"].get("@id")
             and str(item["vulnerability"]["@id"]) in unknown
-            and not any(mark in item for mark in waiver_marks)
+            and not has_waiver(item)
         })
         if unknown_findings:
             out.append(f"vex.json: утверждение ссылается на неизвестную находку: "
@@ -719,6 +740,10 @@ def identity_differences(documents: dict[str, dict]) -> list[str]:
         if uncovered:
             out.append(f"vex.json: нет утверждений для находок scan.json: "
                        f"{', '.join(uncovered[:5])}")
+        uncovered_deps = sorted(set(dependency_ids) - set(vulnerability_ids))
+        if uncovered_deps:
+            out.append(f"vex.json: нет утверждений для зависимостей scan.json: "
+                       f"{', '.join(uncovered_deps[:5])}")
     return out
 
 

@@ -17,6 +17,7 @@ from ..findings import (
     why_ru,
 )
 from ..bankdata import KIND_RU
+from ..canonical import risk_dimension_scores
 from ..corpus import citation_for, format_citation
 from ..models import ScanResult
 from ..registry import BUG_KEYS
@@ -419,8 +420,14 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
         doc.text(f"В этом отчёте: баги криптографии {report.bug_grade} ({report.bug_score} из 100).",
                  9.0)
     else:
+        dims = risk_dimension_scores(report)
         doc.text(f"В этом отчёте: риск сегодня {report.grade} ({report.score} из 100), "
                  f"PQ-готовность {report.pq_grade} ({report.pq_score} из 100).", 9.0)
+        doc.text(f"Криптографическая реализация (сегодня) {dims['implementation_security']['grade']} "
+                 f"({dims['implementation_security']['score']} из 100) · "
+                 f"уязвимости зависимостей {dims['dependency_security']['grade']} "
+                 f"({dims['dependency_security']['score']} из 100, на PQ-готовность не влияют).",
+                 8.5, color=GRAY, width=usable)
     if report.quantum_vulnerable > 0 and report.grade == "A":
         doc.text("Буква «Риск сегодня» — A: квантово-уязвимые, но исправные сегодня "
                  "алгоритмы (например RSA, ECDSA) на эту букву не влияют; их учёт — "
@@ -655,6 +662,11 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     else:
         doc.text(f"Риск сегодня {report.score} из 100 · PQ-готовность {report.pq_score} из 100",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
+        dims = risk_dimension_scores(report)
+        doc.text(f"реализация {dims['implementation_security']['score']} · "
+                 f"зависимости {dims['dependency_security']['score']} · "
+                 f"PQ-готовность {dims['pq_readiness']['score']}",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
     if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
         doc.text(f"PQ для ZK {report.zk_pq_grade} ({report.zk_pq_score} из 100) · "
                  f"кривых BN254/BLS12-381 {report.zk_curve_count}, вне PQ-оценки",
@@ -688,7 +700,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         kev = f", KEV {report.dependency_kev}" if report.dependency_kev else ""
         doc.text(f"зависимости: {report.dependency_total} CVE{kev} "
                  + ("(в ось багов не входят)" if report.bug_score is not None
-                    else f"(−{report.dependency_penalties:g} к оценке)"),
+                    else f"(−{report.dependency_penalties:g} к «Риску сегодня», не к PQ-готовности)"),
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
     elif getattr(report, "dependency_count", 0) and report.dependencies_checked:
         doc.text(f"зависимости: {report.dependency_count} в манифестах, уязвимых версий нет",

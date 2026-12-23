@@ -760,7 +760,33 @@ def test_identity_differences_reports_vex_missing_statement(check_reports):
 def test_identity_differences_allows_waiver_statements_outside_scan(check_reports):
     docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1", "urn:2"],
                           ["PQ-a", "suppressed-fingerprint"])
-    docs["vex.json"]["statements"][1]["status_notes"] = "waived by policy"
+    docs["scan.json"]["target"] = "."
+    waiver = docs["vex.json"]["statements"][1]
+    waiver["products"] = [{"@id": "."}]
+    waiver["status_notes"] = "waived by policy"
+    assert check_reports.identity_differences(docs) == []
+
+
+def test_identity_differences_rejects_status_notes_without_waiver(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1", "urn:2"],
+                          ["PQ-a", "suppressed-fingerprint"])
+    waiver = docs["vex.json"]["statements"][1]
+    waiver["products"] = [{
+        "@id": "pkg:golang/example.com/x@v1.0.0",
+        "identifiers": {"purl": "pkg:golang/example.com/x@v1.0.0"},
+    }]
+    waiver["status_notes"] = "version matches the advisory range"
+    problems = check_reports.identity_differences(docs)
+    assert problems == [
+        "vex.json: утверждение ссылается на неизвестную находку: suppressed-fingerprint"
+    ]
+
+
+def test_identity_differences_allows_waiver_with_justification(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1", "urn:2"],
+                          ["PQ-a", "suppressed-fingerprint"])
+    waiver = docs["vex.json"]["statements"][1]
+    waiver["justification"] = "vulnerable_code_not_in_execute_path"
     assert check_reports.identity_differences(docs) == []
 
 
@@ -769,3 +795,35 @@ def test_identity_differences_reports_vex_statement_without_vulnerability(check_
     del docs["vex.json"]["statements"][0]["vulnerability"]
     problems = check_reports.identity_differences(docs)
     assert any("vex.json: у утверждения urn:1 нет vulnerability.@id" in p for p in problems)
+
+
+def _with_dependencies(docs, dependencies):
+    docs["scan.json"]["dependencies"] = dependencies
+    return docs
+
+
+def test_identity_accepts_vex_statements_for_dependency_advisories(check_reports):
+    docs = _with_dependencies(
+        _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1", "urn:2"]),
+        [{"id": "PQ-dep1", "advisory": "CVE-2026-1", "source": "osv"}],
+    )
+    docs["vex.json"]["statements"][1]["vulnerability"] = {"@id": "PQ-dep1"}
+    assert check_reports.identity_differences(docs) == []
+
+
+def test_identity_reports_dependency_missing_from_vex(check_reports):
+    docs = _with_dependencies(
+        _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1"]),
+        [{"id": "PQ-dep1", "advisory": "CVE-2026-1", "source": "osv"}],
+    )
+    problems = check_reports.identity_differences(docs)
+    assert any("vex.json: нет утверждений для зависимостей scan.json: PQ-dep1" in p
+               for p in problems)
+
+
+def test_identity_ignores_git_dependency_rows_without_advisory(check_reports):
+    docs = _with_dependencies(
+        _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1"]),
+        [{"id": "PQ-git1", "advisory": "", "source": "git"}],
+    )
+    assert check_reports.identity_differences(docs) == []

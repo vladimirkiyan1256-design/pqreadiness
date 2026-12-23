@@ -157,6 +157,67 @@ def _unique(entries: list[dict]) -> list[dict]:
     return entries
 
 
+def risk_dimension_scores(report) -> dict[str, dict]:
+    """The three risk questions as separate numbers, from the existing penalties.
+
+    Not a second scoring system: each value is ``100 - penalty`` for one axis of
+    ``ScoreReport``.  ``report.score`` stays 100 minus the implementation and
+    dependency penalties together; ``pq_score`` never includes dependencies.
+    """
+    from .score import grade_for
+
+    implementation = round(max(0.0, 100.0 - report.risk_penalties), 1)
+    dependency = round(max(0.0, 100.0 - report.dependency_penalties), 1)
+    return {
+        "implementation_security": {
+            "score": implementation,
+            "grade": grade_for(implementation),
+            "penalty": report.risk_penalties,
+        },
+        "dependency_security": {
+            "score": dependency,
+            "grade": grade_for(dependency),
+            "penalty": report.dependency_penalties,
+        },
+        "pq_readiness": {
+            "score": report.pq_score,
+            "grade": report.pq_grade,
+            "penalty": report.pq_penalties,
+        },
+    }
+
+
+def _risk_dimensions(report, findings: list[dict], deps: list[dict]) -> dict[str, dict]:
+    values = risk_dimension_scores(report)
+    implementation_findings = sum(
+        1 for finding in findings
+        if not finding.get("vendored")
+        and (finding.get("deprecated") or not finding.get("quantum_vulnerable"))
+    )
+    values["implementation_security"].update({
+        "findings": implementation_findings,
+        "limitations": "только находки в собственном коде; уязвимости зависимостей и "
+                       "постквантовая готовность считаются отдельно",
+    })
+    values["dependency_security"].update({
+        "findings": report.dependency_total,
+        "rows": len(deps),
+        "by_severity": dict(report.dependency_counts),
+        "kev": report.dependency_kev,
+        "dev": report.dependency_dev,
+        "git_unverified": report.dependency_unverified,
+        "limitations": "только совпадение версии с диапазоном базы уязвимостей; "
+                       "достижимость уязвимого кода и эксплуатируемость не проверялись; "
+                       "git-форки не сравниваются",
+    })
+    values["pq_readiness"].update({
+        "findings": report.quantum_vulnerable,
+        "limitations": "постквантовая готовность собственного кода; уязвимости "
+                       "зависимостей на эту оценку не влияют",
+    })
+    return values
+
+
 def _scope(result: ScanResult, report) -> dict:
     from . import freshness
 
@@ -194,6 +255,7 @@ def canonical_scan(result: ScanResult, report, *, target: str = "",
             "excluded": result.excluded,
             "errors": len(result.errors),
             "warnings": len(result.warnings),
+            "dimensions": _risk_dimensions(report, findings, deps),
         },
         "findings": findings,
         "semantic": dict(getattr(result, "semantic", {}) or {}),

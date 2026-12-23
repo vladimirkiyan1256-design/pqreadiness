@@ -29,6 +29,7 @@ from .models import CryptoAsset, ScanResult
 from .context import CATEGORIES, category, risk_text, usage_context
 from .registry import ALGORITHMS, BUG_KEYS
 from .planning import migration_steps
+from .canonical import risk_dimension_scores
 from .score import RISK_MEANING, ScoreReport, bug_findings, grade_for, top_findings
 
 SEVERITY_RU = {
@@ -73,11 +74,27 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
             scanned,
         ]
     else:
+        dims = risk_dimension_scores(score)
+        impl = dims["implementation_security"]
+        dep = dims["dependency_security"]
+        pq = dims["pq_readiness"]
         lines = [
             f"Риск сегодня: {score.grade} ({score.score} из 100) — "
             f"{RISK_MEANING.get(score.grade, RISK_MEANING['F'])}",
             f"Готовность к постквантовой миграции: {score.pq_grade} ({score.pq_score} из 100) — "
             f"квантово-уязвимые, но рабочие сегодня алгоритмы",
+            f"Криптографическая реализация (сегодня): {impl['grade']} ({impl['score']} из 100) — "
+            f"слабые и устаревшие алгоритмы в собственном коде, вклад в штраф "
+            f"{impl['penalty']:g}; информационные находки с нулевым штрафом не считаются "
+            f"подтверждёнными проблемами",
+            (f"Уязвимости зависимостей: {dep['grade']} ({dep['score']} из 100) — "
+             f"уязвимых версий {score.dependency_total}, штраф {dep['penalty']:g} "
+             f"к «Риску сегодня»; на PQ-готовность не влияют")
+            if (score.dependency_total or score.dependency_count or score.manifest_count)
+            else "Уязвимости зависимостей: не проверялись — манифестов зависимостей не найдено",
+            f"Постквантовая готовность: {pq['grade']} ({pq['score']} из 100) — "
+            f"квантово-уязвимых алгоритмов {score.quantum_vulnerable}, штраф {pq['penalty']:g}; "
+            f"уязвимости зависимостей в эту оценку не входят",
             inventory,
             f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
             scanned,
@@ -122,7 +139,7 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Уязвимых версий в манифестах: {score.dependency_total}{kev}{dev} "
             + ("(в ось багов не входят)" if score.bug_score is not None
-               else f"(−{score.dependency_penalties:g} к оценке)"))
+               else f"(−{score.dependency_penalties:g} к «Риску сегодня», не к PQ-готовности)"))
     base = getattr(score, "dependency_base", "")
     if getattr(score, "dependency_count", 0) and not getattr(score, "dependencies_checked", False):
         lines.append(
@@ -892,8 +909,12 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
          "батч-проверки. Устаревшие алгоритмы и постквантовая устойчивость в эту оценку "
          "не входят: это отдельная шкала другого продукта."
          if bounty else
-         "- Оценок две. «Риск сегодня» считает сломанное и устаревшее: MD5, SHA-1, DES, RC4, TLS 1.0. "
-         "«PQ-готовность» считает квантово-уязвимое, что пока работает штатно: RSA, ECDH, ECDSA, DH."),
+         "- Риск разделён на три измерения и не смешивается. «Криптографическая реализация (сегодня)» — "
+         "слабые и устаревшие алгоритмы в собственном коде: MD5, SHA-1, DES, RC4, TLS 1.0; "
+         "информационные находки с нулевым штрафом не считаются подтверждёнными проблемами. "
+         "«Уязвимости зависимостей» — совпадения версий в манифестах с базой уязвимостей; штраф снижает "
+         "«Риск сегодня», но не PQ-готовность. «PQ-готовность» — квантово-уязвимое, что пока работает "
+         "штатно: RSA, ECDH, ECDSA, DH. «Риск сегодня» = реализация + зависимости."),
         "- Штраф за повторные находки одного алгоритма затухает (100%, 50%, 25%, дальше 10%), "
         "поэтому десять адресов с ECDH не стоят столько же, сколько десять разных дефектов.",
         *([] if bounty else [

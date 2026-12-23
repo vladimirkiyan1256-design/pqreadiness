@@ -280,8 +280,13 @@ def build_context(result: ScanResult, dataset: str | None, dependency_findings=N
     return {"topics": topics, "versions": versions}
 
 
-def _finding_contexts(findings, *, limit: int = 3) -> list:
-    """Version findings as report contexts, so every base renders the same way."""
+def _finding_contexts(findings, *, limit: int | None = None) -> list:
+    """Version findings as report contexts, so every base renders the same way.
+
+    Every distinct advisory is kept: the readable report must list the same set as
+    ``scan.json`` and SARIF.  ``limit`` stays available for callers that ask for a
+    deliberately short list.
+    """
     from .bankdata import FindingContext, Ref
 
     grouped: dict[tuple[str, str, str], FindingContext] = {}
@@ -314,7 +319,7 @@ def _finding_contexts(findings, *, limit: int = 3) -> list:
         # Crates from one fork share the `git@<sha>` id: for git refs the crate name is
         # part of the identity, otherwise the second crate was dropped from the card.
         ident = (finding.ref_id, product if git else "")
-        if len(ctx.refs) >= limit or any(
+        if (limit is not None and len(ctx.refs) >= limit) or any(
                 (ref.id, ref.product if ref.kind == "git" else "") == ident
                 for ref in ctx.refs):
             continue

@@ -123,8 +123,19 @@ def test_full_chain_on_one_commit_is_consistent(monkeypatch, tmp_path):
         for r in sarif["runs"][0]["results"]
     ]
     assert set(sarif_ids) == expected_ids
+    statement_ids = [s["@id"] for s in vex["statements"]]
+    assert len(statement_ids) == len(set(statement_ids))
     vex_ids = {s["vulnerability"]["@id"] for s in vex["statements"]}
-    assert vex_ids == set(finding_ids)
+    dependency_vex_ids = {
+        d["id"] for d in scan["dependencies"]
+        if d.get("advisory") and d.get("source") != "git"
+    }
+    assert vex_ids == set(finding_ids) | dependency_vex_ids
+    assert all(
+        s["status"] == "under_investigation"
+        for s in vex["statements"]
+        if s["vulnerability"]["@id"] in dependency_vex_ids
+    )
     cbom_locations = {
         (o["location"], o["line"])
         for comp in cbom.get("components") or []

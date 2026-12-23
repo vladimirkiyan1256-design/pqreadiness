@@ -279,11 +279,19 @@ def _asset_records(result) -> list[dict[str, Any]]:
 
 
 def _dependency_record(item: Any) -> dict[str, Any]:
+    from .canonical import finding_id_for_dependency
+
     if isinstance(item, Mapping):
         data = dict(item)
+        if not data.get("id"):
+            advisory = data.get("advisory") or data.get("ref_id") or ""
+            data["id"] = (f"{data.get('dependency', '')}@{data.get('version', '')}:{advisory}"
+                          if advisory else data.get("dependency", ""))
     else:
         data = {
-            "id": getattr(item, "id", "") or getattr(item, "dependency", ""),
+            # One card per advisory: the package name alone collapsed every advisory of
+            # a package into its first card.  The id is the same one scan.json uses.
+            "id": finding_id_for_dependency(item),
             "dependency": getattr(item, "dependency", ""),
             "version": getattr(item, "version", ""),
             "ecosystem": getattr(item, "ecosystem", ""),
