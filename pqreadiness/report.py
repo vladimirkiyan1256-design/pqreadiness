@@ -1144,7 +1144,9 @@ def _validation_verdict(record: dict) -> str:
         if isinstance(outcome, str) and outcome in ADVISORY_RU:
             return ADVISORY_RU[outcome]
         return ADVISORY_UNKNOWN_RU
-    return VALIDATION_RU.get(outcome, outcome or "")
+    if not isinstance(outcome, str):
+        return ""
+    return VALIDATION_RU.get(outcome, outcome)
 
 
 def _validation_trust_columns(record: dict) -> tuple[str, str, str]:
@@ -1200,9 +1202,11 @@ def _validation_md(result: ScanResult) -> list[str]:
             _validation_verdict(record), record.get("status", ""),
             integrity, trusted, adv))
     lines += ["",
-              "Ограничения: наблюдения динамических тестов сообщает процесс worker, "
+              "Ограничения: наблюдения выполненных динамических тестов сообщает процесс worker, "
               "разделённый с проверяемым кодом (observations_integrity=untrusted-worker, "
-              "observations_trusted=false, advisory=true), поэтому они носят "
+              "observations_trusted=false, advisory=true); исполнение без корректного "
+              "payload описывается статусом исполнения и не считается наблюдением, поэтому "
+              "наблюдения носят "
               "вспомогательный характер и не подтверждают дефект и не доказывают "
               "безопасность; ни «сработало», ни «не сработало» не меняет риск. "
               "Сравниваются два вызова с одинаковыми аргументами, поэтому повтор nonce "
@@ -1236,10 +1240,11 @@ def _validation_html(result: ScanResult) -> str:
     return ("<h2>Проверяющие тесты</h2>"
             "<p>Тесты §7.5 проверяют гипотезы §7.3: изолированное исполнение, без сети, "
             "с ограничениями времени, памяти и процессора; аргументы синтезируются по "
-            f"именам параметров. Записано {len(rows)}. Наблюдения поступают из процесса "
-            "worker, разделённого с проверяемым кодом (observations_integrity="
-            "untrusted-worker, observations_trusted=false, advisory=true): они "
-            "вспомогательные и не подтверждают дефект и не доказывают безопасность.</p>"
+            f"именам параметров. Записано {len(rows)}. Наблюдения выполненных проб "
+            "поступают из процесса worker, разделённого с проверяемым кодом "
+            "(observations_integrity=untrusted-worker, observations_trusted=false, "
+            "advisory=true); исполнение без корректного payload в их число не входит. "
+            "Наблюдения вспомогательные и не подтверждают дефект и не доказывают безопасность.</p>"
             "<table class='validation'><thead><tr><th>Тест</th><th>Где</th><th>Гипотеза</th>"
             "<th>Итог</th><th>Статус</th><th>observations_integrity</th>"
             "<th>observations_trusted</th><th>advisory</th></tr></thead>"

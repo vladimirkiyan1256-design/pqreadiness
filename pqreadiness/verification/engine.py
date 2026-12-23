@@ -75,10 +75,11 @@ def program_probe(value: Any) -> tuple[dict[str, Any] | None, str]:
     Accepted shape: ``{"language": "go", "files": {"main.go": "..."},
     "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}]}``.
     ``program`` may wrap ``files``/``commands``/``env`` as returned by
-    :mod:`pqreadiness.xmodule.languages`.  The program follows the probe
+    :mod:`pqreadiness.xmodule.languages`.  The program follows the worker
     protocol: it writes one JSON frame prefixed with
-    ``PQR_PROBE_PAYLOAD_V1:`` to stdout.  Anything outside the shape is refused before
-    execution, never treated as a negative test.
+    ``PQR_PROBE_PAYLOAD_V1:`` to fd 3, the trusted relay validates it and
+    forwards it on the protocol channel.  Anything outside the shape is refused
+    before execution, never treated as a negative test.
     """
     if not isinstance(value, Mapping):
         return None, "probe должен быть строкой Python или объектом программы"
@@ -309,6 +310,7 @@ def normalize_record(record: Mapping[str, Any], *,
     """
     method_name = str(record.get("method") or default_method or "").strip()
     trusted = False
+    observed = False
     method = methods.get(method_name)
     if method is None:
         return None, f"недопустимый метод подтверждения: {method_name or 'не указан'}"
@@ -325,11 +327,14 @@ def normalize_record(record: Mapping[str, Any], *,
         reason = _harness_provenance_problem(record, outcome)
         if reason:
             return None, reason
-        if outcome in ("reproduced", "not-reproduced") or record.get("probe_result") is not None:
+        if outcome not in ("timeout", "error", "not-run", "unsupported") and (
+                outcome in ("reproduced", "not-reproduced")
+                or record.get("probe_result") is not None):
             # The engine decides from the attested observations; a record's own
             # reproduced/confirmed fields never promote it.
             prov = record.get("harness") if isinstance(record.get("harness"), Mapping) else {}
             probe_result = record.get("probe_result")
+            observed = isinstance(probe_result, Mapping)
             if claim == "reachability" and isinstance(probe_result, Mapping) \
                     and isinstance(probe_result.get("reached"), bool):
                 assessed = {
@@ -365,6 +370,11 @@ def normalize_record(record: Mapping[str, Any], *,
                       "evidence": evidence_block}
     status = verify.status_for(claim, outcome)
     normalized = {key: value for key, value in record.items() if key != "status"}
+    if method.kind == methods.DYNAMIC and outcome in (
+            "timeout", "error", "not-run", "unsupported"):
+        for key in ("observations_integrity", "observations_trusted",
+                    "advisory", "observations_verdict", "probe_result"):
+            normalized.pop(key, None)
     normalized["method"] = method_name
     normalized["kind"] = method.kind
     normalized["claim"] = claim
@@ -375,12 +385,16 @@ def normalize_record(record: Mapping[str, Any], *,
             normalized["observations_integrity"] = "verified"
             normalized["observations_trusted"] = True
             normalized["advisory"] = False
-        else:
+        elif observed:
             normalized["observations_integrity"] = "untrusted-worker"
             normalized["observations_trusted"] = False
             normalized["advisory"] = True
             if outcome in ("reproduced", "not-reproduced", "reached", "not-reached"):
                 normalized["status"] = verify.MANUAL
+        else:
+            for key in ("observations_integrity", "observations_trusted", "advisory",
+                        "observations_verdict"):
+                normalized.pop(key, None)
     return normalized, ""
 
 

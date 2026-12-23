@@ -594,3 +594,132 @@ def test_unsupported_path_beyond_the_limit_keeps_its_status(tmp_path):
     assert len(records) == 1
     assert records[0]["outcome"] == "unsupported"
     assert records[0]["status"] == "needs-manual-review"
+
+
+@requires_sandbox
+def test_target_stdout_print_does_not_lose_probe_observations(tmp_path):
+    probe = (
+        "import sys\n"
+        "print('noise on stdout')\n"
+        "sys.stdout.write('PQR_PROBE_PAYLOAD_V1:not-a-frame\\n')\n"
+        "finish('reproduced', 'fixed iv')\n"
+    )
+    result = harness.run(probe, root=tmp_path,
+                         limits=harness.Limits(timeout=10))
+    assert result.error == "", result.error
+    assert result.outcome == "reproduced"
+    assert result.result["detail"] == "fixed iv"
+
+
+@requires_sandbox
+def test_payload_frame_on_stdout_alone_is_not_accepted(tmp_path):
+    probe = (
+        "import sys\n"
+        "print('PQR_PROBE_PAYLOAD_V1:{\"outcome\": \"reproduced\"}')\n"
+        "sys.exit(0)\n"
+    )
+    result = harness.run(probe, root=tmp_path,
+                         limits=harness.Limits(timeout=10))
+    assert result.outcome == "error"
+    assert result.result is None
+    assert "no result" in result.error
+
+
+def test_collect_process_none_chunk_does_not_drop_output(monkeypatch):
+    import os
+
+    out_r, out_w = os.pipe()
+    os.write(out_w, b"payload-data")
+    os.close(out_w)
+    err_r, err_w = os.pipe()
+    os.close(err_w)
+    out_stream = os.fdopen(out_r, "rb", buffering=0)
+    err_stream = os.fdopen(err_r, "rb", buffering=0)
+
+    class _NoneThenData:
+        def __init__(self, inner):
+            self.inner = inner
+            self.none_once = True
+
+        def read(self, size):
+            if self.none_once:
+                self.none_once = False
+                return None
+            return self.inner.read(size)
+
+        def fileno(self):
+            return self.inner.fileno()
+
+        def close(self):
+            self.inner.close()
+
+    class _FakeProcess:
+        pid = os.getpid()
+        returncode = 0
+        stdout = _NoneThenData(out_stream)
+        stderr = err_stream
+
+        def wait(self, timeout=None):
+            return 0
+
+    monkeypatch.setattr(harness.subprocess, "Popen",
+                        lambda *args, **kwargs: _FakeProcess())
+    code, out, _err, timed_out, oversized = harness._collect_process(
+        ["true"], cwd=".", timeout=5, max_stdout=1024)
+    assert code == 0
+    assert out == b"payload-data"
+    assert not timed_out and not oversized
+
+
+def _evaluate_run(test, run):
+    from pqreadiness.xmodule import integration
+
+    return integration.evaluate(test, run)
+
+
+def test_execution_failures_are_not_marked_as_untrusted_observations():
+    from pqreadiness.xmodule import integration
+
+    test = integration.Test(
+        id="t1", kind="nonce-constant", claim="defect", hypothesis="nonce-constant",
+        file="demo.py", line=1, function="encrypt", language="python",
+        names=["iv"], args={"plain": "x"})
+    cases = [
+        (harness.Run(isolated=True, sandbox=harness.SANDBOX, timed_out=True,
+                     exit_code=None), "timeout"),
+        (harness.Run(isolated=True, sandbox=harness.SANDBOX, exit_code=1,
+                     error="error: compilation failed"), "error"),
+        (harness.Run(isolated=True, sandbox=harness.SANDBOX, exit_code=0,
+                     error="no result: probe wrote no payload frame"), "error"),
+        (harness.Run(isolated=True, sandbox=harness.SANDBOX, exit_code=None,
+                     unsupported="unsupported: no toolchain"), "unsupported"),
+        (harness.Run(isolated=True, sandbox=harness.SANDBOX, exit_code=0,
+                     result={"outcome": "not-run", "detail": "skipped"}), "not-run"),
+        (harness.Run(isolated=False, exit_code=0,
+                     result={"outcome": "reproduced"}), "unsupported"),
+        (harness.Run(isolated=True, sandbox=harness.SANDBOX, exit_code=0,
+                     error="", result=None), "error"),
+    ]
+    for run, expected in cases:
+        record = _evaluate_run(test, run)
+        assert record["outcome"] == expected, (run, record)
+        assert "observations_integrity" not in record
+        assert "observations_trusted" not in record
+        assert "advisory" not in record
+        assert "probe_result" not in record
+
+
+@requires_sandbox
+def test_probe_observations_are_untrusted_advisory_and_keep_verdict(tmp_path):
+    test = integration.Test(
+        id="t1", kind="nonce-constant", claim="defect", hypothesis="nonce-constant",
+        file="demo.py", line=1, function="encrypt", language="python",
+        names=["iv"], args={"plain": "x"})
+    result = harness.run("finish('reproduced', 'fixed iv')\n", root=tmp_path,
+                         limits=harness.Limits(timeout=10))
+    record = _evaluate_run(test, result)
+    assert record["observations_integrity"] == "untrusted-worker"
+    assert record["observations_trusted"] is False
+    assert record["advisory"] is True
+    assert record["observations_verdict"]
+    assert record["probe_result"]["outcome"] == "reproduced"

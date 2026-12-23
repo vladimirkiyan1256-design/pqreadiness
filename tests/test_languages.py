@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import sys
 import shutil
 import struct
 import subprocess
@@ -44,10 +45,11 @@ SOURCES = {
         "javac", "Demo.java", "package demo;\n"
         "public class Demo {\n"
         "  public static byte[] encrypt(byte[] plain) {\n"
+        '    System.out.println("target noise on stdout");\n'
         "    byte[] iv = new byte[]{1,2,3,4,5,6,7,8};\n"
         "    return iv;\n"
         "  }\n"
-        "}\n", 5, "encrypt", ["iv"], {"plain": "x"}, languages.java_program),
+        "}\n", 6, "encrypt", ["iv"], {"plain": "x"}, languages.java_program),
     "javascript": (
         "node", "demo.js",
         "function encrypt(plain) {\n"
@@ -146,16 +148,50 @@ def _run_direct(program, workdir):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
     env = _direct_env(workdir)
-    run_stdout = []
+    # Unsandboxed runs share the host uid, so RLIMIT_NPROC counts unrelated
+    # processes too; at 64 the JVM failed to start threads with EAGAIN.
+    env.update({"PQR_LIMIT_CPU": "30", "PQR_LIMIT_MEM": "4096",
+                "PQR_LIMIT_FILE": "256", "PQR_LIMIT_NPROC": "512"})
+    launcher = workdir / "_pqr_launch.py"
+    launcher.write_text(harness._LAUNCHER, encoding="utf-8")
+    run_stdout = ""
     for step in program["commands"]:
-        done = subprocess.run(step["argv"], cwd=workdir, env=env,
+        argv = step["argv"]
+        if step.get("phase") == "run":
+            argv = [sys.executable, "-s", "-B", str(launcher),
+                    harness.RELAY_FLAG, *argv]
+        done = subprocess.run(argv, cwd=workdir, env=env,
                               capture_output=True, text=True, timeout=90)
         assert done.returncode == 0, done.stderr
-        if step.get("phase", "run") != "build":
-            run_stdout.append(done.stdout)
-    payload, parse_error = harness._parse_payload("".join(run_stdout).encode("utf-8"))
+        if step.get("phase") == "run":
+            run_stdout = done.stdout
+    payload, parse_error = harness._parse_payload(run_stdout.encode())
     assert payload is not None, parse_error
     return payload
+
+
+def test_python_preamble_payload_survives_target_stdout(tmp_path):
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    script = workdir / "probe.py"
+    script.write_text(
+        harness.PREAMBLE + "\n"
+        "print('noise before result')\n"
+        "finish('reproduced', 'fixed iv')\n"
+        "print('noise after result')\n", encoding="utf-8")
+    env = _direct_env(workdir)
+    env["PQR_TEST_ROOT"] = str(workdir)
+    done = subprocess.run([sys.executable, "-s", "-B", str(script)],
+                          cwd=workdir, env=env, capture_output=True,
+                          text=True, timeout=30)
+    assert done.returncode == 0, done.stderr
+    assert "noise before result" in done.stderr
+    assert "noise after result" in done.stderr
+    assert "noise" not in done.stdout
+    payload, parse_error = harness._parse_payload(done.stdout.encode())
+    assert payload is not None, parse_error
+    assert payload["outcome"] == "reproduced"
+    assert payload["detail"] == "fixed iv"
 
 
 @pytest.mark.parametrize("language", sorted(SOURCES))

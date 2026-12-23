@@ -97,6 +97,34 @@ def test_forged_or_incomplete_provenance_is_refused():
         assert reason
 
 
+def test_execution_failures_never_get_observation_markers(monkeypatch):
+    from pqreadiness.verification import engine as verification_engine
+
+    monkeypatch.setattr(verification_engine.harness, "verify_provenance",
+                        lambda *args, **kwargs: "")
+    limits = {"timeout": 10, "cpu_seconds": 5, "memory_mb": 512, "file_mb": 8}
+    probe_result = {"outcome": "evidence", "detail": "", "calls": []}
+    for outcome in ("timeout", "error", "not-run", "unsupported"):
+        record, reason = normalize_record({
+            "method": "unit-test", "outcome": outcome, "claim": "defect",
+            "probe_result": probe_result,
+            "observations_integrity": "untrusted-worker",
+            "observations_trusted": False, "advisory": True,
+            "observations_verdict": "error",
+            "harness": {
+                "engine": "pqreadiness.harness", "isolated": True,
+                "limits": limits, "timed_out": outcome == "timeout",
+                "probe_sha256": "a" * 64,
+                "result_sha256": harness._result_digest(dict(probe_result)),
+            },
+        })
+        assert record is not None, (outcome, reason)
+        assert record["outcome"] == outcome
+        for key in ("observations_integrity", "observations_trusted",
+                    "advisory", "observations_verdict", "probe_result"):
+            assert key not in record, (outcome, key, record)
+
+
 def test_no_public_api_mints_trusted_generated_markers():
     from pqreadiness.verification import evidence
 
@@ -858,7 +886,7 @@ GO_PROBE = {
     "language": "go",
     "files": {"main.go": (
         'package main\n'
-        'import ("encoding/json"; "fmt")\n'
+        'import ("encoding/json"; "os")\n'
         'func main() {\n'
         '  body, _ := json.Marshal(map[string]any{\n'
         '    "outcome": "evidence", "protocol": "pqreadiness-probe/2",\n'
@@ -871,7 +899,10 @@ GO_PROBE = {
         '      {"inputs": map[string]any{"call": 1}, "observations": map[string]any{"iv": "abc"}},\n'
         '    },\n'
         '  })\n'
-        '  fmt.Println("PQR_PROBE_PAYLOAD_V1:" + string(body))\n'
+        '  file := os.NewFile(3, "payload")\n'
+        '  if file == nil { panic("no payload channel") }\n'
+        '  _, _ = file.WriteString("PQR_PROBE_PAYLOAD_V1:" + string(body) + "\\n")\n'
+        '  _ = file.Close()\n'
         '}\n')},
     "commands": [
         {"argv": ["go", "build", "-o", "probe", "main.go"], "phase": "build",
@@ -885,8 +916,14 @@ JAVA_PROBE = {
     "files": {"Probe.java": r'''public class Probe {
   public static void main(String[] args) throws Exception {
     String json = "{\"outcome\":\"evidence\",\"protocol\":\"pqreadiness-probe/2\",\"test_version\":\"1\",\"detail\":\"java probe reproduced fixed iv\",\"reached\":true,\"error\":\"\",\"property\":{\"id\":\"nonce-uniqueness\",\"variable\":\"iv\"},\"target\":{\"function\":\"encrypt\"},\"calls\":[{\"inputs\":{\"call\":0},\"observations\":{\"iv\":\"abc\"}},{\"inputs\":{\"call\":1},\"observations\":{\"iv\":\"abc\"}}]}";
-    System.out.println("PQR_PROBE_PAYLOAD_V1:" + json);
-    System.out.flush();
+    try {
+      java.nio.file.Files.writeString(
+          java.nio.file.Paths.get("/proc/self/fd/3"),
+          "PQR_PROBE_PAYLOAD_V1:" + json + "\n",
+          java.nio.file.StandardOpenOption.WRITE);
+    } catch (java.io.IOException exc) {
+      throw new RuntimeException(exc);
+    }
   }
 }
 '''},

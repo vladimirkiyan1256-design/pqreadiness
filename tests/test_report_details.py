@@ -457,3 +457,42 @@ def test_untrusted_verdict_with_dict_status_returns_neutral_text():
               "observations_integrity": "untrusted-worker"}
     assert _validation_verdict(record) == "наблюдение без подтверждения (untrusted-worker): " \
         "результат не распознан; не подтверждает и не опровергает дефект"
+
+
+def test_trusted_verdict_with_non_string_status_returns_empty():
+    for outcome in ({"status": "reproduced"}, ["reproduced"], 123, None):
+        record = {"outcome": outcome, "observations_trusted": True,
+                  "observations_integrity": "attested"}
+        assert _validation_verdict(record) == ""
+
+
+def test_failed_probe_without_payload_is_not_counted_as_advisory():
+    from pqreadiness.models import AlgorithmInfo, CryptoAsset, ScanResult
+    from pqreadiness.report import to_html, to_markdown
+    from pqreadiness.score import score
+
+    algorithm = AlgorithmInfo(key="aes-128-cbc", label="AES-128-CBC",
+                              family="symmetric", primitive="block-cipher")
+    asset = CryptoAsset(algorithm=algorithm, surface="source",
+                        location="demo.py:5", line=5)
+    asset.validation = [
+        {"id": "t-1", "file": "demo.py", "line": 5, "hypothesis": "h",
+         "outcome": "timeout", "status": "manual",
+         "detail": "превышен лимит времени"},
+        {"id": "t-2", "file": "demo.py", "line": 5, "hypothesis": "h",
+         "outcome": "inconclusive", "status": "needs-manual-review",
+         "observations_integrity": "untrusted-worker",
+         "observations_trusted": False, "advisory": True,
+         "observations_verdict": "reproduced",
+         "detail": "наблюдение без подтверждения (untrusted-worker): сработало"},
+    ]
+    scan = ScanResult(scanned_files=1)
+    scan.add(asset)
+    scan.integration = {"planned": 2, "executed": 2, "advisory": 1}
+    md = to_markdown(scan, score(scan), target="demo")
+    page = to_html(scan, score(scan), target="demo")
+    assert "наблюдений без подтверждения (untrusted-worker) 1" in md
+    assert "наблюдений без подтверждения (untrusted-worker) 2" not in md
+    assert md.count("превышен лимит времени") == 1
+    assert "превышен лимит времени" in page
+    assert "наблюдений без подтверждения (untrusted-worker) 1" not in page

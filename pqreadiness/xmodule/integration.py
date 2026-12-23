@@ -425,9 +425,10 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     observed = verification_engine.probe_evidence.VERDICT_OUTCOME.get(
         raw_observed, raw_observed)
     reach = observed if observed in ("reached", "not-reached") else outcome
-    if test.claim == "reachability" and reach in ("reached", "not-reached"):
-        detail = "строка приёмника выполнена" if reach == "reached" else \
-            "строка приёмника не выполнена с синтезированными аргументами"
+    has_observations = bool(_assessed) and isinstance(run.result, dict)
+    if has_observations and test.claim == "reachability" and reach in ("reached", "not-reached"):
+        detail = "наблюдение без подтверждения: строка приёмника достигнута" if reach == "reached" else \
+            "наблюдение без подтверждения: строка приёмника не достигнута с синтезированными аргументами"
     status = status_for(test.claim, outcome)
     if outcome in ("reproduced", "not-reproduced", "reached", "not-reached"):
         status = "needs-manual-review"
@@ -435,13 +436,16 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     record.update({"outcome": outcome, "status": status,
                    "detail": detail, "seconds": run.seconds,
                    "limits": run.limits.to_dict(),
-                   "probe_sha256": run.probe_sha256,
-                   "observations_integrity": "untrusted-worker",
-                   "observations_trusted": False,
-                   "advisory": True,
-                   "observations_verdict": observed,
-                   "probe_result": dict(run.result) if isinstance(run.result, dict) else None,
-                   "harness": run.provenance()})
+                   "probe_sha256": run.probe_sha256})
+    if has_observations:
+        record.update({
+            "observations_integrity": "untrusted-worker",
+            "observations_trusted": False,
+            "advisory": True,
+            "observations_verdict": observed,
+            "probe_result": dict(run.result),
+        })
+    record["harness"] = run.provenance()
     return record
 
 
@@ -480,7 +484,7 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
     nothing is imported and no status moves.
     """
     tests = plan(graph, assets, root)
-    executed = unsupported = inconclusive = 0
+    executed = unsupported = inconclusive = advisory = 0
     for test in tests:
         if test.reason:
             record = test.plan_record()
@@ -531,6 +535,8 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
                 result = harness.run(probe(test, root), root=root, limits=limits)
             record = evaluate(test, result)
             executed += 1
+            if record.get("advisory") is True:
+                advisory += 1
         if record["outcome"] == "unsupported":
             unsupported += 1
         if record["outcome"] == "inconclusive":
@@ -539,6 +545,6 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
             test.asset.validation = list(getattr(test.asset, "validation", ()) or ()) + [record]
     return {"mode": "generated-tests" if execute else "static-only",
             "planned": len(tests), "executed": executed,
-            "advisory": executed,
+            "advisory": advisory,
             "unsupported": unsupported, "inconclusive": inconclusive,
             "invariants": invariants(graph, root, assets)}

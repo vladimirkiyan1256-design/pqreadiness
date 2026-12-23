@@ -492,6 +492,7 @@ import (
 \t"encoding/json"
 \t"fmt"
 \t"os"
+\t"syscall"
 )
 
 var __pqrCalls [][][2]string
@@ -540,6 +541,7 @@ func __pqrInvoke() {
 }
 
 func init() {
+\tsyscall.CloseOnExec(3)
 \tfor i := 0; i < CALL_COUNT; i++ {
 \t\t__pqrCurrent = nil
 \t\t__pqrInvoke()
@@ -574,7 +576,10 @@ func init() {
 \t\tpayload["target"] = map[string]interface{}{"function": __pqrTarget}
 \t}
 \tdata, _ := json.Marshal(payload)
-\tfmt.Println("PQR_PROBE_PAYLOAD_V1:" + string(data))
+\tif file := os.NewFile(3, "pqr-payload"); file != nil {
+\t\t_, _ = file.WriteString("PQR_PROBE_PAYLOAD_V1:" + string(data) + "\\n")
+\t\t_ = file.Close()
+\t}
 \tos.Exit(0)
 }
 
@@ -713,8 +718,12 @@ public class __PqrProbe {
             json.append("}}");
         }
         json.append("]}");
-        System.out.println("PQR_PROBE_PAYLOAD_V1:" + json.toString());
-        System.out.flush();
+        try {
+            Files.writeString(Paths.get("/proc/self/fd/3"),
+                "PQR_PROBE_PAYLOAD_V1:" + json.toString() + "\\n",
+                StandardOpenOption.WRITE);
+        } catch (IOException ignored) {
+        }
     }
 }
 """
@@ -912,7 +921,14 @@ if (__property !== "" && __outcome === "ok") {
     calls: __structured
   };
 }
-process.stdout.write("PQR_PROBE_PAYLOAD_V1:" + JSON.stringify(__payload) + "\\n");
+(function (text) {
+  try {
+    var fs = require("fs");
+    var buf = Buffer.from(text, "utf8");
+    var offset = 0;
+    while (offset < buf.length) offset += fs.writeSync(3, buf, offset, buf.length - offset);
+  } catch (e) {}
+})("PQR_PROBE_PAYLOAD_V1:" + JSON.stringify(__payload) + "\\n");
 """
 
 
@@ -960,7 +976,8 @@ def javascript_program(test: Any, root: str) -> dict:
 
 # ------------------------------------------------------------- TypeScript ----
 
-_TS_PREAMBLE = "declare var require: any;\ndeclare var process: any;\n"
+_TS_PREAMBLE = ("declare var require: any;\ndeclare var process: any;\n"
+                "declare var Buffer: any;\n")
 
 
 def _ts_params(lines: list[str], function: str, before: int) -> list[str]:
@@ -1121,8 +1138,12 @@ object __PqrProbe {
             }
             json.append("]}")
         }
-        System.out.println("PQR_PROBE_PAYLOAD_V1:" + json.toString())
-        System.out.flush()
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Paths.get("/proc/self/fd/3"),
+                "PQR_PROBE_PAYLOAD_V1:" + json.toString() + "\\n",
+                java.nio.file.StandardOpenOption.WRITE)
+        } catch (java.io.IOException ignored) {
+        }
     }
 }
 
@@ -1385,6 +1406,8 @@ fn __pqr_escape(text: &str) -> String {
 }
 
 fn main() {
+    extern "C" { fn fcntl(fd: i32, cmd: i32, arg: i32) -> i32; }
+    unsafe { fcntl(3, 2, 1); }
     for _ in 0..CALL_COUNT {
         if let Ok(mut current) = __PQR_CURRENT.lock() { current.clear(); }
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1436,7 +1459,13 @@ fn main() {
             "{{\\"outcome\\":\\"{}\\",\\"detail\\":\\"{}\\",\\"reached\\":{},\\"error\\":\\"{}\\",\\"calls\\":[{}]}}",
             outcome, __pqr_escape(&detail), reached, __pqr_escape(&error), rendered.join(","))
     };
-    println!("PQR_PROBE_PAYLOAD_V1:{}", json);
+    {
+        use std::os::unix::io::FromRawFd;
+        let mut file = unsafe { std::fs::File::from_raw_fd(3) };
+        let _ = file.write_all(format!("PQR_PROBE_PAYLOAD_V1:{}\\n", json).as_bytes());
+        let _ = file.flush();
+        std::mem::forget(file);
+    }
 }
 """
 
@@ -1503,6 +1532,7 @@ def rust_program(test: Any, root: str) -> dict:
 _C_HELPER = """#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
 
 #define __PQR_MAX_CALLS 64
 #define __PQR_MAX_PAIRS 16
@@ -1640,7 +1670,8 @@ static void __pqr_escape(const char *in, char *out, int cap) {
 }
 
 static void __pqr_finish(void) {
-    FILE *file = stdout;
+    FILE *file = fdopen(3, "w");
+    if (!file) return;
     fputs("PQR_PROBE_PAYLOAD_V1:", file);
     char detail[512];
     char source_detail[256] = "";
@@ -1668,6 +1699,7 @@ static void __pqr_finish(void) {
         }
         fputs("]}\\n", file);
         fflush(file);
+        fclose(file);
         return;
     }
     fprintf(file, "{\\"outcome\\":\\"%s\\",\\"detail\\":\\"%s\\",\\"reached\\":%s,"
@@ -1686,11 +1718,13 @@ static void __pqr_finish(void) {
     }
     fputs("]}\\n", file);
     fflush(file);
+    fclose(file);
 }
 """
 
 _C_MAIN = """
 int main(void) {
+    fcntl(3, F_SETFD, FD_CLOEXEC);
     for (int i = 0; i < CALL_COUNT; i++) {
         __pqr_current_len = 0;
         CALL_LINE;
@@ -2292,7 +2326,13 @@ public static class __PqrProbe {
                 json.Append("}}");
             }
             json.Append("]}");
-            Console.WriteLine("PQR_PROBE_PAYLOAD_V1:" + json.ToString());
+            {
+                try {
+                    byte[] frame = Encoding.UTF8.GetBytes("PQR_PROBE_PAYLOAD_V1:" + json.ToString() + "\\n");
+                    using (var stream = new FileStream("/proc/self/fd/3", FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+                        stream.Write(frame, 0, frame.Length);
+                } catch (IOException ignored) {}
+            }
             return;
         }
         json.Append("{\\"outcome\\":\\"").Append(outcome)
@@ -2312,14 +2352,23 @@ public static class __PqrProbe {
             json.Append(']');
         }
         json.Append("]}");
-        Console.WriteLine("PQR_PROBE_PAYLOAD_V1:" + json.ToString());
+        {
+            try {
+                byte[] frame = Encoding.UTF8.GetBytes("PQR_PROBE_PAYLOAD_V1:" + json.ToString() + "\\n");
+                using (var stream = new FileStream("/proc/self/fd/3", FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+                    stream.Write(frame, 0, frame.Length);
+            } catch (IOException ignored) {}
+        }
     }
 }
 """
 
 _CSHARP_DRIVER = """
 public static class __PqrDriver {
+    [System.Runtime.InteropServices.DllImport("libc")]
+    static extern int fcntl(int fd, int cmd, int arg);
     public static void Main() {
+        fcntl(3, 2, 1);
         try {
             Type target = null;
             foreach (Type candidate in typeof(__PqrDriver).Assembly.GetTypes()) {
