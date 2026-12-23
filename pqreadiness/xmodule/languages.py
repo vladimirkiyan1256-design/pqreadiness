@@ -1038,7 +1038,7 @@ object __PqrProbe {
     fun sha256(text: String): String {
         try {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
-                .digest(("pqreadiness-probe/observe/v1\\u0000" + text).toByteArray(Charsets.UTF_8))
+                .digest(("pqreadiness-probe/observe/v1\u0000" + text).toByteArray(Charsets.UTF_8))
             val out = StringBuilder()
             for (b in digest) out.append(String.format("%02x", b.toInt() and 0xff))
             return out.toString()
@@ -1140,9 +1140,9 @@ object __PqrProbe {
         }
         try {
             java.nio.file.Files.writeString(java.nio.file.Paths.get("/proc/self/fd/3"),
-                "PQR_PROBE_PAYLOAD_V1:" + json.toString() + "\\n",
+                "PQR_PROBE_PAYLOAD_V1:" + json.toString() + "\n",
                 java.nio.file.StandardOpenOption.WRITE)
-        } catch (java.io.IOException ignored) {
+        } catch (ignored: java.io.IOException) {
         }
     }
 }
