@@ -8,7 +8,7 @@
     "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "5c5a66a36127082c37361b23a0b1146f86a7b064",
+    "project_commit": "18eaaa5013daaa06c71937b68a31bed5968ac680",
     "fresh_as_of": "2026-12-23",
     "config": {
       "profile": "enterprise",
@@ -138,7 +138,35 @@
     "scanned_endpoints": 0,
     "excluded": 23,
     "errors": 0,
-    "warnings": 0
+    "warnings": 0,
+    "dimensions": {
+      "implementation_security": {
+        "score": 83.5,
+        "grade": "B",
+        "penalty": 16.5,
+        "findings": 41,
+        "limitations": "только находки в собственном коде; уязвимости зависимостей и постквантовая готовность считаются отдельно"
+      },
+      "dependency_security": {
+        "score": 100.0,
+        "grade": "A",
+        "penalty": 0.0,
+        "findings": 0,
+        "rows": 0,
+        "by_severity": {},
+        "kev": 0,
+        "dev": 0,
+        "git_unverified": 0,
+        "limitations": "только совпадение версии с диапазоном базы уязвимостей; достижимость уязвимого кода и эксплуатируемость не проверялись; git-форки не сравниваются"
+      },
+      "pq_readiness": {
+        "score": 100.0,
+        "grade": "A",
+        "penalty": 0.0,
+        "findings": 0,
+        "limitations": "постквантовая готовность собственного кода; уязвимости зависимостей на эту оценку не влияют"
+      }
+    }
   },
   "findings": [
     {
@@ -2891,10 +2919,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1618,
-        "edges": 2675,
+        "functions": 1622,
+        "edges": 2685,
         "crypto_calls": 37,
-        "unresolved": 6724,
+        "unresolved": 6757,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2940,7 +2968,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 6724 вызовов не разрешено статически"
+      "call-graph: 6757 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
@@ -2952,7 +2980,7 @@
     "files": {
       "scanned": 128,
       "excluded": 23,
-      "skipped_tests": 123,
+      "skipped_tests": 124,
       "endpoints": 0,
       "tls_in_scope": []
     },
