@@ -70,13 +70,42 @@ MAX_STDOUT_BYTES = 1024 * 1024
 MAX_BUILD_OUTPUT_BYTES = 256 * 1024
 MAX_STDERR_BYTES = 64 * 1024
 OBSERVATIONS_INTEGRITY = "untrusted-worker"
+PROTOCOL_FD = 3
+RELAY_FLAG = "--pqr-relay"
 
 # Installed before the target module: no sockets, a fixed seed, and a single
-# place that writes the machine-readable result.  The preamble names its
-# result file through the environment, never through generated code, so a
-# probe's own text cannot move it.
+# place that writes the machine-readable observation frame.  The trusted
+# supervisor owns fd 3 (the protocol pipe to the trusted relay) and forms the
+# only protocol frame; the relay validates and forwards it.  The untrusted
+# target child never receives fd 3: it gets PQR_IPC_FD instead, sends
+# observations over that untrusted IPC pipe, and its stdout is redirected to
+# stderr, so ordinary target prints never touch the protocol.  Direct use of
+# this preamble without the supervisor falls back to fd 3 for the payload.
 PREAMBLE = '''\
 import json, os, random, socket, subprocess, sys
+
+_IPC_ENV = os.environ.get("PQR_IPC_FD", "")
+if _IPC_ENV:
+    _CHANNEL_FD = int(_IPC_ENV)
+    try:
+        os.fstat(_CHANNEL_FD)
+    except OSError:
+        _CHANNEL_FD = -1
+    try:
+        os.dup2(2, 1)
+    except OSError:
+        pass
+else:
+    try:
+        os.fstat(3)
+    except OSError:
+        os.dup2(1, 3)
+        os.dup2(2, 1)
+    _CHANNEL_FD = 3
+try:
+    os.set_inheritable(_CHANNEL_FD, False)
+except (AttributeError, OSError, ValueError):
+    pass
 
 class NetworkBlocked(OSError):
     """Raised instead of a connect: the harness runs probes offline."""
@@ -128,9 +157,19 @@ sys.path.insert(0, PROJECT_ROOT)
 PAYLOAD_PREFIX = "PQR_PROBE_PAYLOAD_V1:"
 
 def _emit_payload(payload):
-    sys.stdout.write(PAYLOAD_PREFIX + json.dumps(payload, ensure_ascii=True,
-                                                 allow_nan=False) + "\\n")
-    sys.stdout.flush()
+    if _CHANNEL_FD < 0:
+        return
+    text = PAYLOAD_PREFIX + json.dumps(payload, ensure_ascii=True,
+                                       allow_nan=False) + "\\n"
+    view = memoryview(text.encode("ascii"))
+    while view:
+        try:
+            written = os.write(_CHANNEL_FD, view)
+        except OSError:
+            return
+        if written <= 0:
+            return
+        view = view[written:]
 
 def finish(outcome, detail="", extra=None):
     payload = {"outcome": outcome, "detail": detail}
@@ -139,7 +178,7 @@ def finish(outcome, detail="", extra=None):
     _emit_payload(payload)
 
 def finish_evidence(property_id, calls, variable="", target="", detail=""):
-    """Report raw probe observations on stdout as untrusted worker testimony."""
+    """Report raw probe observations over the payload channel as untrusted testimony."""
     prop = {"id": property_id}
     if variable:
         prop["variable"] = variable
@@ -556,6 +595,8 @@ def _collect_process(command: list[str], *, cwd: str, timeout: float,
                 except OSError:
                     selector.unregister(stream)
                     continue
+                if chunk is None:
+                    continue
                 if not chunk:
                     selector.unregister(stream)
                     continue
@@ -611,7 +652,11 @@ def _parse_payload(raw: bytes) -> tuple[dict | None, str]:
 
 def _execute_probe(script: str, *, root: str | Path,
                    limits: Limits | None = None) -> Run:
-    """Launch one worker in the OS sandbox; its stdout is untrusted testimony."""
+    """Launch a trusted Python supervisor and an untrusted target child.
+
+    Only the supervisor holds the relay protocol descriptor; the child
+    receives one untrusted IPC pipe and its payload is re-enveloped by the
+    supervisor before reaching the relay."""
     limits = limits or Limits()
     root = Path(root).resolve()
     probe_hash = hashlib.sha256(script.encode("utf-8")).hexdigest()
@@ -628,6 +673,8 @@ def _execute_probe(script: str, *, root: str | Path,
     started = time.monotonic()
     try:
         probe_path.write_text(PREAMBLE + "\n" + script, encoding="utf-8")
+        (workdir / "_pqr_supervisor.py").write_text(_SUPERVISOR, encoding="utf-8")
+        (workdir / "_pqr_launch.py").write_text(_LAUNCHER, encoding="utf-8")
         python = _runtime_python()
         env = {
             "PATH": "/usr/local/bin:/usr/bin:/bin",
@@ -639,6 +686,10 @@ def _execute_probe(script: str, *, root: str | Path,
             "PYTHONDONTWRITEBYTECODE": "1",
             "PQR_TEST_ROOT": str(root),
             "PQR_TEST_LIMITS": json.dumps(limits.to_dict()),
+            "PQR_LIMIT_CPU": str(limits.cpu_seconds),
+            "PQR_LIMIT_MEM": str(limits.memory_mb),
+            "PQR_LIMIT_FILE": str(limits.file_mb),
+            "PQR_LIMIT_NPROC": "64",
         }
         command = [
             binary, "--die-with-parent", "--new-session", "--clearenv",
@@ -657,14 +708,19 @@ def _execute_probe(script: str, *, root: str | Path,
         ])
         for key, value in env.items():
             command.extend(["--setenv", key, value])
-        command.extend(["--", python, "-s", "-B", str(probe_path)])
+        command.extend([
+            "--", python, "-s", "-B", str(workdir / "_pqr_launch.py"),
+            RELAY_FLAG, python, "-s", "-B",
+            str(workdir / "_pqr_supervisor.py"),
+            python, "-s", "-B", str(probe_path),
+        ])
         exit_code, stdout, stderr, timed_out, oversized = _collect_process(
             command, cwd=str(workdir), timeout=limits.timeout,
             max_stdout=MAX_STDOUT_BYTES)
         finished = Run(
             timed_out=timed_out,
             exit_code=exit_code,
-            stdout=stdout.decode("utf-8", "replace")[-4000:],
+            stdout="",
             stderr=stderr.decode("utf-8", "replace")[-4000:],
             seconds=round(time.monotonic() - started, 3),
             limits=limits,
@@ -707,25 +763,347 @@ def _kill(process: subprocess.Popen) -> None:
         process.kill()
 
 
-_LAUNCHER = """\
-import os, resource, sys
-limits = {
-    "cpu": int(os.environ.get("PQR_LIMIT_CPU", "5")),
-    "mem": int(os.environ.get("PQR_LIMIT_MEM", "512")) * 1024 * 1024,
-    "file": int(os.environ.get("PQR_LIMIT_FILE", "8")) * 1024 * 1024,
+_SUPERVISOR = """\
+import ctypes, json, os, platform, selectors, subprocess, sys
+
+MAX_PAYLOAD = 1024 * 1024
+PREFIX = "PQR_PROBE_PAYLOAD_V1:"
+PROTOCOL_FD = 3
+DENY = 0x00050001
+ALLOW = 0x7FFF0000
+BLOCKED = {
+    "x86_64": (62, 101, 129, 200, 234, 297, 310, 311, 424),
+    "aarch64": (117, 129, 130, 131, 138, 240, 270, 271, 424),
 }
-limits["nproc"] = int(os.environ.get("PQR_LIMIT_NPROC", "64"))
-for name, value in (("RLIMIT_CPU", limits["cpu"]),
-                    ("RLIMIT_AS", limits["mem"]),
-                    ("RLIMIT_FSIZE", limits["file"]),
-                    ("RLIMIT_NPROC", limits["nproc"]),
-                    ("RLIMIT_CORE", 0)):
-    if hasattr(resource, name):
+
+def _become_non_dumpable():
+    try:
+        ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
+    except (AttributeError, OSError):
+        pass
+
+def _install_child_filter():
+    numbers = BLOCKED.get(platform.machine())
+    if not numbers:
+        raise OSError("unsupported architecture for child signal filter")
+    class Filter(ctypes.Structure):
+        _fields_ = [("code", ctypes.c_ushort), ("jt", ctypes.c_ubyte),
+                    ("jf", ctypes.c_ubyte), ("k", ctypes.c_uint)]
+    class Program(ctypes.Structure):
+        _fields_ = [("len", ctypes.c_ushort),
+                    ("filter", ctypes.POINTER(Filter))]
+    code = []
+    for number in numbers:
+        code.append(Filter(0x20, 0, 0, 0))
+        code.append(Filter(0x15, 0, 1, number))
+        code.append(Filter(0x06, 0, 0, DENY))
+    code.append(Filter(0x06, 0, 0, ALLOW))
+    array = (Filter * len(code))(*code)
+    program = Program(len(code), array)
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(38, 1, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "PR_SET_NO_NEW_PRIVS failed")
+    if libc.prctl(22, 2, ctypes.byref(program), 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "seccomp filter failed")
+    return 0
+
+def _emit(payload):
+    try:
+        text = PREFIX + json.dumps(payload, ensure_ascii=True,
+                                   allow_nan=False) + "\\n"
+    except (TypeError, ValueError):
+        text = PREFIX + json.dumps(
+            {"outcome": "error",
+             "detail": "supervisor: unserializable child payload"},
+            ensure_ascii=True) + "\\n"
+    view = memoryview(text.encode("ascii"))
+    while view:
         try:
-            resource.setrlimit(getattr(resource, name), (value, value))
-        except (ValueError, OSError):
-            pass
-os.execvp(sys.argv[1], sys.argv[1:])
+            written = os.write(PROTOCOL_FD, view)
+        except OSError:
+            return
+        if written <= 0:
+            return
+        view = view[written:]
+
+def _error(detail):
+    _emit({"outcome": "error", "detail": detail})
+
+def _parse_ipc(raw):
+    if not raw:
+        return None, "untrusted child produced no payload"
+    if len(raw) > MAX_PAYLOAD:
+        return None, "untrusted child payload exceeds %d bytes" % MAX_PAYLOAD
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "untrusted child payload is not valid UTF-8"
+    if text.endswith("\\n"):
+        text = text[:-1]
+    if "\\n" in text or "\\r" in text:
+        return None, "untrusted child payload contains extra lines"
+    if not text.startswith(PREFIX):
+        return None, "untrusted child payload has no frame prefix"
+    try:
+        value = json.loads(text[len(PREFIX):])
+    except ValueError as exc:
+        return None, "invalid untrusted child payload: %s" % exc
+    if not isinstance(value, dict):
+        return None, "untrusted child payload is not a JSON object"
+    return value, ""
+
+def _read_bounded(read_fd, process):
+    data = bytearray()
+    os.set_blocking(read_fd, False)
+    selector = selectors.DefaultSelector()
+    selector.register(read_fd, selectors.EVENT_READ)
+    try:
+        while True:
+            events = selector.select(0.05)
+            if events:
+                try:
+                    chunk = os.read(read_fd, 65536)
+                except BlockingIOError:
+                    continue
+                if not chunk:
+                    return bytes(data), ""
+                data.extend(chunk)
+                if len(data) > MAX_PAYLOAD + 1:
+                    try:
+                        process.kill()
+                    except OSError:
+                        pass
+                    return bytes(data), (
+                        "untrusted child payload exceeds %d bytes" % MAX_PAYLOAD)
+            elif process.poll() is not None:
+                while True:
+                    try:
+                        chunk = os.read(read_fd, 65536)
+                    except BlockingIOError:
+                        chunk = b""
+                    if not chunk:
+                        return bytes(data), ""
+                    data.extend(chunk)
+                    if len(data) > MAX_PAYLOAD + 1:
+                        return bytes(data), (
+                            "untrusted child payload exceeds %d bytes"
+                            % MAX_PAYLOAD)
+    finally:
+        selector.close()
+
+def main(argv):
+    if len(argv) < 4:
+        _error("supervisor: missing untrusted child command")
+        return 0
+    _become_non_dumpable()
+    try:
+        os.set_inheritable(PROTOCOL_FD, False)
+    except (AttributeError, OSError):
+        pass
+    read_fd, write_fd = os.pipe()
+    if write_fd == PROTOCOL_FD:
+        os.close(read_fd)
+        os.close(write_fd)
+        _error("supervisor: ipc descriptor collides with protocol descriptor")
+        return 0
+    env = dict(os.environ)
+    env["PQR_IPC_FD"] = str(write_fd)
+    try:
+        process = subprocess.Popen(
+            [argv[1]] + list(argv[2:]),
+            stdin=subprocess.DEVNULL, stdout=2, stderr=None,
+            close_fds=True, pass_fds=(write_fd,), env=env,
+            preexec_fn=_install_child_filter)
+    except (OSError, subprocess.SubprocessError) as exc:
+        os.close(read_fd)
+        os.close(write_fd)
+        _error("supervisor: cannot start untrusted child: %s" % exc)
+        return 0
+    os.close(write_fd)
+    try:
+        data, overflow = _read_bounded(read_fd, process)
+    finally:
+        os.close(read_fd)
+    try:
+        code = process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+        _error("untrusted child did not exit after closing ipc")
+        return 0
+    if overflow:
+        _error(overflow)
+        return 0
+    if code != 0:
+        _error("untrusted child exited with code %d" % code)
+        return 0
+    payload, error = _parse_ipc(data)
+    if error:
+        _error(error)
+        return 0
+    _emit(payload)
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+"""
+
+
+_LAUNCHER = """\
+import json, os, resource, selectors, subprocess, sys
+
+MAX_PAYLOAD = 1024 * 1024
+PREFIX = "PQR_PROBE_PAYLOAD_V1:"
+
+def _limits():
+    return (
+        ("RLIMIT_CPU", int(os.environ.get("PQR_LIMIT_CPU", "5"))),
+        ("RLIMIT_AS", int(os.environ.get("PQR_LIMIT_MEM", "512")) * 1024 * 1024),
+        ("RLIMIT_FSIZE", int(os.environ.get("PQR_LIMIT_FILE", "8")) * 1024 * 1024),
+        ("RLIMIT_NPROC", int(os.environ.get("PQR_LIMIT_NPROC", "64"))),
+        ("RLIMIT_CORE", 0),
+    )
+
+def _apply_limits():
+    for name, value in _limits():
+        if hasattr(resource, name):
+            try:
+                resource.setrlimit(getattr(resource, name), (value, value))
+            except (ValueError, OSError):
+                pass
+
+def _parse(raw):
+    if len(raw) > MAX_PAYLOAD:
+        return None, "probe worker payload exceeds %d bytes" % MAX_PAYLOAD
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "probe worker payload is not valid UTF-8"
+    if text.endswith("\\n"):
+        text = text[:-1]
+    if "\\n" in text or "\\r" in text:
+        return None, "probe worker payload contains extra lines"
+    if not text.startswith(PREFIX):
+        return None, "probe worker payload has no frame prefix"
+    try:
+        value = json.loads(text[len(PREFIX):])
+    except ValueError as exc:
+        return None, "invalid probe worker payload: %s" % exc
+    if not isinstance(value, dict):
+        return None, "probe worker payload is not a JSON object"
+    return text, ""
+
+def _write_all(fd, data):
+    view = memoryview(data)
+    while view:
+        written = os.write(fd, view)
+        if written <= 0:
+            return False
+        view = view[written:]
+    return True
+
+def _fail(message, code=1):
+    try:
+        os.write(2, (message + "\\n").encode("utf-8", "replace"))
+    except OSError:
+        pass
+    raise SystemExit(code)
+
+def _harden():
+    try:
+        import ctypes
+        ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0)
+    except (OSError, AttributeError):
+        pass
+
+def _exec_worker(argv):
+    _apply_limits()
+    os.dup2(0, 3)
+    try:
+        null = os.open(os.devnull, os.O_RDONLY)
+        if null != 0:
+            os.dup2(null, 0)
+            os.close(null)
+    except OSError:
+        pass
+    os.dup2(2, 1)
+    if len(argv) < 2:
+        _fail("exec mode requires a command", 2)
+    try:
+        os.closerange(4, 65536)
+    except OSError:
+        pass
+    try:
+        os.execvp(argv[1], argv[1:])
+    except OSError as exc:
+        _fail("cannot start probe worker: %s" % exc)
+
+def _relay(argv):
+    _harden()
+    read_fd, write_fd = os.pipe()
+    helper = os.path.abspath(__file__)
+    try:
+        process = subprocess.Popen(
+            [sys.executable, "-s", "-B", helper, "--pqr-exec", *argv],
+            stdin=write_fd, stdout=None, stderr=None,
+            close_fds=True, pass_fds=(write_fd,))
+    except OSError as exc:
+        os.close(read_fd)
+        os.close(write_fd)
+        _fail("cannot start probe worker: %s" % exc)
+    os.close(write_fd)
+    data = bytearray()
+    selector = selectors.DefaultSelector()
+    os.set_blocking(read_fd, False)
+    selector.register(read_fd, selectors.EVENT_READ)
+    oversized = False
+    try:
+        while True:
+            ready = selector.select(0.2)
+            if ready:
+                try:
+                    chunk = os.read(read_fd, 65536)
+                except BlockingIOError:
+                    continue
+                if not chunk:
+                    break
+                data.extend(chunk)
+                if len(data) > MAX_PAYLOAD + 1:
+                    oversized = True
+                    process.kill()
+                    break
+            elif process.poll() is not None:
+                try:
+                    chunk = os.read(read_fd, 65536)
+                except BlockingIOError:
+                    chunk = b""
+                if not chunk:
+                    break
+                data.extend(chunk)
+    finally:
+        selector.close()
+        os.close(read_fd)
+    code = process.wait()
+    if oversized:
+        _fail("probe worker payload exceeds %d bytes" % MAX_PAYLOAD)
+    if code != 0:
+        raise SystemExit(128 - code if code < 0 else code)
+    text, error = _parse(bytes(data))
+    if error:
+        _fail(error)
+    if not _write_all(1, (text + "\\n").encode("utf-8")):
+        _fail("protocol channel is closed")
+    raise SystemExit(0)
+
+if sys.argv[1:2] == ["--pqr-relay"]:
+    if len(sys.argv) < 3:
+        _fail("relay mode requires a command", 2)
+    _relay(sys.argv[2:])
+elif sys.argv[1:2] == ["--pqr-exec"]:
+    _exec_worker(sys.argv[1:])
+else:
+    _apply_limits()
+    os.execvp(sys.argv[1], sys.argv[1:])
 """
 
 _PROGRAM_BINDS = ("/usr/local", "/opt", "/usr/include")
@@ -893,15 +1271,19 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
             ])
             for key, value in step_env.items():
                 sandbox.extend(["--setenv", key, value])
+            launcher = [str(workdir / "_pqr_launch.py")]
+            if phase != "build":
+                launcher.append(RELAY_FLAG)
             sandbox.extend(["--", _runtime_python(), "-s", "-B",
-                            str(workdir / "_pqr_launch.py"), *argv])
+                            *launcher, *argv])
             limit = MAX_BUILD_OUTPUT_BYTES if phase == "build" else MAX_STDOUT_BYTES
             exit_code, out, err, step_timed_out, step_oversized = _collect_process(
                 sandbox, cwd=str(workdir), timeout=remaining, max_stdout=limit)
             timed_out = timed_out or step_timed_out
             stderr += err
-            stdout = (stdout + out)[-(MAX_STDOUT_BYTES + 4000):]
-            if phase != "build":
+            if phase == "build":
+                stdout = (stdout + out)[-(MAX_STDOUT_BYTES + 4000):]
+            else:
                 run_output.extend(out)
             if step_oversized or len(run_output) > MAX_STDOUT_BYTES:
                 oversized = True

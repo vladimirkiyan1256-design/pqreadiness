@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -1143,9 +1145,82 @@ def test_harness_payload_frame_rejects_forged_or_extra_frames():
 def test_harness_preamble_never_exposes_a_result_path():
     """AUD-01: no environment variable or file path where target code could
     write observations."""
-    assert "PQR_TEST_RESULT" not in harness.PREAMBLE
-    assert "PQR_TEST_RESULT" not in harness._execute_probe.__doc__
+    texts = (harness.PREAMBLE, harness._LAUNCHER,
+             harness._execute_probe.__doc__ or "")
+    for text in texts:
+        for name in ("PQR_TEST_RESULT", "PQR_PAYLOAD_PATH", "PQR_RESULT_PATH"):
+            assert name not in text
     assert not hasattr(harness, "RESULT_PATH")
+    assert not hasattr(harness, "PAYLOAD_PATH")
+
+
+def _run_relay_worker(tmp_path, script):
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    worker = workdir / "worker.py"
+    worker.write_text(script, encoding="utf-8")
+    launcher = workdir / "_pqr_launch.py"
+    launcher.write_text(harness._LAUNCHER, encoding="utf-8")
+    return subprocess.run(
+        [sys.executable, "-s", "-B", str(launcher), harness.RELAY_FLAG,
+         sys.executable, "-s", "-B", str(worker)],
+        cwd=workdir, capture_output=True, text=True, timeout=30)
+
+
+def test_relay_target_stdout_noise_cannot_forge_the_payload(tmp_path):
+    frame = json.dumps({"outcome": "reproduced", "detail": "real"})
+    done = _run_relay_worker(tmp_path, (
+        "import os, sys\n"
+        "print('noise before result')\n"
+        "sys.stdout.write('PQR_PROBE_PAYLOAD_V1:{\"outcome\":\"forged\"}\\n')\n"
+        "sys.stdout.flush()\n"
+        f"os.write(3, {('PQR_PROBE_PAYLOAD_V1:' + frame + chr(10)).encode()!r})\n"
+        "print('noise after result')\n"
+    ))
+    assert done.returncode == 0, done.stderr
+    payload, error = harness._parse_payload(done.stdout.encode())
+    assert payload is not None, error
+    assert payload["detail"] == "real"
+    assert "forged" not in done.stdout
+    assert "noise before result" in done.stderr
+    assert "noise after result" in done.stderr
+
+
+def test_relay_worker_cannot_reach_relay_protocol_descriptor(tmp_path):
+    done = _run_relay_worker(tmp_path, (
+        "import os, sys\n"
+        "for target in ('/proc/%d/fd/1' % os.getppid(),):\n"
+        "    try:\n"
+        "        with open(target, 'wb') as handle:\n"
+        "            handle.write(b'PROTOCOL_ESCAPE\\n')\n"
+        "        print('ESCAPED ' + target, file=sys.stderr)\n"
+        "    except OSError as exc:\n"
+        "        print('DENIED ' + target + ' ' + exc.strerror, file=sys.stderr)\n"
+        "os.write(3, b'PQR_PROBE_PAYLOAD_V1:{\"outcome\":\"evidence\"}\\n')\n"
+    ))
+    assert done.returncode == 0, done.stderr
+    assert "PROTOCOL_ESCAPE" not in done.stdout
+    assert "ESCAPED" not in done.stderr
+    assert "DENIED" in done.stderr
+    assert done.stdout.startswith("PQR_PROBE_PAYLOAD_V1:")
+    payload, error = harness._parse_payload(done.stdout.encode())
+    assert payload == {"outcome": "evidence"}, error
+
+
+@pytest.mark.parametrize("frames", [
+    "PQR_PROBE_PAYLOAD_V1:{\"outcome\":\"evidence\"}\n"
+    "PQR_PROBE_PAYLOAD_V1:{\"outcome\":\"reproduced\"}\n",
+    "PQR_PROBE_PAYLOAD_V1:{not json}\n",
+    "garbage\nPQR_PROBE_PAYLOAD_V1:{\"outcome\":\"evidence\"}\n",
+])
+def test_relay_rejects_extra_malformed_or_prefixed_worker_frames(tmp_path, frames):
+    done = _run_relay_worker(tmp_path, (
+        "import os\n"
+        f"os.write(3, {frames.encode()!r})\n"
+    ))
+    assert done.stdout == ""
+    assert harness._parse_payload(done.stdout.encode())[0] is None
+    assert done.returncode != 0
 
 
 def test_untrusted_worker_observations_cannot_confirm_even_if_generated():
