@@ -85,6 +85,22 @@ def test_child_cannot_open_self_or_supervisor_fd3(tmp_path):
     assert "parent OPEN_ERR 13" in proc.stderr
 
 
+def test_child_cannot_change_supervisor_resource_limits(tmp_path):
+    proc = _run_supervised(tmp_path, (
+        "import os, resource, sys\n"
+        "try:\n"
+        "    resource.prlimit(os.getppid(), resource.RLIMIT_CPU, (1, 1))\n"
+        "    print('PRLIMIT_OK', file=sys.stderr)\n"
+        "except OSError as exc:\n"
+        "    print('PRLIMIT_ERR', exc.errno, file=sys.stderr)\n"
+        "finish('not-reproduced', 'real')\n"
+    ))
+    payload = _payload(proc)
+    assert payload == {"outcome": "not-reproduced", "detail": "real"}
+    assert "PRLIMIT_OK" not in proc.stderr
+    assert "PRLIMIT_ERR 1" in proc.stderr
+
+
 def test_child_forked_grandchild_also_gets_no_fd3(tmp_path):
     proc = _run_supervised(tmp_path, (
         "import os, sys\n"
