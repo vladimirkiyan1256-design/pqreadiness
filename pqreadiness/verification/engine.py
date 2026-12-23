@@ -8,16 +8,28 @@ and decides one lifecycle status (§6.2):
 * no evidence at all — ``candidate`` (the hypothesis stays unverified);
 * only static checks of the cited code — ``needs-manual-review``: the snippet
   matching today's code gives no proof that the defect is exploitable;
-* an executable test run through :mod:`pqreadiness.harness` (§6.4) — the
-  outcome decides: ``reproduced`` → ``confirmed``, ``not-reproduced`` →
-  ``rejected``, everything else (timeout, error, unsupported) → manual review;
+* an executable test run through :mod:`pqreadiness.harness` (§6.4) — its
+  outcome is an *observation*, not a confirmation: the worker shares the
+  process boundary with the code under test, so the observation stays
+  advisory/untrusted (``observations_integrity=untrusted-worker``,
+  ``observations_trusted=false``, ``advisory=true``) and the record is kept
+  as ``inconclusive`` → ``needs-manual-review``.  A worker-reported
+  ``reproduced`` never confirms a finding and ``not-reproduced`` never
+  rejects it; ``inconclusive``/``needs-manual-review`` is the expected
+  outcome while no trusted oracle is registered
+  (:func:`pqreadiness.verification.evidence.verified_observations`);
 * a deterministic invariant check recorded as ``cryptographic-invariant``
   may confirm without executing project code only when the engine itself
   produced the check (§6.3); a caller-supplied record with an arbitrary
   ``check`` string is refused;
-* ``confirmed``/``probable``/``under-analysis`` hypotheses are promoted to a
-  :class:`pqreadiness.finding.Finding`; ``candidate``, ``rejected`` and
-  manual-review ones stay out of the findings list.
+* promotion happens only through the designed trusted path: a status in
+  :data:`PROMOTED_STATUSES` (``confirmed``/``probable``/``under-analysis``)
+  backed by trusted evidence, never by a worker observation alone;
+  ``candidate``, ``rejected`` and manual-review hypotheses stay out of the
+  findings list;
+* an evidence dossier (§6.5) is built for a promoted finding only; an
+  admitted evidence record by itself (for example the static record) does
+  not create one.
 
 The caller-supplied ``status`` on a record, LLM confidence and a record with
 a method outside §6.3 are never trusted.  Execution always uses the OS-level
@@ -64,8 +76,8 @@ def program_probe(value: Any) -> tuple[dict[str, Any] | None, str]:
     "commands": [{"argv": ["go", "run", "main.go"], "phase": "run"}]}``.
     ``program`` may wrap ``files``/``commands``/``env`` as returned by
     :mod:`pqreadiness.xmodule.languages`.  The program follows the probe
-    protocol: it writes JSON ``{"outcome": ..., "detail": ...}`` to
-    ``$PQR_TEST_RESULT``.  Anything outside the shape is refused before
+    protocol: it writes one JSON frame prefixed with
+    ``PQR_PROBE_PAYLOAD_V1:`` to stdout.  Anything outside the shape is refused before
     execution, never treated as a negative test.
     """
     if not isinstance(value, Mapping):
@@ -256,21 +268,28 @@ def probe_assessment(run: Any, claim: str = "defect") -> tuple[str, str, dict[st
     outcome = str(getattr(run, "outcome", "") or "")
     result = getattr(run, "result", None)
     detail = str(getattr(run, "detail", "") or "")
-    if claim == "reachability":
-        if outcome == "ok":
-            reached = bool(isinstance(result, Mapping) and result.get("reached"))
-            outcome = "reached" if reached else "not-reached"
-        return outcome or "inconclusive", detail, {}
     if getattr(run, "timed_out", False):
         return "timeout", detail, {}
     if getattr(run, "error", "") or getattr(run, "exit_code", None) not in (None, 0) \
             or outcome in ("timeout", "error", "not-run", "unsupported"):
         return (outcome if outcome in methods.OUTCOMES else "error"), detail, {}
+    if claim == "reachability":
+        reached = bool(isinstance(result, Mapping) and result.get("reached"))
+        observed = "reached" if reached else "not-reached"
+        provenance = run.provenance() if hasattr(run, "provenance") else {}
+        assessment = {"verdict": observed, "detail": detail}
+        if probe_evidence.verified_observations(provenance, assessment):
+            assessment = probe_evidence.trusted_observations(assessment)
+            return observed, detail, assessment
+        assessment = probe_evidence.untrusted_observations(assessment)
+        return "inconclusive", assessment["detail"], assessment
     assessed = probe_evidence.assess(result if isinstance(result, Mapping) else None)
-    derived = probe_evidence.outcome(assessed)
-    if derived in ("reproduced", "not-reproduced") and not bool(getattr(run, "generated", False)):
+    provenance = run.provenance() if hasattr(run, "provenance") else {}
+    if not probe_evidence.verified_observations(provenance, assessed):
         assessed = probe_evidence.untrusted_observations(assessed)
         return "inconclusive", assessed["detail"], assessed
+    assessed = probe_evidence.trusted_observations(assessed)
+    derived = probe_evidence.outcome(assessed)
     return derived, assessed["detail"] or detail, assessed
 
 
@@ -289,6 +308,7 @@ def normalize_record(record: Mapping[str, Any], *,
     cannot be admitted.
     """
     method_name = str(record.get("method") or default_method or "").strip()
+    trusted = False
     method = methods.get(method_name)
     if method is None:
         return None, f"недопустимый метод подтверждения: {method_name or 'не указан'}"
@@ -309,19 +329,37 @@ def normalize_record(record: Mapping[str, Any], *,
             # The engine decides from the attested observations; a record's own
             # reproduced/confirmed fields never promote it.
             prov = record.get("harness") if isinstance(record.get("harness"), Mapping) else {}
-            assessed = probe_evidence.assess(record.get("probe_result"))
-            outcome = probe_evidence.outcome(assessed)
+            probe_result = record.get("probe_result")
+            if claim == "reachability" and isinstance(probe_result, Mapping) \
+                    and isinstance(probe_result.get("reached"), bool):
+                assessed = {
+                    "verdict": "reached" if probe_result["reached"] else "not-reached",
+                    "detail": str(record.get("detail") or ""),
+                    "property": "",
+                    "calls": [],
+                    "ignored_claims": [],
+                }
+            else:
+                assessed = probe_evidence.assess(probe_result)
             evidence_block = {"verdict": assessed["verdict"],
                               "property": assessed["property"],
                               "calls": assessed["calls"],
                               "ignored_claims": assessed["ignored_claims"]}
-            if outcome in ("reproduced", "not-reproduced"):
-                if prov.get("generated") is not True:
-                    assessed = probe_evidence.untrusted_observations(assessed)
-                    outcome = "inconclusive"
-                    evidence_block["observations_trusted"] = False
-                else:
-                    evidence_block["observations_trusted"] = True
+            if probe_evidence.verified_observations(prov, assessed):
+                trusted = True
+                assessed = probe_evidence.trusted_observations(assessed)
+                outcome = probe_evidence.outcome(assessed)
+                evidence_block["observations_trusted"] = True
+                evidence_block["observations_integrity"] = "verified"
+                evidence_block["advisory"] = False
+            else:
+                assessed = probe_evidence.untrusted_observations(assessed)
+                outcome = "inconclusive"
+                evidence_block["observations_trusted"] = False
+                evidence_block["observations_integrity"] = "untrusted-worker"
+                evidence_block["advisory"] = True
+            evidence_block["observations_verdict"] = probe_evidence.VERDICT_OUTCOME.get(
+                assessed["verdict"], assessed["verdict"])
             record = {**record,
                       "detail": assessed["detail"] or record.get("detail", ""),
                       "evidence": evidence_block}
@@ -332,6 +370,17 @@ def normalize_record(record: Mapping[str, Any], *,
     normalized["claim"] = claim
     normalized["outcome"] = outcome
     normalized["status"] = status
+    if method.kind == methods.DYNAMIC:
+        if trusted:
+            normalized["observations_integrity"] = "verified"
+            normalized["observations_trusted"] = True
+            normalized["advisory"] = False
+        else:
+            normalized["observations_integrity"] = "untrusted-worker"
+            normalized["observations_trusted"] = False
+            normalized["advisory"] = True
+            if outcome in ("reproduced", "not-reproduced", "reached", "not-reached"):
+                normalized["status"] = verify.MANUAL
     return normalized, ""
 
 
@@ -487,7 +536,8 @@ class VerificationEngine:
             "refused_records": refused,
             "promoted": promoted is not None,
             "finding": promoted,
-            "dossier": dossier.build(raw, primary, promoted) if admitted else None,
+            "counts": {status: 1},
+            "dossier": dossier.build(raw, primary, promoted) if promoted else None,
         }
 
     def run(self, hypotheses: Iterable[Hypothesis | Mapping[str, Any]], *,

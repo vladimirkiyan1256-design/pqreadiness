@@ -103,17 +103,25 @@ requires_sandbox = pytest.mark.skipif(
 
 
 @requires_sandbox
-def test_fuzz_executes_in_harness_and_weak_key_is_reproduced(tmp_path):
+def test_fuzz_executes_in_harness_and_weak_key_observation_stays_advisory(tmp_path):
     root = _project(tmp_path, {"api.py": FILE_API, "caller.py": FILE_CALLER})
     graph = graphmod.build(root)
     payload = fuzzing.run(graph, str(root), mode="generated-tests")
     assert payload["executed"] == payload["planned"]
     assert payload["results"]
     statuses = {item["status"] for item in payload["results"]}
-    assert verify.CONFIRMED in statuses
-    confirmed = [item for item in payload["results"] if item["status"] == verify.CONFIRMED]
-    assert confirmed[0]["finding"] is not None
-    assert confirmed[0]["records"][-1]["method"] == "fuzzing"
+    assert statuses == {verify.MANUAL}
+    assert all(item["finding"] is None for item in payload["results"])
+    observed = [item for item in payload["results"]
+                if item["records"][-1].get("evidence", {}).get("observations_verdict")]
+    assert observed
+    record = observed[0]["records"][-1]
+    assert record["method"] == "fuzzing"
+    assert record["observations_trusted"] is False
+    assert record["observations_integrity"] == "untrusted-worker"
+    assert record["advisory"] is True
+    assert record["outcome"] == "inconclusive"
+    assert record["evidence"]["observations_verdict"] in ("reproduced", "not-reproduced")
 
 
 def test_deep_testing_repeats_corpus(tmp_path):
@@ -132,10 +140,21 @@ def test_round_trip_property_and_nonce_uniqueness(tmp_path):
     kinds = {item["kind"] for item in payload["results"]}
     assert {"round-trip", "nonce-uniqueness"} <= kinds
     by_kind = {}
+    verdicts = {}
     for item in payload["results"]:
         by_kind.setdefault(item["kind"], set()).add(item["status"])
-    assert by_kind["round-trip"] == {verify.CONFIRMED, verify.REJECTED}
-    assert verify.CONFIRMED in by_kind["nonce-uniqueness"]
+        record = item["records"][-1]
+        assert record["method"] == "property-based-test"
+        assert record["observations_trusted"] is False
+        assert record["observations_integrity"] == "untrusted-worker"
+        assert record["advisory"] is True
+        assert record["outcome"] == "inconclusive"
+        assert item["finding"] is None
+        verdicts.setdefault(item["kind"], set()).add(
+            record["evidence"]["observations_verdict"])
+    assert all(statuses == {verify.MANUAL} for statuses in by_kind.values())
+    assert verdicts["round-trip"] == {"reproduced", "not-reproduced"}
+    assert "reproduced" in verdicts["nonce-uniqueness"]
     assert all(item["records"][-1]["method"] == "property-based-test"
                for item in payload["results"])
     assessment = payload["assessment"]
@@ -148,23 +167,21 @@ def test_round_trip_property_and_nonce_uniqueness(tmp_path):
         assert case["proof"] is False
         assert case["input_completeness"]["complete"] is False
         assert case["result_limitations"]
-        if item["status"] == verify.CONFIRMED:
-            assert "нарушение" in case["interpretation"]
-        elif item["status"] == verify.REJECTED:
-            assert "не доказательство" in case["interpretation"]
+        assert item["status"] == verify.MANUAL
+        assert "не доказано" in case["interpretation"]
 
 
 def _run_property_probe_direct(tmp_path, files, case):
     root = _project(tmp_path / "proj", files)
     script = harness.PREAMBLE + "\n" + properties.probe(case, str(root))
-    result = tmp_path / "result.json"
     env = dict(os.environ)
-    env["PQR_TEST_RESULT"] = str(result)
     env["PQR_TEST_ROOT"] = str(root)
     done = subprocess.run([sys.executable, "-c", script], cwd=root, env=env,
                           capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
-    return json.loads(result.read_text(encoding="utf-8"))
+    payload, parse_error = harness._parse_payload(done.stdout.encode("utf-8"))
+    assert payload is not None, parse_error
+    return payload
 
 
 def test_round_trip_accepts_randomized_encryption(tmp_path):
@@ -184,7 +201,10 @@ def decrypt(key, data):
                 if case.kind == "round-trip" and case.function == "encrypt")
     probe = _run_property_probe_direct(tmp_path, files, case)
     assert probe["protocol"] == "pqreadiness-probe/2"
-    assert evidence.outcome(evidence.assess(probe)) == "not-reproduced"
+    assessed = evidence.assess(probe)
+    assert assessed["verdict"] == "holds"
+    assert assessed["observations_integrity"] == "untrusted-worker"
+    assert evidence.outcome(assessed) == "inconclusive"
 
 
 def test_nonce_uniqueness_is_not_planned_for_caller_supplied_nonce(tmp_path):
@@ -246,7 +266,10 @@ def verify(key, message, signature):
                 if case.kind == "signature-verification")
     probe = _run_property_probe_direct(tmp_path, files, case)
     assert probe["protocol"] == "pqreadiness-probe/2"
-    assert evidence.outcome(evidence.assess(probe)) == expected
+    assessed = evidence.assess(probe)
+    assert assessed["verdict"] == {"reproduced": "violation",
+                                   "not-reproduced": "holds"}[expected]
+    assert evidence.outcome(assessed) == "inconclusive"
 
 
 def test_properties_static_only_never_executes(tmp_path):

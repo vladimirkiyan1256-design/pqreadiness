@@ -230,11 +230,12 @@ def test_integration_smoke_full_chain(monkeypatch, tmp_path, capsys):
     assert result.semantic["components"]["state"]["findings"] == len(state)
 
     # Generated integration tests stay separate from confirmed findings:
-    # reachability probes mark the sink line reached (under-analysis), and an
-    # unsupported language stays needs-manual-review.
-    outcomes = {v.get("outcome"): v.get("status")
-                for a in result.assets for v in a.validation}
-    assert outcomes.get("reached") == "under-analysis"
+    # worker observations are advisory (needs-manual-review), including a
+    # reached sink line and an unsupported language.
+    records = [v for a in result.assets for v in a.validation]
+    outcomes = {v.get("outcome"): v.get("status") for v in records}
+    observed = {v.get("observations_verdict"): v.get("status") for v in records}
+    assert observed.get("reached") == "needs-manual-review"
     if not runners.supports("go"):
         assert outcomes.get("unsupported") == "needs-manual-review"
     assert "confirmed" not in outcomes.values()

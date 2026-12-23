@@ -39,6 +39,7 @@ import os
 import platform
 import resource
 import secrets
+import selectors
 import shutil
 import signal
 import site
@@ -63,6 +64,12 @@ DEFAULT_TIMEOUT = 10.0
 DEFAULT_CPU_SECONDS = 5
 DEFAULT_MEMORY_MB = 512
 DEFAULT_FILE_MB = 8
+PAYLOAD_PREFIX = "PQR_PROBE_PAYLOAD_V1:"
+MAX_PAYLOAD_BYTES = 1024 * 1024
+MAX_STDOUT_BYTES = 1024 * 1024
+MAX_BUILD_OUTPUT_BYTES = 256 * 1024
+MAX_STDERR_BYTES = 64 * 1024
+OBSERVATIONS_INTEGRITY = "untrusted-worker"
 
 # Installed before the target module: no sockets, a fixed seed, and a single
 # place that writes the machine-readable result.  The preamble names its
@@ -116,20 +123,23 @@ if os.environ.get("PQR_TEST_LIMITS"):
         _resource.setrlimit(_resource.RLIMIT_NPROC, (0, 0))
     except (ValueError, OSError):
         pass
-RESULT_PATH = os.environ["PQR_TEST_RESULT"]
 PROJECT_ROOT = os.environ["PQR_TEST_ROOT"]
 sys.path.insert(0, PROJECT_ROOT)
+PAYLOAD_PREFIX = "PQR_PROBE_PAYLOAD_V1:"
+
+def _emit_payload(payload):
+    sys.stdout.write(PAYLOAD_PREFIX + json.dumps(payload, ensure_ascii=True,
+                                                 allow_nan=False) + "\\n")
+    sys.stdout.flush()
 
 def finish(outcome, detail="", extra=None):
     payload = {"outcome": outcome, "detail": detail}
     if extra:
         payload.update(extra)
-    with open(RESULT_PATH, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle)
+    _emit_payload(payload)
 
 def finish_evidence(property_id, calls, variable="", target="", detail=""):
-    """Write structured probe evidence (pqreadiness-probe/2).  The outcome is
-    derived by the verification engine from the observations, never here."""
+    """Report raw probe observations on stdout as untrusted worker testimony."""
     prop = {"id": property_id}
     if variable:
         prop["variable"] = variable
@@ -137,8 +147,7 @@ def finish_evidence(property_id, calls, variable="", target="", detail=""):
                "protocol": "pqreadiness-probe/2", "test_version": "1",
                "property": prop, "target": {"function": target},
                "calls": calls}
-    with open(RESULT_PATH, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle)
+    _emit_payload(payload)
 '''
 
 
@@ -177,6 +186,7 @@ class Run:
     started_at: str = ""
     finished_at: str = ""
     result_sha256: str = ""
+    observations_integrity: str = OBSERVATIONS_INTEGRITY
     _attestation: str = field(default="", repr=False, compare=False)
 
     def provenance(self) -> dict:
@@ -272,6 +282,7 @@ def _provenance_payload(run: "Run") -> dict:
         "started_at": run.started_at,
         "finished_at": run.finished_at,
         "result_sha256": run.result_sha256,
+        "observations_integrity": run.observations_integrity,
     }
 
 
@@ -506,9 +517,101 @@ _UNAVAILABLE = ("изолированный harness недоступен: bubble
                 "или проверка OS-песочницы не пройдена; проба не запускалась")
 
 
+def _collect_process(command: list[str], *, cwd: str, timeout: float,
+                     max_stdout: int, max_stderr: int = MAX_STDERR_BYTES):
+    """Run a worker with bounded streaming capture; kill on timeout/overflow."""
+    process = subprocess.Popen(
+        command, cwd=cwd, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        start_new_session=True,
+    )
+    selector = selectors.DefaultSelector()
+    for stream in (process.stdout, process.stderr):
+        os.set_blocking(stream.fileno(), False)
+        selector.register(stream, selectors.EVENT_READ)
+    out = bytearray()
+    err = bytearray()
+    timed_out = False
+    oversized = False
+    killed = False
+    deadline = time.monotonic() + max(0.0, timeout)
+    try:
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                if not killed:
+                    if not timed_out:
+                        timed_out = True
+                    _kill(process)
+                    killed = True
+                    deadline = time.monotonic() + 2.0
+                    continue
+                break
+            for key, _ in selector.select(timeout=min(remaining, 0.1)):
+                stream = key.fileobj
+                try:
+                    chunk = stream.read(65536)
+                except BlockingIOError:
+                    continue
+                except OSError:
+                    selector.unregister(stream)
+                    continue
+                if not chunk:
+                    selector.unregister(stream)
+                    continue
+                if stream is process.stdout:
+                    if len(out) + len(chunk) > max_stdout:
+                        oversized = True
+                        if not killed:
+                            _kill(process)
+                            killed = True
+                            deadline = time.monotonic() + 2.0
+                        continue
+                    out.extend(chunk)
+                elif len(err) < max_stderr:
+                    err.extend(chunk[:max_stderr - len(err)])
+        try:
+            process.wait(timeout=3.0)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            _kill(process)
+            process.wait()
+    finally:
+        selector.close()
+        for stream in (process.stdout, process.stderr):
+            try:
+                stream.close()
+            except OSError:
+                pass
+    return process.returncode, bytes(out), bytes(err), timed_out, oversized
+
+
+def _parse_payload(raw: bytes) -> tuple[dict | None, str]:
+    """Strict single-frame payload parser; worker output is untrusted data."""
+    if len(raw) > MAX_PAYLOAD_BYTES:
+        return None, f"probe payload exceeds {MAX_PAYLOAD_BYTES} bytes"
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "probe output is not valid UTF-8"
+    if text.endswith("\n"):
+        text = text[:-1]
+    if "\n" in text or "\r" in text:
+        return None, "probe output contains extra lines"
+    if not text.startswith(PAYLOAD_PREFIX):
+        return None, "no result: probe output has no payload frame"
+    try:
+        payload = json.loads(text[len(PAYLOAD_PREFIX):])
+    except ValueError as exc:
+        return None, f"invalid probe payload: {exc}"
+    if not isinstance(payload, dict):
+        return None, "probe payload must be a JSON object"
+    return payload, ""
+
+
 def _execute_probe(script: str, *, root: str | Path,
                    limits: Limits | None = None) -> Run:
-    """Launch one probe in the OS sandbox and return the unsealed record."""
+    """Launch one worker in the OS sandbox; its stdout is untrusted testimony."""
     limits = limits or Limits()
     root = Path(root).resolve()
     probe_hash = hashlib.sha256(script.encode("utf-8")).hexdigest()
@@ -521,7 +624,6 @@ def _execute_probe(script: str, *, root: str | Path,
             started_at=started_at,
         )
     workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-test-"))
-    result_path = workdir / "result.json"
     probe_path = workdir / "probe.py"
     started = time.monotonic()
     try:
@@ -535,7 +637,6 @@ def _execute_probe(script: str, *, root: str | Path,
             "LC_ALL": "C.UTF-8",
             "PYTHONHASHSEED": "0",
             "PYTHONDONTWRITEBYTECODE": "1",
-            "PQR_TEST_RESULT": str(result_path),
             "PQR_TEST_ROOT": str(root),
             "PQR_TEST_LIMITS": json.dumps(limits.to_dict()),
         }
@@ -557,22 +658,12 @@ def _execute_probe(script: str, *, root: str | Path,
         for key, value in env.items():
             command.extend(["--setenv", key, value])
         command.extend(["--", python, "-s", "-B", str(probe_path)])
-        process = subprocess.Popen(
-            command, cwd=str(workdir), stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            start_new_session=True,
-        )
-
-        timed_out = False
-        try:
-            stdout, stderr = process.communicate(timeout=limits.timeout)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            _kill(process)
-            stdout, stderr = process.communicate()
+        exit_code, stdout, stderr, timed_out, oversized = _collect_process(
+            command, cwd=str(workdir), timeout=limits.timeout,
+            max_stdout=MAX_STDOUT_BYTES)
         finished = Run(
             timed_out=timed_out,
-            exit_code=process.returncode,
+            exit_code=exit_code,
             stdout=stdout.decode("utf-8", "replace")[-4000:],
             stderr=stderr.decode("utf-8", "replace")[-4000:],
             seconds=round(time.monotonic() - started, 3),
@@ -583,15 +674,22 @@ def _execute_probe(script: str, *, root: str | Path,
             run_id=secrets.token_hex(16),
             started_at=started_at,
         )
-        if result_path.exists():
-            try:
-                finished.result = json.loads(result_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                finished.error = f"unreadable probe result: {exc}"
+        if oversized:
+            finished.error = f"probe output exceeds {MAX_STDOUT_BYTES} bytes"
         elif not timed_out:
-            finished.error = "the probe produced no result"
+            payload, parse_error = _parse_payload(stdout)
+            if exit_code == 0 and payload is not None:
+                finished.result = payload
+            elif parse_error:
+                finished.error = parse_error
+            elif exit_code != 0:
+                finished.error = f"probe exited with code {exit_code}"
+            else:
+                finished.error = "the probe produced no result"
         finished.ok = (not timed_out and finished.error == ""
-                       and finished.outcome in ("reproduced", "not-reproduced", "ok"))
+                       and finished.outcome in ("reproduced", "not-reproduced", "ok",
+                                                "evidence", "reached", "not-reached",
+                                                "inconclusive"))
         return finished
     except OSError as exc:
         return Run(
@@ -721,10 +819,11 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
             started_at=started_at,
         )
     workdir = Path(tempfile.mkdtemp(prefix="pqreadiness-prog-")).resolve()
-    result_path = workdir / "result.json"
     started = time.monotonic()
     stdout = b""
     stderr = b""
+    run_output = bytearray()
+    oversized = False
     timed_out = False
     exit_code: int | None = None
     error = ""
@@ -745,7 +844,6 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
         (workdir / "_pqr_launch.py").write_text(_LAUNCHER, encoding="utf-8")
         base_env = _program_env(workdir)
         base_env.update({
-            "PQR_TEST_RESULT": str(result_path),
             "PQR_TEST_ROOT": str(root),
             "PQR_TEST_LIMITS": json.dumps(limits.to_dict()),
         })
@@ -797,20 +895,17 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
                 sandbox.extend(["--setenv", key, value])
             sandbox.extend(["--", _runtime_python(), "-s", "-B",
                             str(workdir / "_pqr_launch.py"), *argv])
-            process = subprocess.Popen(
-                sandbox, cwd=str(workdir), stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                start_new_session=True,
-            )
-            try:
-                out, err = process.communicate(timeout=remaining)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                _kill(process)
-                out, err = process.communicate()
-            stdout += out
+            limit = MAX_BUILD_OUTPUT_BYTES if phase == "build" else MAX_STDOUT_BYTES
+            exit_code, out, err, step_timed_out, step_oversized = _collect_process(
+                sandbox, cwd=str(workdir), timeout=remaining, max_stdout=limit)
+            timed_out = timed_out or step_timed_out
             stderr += err
-            exit_code = process.returncode
+            stdout = (stdout + out)[-(MAX_STDOUT_BYTES + 4000):]
+            if phase != "build":
+                run_output.extend(out)
+            if step_oversized or len(run_output) > MAX_STDOUT_BYTES:
+                oversized = True
+                break
             if timed_out or exit_code != 0:
                 break
         finished = Run(
@@ -826,18 +921,19 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
             run_id=secrets.token_hex(16),
             started_at=started_at,
         )
-        if exit_code == 0 and not timed_out and result_path.exists():
-            try:
-                finished.result = json.loads(result_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                finished.error = f"unreadable probe result: {exc}"
+        if oversized:
+            finished.error = "program output exceeds output limit"
         elif not timed_out:
             tail = stderr.decode("utf-8", "replace").strip().splitlines()
             if exit_code != 0:
                 finished.error = (tail[-1] if tail else
                                   f"program exited with code {exit_code}")[:300]
             else:
-                finished.error = (tail or ["the probe produced no result"])[-1][:300]
+                payload, parse_error = _parse_payload(bytes(run_output))
+                if payload is not None:
+                    finished.result = payload
+                else:
+                    finished.error = parse_error or "the probe produced no result"
         finished.ok = (not timed_out and finished.error == "" and exit_code == 0
                        and finished.result is not None)
         return finished

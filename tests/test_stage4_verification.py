@@ -86,6 +86,9 @@ def test_static_only_evidence_leaves_hypothesis_manual_and_unpromoted(tmp_path):
     assert result["finding"] is None
     assert result["records"][0]["method"] == "static-evidence"
     assert result["records"][0]["status"] == verify.UNDER_ANALYSIS
+    # An admitted static record alone does not create a dossier.
+    assert len(result["records"]) == 1
+    assert result["dossier"] is None
 
 
 def test_fabricated_citation_is_not_promoted(tmp_path):
@@ -94,6 +97,7 @@ def test_fabricated_citation_is_not_promoted(tmp_path):
     assert result["status"] == verify.MANUAL
     assert result["records"][0]["outcome"] == "not-reached"
     assert result["promoted"] is False
+    assert result["dossier"] is None
 
 
 def test_static_only_mode_never_runs_probe(tmp_path):
@@ -103,6 +107,23 @@ def test_static_only_mode_never_runs_probe(tmp_path):
     assert result["status"] == verify.MANUAL
     assert result["promoted"] is False
     assert all(record["outcome"] != "reproduced" for record in result["records"])
+    assert result["dossier"] is None
+
+
+def test_promoted_finding_carries_dossier_with_all_nine_fields(tmp_path, monkeypatch):
+    from pqreadiness.verification import engine
+
+    root = _root(tmp_path)
+    # No trusted oracle is registered yet, so stand in at the status seam:
+    # a promoted status is exactly what makes the engine build the dossier.
+    monkeypatch.setattr(engine.verify, "status", lambda _records: verify.CONFIRMED)
+    result = VerificationEngine(root).verify(_hypothesis())
+    assert result["status"] == verify.CONFIRMED
+    assert result["promoted"] is True
+    assert result["finding"] is not None
+    assert isinstance(result["dossier"], dict)
+    assert set(result["dossier"]) == set(dossier.FIELDS)
+    assert len(result["dossier"]) == 9
 
 
 requires_sandbox = pytest.mark.skipif(
@@ -112,23 +133,29 @@ requires_sandbox = pytest.mark.skipif(
 
 
 @requires_sandbox
-def test_reproduced_probe_confirms_and_promotes_with_dossier(tmp_path):
+def test_reproduced_probe_stays_advisory_and_never_promotes(tmp_path):
     root = _root(tmp_path)
     result = VerificationEngine(root, execute=True).verify(
         _hypothesis(), probe=_generated_probe(root))
-    assert result["status"] == verify.CONFIRMED
-    assert result["promoted"] is True
-    finding = result["finding"]
-    assert finding["verification_status"] == verify.CONFIRMED
-    assert finding["tests"][-1]["method"] == "reproduction-harness"
-    assert tuple(result["dossier"]) == dossier.FIELDS
-    assert len(result["dossier"]) == 9
-    assert result["dossier"]["result"]["outcome"] == "reproduced"
-    assert result["dossier"]["method"] == "reproduction-harness"
+    assert result["status"] == verify.MANUAL
+    assert result["promoted"] is False
+    assert result["finding"] is None
+    assert result["counts"] == {"needs-manual-review": 1}
+    record = result["records"][-1]
+    assert record["method"] == "reproduction-harness"
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == verify.MANUAL
+    assert record["observations_integrity"] == "untrusted-worker"
+    assert record["observations_trusted"] is False
+    assert record["advisory"] is True
+    assert record["evidence"]["observations_verdict"] == "reproduced"
+    # The worker's observation is preserved, but no dossier exists without a
+    # confirmed finding because worker-reported observations cannot promote.
+    assert result["dossier"] is None
 
 
 @requires_sandbox
-def test_not_reproduced_probe_rejects_without_promotion(tmp_path):
+def test_not_reproduced_probe_is_advisory_and_never_rejects(tmp_path):
     root = _root(tmp_path)
     (root / "identity.py").write_text(
         "def encrypt(data):\n    return data\n\n"
@@ -137,8 +164,18 @@ def test_not_reproduced_probe_rejects_without_promotion(tmp_path):
                              function="encrypt", peer="decrypt",
                              message_param="data", args={"data": b"hello"})
     result = VerificationEngine(root, execute=True).verify(_hypothesis(), probe=probe)
-    assert result["status"] == verify.REJECTED
+    assert result["status"] == verify.MANUAL
     assert result["finding"] is None
+    assert result["counts"] == {"needs-manual-review": 1}
+    record = result["records"][-1]
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == verify.MANUAL
+    assert record["advisory"] is True
+    assert record["evidence"]["observations_verdict"] == "not-reproduced"
+    assert record["status"] != verify.REJECTED
+    assert result["status"] != verify.REJECTED
+    assert result["promoted"] is False
+    assert result["dossier"] is None
 
 
 def test_invariant_confirmation_requires_deterministic_check(tmp_path):
@@ -194,3 +231,26 @@ def test_cli_verify_static_and_test_assisted(tmp_path, monkeypatch):
     record = assisted["hypotheses"][0]["records"][-1]
     assert record["outcome"] == "inconclusive"
     assert record["evidence"]["observations_trusted"] is False
+
+
+def test_reachability_record_keeps_reached_verdict_and_detail(monkeypatch):
+    from pqreadiness.verification import engine
+
+    monkeypatch.setattr(engine, "_harness_provenance_problem",
+                        lambda *_args, **_kwargs: "")
+    record, reason = engine.normalize_record({
+        "method": "reproduction-harness",
+        "claim": "reachability",
+        "outcome": "inconclusive",
+        "detail": "строка приёмника выполнена",
+        "probe_result": {"reached": True, "calls": [["app.py", 3]], "error": ""},
+        "harness": {"isolated": True},
+    })
+    assert reason == ""
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == "needs-manual-review"
+    assert record["advisory"] is True
+    assert record["observations_trusted"] is False
+    assert record["observations_integrity"] == "untrusted-worker"
+    assert record["evidence"]["observations_verdict"] == "reached"
+    assert "строка приёмника выполнена" in record["detail"]

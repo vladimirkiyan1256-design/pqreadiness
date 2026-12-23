@@ -82,6 +82,8 @@ def _verdict(verdict: str, detail: str, *, property_id: str = "",
         "property": property_id,
         "calls": calls or [],
         "ignored_claims": claims or [],
+        "observations_integrity": "untrusted-worker",
+        "advisory": True,
     }
 
 
@@ -286,7 +288,9 @@ def assess(payload: Any) -> dict[str, Any]:
 
 
 def outcome(assessment: Mapping[str, Any]) -> str:
-    if assessment.get("observations_trusted") is False:
+    if assessment.get("observations_trusted") is not True:
+        return "inconclusive"
+    if assessment.get("observations_integrity") != "verified":
         return "inconclusive"
     return VERDICT_OUTCOME.get(str(assessment.get("verdict")), "inconclusive")
 
@@ -582,21 +586,64 @@ def _trusted_program_result(builder):
 
 
 def untrusted_observations(assessment: Mapping[str, Any]) -> dict[str, Any]:
-    """Downgrade an assessment whose observations come from an outside probe.
+    """Downgrade an assessment whose observations come from a worker process.
 
-    The evaluator's verdict stays visible, but a probe-supplied program can
-    fabricate ``calls`` without ever invoking the target function, so its
-    observations cannot confirm or reject a defect on their own.
+    Target code executes in the same worker process as the generated
+    instrumentation, so it can fabricate or interfere with every reported
+    observation, including digests computed from them.  Execution provenance
+    proves which worker ran, not what it observed; the verdict stays visible
+    as an advisory observation, but it cannot confirm, reject or prove safety.
     """
     verdict = str(assessment.get("verdict") or "insufficient")
     return {
         **assessment,
         "observations_trusted": False,
+        "observations_integrity": "untrusted-worker",
+        "advisory": True,
         "observations_verdict": verdict,
         "detail": (
-            "наблюдения получены из предоставленного извне probe; движок не может "
-            "подтвердить, что они сняты с исполнения целевой функции, поэтому такой "
-            "результат не подтверждает и не опровергает дефект "
+            "наблюдения получены из недоверенного worker-процесса, совместного с "
+            "целевым кодом; движок не может подтвердить, что они сняты доверенным "
+            "адаптером, поэтому такой результат является совещательным и не "
+            "подтверждает и не опровергает дефект "
             f"(вывод по наблюдениям: {verdict}); {assessment.get('detail', '')}"
         ),
+    }
+
+
+# Registered trusted oracles that independently observe a property without
+# executing target code in the oracle's process.  A future oracle must also be
+# attested by harness-signed provenance; until one exists, every worker
+# observation stays untrusted.  None of the current probes qualify: they all
+# execute the target together with the instrumented adapter.
+_VERIFIED_ORACLES: tuple[str, ...] = ()
+
+
+def verified_observations(provenance: Mapping[str, Any] | Any,
+                          assessment: Mapping[str, Any]) -> bool:
+    """True only when harness-signed provenance and a registered oracle agree.
+
+    Requirements for any future ``True``: an oracle outside the target's
+    process and supplied inputs; a non-forgeable relation to the observation;
+    harness-attested oracle provenance; negative forgery tests.  A separate
+    process or typed interface alone does not satisfy them.
+    """
+    if not _VERIFIED_ORACLES:
+        return False
+    if not isinstance(provenance, Mapping) or not isinstance(assessment, Mapping):
+        return False
+    if provenance.get("attested") is not True:
+        return False
+    oracle = provenance.get("verified_oracle")
+    return (provenance.get("observations_integrity") == "verified"
+            and isinstance(oracle, str) and oracle in _VERIFIED_ORACLES)
+
+
+def trusted_observations(assessment: Mapping[str, Any]) -> dict[str, Any]:
+    """Mark an engine assessment as coming from a registered verified oracle."""
+    return {
+        **assessment,
+        "observations_trusted": True,
+        "observations_integrity": "verified",
+        "advisory": False,
     }

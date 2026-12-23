@@ -232,7 +232,7 @@ def _hypothesis():
 
 @requires_sandbox
 def test_real_verifier_confirmation_reaches_risk_and_cards(tmp_path, monkeypatch):
-    """The real harness confirms a finding and it flows into risk and cards."""
+    """A real worker probe stays an advisory hypothesis in risk and cards."""
     repo, _sha = _git_repo(tmp_path)
     (repo / "cipher.py").write_text(CIPHER_SOURCE, encoding="utf-8")
     from pqreadiness.xmodule import properties
@@ -242,9 +242,9 @@ def test_real_verifier_confirmation_reaches_risk_and_cards(tmp_path, monkeypatch
     result = run_verification(
         [_hypothesis()], repo, probes={"H-1": probe}, execute=True)
     assert result["execution"]["performed"] is True
-    assert result["counts"] == {"confirmed": 1}
-    promoted = result["findings"][0]
-    assert promoted["verification_status"] == "confirmed"
+    assert result["counts"] == {"needs-manual-review": 1}
+    assert result["findings"] == []
+    assert result["hypotheses"][0]["status"] == "needs-manual-review"
 
     monkeypatch.setattr("pqreadiness.verification.run_verification",
                         lambda *_args, **_kwargs: result)
@@ -260,9 +260,9 @@ def test_real_verifier_confirmation_reaches_risk_and_cards(tmp_path, monkeypatch
     ])
     assert code == 0
     risk = json.loads((out / "analysis-risk.json").read_text(encoding="utf-8"))
-    assessments = {a["finding_id"]: a for a in risk["assessments"]}
-    assert promoted["id"] in assessments
-    assert assessments[promoted["id"]]["confirmed"] is True
+    assert "H-1" not in {a["finding_id"] for a in risk["assessments"]}
+    assert all(a["confirmed"] is False for a in risk.get("assessments", []))
     scan = json.loads((out / "scan.json").read_text(encoding="utf-8"))
     cards = {c["id"]: c for c in scan["vulnerability_cards"]}
-    assert cards[promoted["id"]]["status_class"] == "confirmed"
+    assert cards["H-1"]["status_class"] == "ai_hypothesis"
+    assert cards["H-1"]["verification_status"] == "needs-manual-review"

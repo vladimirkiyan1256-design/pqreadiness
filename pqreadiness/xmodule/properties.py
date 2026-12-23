@@ -281,6 +281,7 @@ def plan(graph: Graph, root: str = "", *, mode: str = "static-only") -> list[Pro
 
 @probe_evidence._trusted_source_result
 def probe(case: PropertyCase, root: str) -> str:
+    """Generated worker: runs with target code and reports untrusted observations."""
     target = f"{str(root).rstrip('/')}/{case.file}"
     args = dict(case.args)
     peer_args = dict(case.peer_args)

@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:70076dff-4f4f-5c4d-90b1-2238acd470b7",
+  "serialNumber": "urn:uuid:fa9a809c-9001-5a9d-a098-852937b8803a",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-21T16:34:25Z",
+    "timestamp": "2026-12-23T14:49:54Z",
     "tools": {
       "components": [
         {
@@ -22,7 +22,7 @@
   "components": [
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:0420304c-0be9-5ec3-a6f0-fa07e42d813f",
+      "bom-ref": "urn:uuid:13b7c8e2-5ccd-5eca-8b04-4a3382355cc9",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -35,7 +35,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 238,
+            "line": 248,
             "additionalContext": "return hashlib.sha256(_canonical(result).encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -43,7 +43,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:79ae8708-d20e-5eee-b4c2-842ae231455c",
+      "bom-ref": "urn:uuid:1bf95127-6959-578d-9245-54447708d47a",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -56,7 +56,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 285,
+            "line": 296,
             "additionalContext": "return len(raw) == hashlib.sha256().digest_size"
           }
         ]
@@ -64,7 +64,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:d9b9be75-d595-546b-990b-552180a5d2db",
+      "bom-ref": "urn:uuid:bc11ed88-0813-50d0-9adb-57c72a26618f",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -77,7 +77,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 514,
+            "line": 617,
             "additionalContext": "probe_hash = hashlib.sha256(script.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -85,7 +85,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:15fb430d-2bf5-5b7c-83f1-7799b3d4ff6d",
+      "bom-ref": "urn:uuid:096bdfe4-18c1-59f1-898f-ab298f2be4ae",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -98,7 +98,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 707,
+            "line": 805,
             "additionalContext": "probe_hash = hashlib.sha256(_canonical("
           }
         ]
@@ -106,7 +106,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:d168012c-fa72-5bbc-ab94-01b5d1862d7c",
+      "bom-ref": "urn:uuid:f2f314cc-8f5f-5e5c-b53f-d519df9263a8",
       "name": "Hash reused across contexts without a domain tag",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -118,7 +118,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/harness.py",
-            "line": 707,
+            "line": 805,
             "additionalContext": "probe_hash = hashlib.sha256(_canonical("
           }
         ]
@@ -378,7 +378,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:1738fa41-2469-52a5-87f5-3bf6e6868a81",
+      "bom-ref": "urn:uuid:8558b414-6a56-5db9-a1cb-fe999a1ea5c6",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -391,7 +391,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/verification/evidence.py",
-            "line": 357,
+            "line": 361,
             "additionalContext": "return hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -399,7 +399,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:86988bbc-9ae4-5bcc-b963-5c7334da31a9",
+      "bom-ref": "urn:uuid:973be444-6e49-5956-a4f7-ac26ae48dddd",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -412,7 +412,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/verification/evidence.py",
-            "line": 364,
+            "line": 368,
             "additionalContext": "return hashlib.sha256(text.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -546,7 +546,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:329887cc-85ec-5547-a666-def49f7d4cb1",
+      "bom-ref": "urn:uuid:48773ed1-4ddd-5091-9e63-adb0ea2c2d61",
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -559,7 +559,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/integration.py",
-            "line": 217,
+            "line": 220,
             "additionalContext": "content_hash = hashlib.sha256(identity.encode(\"utf-8\")).hexdigest()"
           }
         ]
@@ -714,7 +714,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:f2010b8b-0f90-5acc-8e00-0dd052dacad1",
+      "bom-ref": "urn:uuid:b2b3e8b8-03a8-5a03-816c-8b5184150b86",
       "name": "Hash reused across contexts without a domain tag",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -726,7 +726,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/languages.py",
-            "line": 513,
+            "line": 516,
             "additionalContext": "\\tsum := sha256.Sum256([]byte(text))"
           }
         ]
@@ -734,7 +734,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:43ec7e19-bafb-59bd-9170-f8327525cb9e",
+      "bom-ref": "urn:uuid:a31f2927-1732-5850-a68b-99b3e5a11783",
       "name": "Hash reused across contexts without a domain tag",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -746,7 +746,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/languages.py",
-            "line": 626,
+            "line": 629,
             "additionalContext": "public static String sha256(String text) {"
           }
         ]
@@ -754,7 +754,7 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "urn:uuid:e3489851-d127-52e2-aa91-b7aa68e2f602",
+      "bom-ref": "urn:uuid:daf19ee0-add0-598e-b0ce-c8c99b2a8676",
       "name": "Hash reused across contexts without a domain tag",
       "cryptoProperties": {
         "assetType": "algorithm",
@@ -766,7 +766,7 @@
         "occurrences": [
           {
             "location": "pqreadiness/xmodule/languages.py",
-            "line": 655,
+            "line": 658,
             "additionalContext": "String[] pair = new String[]{name, sha256(render(value))};"
           }
         ]
@@ -1125,11 +1125,11 @@
     },
     {
       "name": "pqreadiness:project_commit",
-      "value": "136f9f34fc4ead96002e41cfdd707176da16b573"
+      "value": "5c5a66a36127082c37361b23a0b1146f86a7b064"
     },
     {
       "name": "pqreadiness:fresh_as_of",
-      "value": "2026-12-21"
+      "value": "2026-12-23"
     }
   ]
 }

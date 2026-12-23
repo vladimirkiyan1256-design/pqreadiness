@@ -267,20 +267,25 @@ def test_engine_probe_record_carries_harness_provenance_and_confirms(tmp_path):
     root = _root(tmp_path)
     probe = _generated_probe(root)
     result = VerificationEngine(root, execute=True).verify(_hypothesis(), probe=probe)
-    assert result["status"] == verify.CONFIRMED
+    assert result["status"] == verify.MANUAL
     record = result["records"][-1]
     prov = record["harness"]
     assert prov["engine"] == "pqreadiness.harness"
     assert prov["generated"] is True
     assert prov["generated_origin"] == "pqreadiness.xmodule.properties:probe"
-    assert record["evidence"]["observations_trusted"] is True
+    assert record["outcome"] == "inconclusive"
+    assert record["evidence"]["observations_trusted"] is False
+    assert record["evidence"]["observations_integrity"] == "untrusted-worker"
+    assert record["evidence"]["advisory"] is True
+    assert prov["observations_integrity"] == "untrusted-worker"
     assert prov["isolated"] is True
     assert prov["network"] == "blocked"
     assert prov["timed_out"] is False
     assert set(prov["limits"]) >= {"timeout", "cpu_seconds", "memory_mb", "file_mb"}
     assert len(prov["probe_sha256"]) == 64
     assert prov["probe_sha256"] == record["probe_sha256"]
-    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
+    assert result["promoted"] is False
+    assert result["finding"] is None
 
 
 def test_engine_refuses_execution_when_harness_is_unavailable(tmp_path, monkeypatch):
@@ -598,7 +603,7 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     result = harness.run(holds_probe, root=root,
                          limits=harness.Limits(timeout=10))
     outcome, detail, assessed = probe_assessment(result, "defect")
-    assert outcome == "not-reproduced", detail
+    assert outcome == "inconclusive", detail
     assert assessed["verdict"] == "holds"
     proof = result.provenance()
     assert proof["attested"] is True
@@ -623,8 +628,9 @@ def test_provenance_binds_outcome_detail_probe_hash_and_limits(tmp_path):
     flipped = dict(base_record, outcome="reproduced")
     admitted, reason = normalize_record(flipped)
     assert admitted is not None, reason
-    assert admitted["outcome"] == "not-reproduced"
+    assert admitted["outcome"] == "inconclusive"
     assert admitted["evidence"]["verdict"] == "holds"
+    assert admitted["evidence"]["observations_verdict"] == "not-reproduced"
 
     # Changing signed fields breaks the signature or the sealed snapshot.
     for field_name, value in (
@@ -807,15 +813,20 @@ def test_engine_dispatches_language_program_probe_to_run_program(tmp_path, monke
         function="encrypt", names=["iv"], hypothesis="H-1"), str(root))
     real_probe = {"language": "go", "program": real_program}
     record = engine._probe_record(real_probe)
-    assert record["outcome"] == "reproduced"
+    assert record["outcome"] == "inconclusive"
+    assert record["evidence"]["observations_trusted"] is False
+    assert record["evidence"]["observations_integrity"] == "untrusted-worker"
+    assert record["evidence"]["advisory"] is True
+    assert record["probe_result"]["protocol"] == "pqreadiness-probe/2"
     assert "iv" in record["detail"]
     assert set(calls[-1]["files"]) == {"main.go", "pqr_probe.go"}
 
     result = engine.verify(_hypothesis(), probe=real_probe)
-    assert result["status"] == verify.CONFIRMED
-    assert result["promoted"] is True
-    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
-    assert result["finding"]["tests"][-1]["harness"]["generated_origin"] == \
+    assert result["status"] == verify.MANUAL
+    assert result["promoted"] is False
+    assert result["finding"] is None
+    assert result["records"][-1]["harness"]["isolated"] is True
+    assert result["records"][-1]["harness"]["generated_origin"] == \
         "pqreadiness.xmodule.languages:go_program"
 
 
@@ -845,7 +856,7 @@ GO_PROBE = {
     "language": "go",
     "files": {"main.go": (
         'package main\n'
-        'import ("encoding/json"; "os")\n'
+        'import ("encoding/json"; "fmt")\n'
         'func main() {\n'
         '  body, _ := json.Marshal(map[string]any{\n'
         '    "outcome": "evidence", "protocol": "pqreadiness-probe/2",\n'
@@ -858,7 +869,7 @@ GO_PROBE = {
         '      {"inputs": map[string]any{"call": 1}, "observations": map[string]any{"iv": "abc"}},\n'
         '    },\n'
         '  })\n'
-        '  _ = os.WriteFile(os.Getenv("PQR_TEST_RESULT"), body, 0600)\n'
+        '  fmt.Println("PQR_PROBE_PAYLOAD_V1:" + string(body))\n'
         '}\n')},
     "commands": [
         {"argv": ["go", "build", "-o", "probe", "main.go"], "phase": "build",
@@ -869,11 +880,11 @@ GO_PROBE = {
 
 JAVA_PROBE = {
     "language": "java",
-    "files": {"Probe.java": r'''import java.nio.file.*;
-public class Probe {
+    "files": {"Probe.java": r'''public class Probe {
   public static void main(String[] args) throws Exception {
     String json = "{\"outcome\":\"evidence\",\"protocol\":\"pqreadiness-probe/2\",\"test_version\":\"1\",\"detail\":\"java probe reproduced fixed iv\",\"reached\":true,\"error\":\"\",\"property\":{\"id\":\"nonce-uniqueness\",\"variable\":\"iv\"},\"target\":{\"function\":\"encrypt\"},\"calls\":[{\"inputs\":{\"call\":0},\"observations\":{\"iv\":\"abc\"}},{\"inputs\":{\"call\":1},\"observations\":{\"iv\":\"abc\"}}]}";
-    Files.writeString(Path.of(System.getenv("PQR_TEST_RESULT")), json);
+    System.out.println("PQR_PROBE_PAYLOAD_V1:" + json);
+    System.out.flush();
   }
 }
 '''},
@@ -923,21 +934,26 @@ def test_engine_language_probe_confirms_with_real_sandbox_provenance(
     result = VerificationEngine(
         root, execute=True, limits=harness.Limits(timeout=120),
     ).verify(_hypothesis(), probe={"language": language, "program": program})
-    assert result["status"] == verify.CONFIRMED, result
+    assert result["status"] == verify.MANUAL, result
     record = result["records"][-1]
     prov = record["harness"]
     assert prov["engine"] == "pqreadiness.harness"
     assert prov["generated"] is True
     assert prov["generated_origin"] == \
         f"pqreadiness.xmodule.languages:{builder.__name__}"
-    assert record["evidence"]["observations_trusted"] is True
+    assert record["outcome"] == "inconclusive"
+    assert record["evidence"]["observations_trusted"] is False
+    assert record["evidence"]["observations_integrity"] == "untrusted-worker"
+    assert record["evidence"]["advisory"] is True
+    assert prov["observations_integrity"] == "untrusted-worker"
     assert prov["isolated"] is True
     assert prov["sandbox"] == harness.SANDBOX
     assert prov["network"] == "blocked"
     assert prov["timed_out"] is False
     assert prov["exit_code"] == 0
     assert harness.verify_provenance(prov) == ""
-    assert result["finding"]["tests"][-1]["harness"]["isolated"] is True
+    assert result["promoted"] is False
+    assert result["finding"] is None
 
 
 def test_engine_refuses_forged_language_probe_provenance(tmp_path, monkeypatch):
@@ -1058,7 +1074,9 @@ def test_probe_self_declared_claims_are_ignored():
     }
     assessed = evidence.assess(payload)
     assert assessed["ignored_claims"]
-    assert evidence.outcome(assessed) == "not-reproduced"
+    assert assessed["verdict"] == "holds"
+    assert assessed["observations_integrity"] == "untrusted-worker"
+    assert evidence.outcome(assessed) == "inconclusive"
 
 
 def test_probe_without_protocol_is_insufficient():
@@ -1096,3 +1114,91 @@ def test_engine_refuses_tampered_probe_result_digest(monkeypatch):
     reason = verification_engine._harness_provenance_problem(
         record, "reproduced")
     assert "дайджест" in reason
+
+
+def test_harness_payload_frame_rejects_forged_or_extra_frames():
+    """AUD-01: worker output is one strict stdout frame, never a result file."""
+    good = harness.PAYLOAD_PREFIX + json.dumps(
+        {"outcome": "reproduced", "detail": "x"}) + "\n"
+    payload, error = harness._parse_payload(good.encode("utf-8"))
+    assert payload == {"outcome": "reproduced", "detail": "x"}
+    assert error == ""
+
+    forged = (harness.PAYLOAD_PREFIX + json.dumps({"outcome": "reproduced"})
+              + "\n" + good)
+    payload, error = harness._parse_payload(forged.encode("utf-8"))
+    assert payload is None
+    assert error
+
+    payload, error = harness._parse_payload(b'{"outcome": "reproduced"}')
+    assert payload is None
+    assert error
+
+    payload, error = harness._parse_payload(
+        b"x" * (harness.MAX_PAYLOAD_BYTES + 1))
+    assert payload is None
+    assert "exceeds" in error
+
+
+def test_harness_preamble_never_exposes_a_result_path():
+    """AUD-01: no environment variable or file path where target code could
+    write observations."""
+    assert "PQR_TEST_RESULT" not in harness.PREAMBLE
+    assert "PQR_TEST_RESULT" not in harness._execute_probe.__doc__
+    assert not hasattr(harness, "RESULT_PATH")
+
+
+def test_untrusted_worker_observations_cannot_confirm_even_if_generated():
+    """AUD-01: generated provenance is not observation integrity."""
+    from pqreadiness.verification import evidence
+
+    payload = {"protocol": "pqreadiness-probe/2", "test_version": "1",
+               "property": {"id": "nonce-uniqueness", "variable": "iv"},
+               "target": {"function": "encrypt"},
+               "calls": [
+                   {"inputs": {"call": 0}, "observations": {"iv": "a"}},
+                   {"inputs": {"call": 1}, "observations": {"iv": "a"}},
+               ]}
+    assessed = evidence.assess(payload)
+    assert assessed["verdict"] == "violation"
+    assert evidence.outcome(assessed) == "inconclusive"
+
+    spoofed = {
+        "engine": "pqreadiness.harness", "isolated": True, "attested": True,
+        "generated": True, "observations_integrity": "verified",
+        "verified_oracle": "pqreadiness.xmodule.properties:probe",
+    }
+    assert evidence.verified_observations(spoofed, assessed) is False
+    untrusted = evidence.untrusted_observations(assessed)
+    assert untrusted["observations_trusted"] is False
+    assert untrusted["observations_integrity"] == "untrusted-worker"
+    assert untrusted["advisory"] is True
+    assert evidence.outcome(untrusted) == "inconclusive"
+
+
+def test_normalize_record_downgrades_worker_observation_to_advisory(monkeypatch):
+    """AUD-01: probe records stay advisory even with generated provenance."""
+    payload = {"protocol": "pqreadiness-probe/2",
+               "property": {"id": "nonce-uniqueness", "variable": "iv"},
+               "calls": [
+                   {"inputs": {"call": 0}, "observations": {"iv": "a"}},
+                   {"inputs": {"call": 1}, "observations": {"iv": "a"}},
+               ]}
+    record = {
+        "method": "unit-test", "outcome": "reproduced",
+        "harness": {"engine": "pqreadiness.harness", "isolated": True,
+                    "timed_out": False, "probe_sha256": "a" * 64,
+                    "result_sha256": harness._result_digest(payload),
+                    "limits": harness.Limits().to_dict(),
+                    "generated": True,
+                    "observations_integrity": "untrusted-worker"},
+        "probe_result": payload,
+    }
+    monkeypatch.setattr(harness, "verify_provenance", lambda *a, **k: "")
+    normalized, reason = normalize_record(record)
+    assert normalized is not None, reason
+    assert normalized["observations_integrity"] == "untrusted-worker"
+    assert normalized["observations_trusted"] is False
+    assert normalized["advisory"] is True
+    assert normalized["status"] == verify.MANUAL
+    assert normalized["evidence"]["advisory"] is True

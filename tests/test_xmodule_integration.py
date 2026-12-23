@@ -73,8 +73,10 @@ def test_a_static_iv_is_reproduced_by_running_the_function(tmp_path):
     assert len(records) == 1
     record = records[0]
     assert record["kind"] == "nonce-constant"
-    assert record["outcome"] == "reproduced"
-    assert record["status"] == "confirmed"
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == "needs-manual-review"
+    assert record["observations_verdict"] == "reproduced"
+    assert record["advisory"] is True
     assert record["limits"]["timeout"] == harness.DEFAULT_TIMEOUT
 
 
@@ -82,8 +84,10 @@ def test_a_static_iv_is_reproduced_by_running_the_function(tmp_path):
 def test_a_fresh_iv_is_refuted_and_the_value_never_reaches_the_record(tmp_path):
     records = _run(tmp_path, FRESH_IV)
     record = records[0]
-    assert record["outcome"] == "not-reproduced"
-    assert record["status"] == "rejected"
+    assert record["outcome"] == "inconclusive"
+    assert record["status"] == "needs-manual-review"
+    assert record["observations_verdict"] == "not-reproduced"
+    assert record["advisory"] is True
     payload = str(record)
     assert "\\x00" not in payload and "IV = " not in payload
 
@@ -255,11 +259,13 @@ def test_a_static_nonce_is_confirmed_end_to_end(tmp_path):
     result = run_scan([str(tmp_path)], [], 0.5, integration=True)
     records = [record for asset in result.assets
                for record in asset.validation if record["kind"] == "nonce-constant"]
-    assert records and records[0]["outcome"] == "reproduced"
-    assert records[0]["status"] == "confirmed"
+    assert records and records[0]["outcome"] == "inconclusive"
+    assert records[0]["status"] == "needs-manual-review"
+    assert records[0]["observations_verdict"] == "reproduced"
+    assert records[0]["advisory"] is True
     asset = next(asset for asset in result.assets
                  if any(r is records[0] for r in asset.validation))
-    assert finding(asset)["verification_status"] == "confirmed"
+    assert finding(asset)["verification_status"] == "needs-manual-review"
 
 
 def test_the_finding_carries_the_evidence_and_the_status(tmp_path):
@@ -401,6 +407,19 @@ def test_every_data_flow_path_gets_a_test_record(tmp_path):
     tests = integration.plan(graph, [asset], str(tmp_path))
     assert len(tests) == 2
     assert {test.line for test in tests} == {4, 5}
+
+
+def test_paths_differing_only_by_sink_channel_are_deduplicated(tmp_path):
+    (tmp_path / "cipher.py").write_text(FIXED_IV, encoding="utf-8")
+    graph = build(tmp_path)
+    asset = _asset("cipher.py", 5)
+    first = _path("cipher.py", "seal", 5, "iv", "nonce")
+    second = _path("cipher.py", "seal", 5, "iv", "nonce")
+    first["sink"]["channel"] = "global"
+    second["sink"]["channel"] = "sink"
+    asset.data_flow_paths = [first, second]
+    tests = integration.plan(graph, [asset], str(tmp_path))
+    assert len(tests) == 1
 
 
 def test_path_without_sink_location_is_recorded_not_dropped(tmp_path):

@@ -182,8 +182,11 @@ def _path_identity(asset_id: str, path: dict) -> str:
 def plan(graph, assets: Iterable[Any], root: str) -> list[Test]:
     """One test per unique (asset, §7.3 path).
 
-    Only genuinely identical paths — same asset, material, source, sink and
-    ordered steps — are deduplicated.  Every distinct path gets its own Test
+    Only genuinely identical paths — same asset, material, source, sink
+    (file, line, function, name) and ordered steps (each with its channel) —
+    are deduplicated.  A ``channel`` key on the sink dict itself is ignored:
+    producers do not emit it, and the sink step's channel is already part of
+    the ordered steps.  Every distinct path gets its own Test
     record with a stable identifier derived from that identity, so no path
     disappears before its fate is explicit: a path the graph calls
     ``unreachable``, one without a sink location or graph function
@@ -405,6 +408,7 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     from ..verification import engine as verification_engine
 
     detail = run.detail
+    _assessed: dict[str, Any] = {}
     if run.outcome not in ("timeout", "error", "not-run", "unsupported") and not (
             run.isolated and run.sandbox == harness.SANDBOX
             and run.exit_code in (None, 0) and not run.error):
@@ -417,14 +421,25 @@ def evaluate(test: Test, run: harness.Run) -> dict:
     else:
         outcome, detail, _assessed = verification_engine.probe_assessment(
             run, test.claim)
-    if test.claim == "reachability" and outcome in ("reached", "not-reached"):
-        detail = "строка приёмника выполнена" if outcome == "reached" else \
+    raw_observed = _assessed.get("observations_verdict", "")
+    observed = verification_engine.probe_evidence.VERDICT_OUTCOME.get(
+        raw_observed, raw_observed)
+    reach = observed if observed in ("reached", "not-reached") else outcome
+    if test.claim == "reachability" and reach in ("reached", "not-reached"):
+        detail = "строка приёмника выполнена" if reach == "reached" else \
             "строка приёмника не выполнена с синтезированными аргументами"
+    status = status_for(test.claim, outcome)
+    if outcome in ("reproduced", "not-reproduced", "reached", "not-reached"):
+        status = "needs-manual-review"
     record = test.plan_record()
-    record.update({"outcome": outcome, "status": status_for(test.claim, outcome),
+    record.update({"outcome": outcome, "status": status,
                    "detail": detail, "seconds": run.seconds,
                    "limits": run.limits.to_dict(),
                    "probe_sha256": run.probe_sha256,
+                   "observations_integrity": "untrusted-worker",
+                   "observations_trusted": False,
+                   "advisory": True,
+                   "observations_verdict": observed,
                    "probe_result": dict(run.result) if isinstance(run.result, dict) else None,
                    "harness": run.provenance()})
     return record
@@ -522,9 +537,8 @@ def run(graph, root: str, assets: Iterable[Any], *, limits: harness.Limits | Non
             inconclusive += 1
         if test.asset is not None:
             test.asset.validation = list(getattr(test.asset, "validation", ()) or ()) + [record]
-            if record["outcome"] == "reached" and not test.asset.reachability:
-                test.asset.reachability = "reachable"
     return {"mode": "generated-tests" if execute else "static-only",
             "planned": len(tests), "executed": executed,
+            "advisory": executed,
             "unsupported": unsupported, "inconclusive": inconclusive,
             "invariants": invariants(graph, root, assets)}

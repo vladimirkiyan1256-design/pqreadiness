@@ -95,7 +95,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 238
+                  "startLine": 248
                 }
               }
             }
@@ -126,7 +126,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 285
+                  "startLine": 296
                 }
               }
             }
@@ -157,7 +157,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 514
+                  "startLine": 617
                 }
               }
             }
@@ -188,7 +188,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 707
+                  "startLine": 805
                 }
               }
             }
@@ -219,7 +219,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 707
+                  "startLine": 805
                 }
               }
             }
@@ -622,7 +622,7 @@
                   "uri": "pqreadiness/verification/evidence.py"
                 },
                 "region": {
-                  "startLine": 357
+                  "startLine": 361
                 }
               }
             }
@@ -653,7 +653,7 @@
                   "uri": "pqreadiness/verification/evidence.py"
                 },
                 "region": {
-                  "startLine": 364
+                  "startLine": 368
                 }
               }
             }
@@ -870,7 +870,7 @@
                   "uri": "pqreadiness/xmodule/integration.py"
                 },
                 "region": {
-                  "startLine": 217
+                  "startLine": 220
                 }
               }
             }
@@ -1118,7 +1118,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 513
+                  "startLine": 516
                 }
               }
             }
@@ -1149,7 +1149,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 626
+                  "startLine": 629
                 }
               }
             }
@@ -1180,7 +1180,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 655
+                  "startLine": 658
                 }
               }
             }
@@ -1362,8 +1362,8 @@
           "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "136f9f34fc4ead96002e41cfdd707176da16b573",
-          "fresh_as_of": "2026-12-21",
+          "project_commit": "5c5a66a36127082c37361b23a0b1146f86a7b064",
+          "fresh_as_of": "2026-12-23",
           "config": {
             "profile": "enterprise",
             "exclusions": [],
