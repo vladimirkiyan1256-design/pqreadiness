@@ -239,7 +239,7 @@ def test_report_separates_the_three_risk_dimensions():
 # --- PDF flags in benchmark configs -----------------------------------------
 
 def test_benchmark_configs_enable_pdf():
-    configs = sorted((ROOT / "benchmark" / "bounty-2026-12" / "configs").glob("*.yaml"))
+    configs = sorted((ROOT / "tests" / "fixtures" / "benchmark_configs").glob("*.yaml"))
     assert len(configs) == 4
     for path in configs:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))

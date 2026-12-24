@@ -136,7 +136,7 @@
     "duplicates": 0,
     "scanned_files": 128,
     "scanned_endpoints": 0,
-    "excluded": 24,
+    "excluded": 27,
     "errors": 0,
     "warnings": 0,
     "dimensions": {
@@ -2979,7 +2979,7 @@
     "target": "",
     "files": {
       "scanned": 128,
-      "excluded": 24,
+      "excluded": 27,
       "skipped_tests": 125,
       "endpoints": 0,
       "tls_in_scope": []

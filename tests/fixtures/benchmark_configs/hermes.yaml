@@ -1,0 +1,8 @@
+# Controlled fixture for test_benchmark_configs_enable_pdf.
+flags:
+  - --profile
+  - enterprise
+  - --pdf
+command: >-
+  python -m pqreadiness scan . --profile enterprise --pdf
+  --out results/hermes
