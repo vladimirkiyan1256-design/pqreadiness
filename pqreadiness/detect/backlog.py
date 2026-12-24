@@ -38,13 +38,12 @@ def _line_at(text: str, index: int) -> str:
 
 
 def _context_before(text: str, index: int, lines: int = 5) -> str:
-    start = index
+    start = text.rfind("\n", 0, index) + 1
     for _ in range(lines):
-        prev = text.rfind("\n", 0, max(start - 1, 0))
-        if prev < 0:
-            start = 0
+        if start == 0:
             break
-        start = prev + 1
+        prev = text.rfind("\n", 0, start - 1)
+        start = prev + 1 if prev >= 0 else 0
     end = text.find("\n", index)
     return text[start:end if end >= 0 else len(text)]
 

@@ -297,6 +297,35 @@ def test_suppression_scope_and_foreign_comments():
     assert keys(out_of_scope).count("random-seeded-from-time") == 1
 
 
+def test_suppression_window_counts_five_lines_above_regardless_of_indent():
+    col0 = (
+        "# nosec: reviewed\n"
+        "\n\n\n\n"
+        "random.seed(time.time())\n"
+    )
+    indented = (
+        "def f():\n"
+        "    # nosec: reviewed\n"
+        "\n\n\n\n"
+        "    random.seed(time.time())\n"
+    )
+    assert "random-seeded-from-time" not in keys(col0)
+    assert "random-seeded-from-time" not in keys(indented)
+    too_far_col0 = (
+        "# nosec: reviewed\n"
+        "\n\n\n\n\n"
+        "random.seed(time.time())\n"
+    )
+    too_far_indented = (
+        "def f():\n"
+        "    # nosec: reviewed\n"
+        "\n\n\n\n\n"
+        "    random.seed(time.time())\n"
+    )
+    assert "random-seeded-from-time" in keys(too_far_col0)
+    assert "random-seeded-from-time" in keys(too_far_indented)
+
+
 def test_key_reuse_note_marks_unconfirmed_suspicion_in_all_report_formats():
     import re
     import zlib

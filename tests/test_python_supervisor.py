@@ -13,6 +13,11 @@ import pytest
 from pqreadiness import harness
 from pqreadiness.verification import engine as verification_engine
 
+# Unsandboxed runs share the host uid, so RLIMIT_NPROC counts unrelated
+# processes too (including zombies under a non-reaping PID 1); at 64 the
+# supervisor cannot even spawn its child with EAGAIN.
+_SUPERVISED_NPROC = "512"
+
 
 def _run_supervised(tmp_path: Path, body: str, *, preamble: bool = True,
                     env: dict[str, str] | None = None):
@@ -23,7 +28,8 @@ def _run_supervised(tmp_path: Path, body: str, *, preamble: bool = True,
                                                  encoding="utf-8")
     (tmp_path / "_pqr_launch.py").write_text(harness._LAUNCHER,
                                              encoding="utf-8")
-    env = {"PQR_TEST_ROOT": str(tmp_path), "PATH": os.environ["PATH"], **(env or {})}
+    env = {"PQR_TEST_ROOT": str(tmp_path), "PATH": os.environ["PATH"],
+           "PQR_LIMIT_NPROC": _SUPERVISED_NPROC, **(env or {})}
     return subprocess.run(
         [sys.executable, "-s", "-B", str(tmp_path / "_pqr_launch.py"),
          harness.RELAY_FLAG, sys.executable, "-s", "-B",
@@ -87,6 +93,122 @@ def test_child_cannot_open_self_or_supervisor_fd3(tmp_path):
     assert "OPEN_OK" not in proc.stderr
     assert "self OPEN_ERR 2" in proc.stderr
     assert "parent OPEN_ERR 13" in proc.stderr
+
+
+_FAKE_CTYPES = '''\
+import os, sys
+
+ROLE = "supervisor" if os.path.basename(sys.argv[0]) == "_pqr_supervisor.py" else "relay"
+LOG = os.environ.get("PQR_TEST_FAKE_CTYPES_LOG")
+
+def _log(line):
+    if LOG:
+        with open(LOG, "a", encoding="utf-8") as handle:
+            handle.write(ROLE + " " + line + "\\n")
+
+class _Lib:
+    def prctl(self, *args):
+        _log("prctl " + " ".join(str(arg) for arg in args))
+        if ROLE == "supervisor":
+            return int(os.environ.get("PQR_TEST_FAKE_PRCTL_RESULT", "-1"))
+        return 0
+
+def CDLL(name, *args, **kwargs):
+    _log("CDLL use_errno=%r" % kwargs.get("use_errno"))
+    if kwargs.get("use_errno") is not True:
+        raise OSError("fake ctypes requires use_errno=True")
+    return _Lib()
+
+def set_errno(value):
+    _log("set_errno %d" % value)
+
+def get_errno():
+    _log("get_errno")
+    if ROLE == "supervisor":
+        return int(os.environ.get("PQR_TEST_FAKE_ERRNO", "13"))
+    return 0
+'''
+
+
+@pytest.mark.parametrize("prctl_result, errno", [(-1, 13), (1, 22)])
+def test_supervisor_hardening_failure_emits_error_and_never_starts_worker(
+        tmp_path, prctl_result, errno):
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    (fake / "ctypes.py").write_text(_FAKE_CTYPES, encoding="utf-8")
+    log = tmp_path / "ctypes.log"
+    proc = _run_supervised(
+        tmp_path,
+        "import os\n"
+        "with open(os.path.join(os.environ['PQR_TEST_ROOT'], 'worker.started'), 'w') as handle:\n"
+        "    handle.write('started')\n"
+        "print('WORKER_STARTED', flush=True)\n",
+        preamble=False,
+        env={"PYTHONPATH": str(fake),
+             "PQR_TEST_FAKE_PRCTL_RESULT": str(prctl_result),
+             "PQR_TEST_FAKE_ERRNO": str(errno),
+             "PQR_TEST_FAKE_CTYPES_LOG": str(log)})
+    assert proc.returncode == 0
+    payload = _payload(proc)
+    assert payload["outcome"] == "error"
+    assert payload["supervisor"] is True
+    assert harness._supervisor_failure(payload) is True
+    assert "supervisor: cannot become non-dumpable" in payload["detail"]
+    assert "PR_SET_DUMPABLE failed" in payload["detail"]
+    assert f"Errno {errno}" in payload["detail"]
+    assert os.strerror(errno) in payload["detail"]
+    assert proc.stdout.count(harness.PAYLOAD_PREFIX) == 1
+    assert "WORKER_STARTED" not in proc.stderr
+    assert not (tmp_path / "worker.started").exists()
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert "supervisor CDLL use_errno=True" in calls
+    assert "supervisor set_errno 0" in calls
+    assert "supervisor prctl 4 0 0 0 0" in calls
+    assert "supervisor get_errno" in calls
+
+
+def test_supervisor_hardening_blocks_fd_open_while_dumpable_open_is_allowed(tmp_path):
+    proc = _run_supervised(tmp_path, (
+        "import os, sys\n"
+        "sync_r, sync_w = os.pipe()\n"
+        "r, w = os.pipe()\n"
+        "pid = os.fork()\n"
+        "if pid == 0:\n"
+        "    os.close(sync_w)\n"
+        "    try:\n"
+        "        os.read(sync_r, 1)\n"
+        "    finally:\n"
+        "        os._exit(0)\n"
+        "os.close(sync_r)\n"
+        "try:\n"
+        "    try:\n"
+        "        fd = os.open('/proc/%d/fd/%d' % (pid, w), os.O_WRONLY)\n"
+        "        os.close(fd)\n"
+        "        print('DUMPABLE_FD_OPEN_OK', file=sys.stderr)\n"
+        "    except OSError as exc:\n"
+        "        print('DUMPABLE_FD_OPEN_ERR', exc.errno, file=sys.stderr)\n"
+        "    try:\n"
+        "        fd = os.open('/proc/%d/fd/3' % os.getppid(), os.O_WRONLY)\n"
+        "        os.close(fd)\n"
+        "        print('SUPERVISOR_FD_OPEN_OK', file=sys.stderr)\n"
+        "    except OSError as exc:\n"
+        "        print('SUPERVISOR_FD_OPEN_ERR', exc.errno, file=sys.stderr)\n"
+        "finally:\n"
+        "    os.write(sync_w, b'x')\n"
+        "    os.close(sync_w)\n"
+        "    os.close(r)\n"
+        "    os.close(w)\n"
+        "    os.waitpid(pid, 0)\n"
+        "os.write(int(os.environ['PQR_IPC_FD']),\n"
+        "         b'PQR_PROBE_PAYLOAD_V1:{\"outcome\":\"not-reproduced\","
+        "\"detail\":\"real\"}\\n')\n"
+    ), preamble=False)
+    payload = _payload(proc)
+    assert payload == {"outcome": "not-reproduced", "detail": "real"}
+    assert "DUMPABLE_FD_OPEN_OK" in proc.stderr
+    assert "DUMPABLE_FD_OPEN_ERR" not in proc.stderr
+    assert "SUPERVISOR_FD_OPEN_OK" not in proc.stderr
+    assert "SUPERVISOR_FD_OPEN_ERR 13" in proc.stderr
 
 
 def test_child_cannot_change_supervisor_resource_limits(tmp_path):
@@ -156,7 +278,7 @@ def test_probe_preamble_with_test_limits_runs_under_filter(tmp_path):
              "PQR_LIMIT_CPU": str(limits.cpu_seconds),
              "PQR_LIMIT_MEM": str(limits.memory_mb),
              "PQR_LIMIT_FILE": str(limits.file_mb),
-             "PQR_LIMIT_NPROC": "64"},
+             "PQR_LIMIT_NPROC": _SUPERVISED_NPROC},
     )
     assert _payload(proc) == {"outcome": "not-reproduced", "detail": "limits-ok"}
 
@@ -199,8 +321,7 @@ def test_child_sees_launcher_hard_limits_and_cannot_raise_them(tmp_path):
     assert limits["RLIMIT_AS"] == [mem, mem]
     assert limits["RLIMIT_FSIZE"] == [fsize, fsize]
     assert limits["RLIMIT_CORE"] == [0, 0]
-    if "RLIMIT_NPROC" in limits:
-        assert limits["RLIMIT_NPROC"] == [64, 64]
+    assert limits["RLIMIT_NPROC"] == [512, 512]
     raise_line = next(line for line in proc.stderr.splitlines()
                       if line.startswith("RAISE "))
     raised = json.loads(raise_line[len("RAISE "):])
@@ -378,6 +499,15 @@ def _child_filter_program(machine="x86_64"):
     return captured["program"]
 
 
+def _supervisor_constant(name):
+    for node in ast.parse(harness._SUPERVISOR).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"supervisor constant {name} not found")
+
+
 def _run_filter(program, arch, nr, args=()):
     values = list(args) + [0] * (6 - len(args))
     accumulator = 0
@@ -407,7 +537,7 @@ def _run_filter(program, arch, nr, args=()):
 
 
 def test_supervisor_filter_validates_arch_and_rejects_x32_numbers():
-    deny, allow = 0x00050001, 0x7FFF0000
+    deny, allow = 0x00050001, _supervisor_constant("ALLOW")
     program = _child_filter_program("x86_64")
     native, compat = 0xC000003E, 0x40000003
     assert _run_filter(program, compat, 302, (0, 0, 0)) == deny
@@ -425,6 +555,36 @@ def test_supervisor_filter_validates_arch_and_rejects_x32_numbers():
     assert _run_filter(arm, 0xC00000B7, 261, (0, 0, 0)) == allow
     assert _run_filter(arm, 0x40000028, 261, (0, 0, 0)) == deny
     assert _run_filter(arm, 0xC00000B7, 129, ()) == deny
+
+
+def test_supervisor_filter_denies_nonzero_new_limit_low_word():
+    deny = 0x00050001
+    program = _child_filter_program("x86_64")
+    assert _run_filter(program, 0xC000003E, 302, (0, 7, 1)) == deny
+    assert _run_filter(program, 0xC000003E, 302, (0, 7, 0xFFFFFFFF)) == deny
+    arm = _child_filter_program("aarch64")
+    assert _run_filter(arm, 0xC00000B7, 261, (0, 7, 1)) == deny
+    assert _run_filter(arm, 0xC00000B7, 261, (0, 7, 0xFFFFFFFF)) == deny
+
+
+def test_supervisor_filter_denies_nonzero_new_limit_high_word():
+    deny = 0x00050001
+    program = _child_filter_program("x86_64")
+    assert _run_filter(program, 0xC000003E, 302, (0, 7, 1 << 32)) == deny
+    assert _run_filter(program, 0xC000003E, 302, (0, 7, 0xFFFFFFFF << 32)) == deny
+    arm = _child_filter_program("aarch64")
+    assert _run_filter(arm, 0xC00000B7, 261, (0, 7, 1 << 32)) == deny
+    assert _run_filter(arm, 0xC00000B7, 261, (0, 7, 0xFFFFFFFF << 32)) == deny
+
+
+def test_supervisor_filter_allows_null_new_limit_read_only_query():
+    allow = _supervisor_constant("ALLOW")
+    program = _child_filter_program("x86_64")
+    for resource in (0, 1, 7, 9):
+        assert _run_filter(program, 0xC000003E, 302, (0, resource, 0)) == allow
+    arm = _child_filter_program("aarch64")
+    for resource in (0, 1, 7, 9):
+        assert _run_filter(arm, 0xC00000B7, 261, (0, resource, 0)) == allow
 
 
 def test_forged_supervisor_marker_is_stripped_from_child_payload(tmp_path):

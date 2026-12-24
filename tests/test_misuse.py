@@ -619,6 +619,17 @@ def test_a_reviewed_exception_suppresses_every_class():
                 "c") == ["weak-random-key"]
 
 
+def test_suppression_window_is_independent_of_indent():
+    col0 = "//nolint:gosec\n\n\n\n\nkey = rand();\n"
+    indented = "void f() {\n    //nolint:gosec\n\n\n\n\n    key = rand();\n}\n"
+    assert keys(col0, "c") == []
+    assert keys(indented, "c") == []
+    too_far_col0 = "//nolint:gosec\n\n\n\n\n\nkey = rand();\n"
+    too_far_indented = "void f() {\n    //nolint:gosec\n\n\n\n\n\n    key = rand();\n}\n"
+    assert "weak-random-key" in keys(too_far_col0, "c")
+    assert "weak-random-key" in keys(too_far_indented, "c")
+
+
 def test_static_iv_idioms_are_read_per_language():
     assert "static-iv" in keys("iv := make([]byte, aes.BlockSize)\n", "go")
     assert "static-iv" in keys("iv = bytes(16)\n", "py")

@@ -792,9 +792,15 @@ ARCH = {"x86_64": 0xC000003E, "aarch64": 0xC00000B7}
 
 def _become_non_dumpable():
     try:
-        ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
-    except (AttributeError, OSError):
-        pass
+        libc = ctypes.CDLL(None, use_errno=True)
+        ctypes.set_errno(0)
+        result = libc.prctl(4, 0, 0, 0, 0)
+        code = ctypes.get_errno()
+    except (AttributeError, OSError) as exc:
+        raise OSError("PR_SET_DUMPABLE call failed: %s" % exc)
+    if result != 0:
+        reason = os.strerror(code) if code else "unknown error"
+        raise OSError(code, "PR_SET_DUMPABLE failed: %s" % reason)
 
 def _install_child_filter():
     machine = platform.machine()
@@ -936,7 +942,11 @@ def main(argv):
     if len(argv) < 4:
         _error("supervisor: missing untrusted child command")
         return 0
-    _become_non_dumpable()
+    try:
+        _become_non_dumpable()
+    except (AttributeError, OSError) as exc:
+        _error("supervisor: cannot become non-dumpable: %s" % exc)
+        return 0
     try:
         os.set_inheritable(PROTOCOL_FD, False)
     except (AttributeError, OSError):
