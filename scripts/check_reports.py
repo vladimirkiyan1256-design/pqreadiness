@@ -82,16 +82,22 @@ def differences(committed: dict, fresh: dict) -> list[str]:
     return out
 
 
-def _short_commit(value):
-    """Полный SHA в JSON и первые 12 символов в тексте — один снимок."""
-    return value[:12] if isinstance(value, str) else value
+COMMIT_PLACEHOLDER = "<commit>"
+
+
+def _mask_commit(value):
+    """SHA коммита сверяется отдельно с исходной ревизией.
+
+    В структурном сравнении со свежим прогоном он заменяется меткой: пересборка
+    отчёта в следующем коммите меняет HEAD, но не то, что описывает отчёт.
+    """
+    return COMMIT_PLACEHOLDER if isinstance(value, str) and value else value
 
 
 def _volatile_manifest_keys(manifest: dict) -> None:
     manifest.pop("fresh_as_of", None)
     if "project_commit" in manifest:
-        # Коммит не выбрасывается: устаревший паспорт должен ловиться сверкой.
-        manifest["project_commit"] = _short_commit(manifest["project_commit"])
+        manifest["project_commit"] = _mask_commit(manifest["project_commit"])
     config = manifest.get("config")
     if isinstance(config, dict):
         config.pop("fresh_as_of", None)
@@ -183,7 +189,7 @@ def normalize_cbom(data: dict) -> dict:
                               if item.get("name") not in CBOM_VOLATILE_PROPERTIES]
         for item in data["properties"]:
             if item.get("name") == "pqreadiness:project_commit":
-                item["value"] = _short_commit(item.get("value"))
+                item["value"] = _mask_commit(item.get("value"))
     for component in data.get("components") or []:
         component.pop("bom-ref", None)
         evidence = component.get("evidence") or {}
@@ -630,6 +636,82 @@ def cross_format_differences(metrics: dict[str, dict]) -> list[str]:
     return out
 
 
+GIT_TIMEOUT = 10.0
+SOURCE_EXCLUDES = (":(exclude)pqreadiness-out",
+                   ":(exclude)benchmarks/report.json",
+                   ":(exclude)benchmarks/report.md")
+SHA_FORMAT = re.compile(r"^[0-9a-f]{7,40}$")
+PROVENANCE_FORMATS = (
+    ("scan", "scan.json"),
+    ("sarif", "sarif.json"),
+    ("cbom", "cbom.json"),
+    ("md", "report.md"),
+    ("html", "report.html"),
+    ("pdf", "report.pdf"),
+)
+
+
+def _git(root: Path, *args: str) -> str:
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        raise CheckError(f"git: {exc}") from exc
+    if completed.returncode != 0:
+        message = completed.stderr.strip().splitlines()
+        raise CheckError(message[-1] if message else f"git {args[0]} failed")
+    return completed.stdout.strip()
+
+
+def expected_source_commit(report_dir: Path) -> str:
+    """Исходная ревизия, на которую обязаны ссылаться отчёты из ``report_dir``.
+
+    Отчёт собирается до коммита, пока HEAD — родитель коммита с отчётами,
+    поэтому project_commit равен ``source_commit`` родителя. Контракт тот же,
+    что в ``pqreadiness/git.py:source_commit``: коммит, меняющий только
+    отчётные артефакты, исходную ревизию не сдвигает. Текущий HEAD не
+    подставляется: в CI он уже указывает на коммит с отчётами.
+    """
+    root = Path(_git(report_dir.resolve(), "rev-parse", "--show-toplevel"))
+    relative = report_dir.resolve().relative_to(root.resolve()).as_posix()
+    report_commit = _git(root, "log", "-1", "--format=%H", "--", relative)
+    if not report_commit:
+        raise CheckError(f"в каталоге {relative} нет коммитов с отчётами")
+    try:
+        parent = _git(root, "rev-parse", "--verify", f"{report_commit}^")
+    except CheckError as exc:
+        raise CheckError(f"у коммита отчётов {report_commit[:12]} нет родителя") from exc
+    expected = _git(root, "log", "-1", "--format=%H", parent, "--", ".",
+                    *SOURCE_EXCLUDES)
+    if not expected:
+        raise CheckError("не найдена исходная ревизия для отчётов")
+    return expected
+
+
+def commit_provenance_differences(metrics: dict[str, dict], expected: str) -> list[str]:
+    """project_commit в каждом формате называет одну исходную ревизию."""
+    out: list[str] = []
+    expected_short = expected[:12]
+    for key, name in PROVENANCE_FORMATS:
+        data = metrics.get(key)
+        if data is None:
+            continue
+        value = data.get("project_commit")
+        if value in (None, ""):
+            out.append(f"{name}: project_commit не указан, "
+                       f"ожидается исходная ревизия {expected_short}")
+            continue
+        text = str(value)
+        if not SHA_FORMAT.fullmatch(text):
+            out.append(f"{name}: project_commit {text!r} не является SHA коммита")
+        elif text[:12] != expected_short:
+            out.append(f"{name}: project_commit {text[:12]} не соответствует "
+                       f"исходной ревизии {expected_short}")
+    return out
+
+
 def _repeated(values) -> list[str]:
     counts = collections.Counter(values)
     return sorted(value for value, count in counts.items() if count > 1)
@@ -778,8 +860,11 @@ def _read_json(path: Path) -> dict:
     return data
 
 
-def check_reports(committed_dir: Path, fresh_dir: Path) -> list[str]:
+def check_reports(committed_dir: Path, fresh_dir: Path,
+                  expected_commit: str | None = None) -> list[str]:
     """Все расхождения между закоммиченными отчётами и свежим прогоном."""
+    if expected_commit is None:
+        expected_commit = expected_source_commit(committed_dir)
     problems: list[str] = []
     metrics: dict[str, dict] = {}
 
@@ -852,6 +937,7 @@ def check_reports(committed_dir: Path, fresh_dir: Path) -> list[str]:
             metrics["md" if name == "report.md" else "html"] = raw_metrics
 
     problems.extend(cross_format_differences(metrics))
+    problems.extend(commit_provenance_differences(metrics, expected_commit))
     problems.extend(identity_differences(committed_json))
     return problems
 
@@ -876,7 +962,12 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         fresh_dir = Path(tmp) / "report"
         generate(fresh_dir)
-        found = check_reports(REPORT_DIR, fresh_dir)
+        try:
+            expected = expected_source_commit(REPORT_DIR)
+        except CheckError as exc:
+            found = [f"project_commit: не удалось проверить происхождение: {exc}"]
+        else:
+            found = check_reports(REPORT_DIR, fresh_dir, expected)
 
     if found:
         print(f"отчёты в {_display(REPORT_DIR)} не соответствуют генератору "

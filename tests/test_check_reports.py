@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -366,7 +367,7 @@ def _write_json(path: Path, data: dict) -> None:
 
 
 def run_main(check_reports, monkeypatch, tmp_path, *, mutate=None,
-             fresh_kw=None, committed_kw=None):
+             fresh_kw=None, committed_kw=None, expected=None):
     """main() на временном наборе файлов; генератор подменён копией fresh."""
     fresh = tmp_path / "fresh"
     committed = tmp_path / "committed"
@@ -375,6 +376,8 @@ def run_main(check_reports, monkeypatch, tmp_path, *, mutate=None,
     if mutate is not None:
         mutate(committed)
     monkeypatch.setattr(check_reports, "REPORT_DIR", committed)
+    monkeypatch.setattr(check_reports, "expected_source_commit",
+                        lambda _report_dir: expected or COMMIT)
 
     def fake_generate(out: Path) -> None:
         out = Path(out)
@@ -685,6 +688,98 @@ def test_full_and_short_commit_are_the_same_snapshot(check_reports, monkeypatch,
 
     status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
     assert status == 0
+
+
+def test_commit_change_between_committed_and_regenerated_is_not_a_difference(
+        check_reports, monkeypatch, tmp_path):
+    """Пересборка в следующем коммите меняет HEAD, но не то, что описывает отчёт."""
+    status, _ = run_main(check_reports, monkeypatch, tmp_path,
+                         committed_kw={"commit": COMMIT},
+                         fresh_kw={"commit": "564d41af133d"},
+                         expected=COMMIT)
+    assert status == 0
+
+
+def test_different_commit_between_formats_is_reported(check_reports, monkeypatch,
+                                                      tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        path = base / "cbom.json"
+        path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, "564d41af133d"),
+                        encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    output = capsys.readouterr().out
+    assert "рассинхронизация project_commit" in output
+    assert "cbom.json" in output and "project_commit" in output
+
+
+def test_stale_commit_in_every_format_is_reported(check_reports, monkeypatch,
+                                                  tmp_path, capsys):
+    stale = "1" * 40
+    status, _ = run_main(check_reports, monkeypatch, tmp_path,
+                         committed_kw={"commit": stale}, expected=COMMIT)
+    assert status == 1
+    output = capsys.readouterr().out
+    for name in ("scan.json", "sarif.json", "cbom.json",
+                 "report.md", "report.html", "report.pdf"):
+        assert name in output and "project_commit" in output
+    assert "не соответствует исходной ревизии" in output
+
+
+def test_malformed_project_commit_is_rejected(check_reports):
+    metrics = {key: {"project_commit": "not-a-sha"}
+               for key, _name in check_reports.PROVENANCE_FORMATS}
+    problems = check_reports.commit_provenance_differences(metrics, COMMIT)
+    assert len(problems) == len(check_reports.PROVENANCE_FORMATS)
+    assert all("не является SHA коммита" in problem for problem in problems)
+
+
+def _git(repo: Path, *args: str) -> str:
+    completed = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "-c", "commit.gpgsign=false", *args],
+        capture_output=True, text=True, check=True,
+    )
+    return completed.stdout.strip()
+
+
+def test_expected_source_commit_follows_source_commit_contract(check_reports,
+                                                               tmp_path):
+    """Ожидаемая ревизия — source_commit родителя коммита с отчётами, не HEAD^."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    reports = repo / "pqreadiness-out"
+    reports.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "src.py").write_text("VERSION = 1\n", encoding="utf-8")
+    _git(repo, "add", "src.py")
+    _git(repo, "commit", "-q", "-m", "source")
+    source1 = _git(repo, "rev-parse", "HEAD")
+
+    (reports / "report.md").write_text("отчёт 1\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "report only")
+    assert check_reports.expected_source_commit(reports) == source1
+
+    (repo / "src.py").write_text("VERSION = 2\n", encoding="utf-8")
+    (reports / "report.md").write_text("отчёт 2\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "source and report")
+    report_only_parent = _git(repo, "rev-parse", "HEAD^")
+    assert report_only_parent != source1
+    assert check_reports.expected_source_commit(reports) == source1
+
+    (repo / "src.py").write_text("VERSION = 3\n", encoding="utf-8")
+    _git(repo, "add", "src.py")
+    _git(repo, "commit", "-q", "-m", "source only")
+    assert check_reports.expected_source_commit(reports) == source1
+
+    source4 = _git(repo, "rev-parse", "HEAD")
+    (reports / "report.md").write_text("отчёт 3\n", encoding="utf-8")
+    _git(repo, "add", "pqreadiness-out")
+    _git(repo, "commit", "-q", "-m", "report only after source")
+    assert check_reports.expected_source_commit(reports) == source4
 
 
 def test_generation_does_not_touch_committed_reports(check_reports, monkeypatch,

@@ -8,7 +8,7 @@
     "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
     "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
     "profile": "enterprise",
-    "project_commit": "e470f59a96dd4286a156975d4ee510fd05db5d32",
+    "project_commit": "564d41af133da23a63b44b935b9a6108415cdfd0",
     "fresh_as_of": "2026-12-24",
     "config": {
       "profile": "enterprise",
@@ -2919,10 +2919,10 @@
       },
       "call-graph": {
         "status": "ok",
-        "functions": 1623,
-        "edges": 2688,
+        "functions": 1626,
+        "edges": 2695,
         "crypto_calls": 37,
-        "unresolved": 6769,
+        "unresolved": 6781,
         "limitations": [
           "method close not found on _PinnedHTTPConnection",
           "method close not found on _Text",
@@ -2968,7 +2968,7 @@
     "limitations": [
       "анализаторы работают только по исходному коду Python и не выполняют его",
       "отсутствие находки не означает отсутствия уязвимости",
-      "call-graph: 6769 вызовов не разрешено статически"
+      "call-graph: 6781 вызовов не разрешено статически"
     ],
     "unknown": "отсутствие результата не интерпретируется как отсутствие уязвимости"
   },
