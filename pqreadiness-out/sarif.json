@@ -95,7 +95,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 291
+                  "startLine": 295
                 }
               }
             }
@@ -126,7 +126,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 339
+                  "startLine": 343
                 }
               }
             }
@@ -157,7 +157,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 666
+                  "startLine": 670
                 }
               }
             }
@@ -188,7 +188,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 1201
+                  "startLine": 1235
                 }
               }
             }
@@ -219,7 +219,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 1201
+                  "startLine": 1235
                 }
               }
             }
@@ -1362,8 +1362,8 @@
           "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "414a9766fe9db5b994b3905957b8146e33d57b56",
-          "fresh_as_of": "2026-12-23",
+          "project_commit": "8d5dd00ffbab52e9d2a4bddc60616b1140dba953",
+          "fresh_as_of": "2026-12-24",
           "config": {
             "profile": "enterprise",
             "exclusions": [],
