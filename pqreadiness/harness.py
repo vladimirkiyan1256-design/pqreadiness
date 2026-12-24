@@ -79,7 +79,9 @@ RELAY_FLAG = "--pqr-relay"
 # only protocol frame; the relay validates and forwards it.  The untrusted
 # target child never receives fd 3: it gets PQR_IPC_FD instead, sends
 # observations over that untrusted IPC pipe, and its stdout is redirected to
-# stderr, so ordinary target prints never touch the protocol.  Direct use of
+# stderr, so ordinary target prints never touch the protocol.  The payload
+# field "supervisor" is reserved: the supervisor strips it from every child
+# payload before forming its own frame.  Direct use of
 # this preamble without the supervisor falls back to fd 3 for the payload.
 PREAMBLE = '''\
 import json, os, random, socket, subprocess, sys
@@ -142,16 +144,18 @@ import resource as _resource
 if os.environ.get("PQR_TEST_LIMITS"):
     _limits = json.loads(os.environ["PQR_TEST_LIMITS"])
     _cpu = max(1, int(_limits["cpu_seconds"]))
-    _resource.setrlimit(_resource.RLIMIT_CPU, (_cpu, _cpu))
     _mem = int(_limits["memory_mb"]) * 1024 * 1024
-    _resource.setrlimit(_resource.RLIMIT_AS, (_mem, _mem))
     _file = int(_limits["file_mb"]) * 1024 * 1024
-    _resource.setrlimit(_resource.RLIMIT_FSIZE, (_file, _file))
-    _resource.setrlimit(_resource.RLIMIT_CORE, (0, 0))
-    try:
-        _resource.setrlimit(_resource.RLIMIT_NPROC, (0, 0))
-    except (ValueError, OSError):
-        pass
+    # The supervisor child filter only allows RLIMIT_CPU; the launcher has
+    # already applied the other limits before exec, so these are best-effort.
+    for _name, _value in (("RLIMIT_CPU", _cpu), ("RLIMIT_AS", _mem),
+                          ("RLIMIT_FSIZE", _file), ("RLIMIT_CORE", 0),
+                          ("RLIMIT_NPROC", 0)):
+        if hasattr(_resource, _name):
+            try:
+                _resource.setrlimit(getattr(_resource, _name), (_value, _value))
+            except (ValueError, OSError):
+                pass
 PROJECT_ROOT = os.environ["PQR_TEST_ROOT"]
 sys.path.insert(0, PROJECT_ROOT)
 PAYLOAD_PREFIX = "PQR_PROBE_PAYLOAD_V1:"
@@ -784,6 +788,7 @@ BLOCKED = {
     "aarch64": (117, 129, 130, 131, 138, 240, 270, 271, 424),
 }
 PRLIMIT64 = {"x86_64": 302, "aarch64": 261}
+ARCH = {"x86_64": 0xC000003E, "aarch64": 0xC00000B7}
 
 def _become_non_dumpable():
     try:
@@ -795,7 +800,8 @@ def _install_child_filter():
     machine = platform.machine()
     numbers = BLOCKED.get(machine)
     prlimit = PRLIMIT64.get(machine)
-    if not numbers or not prlimit:
+    native_arch = ARCH.get(machine)
+    if not numbers or not prlimit or not native_arch:
         raise OSError("unsupported architecture for child signal filter")
     class Filter(ctypes.Structure):
         _fields_ = [("code", ctypes.c_ushort), ("jt", ctypes.c_ubyte),
@@ -803,14 +809,31 @@ def _install_child_filter():
     class Program(ctypes.Structure):
         _fields_ = [("len", ctypes.c_ushort),
                     ("filter", ctypes.POINTER(Filter))]
-    code = [Filter(0x20, 0, 0, 0),
-            Filter(0x15, 0, 6, prlimit),
-            Filter(0x20, 0, 0, 16),
-            Filter(0x15, 0, 2, 0),
-            Filter(0x20, 0, 0, 20),
-            Filter(0x15, 1, 0, 0),
-            Filter(0x06, 0, 0, DENY),
-            Filter(0x06, 0, 0, ALLOW)]
+    # seccomp_data: nr at 0, arch at 4, args are u64 at offsets 16, 24, 32,
+    # ... (pid low at 16, resource low at 24, new_limit low/high at 32/36).
+    # The filter validates the native audit arch and rejects high syscall
+    # numbers (the x32 ABI bit), so compat syscalls with different numbers
+    # cannot fall through to the final ALLOW.  prlimit64 is allowed only with
+    # pid 0 (the calling process; an explicit getpid() is denied like any
+    # other pid).  Changing a limit is allowed only for RLIMIT_CPU (0); a
+    # read-only query (new_limit == NULL) is allowed for any resource, so
+    # getrlimit() keeps working.
+    code = [Filter(0x20, 0, 0, 4),              # 0: load arch
+            Filter(0x15, 1, 0, native_arch),    # 1: native arch -> 3, else DENY (2)
+            Filter(0x06, 0, 0, DENY),           # 2
+            Filter(0x20, 0, 0, 0),              # 3: load nr
+            Filter(0x35, 9, 0, 0x40000000),     # 4: x32/high nr -> DENY (14)
+            Filter(0x15, 0, 10, prlimit),       # 5: other syscall -> blocked loop (16)
+            Filter(0x20, 0, 0, 16),             # 6: pid low
+            Filter(0x15, 0, 6, 0),              # 7: pid != 0 -> DENY (14)
+            Filter(0x20, 0, 0, 24),             # 8: resource low
+            Filter(0x15, 5, 0, 0),              # 9: RLIMIT_CPU -> ALLOW (15)
+            Filter(0x20, 0, 0, 32),             # 10: new_limit low
+            Filter(0x15, 0, 2, 0),              # 11: new_limit low != 0 -> DENY (14)
+            Filter(0x20, 0, 0, 36),             # 12: new_limit high
+            Filter(0x15, 1, 0, 0),              # 13: new_limit high == 0 -> ALLOW (15)
+            Filter(0x06, 0, 0, DENY),           # 14
+            Filter(0x06, 0, 0, ALLOW)]          # 15
     for number in numbers:
         code.append(Filter(0x20, 0, 0, 0))
         code.append(Filter(0x15, 0, 1, number))
@@ -959,6 +982,8 @@ def main(argv):
     if error:
         _error(error)
         return 0
+    # "supervisor" is reserved for error envelopes the supervisor forms.
+    payload.pop("supervisor", None)
     _emit(payload)
     return 0
 
@@ -984,11 +1009,19 @@ def _limits():
 
 def _apply_limits():
     for name, value in _limits():
-        if hasattr(resource, name):
+        if not hasattr(resource, name):
+            raise OSError("cannot apply %s limit %d: unsupported limit" % (name, value))
+        limit = getattr(resource, name)
+        try:
+            resource.setrlimit(limit, (value, value))
+        except (ValueError, OSError):
             try:
-                resource.setrlimit(getattr(resource, name), (value, value))
+                soft, hard = resource.getrlimit(limit)
             except (ValueError, OSError):
-                pass
+                soft = hard = resource.RLIM_INFINITY
+            if (soft == resource.RLIM_INFINITY or hard == resource.RLIM_INFINITY
+                    or soft > value or hard > value):
+                raise OSError("cannot apply %s limit %d" % (name, value))
 
 def _parse(raw):
     if len(raw) > MAX_PAYLOAD:
@@ -1030,9 +1063,10 @@ def _fail(message, code=1):
 def _harden():
     try:
         import ctypes
-        ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0)
-    except (OSError, AttributeError):
-        pass
+        if ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) != 0:
+            raise OSError(ctypes.get_errno(), "PR_SET_DUMPABLE failed")
+    except (OSError, AttributeError) as exc:
+        _fail("cannot harden probe relay: %s" % exc)
 
 def _exec_worker(argv):
     _apply_limits()
