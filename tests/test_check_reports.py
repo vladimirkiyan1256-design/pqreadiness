@@ -12,6 +12,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_reports.py"
 
 COMMIT = "abc1234def56"
+FULL_COMMIT = COMMIT + "0" * 28
 DATE = "2026-12-14"
 RULE_PACK = "2026.12.1"
 RULE_HASH = "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215"
@@ -680,13 +681,13 @@ def test_stale_commit_in_committed_json_is_reported(check_reports, monkeypatch,
 def test_full_and_short_commit_are_the_same_snapshot(check_reports, monkeypatch,
                                                     tmp_path):
     def mutate(base: Path) -> None:
-        full = COMMIT + "0" * 28
         for name in ("scan.json", "sarif.json", "cbom.json"):
             path = base / name
-            path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, full),
+            path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, FULL_COMMIT),
                             encoding="utf-8")
 
-    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate,
+                         expected=FULL_COMMIT)
     assert status == 0
 
 
@@ -733,6 +734,30 @@ def test_malformed_project_commit_is_rejected(check_reports):
     problems = check_reports.commit_provenance_differences(metrics, COMMIT)
     assert len(problems) == len(check_reports.PROVENANCE_FORMATS)
     assert all("не является SHA коммита" in problem for problem in problems)
+
+
+def test_short_seven_char_commit_is_accepted(check_reports):
+    assert len(FULL_COMMIT) == 40
+    metrics = {key: {"project_commit": FULL_COMMIT[:7]}
+               for key, _name in check_reports.PROVENANCE_FORMATS}
+    assert check_reports.commit_provenance_differences(metrics, FULL_COMMIT) == []
+
+
+def test_full_forty_char_commit_is_accepted(check_reports):
+    assert len(FULL_COMMIT) == 40
+    metrics = {key: {"project_commit": FULL_COMMIT}
+               for key, _name in check_reports.PROVENANCE_FORMATS}
+    assert check_reports.commit_provenance_differences(metrics, FULL_COMMIT) == []
+
+
+def test_wrong_full_commit_with_matching_prefix_is_rejected(check_reports):
+    wrong = FULL_COMMIT[:12] + "f" * 28
+    assert wrong != FULL_COMMIT and wrong[:12] == FULL_COMMIT[:12]
+    metrics = {key: {"project_commit": wrong}
+               for key, _name in check_reports.PROVENANCE_FORMATS}
+    problems = check_reports.commit_provenance_differences(metrics, FULL_COMMIT)
+    assert len(problems) == len(check_reports.PROVENANCE_FORMATS)
+    assert all("не соответствует исходной ревизии" in problem for problem in problems)
 
 
 def _git(repo: Path, *args: str) -> str:

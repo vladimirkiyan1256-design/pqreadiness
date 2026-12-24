@@ -693,7 +693,6 @@ def expected_source_commit(report_dir: Path) -> str:
 def commit_provenance_differences(metrics: dict[str, dict], expected: str) -> list[str]:
     """project_commit в каждом формате называет одну исходную ревизию."""
     out: list[str] = []
-    expected_short = expected[:12]
     for key, name in PROVENANCE_FORMATS:
         data = metrics.get(key)
         if data is None:
@@ -701,14 +700,14 @@ def commit_provenance_differences(metrics: dict[str, dict], expected: str) -> li
         value = data.get("project_commit")
         if value in (None, ""):
             out.append(f"{name}: project_commit не указан, "
-                       f"ожидается исходная ревизия {expected_short}")
+                       f"ожидается исходная ревизия {expected[:12]}")
             continue
         text = str(value)
         if not SHA_FORMAT.fullmatch(text):
             out.append(f"{name}: project_commit {text!r} не является SHA коммита")
-        elif text[:12] != expected_short:
-            out.append(f"{name}: project_commit {text[:12]} не соответствует "
-                       f"исходной ревизии {expected_short}")
+        elif not expected.startswith(text):
+            out.append(f"{name}: project_commit {text} не соответствует "
+                       f"исходной ревизии {expected[:12]}")
     return out
 
 
