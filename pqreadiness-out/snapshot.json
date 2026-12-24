@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-24 00:51 UTC",
+  "created": "2026-12-24 03:22 UTC",
   "target": ".",
   "grade": "B",
   "score": 83.5,
@@ -34,14 +34,14 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 1235,
+      "line": 1245,
       "severity": "info"
     },
     "91e929a64571c72b5c692495c9f26d80#0": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 1235,
+      "line": 1245,
       "severity": "medium"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
