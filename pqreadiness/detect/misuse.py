@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from .. import registry
-from . import lexer
+from . import backlog, lexer
 
 POINT_PARSE = re.compile(r"\bblst_p[12]_(?:uncompress|deserialize)\w*\s*\(")
 POINT_GUARD = re.compile(
@@ -74,6 +74,8 @@ TLS_OFF = {
     # a hostname verifier that always says yes, and a TrustManager whose
     # checkServerTrusted is an empty body: both accept any certificate
     "java": re.compile(r"\bset(?:Default)?HostnameVerifier\s*\([^;\n]*->\s*true\b|"
+                       r"\bclass\s+\w+\s+implements\s+HostnameVerifier\b[\s\S]{0,240}?"
+                       r"\bverify\s*\([^)]*\)\s*\{\s*return\s+true\s*;|"
                        r"\bcheckServerTrusted\s*\([^)]*\)\s*(?:throws\s+[^{;]+)?\{\s*\}",
                        re.S),
     "rs": re.compile(r"\bdanger_accept_invalid_certs\s*\(\s*true\s*\)|"
@@ -237,7 +239,7 @@ _CIPHER_CALL = re.compile(r"\bCipher\.getInstance\s*\(|\bCipherUtilities\.GetCip
 _RSA_NAME = re.compile(r"\bRSA\b")
 _WRAP_PRIMITIVE = r"(?:Kw|KeyWrap|Cmac|CMAC)"
 _KEM_PRIMITIVE = r"RsaKem"
-_SUPPRESSED = re.compile(r"nolint:gosec|nosec\b|lgtm\[", re.I)
+_SUPPRESSED = re.compile(r"nolint:gosec\b|nosec\b|lgtm\[", re.I)
 STATIC_IV = re.compile(
     r"\b((?:iv|IV|Iv|nonce|Nonce|salt|Salt)\w*)(?:\[[^\]\n]*\])?\s*(?::=|=|:=)\s*"
     r"(?:\[\]byte\s*\{\s*0|b[\"']|Buffer\.alloc\s*\(\s*\d+\s*(?:,\s*0\s*)?\)|"
@@ -316,6 +318,674 @@ def _in_string_literal(text: str, index: int) -> bool:
 _HKDF_CALL = re.compile(    r"\b(?:hkdf|HKDF|Hkdf)\w*(?:\.\w+)?\s*\(|\bhkdf_(?:extract|expand)\s*\(")
 
 
+# AEAD constructors and seal/open calls: with AES-GCM or ChaCha20-Poly1305 a
+# repeated nonce under one key is not a strength question but a break (CWE-323).
+_AEAD_CALL = re.compile(
+    r"\bnew\s*GCM\s*\(|\bNewGCM\s*\(|\bnew_GCM\s*\("
+    r"|\bAESGCM\s*\("
+    r"|\bChaCha20\S*Poly1305\s*\("
+    r"|\bchacha20poly1305\s*:\s*New\("
+    r"|\bSeal\s*\(|\bOpen\s*\(|\b(?:aead_)?seal\s*\(|\baes_gcm_\w+\s*\(|\bEVP_EncryptInit_ex\s*\("
+    r"|\bChaCha20Poly1305_(?:Init|Seal|Open)"
+    r"|\bAesGcm\w*\s*\(|\bcreateCipheriv\s*\(")
+
+
+# a nonce written as a literal or a zero buffer at an AEAD call site: every
+# message under the key then shares the keystream, so the reuse is proven from
+# the code alone (the same literal each call)
+_AEAD_CONST_NONCE = re.compile(
+    r"[\"'][0-9a-fA-F]{16,}[\"']|\[\s*\d+\s*(?:,\s*\d+){7,}\s*\]"
+    r"|\[\s*0(?:u8)?\s*;\s*12\s*\]|make\s*\(\s*\[\]byte\s*,\s*12\s*\)")
+
+
+# the variable at the AEAD call comes from a predictable source: every value it
+# can take is a repeat under the key. Runtime-dependent reuse (a loop counter
+# shared by two messages, state kept between sessions) stays unflagged here:
+# the §7.3 flow can prove it, this rule only sees one line's evidence
+_AEAD_WEAK_NONCE = re.compile(
+    r"\btime\.Now|\bDate\.now|\bgetTime|\bSystem\.currentTimeMillis"
+    r"|\btime\s*\(\s*\)|\bgettime\b|\bunix\(\)"
+    r"|\bblock\.timestamp\b|\bblockhash\b"
+    r"|\bcounter\b\s*(?:\+\+|\+=|:?=)")
+
+
+def _aead_nonce_findings(text: str, source: str | None,
+                         found: list) -> None:
+    """`aead-nonce-reuse` fires on an AEAD call site whose nonce argument is
+    either a constant (proven reuse: the same bytes every call) or drawn from a
+    predictable source (weak generation). A bare variable named `nonce` is
+    never enough: without its origin the evidence is insufficient and the
+    finding is left to the §7.3 flow."""
+    fired: set[int] = set()
+    for match in _AEAD_CALL.finditer(text):
+        # one finding per statement: NewGCM(..).Seal(..) is one call site
+        if any(p <= match.start() < p + 120 for p in fired):
+            continue
+        window = text[match.end():match.end() + 240]
+        if _reviewed(source, text, match.start()):
+            continue
+        kind = None
+        if _AEAD_CONST_NONCE.search(window):
+            kind = "constant"
+        else:
+            # the nonce argument of the AEAD call and its own assignment before it
+            args = re.findall(r"(\w+)\s*[,)\]]|(?:\(|,)\s*(\w+)\s*\.", window)
+            name = next((a or b for a, b in args
+                         if (a or b) and re.match(r"(?:nonce|iv)", a or b, re.I)),
+                        None)
+            if name:
+                head = text[max(0, match.start() - 400):match.start()]
+                assign = re.search(
+                    rf"(?:^|;|\n)[^\S\n]*(?:const|let|var|val)?[^\S\n]*"
+                    rf"{re.escape(name)}\s*=\s*([^\n]+)", head)
+                if assign and _AEAD_WEAK_NONCE.search(assign.group(1)):
+                    kind = "weak"
+        if kind is None:
+            continue
+        # one finding per statement: NewGCM(..).Seal(..) is a single call site
+        fired.add(match.start())
+        found.append((registry.ALGORITHMS["aead-nonce-reuse"],
+                      _line_of(text, match.start()),
+                      _snippet(text, match.start())))
+        if _capped(found, "aead-nonce-reuse") >= MAX_FINDINGS:
+            break
+
+
+# ECDSA signing entry points across the libraries in scope (§3.2-B). A bare
+# `sign()` call is never a finding: the rule fires only on the nonce the call
+# is handed, so a library that derives its own nonce (RFC 6979, crypto/ecdsa's
+# Sign, JCA's SHA256withECDSA) stays quiet.
+_ECDSA_SIGN = re.compile(
+    r"\.sign\s*\(|\becdsa\.Sign\s*\(|\bECDSA_sign\s*\("
+    r"|\bsecp256k1_ecdsa_sign\s*\(|\bsign_prehash\s*\(|\bsign_recoverable\s*\(")
+
+# the names ECDSA code gives its nonce
+_ECDSA_NONCE_ARG = re.compile(r"\b(nonce\w*|random_k|seck|k)\b")
+
+# a nonce written as a literal: the same k for every signature the key makes
+# (statically proven reuse, CWE-323)
+_ECDSA_CONST_NONCE = re.compile(r"[0-9]|[\"'][0-9a-fA-F]{16,}[\"']")
+
+# a nonce from a clock, a non-cryptographic or seeded PRNG, or a hash of the
+# private key alone: predictable, so k follows from data an attacker can get
+# (weak generation, CWE-338). RFC 6979 stays safe because it mixes the digest.
+_ECDSA_WEAK_NONCE = re.compile(
+    r"\btime\.time\s*\(|\btime\.Now\s*\(|\bDate\.now|\bMath\.random"
+    r"|\brandom\.(?:random|randint|getrandbits|choice|seed)\s*\("
+    r"|\brand\.(?:Int|Uint)\w*\s*\(|\brand\.NewSource\s*\(|\bnew\s+Random\s*\("
+    r"|\bSystem\.currentTimeMillis\s*\(|\bgetTime\s*\("
+    r"|\bhashlib\.(?:md5|sha1|sha256|sha512)\s*\(\s*(?:priv|secret|sk|d)\w*\s*\)"
+    r"|\bblock\.timestamp\b|\bblockhash\b")
+
+
+def _ecdsa_nonce_findings(text: str, source: str | None,
+                          found: list) -> None:
+    """§3.2-B: an ECDSA signature whose nonce is constant or predictable.
+
+    The four verdicts of the spec are kept apart. A literal or module-level
+    constant nonce is proven reuse (`ecdsa-nonce-reuse`, CWE-323): the same k
+    signs every message, and two signatures give up the private key. A nonce
+    from a clock, a seedable PRNG or the key alone is weak generation
+    (`ecdsa-nonce-weak`, CWE-338). Reuse that depends on runtime state — a
+    counter, a field shared between calls — is only potential and stays for
+    the §7.3 flow. A bare `nonce` argument with no origin nearby is
+    insufficient evidence and is never reported.
+    """
+    fired: set[int] = set()
+    for match in _ECDSA_SIGN.finditer(text):
+        if any(p <= match.start() < p + 120 for p in fired):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        kind = _ecdsa_nonce_kind(text, match, text[match.end():match.end() + 240])
+        if kind is None:
+            continue
+        fired.add(match.start())
+        key = "ecdsa-nonce-reuse" if kind == "reuse" else "ecdsa-nonce-weak"
+        found.append((registry.ALGORITHMS[key], _line_of(text, match.start()),
+                      _snippet(text, match.start())))
+        if _capped(found, key) >= MAX_FINDINGS:
+            break
+
+
+def _ecdsa_nonce_kind(text: str, match: re.Match, args: str) -> str | None:
+    """`reuse`, `weak` or None for one signing call site."""
+    # crypto/ecdsa and ECDSA_do_sign take the randomness as the first argument,
+    # so a seeded or clock PRNG there is the nonce source itself
+    first = args.lstrip().split(",", 1)[0]
+    if re.match(r"(?:rand\.New|random\.|new\s+Random|Math\.random|time\.)", first):
+        return "weak"
+    if re.fullmatch(r"\w+", first.strip()):
+        head = text[max(0, match.start() - 400):match.start()]
+        source = re.search(
+            r"(?m)^[^\S\n]*(?:var\s+)?" + re.escape(first.strip())
+            + r"\s*(?:=|:=)\s*([^\n;]+)", head)
+        if source is not None and _ECDSA_WEAK_NONCE.search(source.group(1)):
+            return "weak"
+    inline = re.search(r"\bk\s*[=:]\s*([^,)\]\n]+)", args)
+    if inline is not None:
+        value = inline.group(1).strip()
+        if _ECDSA_CONST_NONCE.match(value):
+            return "reuse"
+        if _ECDSA_WEAK_NONCE.search(value):
+            return "weak"
+    names = _ECDSA_NONCE_ARG.findall(args)
+    if not names:
+        return None
+    head = text[max(0, match.start() - 600):match.start()]
+    for name in dict.fromkeys(names):
+        assign = None
+        for assign in re.finditer(
+                r"(?m)^[^\S\n]*(?:(?:const|let|var|val|static|final)\s+)?"
+                r"(?:self\.|this\.)?" + re.escape(name) + r"\s*(?:=|:=)\s*([^\n;]+)",
+                head):
+            pass
+        if assign is None:
+            # a nonce held in module or package state is one value for every
+            # signature; with no origin at all the evidence is insufficient
+            module = re.search(
+                r"(?m)^(?:var\s+|const\s+|let\s+|static\s+|final\s+)?"
+                + re.escape(name) + r"\s*(?:=|:=)\s*([^\n;]+)", text)
+            if module is not None and \
+                    _ECDSA_CONST_NONCE.match(module.group(1).strip()):
+                return "reuse"
+            continue
+        value = assign.group(1).strip()
+        if _ECDSA_CONST_NONCE.match(value):
+            return "reuse"
+        if _ECDSA_WEAK_NONCE.search(value):
+            return "weak"
+    return None
+
+
+# §3.2-C: verification APIs that return a boolean instead of raising. With these a
+# bare call statement is the bug — a `false` is produced and then dropped. APIs that
+# raise on a bad signature (cryptography's `.verify`, JCA's SignatureException) are
+# deliberately absent: a bare call is their correct use.
+_SIGVERIFY_BOOL = re.compile(
+    r"\b(?:ECDSA_verify|RSA_verify|EVP_VerifyFinal|EVP_DigestVerifyFinal"
+    r"|secp256k1_ecdsa_verify|(?:ecdsa|ed25519)\.Verify|crypto\.(?:verify|Verify)"
+    r"|tweetnacl\.\w*[Vv]erify|signature\.verify|sig\.verify|verifier\.verify)\s*\(")
+
+# a try/except whose handler neither raises nor returns: the verification failed,
+# the handler logs or passes, and the protected operation runs anyway
+_SIGVERIFY_RAISES = re.compile(
+    r"\b(?:raise|return|sys\.exit|os\._exit|abort|panic)\b")
+_SIGVERIFY_IN_TRY = re.compile(r"\b\w*(?:key|vk|verif|signature|sig)\w*\.\s*verify\s*\(")
+
+
+def _close_paren(text: str, index: int) -> int:
+    depth = 0
+    for i in range(index, min(len(text), index + 2000)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def _sigverify_result_ignored(text: str, source: str | None,
+                              found: list) -> None:
+    """§3.2-C: a boolean verification call whose result nobody reads.
+
+    The call must open the statement and close it again, so `if not verify(…)`,
+    `ok = verify(…)`, `return verify(…)` and `if !verify(…)` all stay quiet. A
+    chained use on the same line (`verify(x) && guard()`) is left alone too: the
+    rule reports only a result that goes nowhere.
+    """
+    fired: set[int] = set()
+    for match in _SIGVERIFY_BOOL.finditer(text):
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        if text[line_start:match.start()].strip():
+            continue
+        close = _close_paren(text, match.end() - 1)
+        if close < 0:
+            continue
+        line_end = text.find("\n", close)
+        rest = text[close + 1:line_end if line_end >= 0 else len(text)].strip()
+        if rest and not re.fullmatch(r";|//.*|/\*.*\*/", rest):
+            continue
+        if any(p <= match.start() < p + 120 for p in fired):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        fired.add(match.start())
+        found.append((registry.ALGORITHMS["sigverify-result-ignored"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "sigverify-result-ignored") >= MAX_FINDINGS:
+            break
+
+
+def _sigverify_fail_open(text: str, source: str | None, found: list) -> None:
+    """§3.2-C: a verification exception swallowed by the `except` handler.
+
+    Python only: a handler that neither raises nor returns turns a forged
+    signature into a logged warning, and the protected operation after the
+    `try` runs anyway. A handler with `raise`, `return`, `sys.exit`, `abort`
+    or `panic` fails closed and is not reported.
+    """
+    lines = text.split("\n")
+    for index, line in enumerate(lines):
+        head = re.match(r"^([^\S\n]*)try\s*:\s*(?:#.*)?$", line)
+        if head is None:
+            continue
+        base = len(head.group(1))
+        cursor = index + 1
+        body: list[str] = []
+        while cursor < len(lines):
+            current = lines[cursor]
+            if current.strip() and len(current) - len(current.lstrip()) <= base:
+                break
+            body.append(current)
+            cursor += 1
+        call = next((item for item in body if _SIGVERIFY_IN_TRY.search(item)), None)
+        if call is None:
+            continue
+        handlers: list[str] = []
+        while cursor < len(lines) and re.match(
+                r"^" + re.escape(" " * base) + r"(?:except|else|finally)\b",
+                lines[cursor]):
+            handlers.append(lines[cursor])
+            cursor += 1
+            while cursor < len(lines):
+                current = lines[cursor]
+                if current.strip() and len(current) - len(current.lstrip()) <= base:
+                    break
+                handlers.append(current)
+                cursor += 1
+        if not handlers or _SIGVERIFY_RAISES.search("\n".join(handlers)):
+            continue
+        start = sum(len(item) + 1 for item in lines[:index])
+        position = text.find(call, start)
+        if position < 0 or _reviewed(source, text, position):
+            continue
+        found.append((registry.ALGORITHMS["sigverify-fail-open"],
+                      _line_of(text, position), _snippet(text, position)))
+        if _capped(found, "sigverify-fail-open") >= MAX_FINDINGS:
+            return
+
+
+# §3.2-E: domain separation. A hash used for two different purposes without a
+# prefix, and a transcript hash built without any context tag at all.
+DOMAIN_TAG = re.compile(
+    r"(?i)[\"'][a-z0-9_/-]{4,}[\"']|\b(?:domain|context|prefix|protocol|purpose|label"
+    r"|personalization|dst|dst_sigma|suite)\w*\s*(?:=|:|:=)\s*[^\n,;)\]]+"
+    r"|\bhash_to\b|\bdomain_separate\w*\s*\(|(?<!\w)\bcreateHash\s*\(")
+FIAT_SHAMIR_HASH = re.compile(
+    r"(?i)\b(?:challenge|transcript|fiat|shamir|fs_|proof|commitment"
+    r"|commit|nonce_hash|state_hash)\w*\s*(?:=|:|:=)\s*"
+    r"[^\n]*(?:sha256|sha512|blake2|keccak|shake|poseidon|hash_to_field|"
+    r"Hash_to_field)\s*\(|(?:sha256|blake2s|poseidon)\s*\(\s*(?:transcript|challenge)")
+_HASH_CALL = re.compile(
+    r"\b(?:sha256|sha512|blake2[bs]|keccak256|poseidon)\s*\("
+    r"|\bhashlib\.(?:sha256|sha512|blake2[bs])\s*\("
+    r"|\bsha256\.(?:Sum|New)\s*\(|\bcrypto\.createHash\s*\("
+    r"|\bhash_to_field\s*\(|\bSum256\s*\(|\bsha256\s*\(\s*b[\"']"
+    r"|\.createHash\s*\(")
+
+
+def _hash_reused_across_contexts(text: str, source: str | None,
+                                 found: list) -> None:
+    """§3.2-E: one hash function over two protocols with no domain tag.
+
+    Two hash calls in a file, neither carrying a prefix, label or context
+    argument, share one input space: a signature challenge and a transcript
+    commitment can be swapped. A single hash call is left alone — a file that
+    hashes one thing cannot collide with itself.
+    """
+    calls = list(_HASH_CALL.finditer(text))
+    if len(calls) < 2:
+        return
+    # a string naming the hash algorithm ("sha256" in createHash) is not a
+    # domain tag: it says what is hashed, not for which purpose
+    alg_string = re.compile(
+        r"(?i)[\"'](?:sha(?:-?(?:256|512|1)|3(?:-?(?:256|512))?|KE)|md5|blake2[bs]?|keccak-?256)[\"']")
+    for match in calls:
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.start())
+        line = text[line_start:line_end if line_end >= 0 else len(text)]
+        window = text[max(0, match.start() - 200):match.start()]
+        def tagged(segment: str) -> bool:
+            for hit in DOMAIN_TAG.finditer(segment):
+                if hit.group().startswith("createHash"):
+                    continue
+                if alg_string.search(hit.group()) is None:
+                    return True
+            return False
+        if tagged(line) or tagged(window):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["hash-domain-separation"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "hash-domain-separation") >= MAX_FINDINGS:
+            return
+
+
+def _fiat_shamir_transcript_tag(text: str, source: str | None,
+                                found: list) -> None:
+    """§3.2-E: a challenge hash built from the raw statement, no tag inside.
+
+    The call must name a challenge or transcript, so an ordinary content hash
+    never fires. The same statement as in `_hash_reused_across_contexts`
+    applies: a domain tag on the line or just above is the fix the rule wants
+    to see, and its absence is the finding.
+    """
+    for match in FIAT_SHAMIR_HASH.finditer(text):
+        # hash_to_field takes the domain as its DST argument by contract
+        if "hash_to_field" in text[match.start():match.end() + 40]:
+            continue
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.start())
+        line = text[line_start:line_end if line_end >= 0 else len(text)]
+        window = text[max(0, match.start() - 200):match.start()]
+        if DOMAIN_TAG.search(line) or DOMAIN_TAG.search(window):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["fiat-shamir-transcript-tag"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "fiat-shamir-transcript-tag") >= MAX_FINDINGS:
+            return
+
+
+# §3.2-F: Fiat–Shamir soundness — does the challenge cover the statement? A
+# sigma-protocol proof where the challenge misses the commitment (or the public
+# parameters) is forged by replaying one precomputed answer.
+FS_STATEMENT = re.compile(
+    r"(?i)\b(?:statement|public_key|pk|pub|commitment|commit|t_value|tval|"
+    r"param|generator|gen)\w*\b")
+FS_CHALLENGE_BUILD = re.compile(
+    r"(?i)\b(?:challenge|challenge_hash|c_hash|e_value|cval)\w*\s*(?:=|:=)\s*"
+    r"[^\n]*(?:sha256|sha512|blake2[bs]|keccak256|poseidon|hash_to_field)\s*\(")
+
+
+def _fs_challenge_missing_statement(text: str, source: str | None,
+                                    found: list) -> None:
+    """§3.2-F: the challenge hash leaves the commitment or statement out.
+
+    The rule fires only when the same function defines names for a commitment
+    or public parameters and then hashes a challenge that names none of them:
+    that is the missing element, not a style preference. A challenge over the
+    full transcript, and a file without a statement, stay quiet.
+    """
+    for match in FS_CHALLENGE_BUILD.finditer(text):
+        # look only at the hash input on this line; the rule separates two
+        # cases. A commitment name inside the hash means the transcript is
+        # partial but present: that is the §3.2-E tag question, not this
+        # rule. The failure here is a challenge from a constant or from
+        # neither the commitment nor the parameters: elements are missing.
+        line_end = text.find("\n", match.start())
+        call = text[match.start():line_end if line_end >= 0 else len(text)]
+        statement_words = ("statement", "pk", "pub", "param", "gen",
+                           "transcript", "proto", "msg", "domain", "tag")
+        if any(word in call.lower() for word in statement_words):
+            continue
+        # a hash over a literal is a challenge fixed before the proof starts:
+        # the strongest form of the missing-statement bug
+        if re.search(r"[\"'][^\"']*[\"']", call):
+            pass
+        # a hash over the commitment alone is a partial transcript: the
+        # statement is the missing element this rule exists for
+        elif not re.search(r"\bcommit\w*", call, re.I):
+            continue
+        func_start = text.rfind("def ", 0, match.start())
+        body = text[func_start:match.start()] if func_start >= 0 else text[:match.start()]
+        if not FS_STATEMENT.search(body):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["fs-challenge-missing-statement"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "fs-challenge-missing-statement") >= MAX_FINDINGS:
+            return
+
+
+_HKDF_PY = re.compile(r"\bHKDF\s*\(")
+_HKDF_GO = re.compile(r"\bhkdf\.(?:Expand|New)\s*\(")
+_HKDF_PURPOSE = ("encrypt", "decrypt", "mac", "sign", "nonce", "iv",
+                 "aead", "seal", "enc", "dec")
+
+
+def _call_span(text: str, start: int) -> tuple[int, int]:
+    """(after the open paren, matching close paren) for a call opening at `start`."""
+    depth = 0
+    i = start
+    while i < len(text):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return start + 1, i
+        i += 1
+    return start + 1, len(text)
+
+
+def _hkdf_missing_info(text: str, source: str | None, found: list) -> None:
+    """§3.2-G: one HKDF derivation without an info/context feeds several purposes.
+
+    Without `info` every key comes out of the same bytes, so the code slices one
+    expansion into an encryption key and a MAC key: a key-separation failure. The
+    rule fires only when the same function names at least two distinct purposes;
+    a single-purpose derive without `info` stays quiet, and a fixed HKDF salt is
+    a domain separator that need not be random (`_hkdf_salt` already says so).
+    """
+    for pattern in (_HKDF_PY, _HKDF_GO):
+        for match in pattern.finditer(text):
+            args_start, args_end = _call_span(text, match.start())
+            args = text[args_start:args_end]
+            if pattern is _HKDF_PY:
+                if re.search(r"\binfo\s*=", args) and not re.search(r"\binfo\s*=\s*None", args):
+                    continue
+                if not re.search(r"\binfo\s*=", args):
+                    tail = args.rsplit(",", 1)[-1].strip()
+                    if args.count(",") >= 3 and tail != "None":
+                        continue  # info supplied positionally
+            else:
+                last = args.rsplit(",", 1)[-1].strip() if "," in args else ""
+                if last and last not in ("nil", '""', '[]byte("")'):
+                    continue
+            func_start = max(text.rfind("\ndef ", 0, match.start()),
+                             text.rfind("\nfunc ", 0, match.start())) + 1
+            nxt = text.find("\ndef ", args_end), text.find("\nfunc ", args_end)
+            bounds = [b for b in nxt if b >= 0]
+            body_end = min(bounds) if bounds else len(text)
+            body = text[func_start:body_end]
+            purposes = {w for w in _HKDF_PURPOSE
+                        if re.search(r"\b\w*" + w + r"\w*\b", body, re.I)}
+            if len(purposes) < 2:
+                continue
+            if _reviewed(source, text, match.start()):
+                continue
+            found.append((registry.ALGORITHMS["hkdf-missing-info"],
+                          _line_of(text, match.start()),
+                          _snippet(text, match.start())))
+            if _capped(found, "hkdf-missing-info") >= MAX_FINDINGS:
+                return
+
+
+_JWT_UNVERIFIED = re.compile(
+    r"(?:verify_signature\s*=\s*False"
+    r"|[\"']verify_signature[\"']\s*:\s*False"
+    r"|\bParseUnverified\s*\("
+    r"|\.parseClaimsJwt\s*\("
+    r"|algorithms\s*=\s*\[?\s*[\"']none[\"'])", re.I)
+_JWT_ALG_FROM_TOKEN = re.compile(
+    r"algorithms\s*=\s*\[?[^)\n]*(?:get_unverified_header|header\s*\["
+    r"|\[\s*[\"']alg[\"']\s*\]|\.alg\b)", re.I)
+_JWT_KID_LINE = re.compile(r"\bkid\b", re.I)
+_JWT_KID_SINK = re.compile(
+    r"(?:open\s*\(|readFileSync|readFile\s*\(|os\.path\.join|Path\s*\("
+    r"|requests\.get|http\.Get\s*\(|urlopen|SELECT\s|\.getObject\s*\()", re.I)
+
+
+def _jwt_token_rules(text: str, source: str | None, found: list) -> None:
+    """§3.2-H: token verification that trusts the token instead of the key.
+
+    Three failures are separate: a decode that skips the signature or accepts
+    `alg: none` (CWE-347), an algorithm list taken from the token header (the
+    attacker picks the verification algorithm), and a `kid` that reaches a file,
+    URL or query without a known-key lookup (CWE-22/CWE-347). Each fires on the
+    line that carries the call; a decode that only reads an unverified header
+    before a real verify is not this rule's business because the trust decision
+    is the verify call, not the read.
+    """
+    for rule, pattern in (("jwt-unverified-decode", _JWT_UNVERIFIED),
+                          ("jwt-alg-from-token", _JWT_ALG_FROM_TOKEN)):
+        for match in pattern.finditer(text):
+            if _reviewed(source, text, match.start()):
+                continue
+            found.append((registry.ALGORITHMS[rule], _line_of(text, match.start()),
+                          _snippet(text, match.start())))
+            if _capped(found, rule) >= MAX_FINDINGS:
+                break
+    for match in _JWT_KID_LINE.finditer(text):
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.start())
+        line = text[line_start:line_end if line_end >= 0 else len(text)]
+        if not _JWT_KID_SINK.search(line):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["jwt-kid-key-lookup"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "jwt-kid-key-lookup") >= MAX_FINDINGS:
+            break
+
+
+_MAC_CALL = re.compile(r"\b(?:hmac\.new|hmac\.createHmac|hmac\.New|HMAC\s*\()")
+
+
+def _mac_key_mismatch(text: str, source: str | None, found: list) -> None:
+    """§3.2-I: the tag is created with one key and verified with another.
+
+    A MAC generated inside `def sign(...)` and checked inside `def verify(...)`
+    must come from the same key material; if the verifying function builds its
+    own HMAC with a key that is not the signing key — a literal or a variable
+    the signing function never sees — every honest tag fails or, worse, a tag
+    over a different message validates (CWE-347). Only a verify function that
+    builds an HMAC itself is judged: comparing tags without a guard or ignoring
+    the verify result are the other rules' business.
+    """
+    sign_keys: set[str] = set()
+    for m in re.finditer(r"\bdef\s+sign\w*", text):
+        args_start, args_end = _call_span(text, text.find("(", m.start()))
+        for a in text[args_start:args_end].split(","):
+            name = a.strip().lstrip("*").split("=")[0].split(":")[0].strip()
+            if name:
+                sign_keys.add(name)
+    for m in _MAC_CALL.finditer(text):
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        if "verify" not in text[line_start:m.start()].lower() and \
+           "verify" not in text[max(0, text.rfind("\ndef ", 0, line_start)):line_start].lower():
+            continue
+        args_start, args_end = _call_span(text, text.find("(", m.start()))
+        first = text[args_start:args_end].split(",")[0].strip()
+        if first.startswith(('"', "'", "b'", 'b"')):
+            key_kind, key_name = "literal", first
+        else:
+            key_kind, key_name = "name", first.lstrip("*").split("=")[0].split(":")[0].strip()
+        if key_kind == "literal" or (key_name and sign_keys and key_name not in sign_keys):
+            if _reviewed(source, text, m.start()):
+                continue
+            found.append((registry.ALGORITHMS["mac-verify-key-mismatch"],
+                          _line_of(text, m.start()), _snippet(text, m.start())))
+            if _capped(found, "mac-verify-key-mismatch") >= MAX_FINDINGS:
+                return
+
+
+_SECRET_VALUE = re.compile(
+    r"(?<![A-Za-z0-9])(?:private_key|privkey|secret(?:_key)?|api[_-]?key|token|password|passwd"
+    r"|signing_key|session_key|master_key)\w*", re.I)
+_TECH_TOKEN_WORD = re.compile(
+    r"^(?:n_?tokens?|max_?tokens?|min_?tokens?|num_?tokens?|total_?tokens?|prompt_?tokens?"
+    r"|completion_?tokens?"
+    r"|context_?tokens?|tokens|token_(?:count|budget|limit|usage|size|len|length|total|num|number"
+    r"|max|remaining|rate|estimate|estimator|cost|price)|tokenizer|tokenize|tokenizing"
+    r"|(?:count|budget|limit)_?tokens?)$", re.I)
+_IDENTIFIER = re.compile(r"\b[A-Za-z_][\w$]*\b")
+
+
+_QUOTED_LITERAL = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"")
+_INTERPOLATION = re.compile(r"\{([^{}]*)\}")
+
+
+def _code_part(text: str) -> str:
+    """Expression text: quoted message text is dropped, f-string fields are kept."""
+    fields = " ".join(_INTERPOLATION.findall(text))
+    return fields + " " + _QUOTED_LITERAL.sub(" ", text)
+
+
+def _mentions_secret(text: str) -> bool:
+    """A key-material identifier; token counters, budgets and limits are not secrets."""
+    for match in _IDENTIFIER.finditer(_code_part(text)):
+        ident = match.group(0)
+        if _TECH_TOKEN_WORD.match(ident):
+            continue
+        if _SECRET_VALUE.search(ident):
+            return True
+    return False
+_LOG_CALL = re.compile(
+    r"\b(?:logging\.(?:debug|info|warning|error|critical)|logger\.(?:debug|info|warning|error|critical)"
+    r"|log\.(?:debug|info|warn|warning|error|critical|trace)"
+    r"|console\.(?:log|debug|info|warn|error)"
+    r"|fmt\.Print(?:ln|f)?\s*\(\"|log\.Printf?\s*\("
+    r"|\bprint\s*\()", re.I)
+_PEM_MATERIAL = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\b\w+\.(?:pem|der)\b|\.pem\b|\.der\b", re.I)
+
+
+def _secret_logged(text: str, source: str | None, found: list) -> None:
+    """§3.2-J: a secret or private-key value reaches a log call.
+
+    The token must name key material (`private_key`, `secret`, `token`, `api_key`,
+    `password`, ...) or a PEM/DER blob, and the line must be a log/print call;
+    variables named after their purpose (a logger object, `token_count`) stay
+    quiet because the word list is anchored at a word boundary and only fires on
+    the logged argument. Runtime limits are stated in the rule text, not claimed:
+    Python and JS cannot promise memory zeroization, so the rule only reports the
+    log channel.
+    """
+    for match in _LOG_CALL.finditer(text):
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.start())
+        line = text[line_start:line_end if line_end >= 0 else len(text)]
+        if not (_mentions_secret(line) or _PEM_MATERIAL.search(line)):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["secret-logged"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "secret-logged") >= MAX_FINDINGS:
+            return
+
+
+def _secret_in_exception(text: str, source: str | None, found: list) -> None:
+    """§3.2-J: a secret value travels to a caller through a raised exception.
+
+    An f-string or concatenation that embeds a variable naming key material into
+    a raised exception or its message hands the secret to whoever catches it and
+    logs it (CWE-209/CWE-532). A bare `raise ValueError(...)` over static text,
+    or re-raising without new message text, stays quiet — the failure is the
+    message that carries the value, not the exception itself.
+    """
+    for match in re.finditer(r"\braise\s+\w+\s*\(", text):
+        args_start, args_end = _call_span(text, text.find("(", match.start()))
+        msg = text[args_start:args_end]
+        if not (re.search(r"f[\"']|\.format\(|%\s*\w|\+\s*\w", msg) and
+                _mentions_secret(msg)):
+            continue
+        if _reviewed(source, text, match.start()):
+            continue
+        found.append((registry.ALGORITHMS["secret-in-exception"],
+                      _line_of(text, match.start()), _snippet(text, match.start())))
+        if _capped(found, "secret-in-exception") >= MAX_FINDINGS:
+            return
+
+
 def _hkdf_salt(text: str, match: re.Match) -> bool:
     """A fixed HKDF salt is a domain separator, not an IV: it need not be random."""
     name = match.group(1) or ""
@@ -391,6 +1061,64 @@ GO_BATCH_CALL = re.compile(
 RUST_BATCH_CALL = re.compile(
     r"\b(?:verify_multiple_aggregate_signatures|verify_aggregate_kzg_proof|"
     r"aggregate_verify|fast_aggregate_verify)\s*\(")
+
+
+BLS_INF_GUARD = re.compile(
+    r"\bblst_p[12]_is_inf\s*\(|\bis_?inf(?:inity)?\s*\(|\bis_identity\s*\(|"
+    r"\bIsInf(?:inity)?\s*\(")
+BLS_CONTEXT = re.compile(
+    r"\bblst|\bblstPublicKey\b|\bblstSignature\b|BLS12[_-]?381|bls_signatures|"
+    r"\bPublicKey\b|\bSignature\b|P1Affine|P2Affine|c-kzg")
+GO_POINT_METHOD = re.compile(
+    r"\b\w+\s*\.\s*(?:Uncompress|BatchUncompress|Deserialize)\s*\(")
+BLS_AGG_CALL = re.compile(
+    r"\b(?:AggregateVerify|FastAggregateVerify|VerifyMultipleAggregateSignatures|"
+    r"verify_multiple_aggregate_signatures|aggregate_verify|blst_aggregate_verify)\s*\(")
+BLS_EMPTY_GUARD = re.compile(
+    r"\blen\s*\([^)\n]*\)\s*(?:==|!=|<|>|<=|>=)|\.is_empty\s*\(|"
+    r"\.len\s*\(\s*\)\s*(?:==|!=|<|>)|Count\s*\(\s*\)\s*(?:==|!=|<|>)|"
+    r"\bif\s+not\s+\w+")
+
+
+def _bls_infinity_point(text: str, source: str | None) -> list[tuple]:
+    """§3.2-D: a deserialised BLS point with no infinity check anywhere.
+
+    An infinity signature or public key satisfies the pairing equation for the
+    empty aggregate, so accepting one turns a rejected batch into a valid one.
+    The guard is looked up across the file: a check on any point is evidence
+    that the code knows the case, and a per-variable lookup would need the
+    call graph the detector does not build.
+    """
+    if BLS_INF_GUARD.search(text) or not BLS_CONTEXT.search(text):
+        return []
+    for pattern in (POINT_PARSE, GO_POINT_PARSE, GO_POINT_METHOD, RUST_UNCOMPRESS):
+        for match in pattern.finditer(text):
+            if pattern is RUST_UNCOMPRESS and not RUST_BLS_CONTEXT.search(text):
+                break
+            # a trusted setup point never comes from the network
+            if _trusted_source(text, match) or _reviewed(source, text, match.start()):
+                continue
+            return [(registry.ALGORITHMS["bls-infinity-point"],
+                     _line_of(text, match.start()), _snippet(text, match.start()))]
+    return []
+
+
+def _bls_empty_aggregate(text: str, source: str | None) -> list[tuple]:
+    """§3.2-D: aggregate verification with no guard against an empty set.
+
+    Every BLS aggregate API answers `true` for an empty set of keys and
+    messages, so a caller that never checks the count accepts a batch it never
+    verified. A length check or `is_empty()` before the call is the guard.
+    """
+    for match in BLS_AGG_CALL.finditer(text):
+        window = text[max(0, match.start() - 600):match.start()]
+        if BLS_EMPTY_GUARD.search(window):
+            continue
+        if _reviewed(source, text, match.start()):
+            return []
+        return [(registry.ALGORITHMS["bls-empty-aggregate"],
+                 _line_of(text, match.start()), _snippet(text, match.start()))]
+    return []
 
 
 def _scalar_and_batch(text: str, batch: re.Pattern) -> list[tuple]:
@@ -743,7 +1471,7 @@ def _capped(found: list[tuple], key: str) -> int:
     return len([item for item in found if item[0].key == key])
 
 
-def _scan_go(text: str) -> list[tuple]:
+def _scan_go(text: str, source: str | None = None) -> list[tuple]:
     """Go blst wrappers: an uncompressed point needs KeyValidate on that point.
 
     Secret keys are left alone: blst's Deserialize rejects a non-canonical key
@@ -776,10 +1504,11 @@ def _scan_go(text: str) -> list[tuple]:
                               _line_of(text, point.start()), text[
                                   text.rfind("\n", 0, point.start()) + 1:
                                   text.find("\n", point.start())].strip()[:160]))
-    return found + _scalar_and_batch(text, GO_BATCH_CALL)
+    return found + _scalar_and_batch(text, GO_BATCH_CALL) + \
+        _bls_infinity_point(text, source) + _bls_empty_aggregate(text, source)
 
 
-def _scan_rust(text: str) -> list[tuple]:
+def _scan_rust(text: str, source: str | None = None) -> list[tuple]:
     """Direct `uncompress` on a blst point is unchecked unless that key is validated.
 
     Lighthouse and the c-kzg Rust bindings only reach it through wrappers that
@@ -788,7 +1517,7 @@ def _scan_rust(text: str) -> list[tuple]:
     another one deserialised in the same file.
     """
     found = []
-    if not RUST_BLS_CONTEXT.search(text):
+    if not (RUST_BLS_CONTEXT.search(text) or BLS_AGG_CALL.search(text)):
         return []
     for match in RUST_POINT_VAR.finditer(text):
         var = match.group(1)
@@ -807,7 +1536,8 @@ def _scan_rust(text: str) -> list[tuple]:
                         text.find("\n", match.start())].strip()[:160]
             found.append((registry.ALGORITHMS["bls-unchecked-point"],
                           _line_of(text, match.start()), line))
-    return found + _scalar_and_batch(text, RUST_BATCH_CALL)
+    return found + _scalar_and_batch(text, RUST_BATCH_CALL) + \
+        _bls_infinity_point(text, source) + _bls_empty_aggregate(text, source)
 
 
 LANG_OF_EXT = {"go": "go", "rs": "rs", "py": "py", "sol": "sol",
@@ -906,13 +1636,12 @@ def _context_before(text: str, index: int, lines: int = 5) -> str:
     """The line of the match plus the five above it: a reviewed exception sits either
     on the call itself or above the declaration the call is inside
     (`//nolint:gosec` before a function with an unsafe cfg)."""
-    start = index
+    start = text.rfind("\n", 0, index) + 1
     for _ in range(lines):
-        prev = text.rfind("\n", 0, max(start - 1, 0))
-        if prev < 0:
-            start = 0
+        if start == 0:
             break
-        start = prev + 1
+        prev = text.rfind("\n", 0, start - 1)
+        start = prev + 1 if prev >= 0 else 0
     end = text.find("\n", index)
     return text[start:end if end >= 0 else len(text)]
 
@@ -931,6 +1660,22 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
     on a keyword, and `//nolint:gosec` / `# nosec` on the line or just above suppresses it.
     """
     found: list[tuple] = []
+    _aead_nonce_findings(text, source, found)
+    _ecdsa_nonce_findings(text, source, found)
+    _hash_reused_across_contexts(text, source, found)
+    _fiat_shamir_transcript_tag(text, source, found)
+    if lang in ("py", None):
+        _fs_challenge_missing_statement(text, source, found)
+    if lang in ("py", "go", None):
+        _hkdf_missing_info(text, source, found)
+    _jwt_token_rules(text, source, found)
+    _secret_logged(text, source, found)
+    _secret_in_exception(text, source, found)
+    if lang in ("py", None):
+        _mac_key_mismatch(text, source, found)
+    _sigverify_result_ignored(text, source, found)
+    if lang in ("py", None):
+        _sigverify_fail_open(text, source, found)
     tls = TLS_OFF.get(lang)
     if tls is not None:
         for match in tls.finditer(text):
@@ -1117,6 +1862,7 @@ def _scan_bug_classes(text: str, lang: str, source: str | None = None,
                           _line_of(text, match.start()), _snippet(text, match.start())))
             if _capped(found, "pbkdf2-low-iterations") >= MAX_FINDINGS:
                 break
+    backlog.scan(text, lang, source, found)
     return found
 
 
@@ -1148,11 +1894,11 @@ def scan_file(location: str, text: str, extension: str,
         context = lexer.blank_comments(context, extension)
     lang = LANG_OF_EXT.get(extension)
     if lang == "go":
-        found = _scan_go(text)
+        found = _scan_go(text, source)
     elif lang == "rs":
-        found = _scan_rust(text)
+        found = _scan_rust(text, source)
     elif lang == "c":
-        found = _scan_c(text)
+        found = _scan_c(text, source)
     elif lang == "sol":
         found = _scan_sol(text, source)
     else:
@@ -1173,7 +1919,7 @@ def scan_file(location: str, text: str, extension: str,
     return found
 
 
-def _scan_c(text: str) -> list[tuple]:
+def _scan_c(text: str, source: str | None = None) -> list[tuple]:
     found: list[tuple] = []
 
     point = _first_unguarded(text, POINT_PARSE, POINT_GUARD)
@@ -1197,6 +1943,9 @@ def _scan_c(text: str) -> list[tuple]:
     if batch is not None:
         found.append((registry.ALGORITHMS["batch-verification"],
                       _line_of(text, batch.start()), _snippet(text, batch.start())))
+
+    found += _bls_infinity_point(text, source)
+    found += _bls_empty_aggregate(text, source)
 
     if CONSTANT_TIME.search(text):
         return found

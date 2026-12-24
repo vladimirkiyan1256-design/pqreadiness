@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_reports.py"
 
 COMMIT = "abc1234def56"
+FULL_COMMIT = COMMIT + "0" * 28
 DATE = "2026-12-14"
 RULE_PACK = "2026.12.1"
 RULE_HASH = "96ee5b66a063bd9a3c49c805739c6c45ef74eac05d5a6817be8a1883c11cb215"
@@ -180,7 +182,7 @@ def _sarif_data(line: int, date: str) -> dict:
                     "region": {"startLine": line, "startColumn": 1,
                                "endLine": line, "endColumn": 16},
                 }}],
-                "partialFingerprints": {"pqreadinessFinding/v1": f"abc#0-{line}"},
+                "partialFingerprints": {"pqreadinessFinding": f"PQ-{line:04d}"},
                 "properties": {"finding_id": f"PQ-{line:04d}", "severity": "info",
                                "surface": "source", "location": "a.py",
                                "algorithm": "SHA-1"},
@@ -366,7 +368,7 @@ def _write_json(path: Path, data: dict) -> None:
 
 
 def run_main(check_reports, monkeypatch, tmp_path, *, mutate=None,
-             fresh_kw=None, committed_kw=None):
+             fresh_kw=None, committed_kw=None, expected=None):
     """main() на временном наборе файлов; генератор подменён копией fresh."""
     fresh = tmp_path / "fresh"
     committed = tmp_path / "committed"
@@ -375,6 +377,8 @@ def run_main(check_reports, monkeypatch, tmp_path, *, mutate=None,
     if mutate is not None:
         mutate(committed)
     monkeypatch.setattr(check_reports, "REPORT_DIR", committed)
+    monkeypatch.setattr(check_reports, "expected_source_commit",
+                        lambda _report_dir: expected or COMMIT)
 
     def fake_generate(out: Path) -> None:
         out = Path(out)
@@ -659,17 +663,148 @@ def test_one_format_with_other_findings_count_is_reported(check_reports, monkeyp
     assert "рассинхронизация findings" in capsys.readouterr().out
 
 
-def test_full_and_short_commit_are_the_same_snapshot(check_reports, monkeypatch,
-                                                    tmp_path):
+def test_stale_commit_in_committed_json_is_reported(check_reports, monkeypatch,
+                                                    tmp_path, capsys):
     def mutate(base: Path) -> None:
-        full = COMMIT + "0" * 28
+        stale = "0" * 40
         for name in ("scan.json", "sarif.json", "cbom.json"):
             path = base / name
-            path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, full),
+            path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, stale),
                             encoding="utf-8")
 
     status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    output = capsys.readouterr().out
+    assert "scan.json" in output and "project_commit" in output
+
+
+def test_full_and_short_commit_are_the_same_snapshot(check_reports, monkeypatch,
+                                                    tmp_path):
+    def mutate(base: Path) -> None:
+        for name in ("scan.json", "sarif.json", "cbom.json"):
+            path = base / name
+            path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, FULL_COMMIT),
+                            encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate,
+                         expected=FULL_COMMIT)
     assert status == 0
+
+
+def test_commit_change_between_committed_and_regenerated_is_not_a_difference(
+        check_reports, monkeypatch, tmp_path):
+    """Пересборка в следующем коммите меняет HEAD, но не то, что описывает отчёт."""
+    status, _ = run_main(check_reports, monkeypatch, tmp_path,
+                         committed_kw={"commit": COMMIT},
+                         fresh_kw={"commit": "564d41af133d"},
+                         expected=COMMIT)
+    assert status == 0
+
+
+def test_different_commit_between_formats_is_reported(check_reports, monkeypatch,
+                                                      tmp_path, capsys):
+    def mutate(base: Path) -> None:
+        path = base / "cbom.json"
+        path.write_text(path.read_text(encoding="utf-8").replace(COMMIT, "564d41af133d"),
+                        encoding="utf-8")
+
+    status, _ = run_main(check_reports, monkeypatch, tmp_path, mutate=mutate)
+    assert status == 1
+    output = capsys.readouterr().out
+    assert "рассинхронизация project_commit" in output
+    assert "cbom.json" in output and "project_commit" in output
+
+
+def test_stale_commit_in_every_format_is_reported(check_reports, monkeypatch,
+                                                  tmp_path, capsys):
+    stale = "1" * 40
+    status, _ = run_main(check_reports, monkeypatch, tmp_path,
+                         committed_kw={"commit": stale}, expected=COMMIT)
+    assert status == 1
+    output = capsys.readouterr().out
+    for name in ("scan.json", "sarif.json", "cbom.json",
+                 "report.md", "report.html", "report.pdf"):
+        assert name in output and "project_commit" in output
+    assert "не соответствует исходной ревизии" in output
+
+
+def test_malformed_project_commit_is_rejected(check_reports):
+    metrics = {key: {"project_commit": "not-a-sha"}
+               for key, _name in check_reports.PROVENANCE_FORMATS}
+    problems = check_reports.commit_provenance_differences(metrics, COMMIT)
+    assert len(problems) == len(check_reports.PROVENANCE_FORMATS)
+    assert all("не является SHA коммита" in problem for problem in problems)
+
+
+def test_short_seven_char_commit_is_accepted(check_reports):
+    assert len(FULL_COMMIT) == 40
+    metrics = {key: {"project_commit": FULL_COMMIT[:7]}
+               for key, _name in check_reports.PROVENANCE_FORMATS}
+    assert check_reports.commit_provenance_differences(metrics, FULL_COMMIT) == []
+
+
+def test_full_forty_char_commit_is_accepted(check_reports):
+    assert len(FULL_COMMIT) == 40
+    metrics = {key: {"project_commit": FULL_COMMIT}
+               for key, _name in check_reports.PROVENANCE_FORMATS}
+    assert check_reports.commit_provenance_differences(metrics, FULL_COMMIT) == []
+
+
+def test_wrong_full_commit_with_matching_prefix_is_rejected(check_reports):
+    wrong = FULL_COMMIT[:12] + "f" * 28
+    assert wrong != FULL_COMMIT and wrong[:12] == FULL_COMMIT[:12]
+    metrics = {key: {"project_commit": wrong}
+               for key, _name in check_reports.PROVENANCE_FORMATS}
+    problems = check_reports.commit_provenance_differences(metrics, FULL_COMMIT)
+    assert len(problems) == len(check_reports.PROVENANCE_FORMATS)
+    assert all("не соответствует исходной ревизии" in problem for problem in problems)
+
+
+def _git(repo: Path, *args: str) -> str:
+    completed = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "-c", "commit.gpgsign=false", *args],
+        capture_output=True, text=True, check=True,
+    )
+    return completed.stdout.strip()
+
+
+def test_expected_source_commit_follows_source_commit_contract(check_reports,
+                                                               tmp_path):
+    """Ожидаемая ревизия — source_commit родителя коммита с отчётами, не HEAD^."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    reports = repo / "pqreadiness-out"
+    reports.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "src.py").write_text("VERSION = 1\n", encoding="utf-8")
+    _git(repo, "add", "src.py")
+    _git(repo, "commit", "-q", "-m", "source")
+    source1 = _git(repo, "rev-parse", "HEAD")
+
+    (reports / "report.md").write_text("отчёт 1\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "report only")
+    assert check_reports.expected_source_commit(reports) == source1
+
+    (repo / "src.py").write_text("VERSION = 2\n", encoding="utf-8")
+    (reports / "report.md").write_text("отчёт 2\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "source and report")
+    report_only_parent = _git(repo, "rev-parse", "HEAD^")
+    assert report_only_parent != source1
+    assert check_reports.expected_source_commit(reports) == source1
+
+    (repo / "src.py").write_text("VERSION = 3\n", encoding="utf-8")
+    _git(repo, "add", "src.py")
+    _git(repo, "commit", "-q", "-m", "source only")
+    assert check_reports.expected_source_commit(reports) == source1
+
+    source4 = _git(repo, "rev-parse", "HEAD")
+    (reports / "report.md").write_text("отчёт 3\n", encoding="utf-8")
+    _git(repo, "add", "pqreadiness-out")
+    _git(repo, "commit", "-q", "-m", "report only after source")
+    assert check_reports.expected_source_commit(reports) == source4
 
 
 def test_generation_does_not_touch_committed_reports(check_reports, monkeypatch,
@@ -681,3 +816,134 @@ def test_generation_does_not_touch_committed_reports(check_reports, monkeypatch,
     assert status == 0
     after = {path.name: path.read_bytes() for path in committed.iterdir()}
     assert before == after
+
+
+def _identity_docs(scan_ids, nested_ids, sarif_ids, vex_ids, vex_vulns=None):
+    if vex_vulns is None:
+        vex_vulns = [scan_ids[index] if index < len(scan_ids) else scan_ids[-1]
+                     for index in range(len(vex_ids))] if scan_ids else []
+    statements = [{"@id": sid, "vulnerability": {"@id": vuln}}
+                  for sid, vuln in zip(vex_ids, vex_vulns)]
+    return {
+        "scan.json": {"findings": [{"id": outer, "finding": {"id": inner}}
+                                   for outer, inner in zip(scan_ids, nested_ids)]},
+        "sarif.json": {"runs": [{"results": [
+            {"partialFingerprints": {"pqreadinessFinding": fid},
+             "properties": {"finding_id": fid}} for fid in sarif_ids]}]},
+        "vex.json": {"statements": statements},
+    }
+
+
+def test_identity_differences_accepts_consistent_ids(check_reports):
+    docs = _identity_docs(["PQ-a", "PQ-a-2"], ["PQ-a", "PQ-a-2"],
+                          ["PQ-a", "PQ-a-2"], ["urn:1", "urn:2"])
+    assert check_reports.identity_differences(docs) == []
+
+
+def test_identity_differences_reports_the_duplicate_fingerprint_defect(check_reports):
+    """The shape the committed reports had before the fix: suffix only outside."""
+    docs = _identity_docs(["PQ-a", "PQ-a-2"], ["PQ-a", "PQ-a"],
+                          ["PQ-a", "PQ-a"], ["urn:1", "urn:1"])
+    problems = check_reports.identity_differences(docs)
+    assert any("PQ-a-2 не совпадает с finding.id PQ-a" in p for p in problems)
+    assert any("sarif.json: повторяется partialFingerprints PQ-a" in p for p in problems)
+    assert any("vex.json: повторяется @id" in p for p in problems)
+
+
+def test_identity_differences_reports_sarif_finding_missing_from_scan(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a", "PQ-b"], ["urn:1"])
+    problems = check_reports.identity_differences(docs)
+    assert problems == ["sarif.json: находок нет в scan.json: PQ-b"]
+
+
+def test_identity_differences_reports_scan_finding_missing_from_sarif(check_reports):
+    docs = _identity_docs(["PQ-a", "PQ-b"], ["PQ-a", "PQ-b"], ["PQ-a"], ["urn:1", "urn:2"])
+    problems = check_reports.identity_differences(docs)
+    assert problems == ["sarif.json: в SARIF нет находок из scan.json: PQ-b"]
+
+
+def test_identity_differences_reports_vex_unknown_vulnerability(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1"], ["PQ-b"])
+    problems = check_reports.identity_differences(docs)
+    assert any("vex.json: утверждение ссылается на неизвестную находку: PQ-b" in p
+               for p in problems)
+
+
+def test_identity_differences_reports_vex_missing_statement(check_reports):
+    docs = _identity_docs(["PQ-a", "PQ-b"], ["PQ-a", "PQ-b"], ["PQ-a", "PQ-b"],
+                          ["urn:1"], ["PQ-a"])
+    problems = check_reports.identity_differences(docs)
+    assert any("vex.json: нет утверждений для находок scan.json: PQ-b" in p
+               for p in problems)
+
+
+def test_identity_differences_allows_waiver_statements_outside_scan(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1", "urn:2"],
+                          ["PQ-a", "suppressed-fingerprint"])
+    docs["scan.json"]["target"] = "."
+    waiver = docs["vex.json"]["statements"][1]
+    waiver["products"] = [{"@id": "."}]
+    waiver["status_notes"] = "waived by policy"
+    assert check_reports.identity_differences(docs) == []
+
+
+def test_identity_differences_rejects_status_notes_without_waiver(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1", "urn:2"],
+                          ["PQ-a", "suppressed-fingerprint"])
+    waiver = docs["vex.json"]["statements"][1]
+    waiver["products"] = [{
+        "@id": "pkg:golang/example.com/x@v1.0.0",
+        "identifiers": {"purl": "pkg:golang/example.com/x@v1.0.0"},
+    }]
+    waiver["status_notes"] = "version matches the advisory range"
+    problems = check_reports.identity_differences(docs)
+    assert problems == [
+        "vex.json: утверждение ссылается на неизвестную находку: suppressed-fingerprint"
+    ]
+
+
+def test_identity_differences_allows_waiver_with_justification(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1", "urn:2"],
+                          ["PQ-a", "suppressed-fingerprint"])
+    waiver = docs["vex.json"]["statements"][1]
+    waiver["justification"] = "vulnerable_code_not_in_execute_path"
+    assert check_reports.identity_differences(docs) == []
+
+
+def test_identity_differences_reports_vex_statement_without_vulnerability(check_reports):
+    docs = _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1"])
+    del docs["vex.json"]["statements"][0]["vulnerability"]
+    problems = check_reports.identity_differences(docs)
+    assert any("vex.json: у утверждения urn:1 нет vulnerability.@id" in p for p in problems)
+
+
+def _with_dependencies(docs, dependencies):
+    docs["scan.json"]["dependencies"] = dependencies
+    return docs
+
+
+def test_identity_accepts_vex_statements_for_dependency_advisories(check_reports):
+    docs = _with_dependencies(
+        _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1", "urn:2"]),
+        [{"id": "PQ-dep1", "advisory": "CVE-2026-1", "source": "osv"}],
+    )
+    docs["vex.json"]["statements"][1]["vulnerability"] = {"@id": "PQ-dep1"}
+    assert check_reports.identity_differences(docs) == []
+
+
+def test_identity_reports_dependency_missing_from_vex(check_reports):
+    docs = _with_dependencies(
+        _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1"]),
+        [{"id": "PQ-dep1", "advisory": "CVE-2026-1", "source": "osv"}],
+    )
+    problems = check_reports.identity_differences(docs)
+    assert any("vex.json: нет утверждений для зависимостей scan.json: PQ-dep1" in p
+               for p in problems)
+
+
+def test_identity_ignores_git_dependency_rows_without_advisory(check_reports):
+    docs = _with_dependencies(
+        _identity_docs(["PQ-a"], ["PQ-a"], ["PQ-a"], ["urn:1"]),
+        [{"id": "PQ-git1", "advisory": "", "source": "git"}],
+    )
+    assert check_reports.identity_differences(docs) == []

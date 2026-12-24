@@ -1,0 +1,278 @@
+{
+  "schema": "pqreadiness-benchmark/1",
+  "dataset": "golden-corpus-and-llm-replay-v1",
+  "methodology": "Expected static findings are the committed labels in tests/corpus/golden/expected.json and tests/corpus/benchmark-expected.json (regenerated only with a rule-pack version bump). The clean fixture tests/fixtures/llm_eval/project/safe.py and every safe file in tests/corpus/benchmark must produce no findings. Each static case is one expected finding, one unexpected finding (FP), or one clean file (TN), tagged with its language and library for the TP/FP matrix; time_s is the measured wall time of scan_path on that case's file on the recording host. Unsupported language/library pairs (supported=false in the target files map) are excluded from TP/FP/FN/TN and listed as detector coverage gaps, never counted as true negatives. The LLM block is the deterministic replay run of tests/fixtures/llm_eval/cases.json (recorded replies): it measures the validation and scoring path, not live model quality or network latency.",
+  "limitations": "Synthetic per-library fixtures only: the benchmark measures agreement with committed labels on small hand-written files, not recall on real-world code. Safe files currently pass only when the scanner emits no crypto asset at all, so inventory-level info findings on a safe fixture would count as FP; unsupported pairs are excluded from metrics and reported as coverage gaps.",
+  "dataset_version": "pqreadiness-3",
+  "corpus_version": "golden-corpus-and-cross-ecosystem-2026-12-21",
+  "rule_pack_version": "2026.12.1",
+  "cases": 40,
+  "evaluated_cases": 39,
+  "excluded_cases": 1,
+  "unsupported": [
+    {
+      "id": "cross-ecosystem-corpus:python/cryptography_weak.py:unsupported",
+      "file": "python/cryptography_weak.py",
+      "language": "python",
+      "library": "cryptography",
+      "expected": true,
+      "reason": "python_ast does not map cryptography.hazmat hashes.MD5/SHA1 and valid Python never reaches the regex fallback; excluded from metrics as a detector coverage gap"
+    }
+  ],
+  "counts": {
+    "tp": 27,
+    "fp": 0,
+    "fn": 0,
+    "tn": 12
+  },
+  "metrics": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "coverage": 0.6923,
+    "verification_rate": null,
+    "avg_time_s": 0.0025
+  },
+  "by_detector": {
+    "aes": {
+      "counts": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0053
+    },
+    "des": {
+      "counts": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0026
+    },
+    "ecb-mode": {
+      "counts": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0039
+    },
+    "md5": {
+      "counts": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.002
+    },
+    "rsa": {
+      "counts": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0024
+    },
+    "sha1": {
+      "counts": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "avg_time_s": 0.0008
+    },
+    "static": {
+      "counts": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 12
+      },
+      "precision": null,
+      "recall": null,
+      "avg_time_s": 0.0019
+    }
+  },
+  "matrix": {
+    "c": {
+      "OpenSSL": {
+        "cases": 7,
+        "counts": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "c++": {
+      "OpenSSL": {
+        "cases": 2,
+        "counts": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "mbedTLS": {
+        "cases": 3,
+        "counts": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "go": {
+      "crypto": {
+        "cases": 3,
+        "counts": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "java": {
+      "JCA": {
+        "cases": 7,
+        "counts": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "javascript": {
+      "node": {
+        "cases": 2,
+        "counts": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "python": {
+      "cryptography": {
+        "cases": 1,
+        "counts": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": null,
+        "recall": null
+      },
+      "hashlib": {
+        "cases": 4,
+        "counts": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 2
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "pycryptodome": {
+        "cases": 3,
+        "counts": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "rust": {
+      "RustCrypto": {
+        "cases": 5,
+        "counts": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "typescript": {
+      "node": {
+        "cases": 2,
+        "counts": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1
+        },
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    }
+  },
+  "llm": {
+    "cases": 4,
+    "scope": "llm-eval-hypotheses",
+    "counts": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    },
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "valid_hypothesis_rate": 0.6667,
+    "evidence_accuracy": 1.0,
+    "unsupported_claim_rate": 0.3333,
+    "avg_tokens": 878.25,
+    "cost_per_case": 0.0,
+    "avg_time_s": 0.0,
+    "avg_latency_ms": 0.0,
+    "replay": true,
+    "status": "ok"
+  },
+  "metrics_scope": "static-detector",
+  "dataset_file": "benchmarks/dataset.json"
+}

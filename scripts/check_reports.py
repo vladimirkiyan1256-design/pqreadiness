@@ -82,9 +82,22 @@ def differences(committed: dict, fresh: dict) -> list[str]:
     return out
 
 
+COMMIT_PLACEHOLDER = "<commit>"
+
+
+def _mask_commit(value):
+    """SHA коммита сверяется отдельно с исходной ревизией.
+
+    В структурном сравнении со свежим прогоном он заменяется меткой: пересборка
+    отчёта в следующем коммите меняет HEAD, но не то, что описывает отчёт.
+    """
+    return COMMIT_PLACEHOLDER if isinstance(value, str) and value else value
+
+
 def _volatile_manifest_keys(manifest: dict) -> None:
-    for key in ("project_commit", "fresh_as_of"):
-        manifest.pop(key, None)
+    manifest.pop("fresh_as_of", None)
+    if "project_commit" in manifest:
+        manifest["project_commit"] = _mask_commit(manifest["project_commit"])
     config = manifest.get("config")
     if isinstance(config, dict):
         config.pop("fresh_as_of", None)
@@ -161,7 +174,7 @@ def normalize_sarif(data: dict) -> dict:
     return data
 
 
-CBOM_VOLATILE_PROPERTIES = ("pqreadiness:project_commit", "pqreadiness:fresh_as_of")
+CBOM_VOLATILE_PROPERTIES = ("pqreadiness:fresh_as_of",)
 
 
 def normalize_cbom(data: dict) -> dict:
@@ -174,6 +187,9 @@ def normalize_cbom(data: dict) -> dict:
     if isinstance(data.get("properties"), list):
         data["properties"] = [item for item in data["properties"]
                               if item.get("name") not in CBOM_VOLATILE_PROPERTIES]
+        for item in data["properties"]:
+            if item.get("name") == "pqreadiness:project_commit":
+                item["value"] = _mask_commit(item.get("value"))
     for component in data.get("components") or []:
         component.pop("bom-ref", None)
         evidence = component.get("evidence") or {}
@@ -516,10 +532,12 @@ def _metrics_cbom(data: dict) -> dict:
 
 
 def _metrics_vex(data: dict) -> dict:
-    # suppressed findings become not_affected statements: they are not findings
-    # in the other formats, so they must not be counted as a mismatch.
-    return {"findings": sum(1 for s in (data.get("statements") or [])
-                            if s.get("status") != "not_affected")}
+    # suppressed findings become not_affected (with justification) or
+    # under_investigation (with status_notes): they are not findings in the
+    # other formats, so they must not be counted as a mismatch.
+    return {"findings": sum(
+        1 for s in (data.get("statements") or [])
+        if s.get("status") != "not_affected" and "status_notes" not in s)}
 
 
 def _metrics_markdown(text: str) -> dict:
@@ -618,6 +636,198 @@ def cross_format_differences(metrics: dict[str, dict]) -> list[str]:
     return out
 
 
+GIT_TIMEOUT = 10.0
+SOURCE_EXCLUDES = (":(exclude)pqreadiness-out",
+                   ":(exclude)benchmarks/report.json",
+                   ":(exclude)benchmarks/report.md")
+SHA_FORMAT = re.compile(r"^[0-9a-f]{7,40}$")
+PROVENANCE_FORMATS = (
+    ("scan", "scan.json"),
+    ("sarif", "sarif.json"),
+    ("cbom", "cbom.json"),
+    ("md", "report.md"),
+    ("html", "report.html"),
+    ("pdf", "report.pdf"),
+)
+
+
+def _git(root: Path, *args: str) -> str:
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        raise CheckError(f"git: {exc}") from exc
+    if completed.returncode != 0:
+        message = completed.stderr.strip().splitlines()
+        raise CheckError(message[-1] if message else f"git {args[0]} failed")
+    return completed.stdout.strip()
+
+
+def expected_source_commit(report_dir: Path) -> str:
+    """Исходная ревизия, на которую обязаны ссылаться отчёты из ``report_dir``.
+
+    Отчёт собирается до коммита, пока HEAD — родитель коммита с отчётами,
+    поэтому project_commit равен ``source_commit`` родителя. Контракт тот же,
+    что в ``pqreadiness/git.py:source_commit``: коммит, меняющий только
+    отчётные артефакты, исходную ревизию не сдвигает. Текущий HEAD не
+    подставляется: в CI он уже указывает на коммит с отчётами.
+    """
+    root = Path(_git(report_dir.resolve(), "rev-parse", "--show-toplevel"))
+    relative = report_dir.resolve().relative_to(root.resolve()).as_posix()
+    report_commit = _git(root, "log", "-1", "--format=%H", "--", relative)
+    if not report_commit:
+        raise CheckError(f"в каталоге {relative} нет коммитов с отчётами")
+    try:
+        parent = _git(root, "rev-parse", "--verify", f"{report_commit}^")
+    except CheckError as exc:
+        raise CheckError(f"у коммита отчётов {report_commit[:12]} нет родителя") from exc
+    expected = _git(root, "log", "-1", "--format=%H", parent, "--", ".",
+                    *SOURCE_EXCLUDES)
+    if not expected:
+        raise CheckError("не найдена исходная ревизия для отчётов")
+    return expected
+
+
+def commit_provenance_differences(metrics: dict[str, dict], expected: str) -> list[str]:
+    """project_commit в каждом формате называет одну исходную ревизию."""
+    out: list[str] = []
+    for key, name in PROVENANCE_FORMATS:
+        data = metrics.get(key)
+        if data is None:
+            continue
+        value = data.get("project_commit")
+        if value in (None, ""):
+            out.append(f"{name}: project_commit не указан, "
+                       f"ожидается исходная ревизия {expected[:12]}")
+            continue
+        text = str(value)
+        if not SHA_FORMAT.fullmatch(text):
+            out.append(f"{name}: project_commit {text!r} не является SHA коммита")
+        elif not expected.startswith(text):
+            out.append(f"{name}: project_commit {text} не соответствует "
+                       f"исходной ревизии {expected[:12]}")
+    return out
+
+
+def _repeated(values) -> list[str]:
+    counts = collections.Counter(values)
+    return sorted(value for value, count in counts.items() if count > 1)
+
+
+def identity_differences(documents: dict[str, dict]) -> list[str]:
+    """Идентификаторы находок одни и те же во всех форматах одного прогона.
+
+    Строки и производные от них ID при сравнении со свежим прогоном
+    выбрасываются, поэтому здесь отдельно проверяется, что внутри
+    закоммиченного набора: ID в scan.json уникальны и совпадают с вложенной
+    записью §2.2; отпечатки SARIF уникальны (GitHub склеивает результаты с
+    одинаковым partialFingerprints) и ведут на находки scan.json; @id
+    утверждений VEX уникальны.
+    """
+    out: list[str] = []
+    scan = documents.get("scan.json") or {}
+    entries = [item for item in scan.get("findings") or [] if isinstance(item, dict)]
+    scan_ids = [str(item.get("id")) for item in entries]
+    for value in _repeated(scan_ids):
+        out.append(f"scan.json: повторяется id находки {value}")
+    for item in entries:
+        nested = item.get("finding")
+        if isinstance(nested, dict) and nested.get("id") != item.get("id"):
+            out.append(f"scan.json: id {item.get('id')} не совпадает с finding.id {nested.get('id')}")
+
+    sarif = documents.get("sarif.json") or {}
+    results = [result for run in sarif.get("runs") or []
+               for result in run.get("results") or [] if isinstance(result, dict)]
+    fingerprints = [str((result.get("partialFingerprints") or {}).get("pqreadinessFinding"))
+                    for result in results
+                    if "pqreadinessFinding" in (result.get("partialFingerprints") or {})]
+    for value in _repeated(fingerprints):
+        out.append(f"sarif.json: повторяется partialFingerprints {value}")
+    dependency_prints = [str((result.get("partialFingerprints") or {}).get("pqreadinessDependency"))
+                         for result in results
+                         if "pqreadinessDependency" in (result.get("partialFingerprints") or {})]
+    for value in _repeated(dependency_prints):
+        out.append(f"sarif.json: повторяется partialFingerprints зависимости {value}")
+    for result in results:
+        prints = result.get("partialFingerprints") or {}
+        if "pqreadinessFinding" not in prints:
+            continue
+        finding_id = (result.get("properties") or {}).get("finding_id")
+        if finding_id != prints["pqreadinessFinding"]:
+            out.append(f"sarif.json: finding_id {finding_id} не совпадает с отпечатком "
+                       f"{prints['pqreadinessFinding']}")
+    if scan_ids:
+        missing = sorted(set(fingerprints) - set(scan_ids))
+        if missing:
+            out.append(f"sarif.json: находок нет в scan.json: {', '.join(missing[:5])}")
+        absent = sorted(set(scan_ids) - set(fingerprints))
+        if absent:
+            out.append(f"sarif.json: в SARIF нет находок из scan.json: {', '.join(absent[:5])}")
+
+    vex = documents.get("vex.json") or {}
+    statements = [item for item in vex.get("statements") or [] if isinstance(item, dict)]
+    statement_ids = [str(item.get("@id")) for item in statements]
+    for value in _repeated(statement_ids):
+        out.append(f"vex.json: повторяется @id утверждения {value}")
+    vulnerability_ids = []
+    for item in statements:
+        vulnerability = item.get("vulnerability")
+        if not isinstance(vulnerability, dict) or not vulnerability.get("@id"):
+            out.append(f"vex.json: у утверждения {item.get('@id')} нет vulnerability.@id")
+            continue
+        vulnerability_ids.append(str(vulnerability["@id"]))
+    for value in _repeated(vulnerability_ids):
+        out.append(f"vex.json: повторяется vulnerability.@id {value}")
+    dependency_entries = [item for item in scan.get("dependencies") or []
+                          if isinstance(item, dict) and item.get("id")]
+    dependency_ids = [str(item["id"]) for item in dependency_entries
+                      if item.get("advisory") and item.get("source") != "git"]
+    for value in _repeated(dependency_ids):
+        out.append(f"scan.json: повторяется id зависимости {value}")
+    target = str(scan.get("target") or "")
+
+    def has_waiver(item: dict) -> bool:
+        if any(str(item.get(mark) or "").strip()
+               for mark in ("justification", "impact_statement")):
+            return True
+        products = item.get("products")
+        if not target or not isinstance(products, list) or not products:
+            return False
+        for product in products:
+            if not isinstance(product, dict) or product.get("@id") != target:
+                return False
+            identifiers = product.get("identifiers")
+            if isinstance(identifiers, dict) and identifiers.get("purl"):
+                return False
+        return bool(str(item.get("status_notes") or "").strip())
+
+    known_ids = set(scan_ids) | set(dependency_ids)
+    if known_ids:
+        unknown = sorted(set(vulnerability_ids) - known_ids)
+        unknown_findings = sorted({
+            str(item["vulnerability"]["@id"])
+            for item in statements
+            if isinstance(item.get("vulnerability"), dict)
+            and item["vulnerability"].get("@id")
+            and str(item["vulnerability"]["@id"]) in unknown
+            and not has_waiver(item)
+        })
+        if unknown_findings:
+            out.append(f"vex.json: утверждение ссылается на неизвестную находку: "
+                       f"{', '.join(unknown_findings[:5])}")
+        uncovered = sorted(set(scan_ids) - set(vulnerability_ids))
+        if uncovered:
+            out.append(f"vex.json: нет утверждений для находок scan.json: "
+                       f"{', '.join(uncovered[:5])}")
+        uncovered_deps = sorted(set(dependency_ids) - set(vulnerability_ids))
+        if uncovered_deps:
+            out.append(f"vex.json: нет утверждений для зависимостей scan.json: "
+                       f"{', '.join(uncovered_deps[:5])}")
+    return out
+
+
 # --------------------------------------------------------------------------
 # Генерация и основная проверка
 # --------------------------------------------------------------------------
@@ -649,8 +859,11 @@ def _read_json(path: Path) -> dict:
     return data
 
 
-def check_reports(committed_dir: Path, fresh_dir: Path) -> list[str]:
+def check_reports(committed_dir: Path, fresh_dir: Path,
+                  expected_commit: str | None = None) -> list[str]:
     """Все расхождения между закоммиченными отчётами и свежим прогоном."""
+    if expected_commit is None:
+        expected_commit = expected_source_commit(committed_dir)
     problems: list[str] = []
     metrics: dict[str, dict] = {}
 
@@ -723,6 +936,8 @@ def check_reports(committed_dir: Path, fresh_dir: Path) -> list[str]:
             metrics["md" if name == "report.md" else "html"] = raw_metrics
 
     problems.extend(cross_format_differences(metrics))
+    problems.extend(commit_provenance_differences(metrics, expected_commit))
+    problems.extend(identity_differences(committed_json))
     return problems
 
 
@@ -746,7 +961,12 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         fresh_dir = Path(tmp) / "report"
         generate(fresh_dir)
-        found = check_reports(REPORT_DIR, fresh_dir)
+        try:
+            expected = expected_source_commit(REPORT_DIR)
+        except CheckError as exc:
+            found = [f"project_commit: не удалось проверить происхождение: {exc}"]
+        else:
+            found = check_reports(REPORT_DIR, fresh_dir, expected)
 
     if found:
         print(f"отчёты в {_display(REPORT_DIR)} не соответствуют генератору "

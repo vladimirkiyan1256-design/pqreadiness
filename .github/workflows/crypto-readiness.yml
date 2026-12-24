@@ -20,6 +20,14 @@ on:
         description: "Space-separated path globs to skip, relative to the repository root"
         type: string
         default: "examples/** tests/**"
+      llm:
+        description: "Run Stage 3 LLM discovery (needs PQREADINESS_LLM_API_KEY secret)"
+        type: boolean
+        default: false
+      llm-allow-external:
+        description: "Consent to send masked context to an external LLM endpoint"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,14 +57,76 @@ jobs:
       - name: Install pqreadiness
         run: pip install .
 
+      - name: Install bubblewrap sandbox and language toolchains
+        # Динамические пробы Phase 7 требуют OS-песочницы и компиляторов/runtime;
+        # без них harness честно возвращает unsupported, а тест обязан упасть,
+        # а не пройти с пропуском.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap mono-devel rustc gcc g++ \
+            golang-go default-jdk-headless nodejs unzip
+          sudo npm install -g typescript
+          curl -sL -o /tmp/kotlin-compiler.zip \
+            https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
+          sudo unzip -q /tmp/kotlin-compiler.zip -d /opt
+          sudo ln -sf /opt/kotlinc/bin/kotlinc /usr/local/bin/kotlinc
+
+      - name: Require a working bubblewrap sandbox and all toolchains
+        # Песочница и каждый toolchain — обязательное условие CI: проверка
+        # компилирует и запускает минимальную программу, и любая ошибка
+        # завершает job, а не приводит к успешно пропущенным тестам.
+        run: |
+          python - <<'PY'
+          from pqreadiness import harness
+          from pqreadiness.xmodule import languages
+          assert harness.available(), "bubblewrap sandbox unavailable in CI"
+          for language in ("c", "c++", "go", "java", "javascript", "typescript",
+                           "kotlin", "rust", "csharp"):
+              assert languages.toolchain_available(language), (
+                  f"toolchain for {language} is unavailable in CI")
+          print("sandbox:", harness.available(),
+                "toolchains:", {l: languages.toolchain_available(l)
+                                for l in ("c", "c++", "go", "java", "javascript",
+                                          "typescript", "kotlin", "rust", "csharp")})
+          PY
+
       - name: Run the test suite
         # pytest must fail the job before any later step can hide its result:
-        # no continue-on-error, and everything below runs `if: always()`.
+        # no continue-on-error, and report/upload steps below run
+        # with `if: always()`.
         # The dev extra carries what tests/conftest.py imports (cryptography);
         # the editable install keeps data/crypto-corpus, which citation tests read.
+        env:
+          PQR_REQUIRE_TOOLCHAINS: "1"
         run: |
           pip install --quiet -e ".[dev]"
-          pytest -q
+          set -o pipefail
+          pytest -q --tb=short 2>&1 | tee /tmp/pytest.log
+
+      - name: Report pytest failures
+        if: failure()
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          log = Path("/tmp/pytest.log")
+          text = log.read_text(errors="replace") if log.exists() else "no pytest log"
+          all_lines = text.splitlines()
+
+          def emit(title, body):
+              safe = body[-12000:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title={title}::{safe}")
+
+          failed = [line for line in all_lines if line.startswith(("FAILED ", "ERROR "))]
+          emit("pytest failures", "\n".join(failed[:80]) or "no FAILED lines found")
+
+          start = next((i for i, line in enumerate(all_lines)
+                        if line.startswith(("_____", "===== FAILURES"))), None)
+          if start is not None:
+              end = next((i for i in range(start + 1, len(all_lines))
+                          if all_lines[i].startswith("_____") or all_lines[i].startswith("===== ")),
+                         len(all_lines))
+              emit("first pytest failure", "\n".join(all_lines[start:end]))
+          PY
 
       - name: Install the PDF text extractor
         # report.pdf сравнивается по текстовому слою, а не по байтам: в PDF есть
@@ -95,6 +165,34 @@ jobs:
             --json > pq-out/summary.json
         shell: bash
 
+      - name: Run LLM discovery
+        if: ${{ inputs.llm }}
+        env:
+          PQREADINESS_LLM_API_KEY: ${{ secrets.PQREADINESS_LLM_API_KEY }}
+          PQREADINESS_LLM_BASE_URL: ${{ vars.PQREADINESS_LLM_BASE_URL }}
+          PQREADINESS_LLM_MODEL: ${{ vars.PQREADINESS_LLM_MODEL }}
+        run: |
+          mkdir -p pq-llm
+          EXCLUDES=()
+          for glob in $EXCLUDE; do EXCLUDES+=(--exclude "$glob"); done
+          ALLOW=()
+          if [ "${{ inputs.llm-allow-external }}" = "true" ]; then
+            ALLOW+=(--llm-allow-external)
+          fi
+          pqreadiness scan . \
+            --out pq-llm \
+            "${EXCLUDES[@]}" \
+            "${ALLOW[@]}" \
+            --llm \
+            --json > pq-llm/summary.json
+
+      - name: Upload LLM hypotheses
+        if: always() && inputs.llm && hashFiles('pq-llm/hypotheses.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pqreadiness-llm-hypotheses
+          path: pq-llm/hypotheses.json
+
       - name: Keep this snapshot for the next run
         if: always() && hashFiles('pq-out/snapshot.json') != ''
         run: |
@@ -130,7 +228,7 @@ jobs:
         # integration", so run it only where it can succeed. The SARIF file
         # is still kept in the report artifact.
         if: always() && hashFiles('pq-out/sarif.json') != '' && !github.event.repository.private
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: pq-out/sarif.json
           category: pqreadiness

@@ -35,7 +35,7 @@ class _Imports:
     """
 
     def __init__(self, parent: "_Imports | None" = None, is_class: bool = False) -> None:
-        self.aliases: dict[str, str] = {}
+        self.aliases: dict[str, str | None] = {}
         self.parent = parent
         self.is_class = is_class
 
@@ -86,15 +86,62 @@ class _Imports:
 
 def _scope_imports(body: list[ast.stmt], parent: "_Imports | None",
                    is_class: bool = False) -> "_Imports":
-    """Imports declared directly in this scope, ignoring nested defs and classes."""
+    """Imports and simple name aliases declared directly in this scope.
+
+    `digest = hashlib.md5` binds `digest` for the rest of the scope just like an
+    import does. A name is only treated as an alias when every assignment to it
+    in the scope resolves to the same library target; a reassignment or a
+    computed value blocks it, so a call through a variable is never guessed.
+    """
     imports = _Imports(parent, is_class)
-    stack = list(body)
+    nodes: list[ast.AST] = []
+    stack = list(reversed(body))
     while stack:
         node = stack.pop()
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
             continue
+        nodes.append(node)
+        stack.extend(reversed(list(ast.iter_child_nodes(node))))
+    for node in nodes:
         imports.visit(node)
-        stack.extend(ast.iter_child_nodes(node))
+    assigned: dict[str, list[ast.expr | None]] = {}
+    for node in nodes:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        elif isinstance(node, (ast.AugAssign, ast.NamedExpr)):
+            if isinstance(node.target, ast.Name):
+                assigned.setdefault(node.target.id, []).append(None)
+            continue
+        else:
+            continue
+        for target in targets:
+            if isinstance(target, ast.Name):
+                assigned.setdefault(target.id, []).append(value)
+            else:
+                for inner in ast.walk(target):
+                    if isinstance(inner, ast.Name):
+                        assigned.setdefault(inner.id, []).append(None)
+    pending = {name: values for name, values in assigned.items()
+               if name not in imports.aliases}
+    changed = True
+    while changed:
+        changed = False
+        for name in list(pending):
+            values = pending[name]
+            if not values or any(value is None for value in values):
+                del pending[name]
+                continue
+            resolved = {imports.resolve(value) for value in values}
+            if len(resolved) == 1:
+                target = next(iter(resolved))
+                if target is not None:
+                    imports.aliases[name] = target
+                    del pending[name]
+                    changed = True
+                else:
+                    del pending[name]
     return imports
 
 
@@ -121,7 +168,14 @@ def _walk_imports(tree: ast.Module, handle) -> None:
             for extra in (*node.decorator_list, node.args, node.returns):
                 if extra is not None:
                     _walk_scope(extra, scope, handle, visit)
-            inner = _scope_imports(node.body, scope)
+            params = _Imports(scope)
+            for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
+                params.aliases[arg.arg] = None
+            if node.args.vararg:
+                params.aliases[node.args.vararg.arg] = None
+            if node.args.kwarg:
+                params.aliases[node.args.kwarg.arg] = None
+            inner = _scope_imports(node.body, params)
             for statement in node.body:
                 visit_statement(statement, inner)
             return
@@ -325,6 +379,16 @@ def _downgraded(info: AlgorithmInfo) -> AlgorithmInfo:
                    note=(info.note + " Call is marked usedforsecurity=False, so it is not protecting security.").strip())
 
 
+def _py_ecc_assets(module: str) -> list[AlgorithmInfo]:
+    lowered = module.lower()
+    if not (lowered == "py_ecc" or lowered.startswith("py_ecc.")):
+        return []
+    key = "bls12-381" if "bls" in lowered else "bn254" if any(
+        token in lowered for token in ("bn128", "bn254", "alt_bn128")) else ""
+    asset = registry.lookup(key) if key else None
+    return [asset] if asset else []
+
+
 def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
     tree = ast.parse(text, filename=path)
 
@@ -339,11 +403,21 @@ def scan_python(path: str, text: str) -> list[tuple[AlgorithmInfo, int, str]]:
         hits.append((info, line, snippet))
 
     def handle(node: ast.AST, imports: _Imports) -> None:
+        if isinstance(node, ast.ImportFrom) and node.module:
+            for info in _py_ecc_assets(node.module):
+                emit(info, node)
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                for info in _py_ecc_assets(alias.name):
+                    emit(info, node)
         if isinstance(node, ast.Call):
             dotted = imports.resolve(node.func)
             if dotted:
                 downgrade = _flag_false(node, "usedforsecurity")
-                for info in _rule_call(dotted, node, node):
+                found = _rule_call(dotted, node, node)
+                if not found and "py_ecc" in dotted.lower():
+                    found = _py_ecc_assets(dotted)
+                for info in found:
                     emit(_downgraded(info) if downgrade else info, node)
         if isinstance(node, ast.Attribute):
             dotted = imports.resolve(node)
