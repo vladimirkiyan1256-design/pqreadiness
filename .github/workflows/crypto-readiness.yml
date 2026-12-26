@@ -98,6 +98,7 @@ jobs:
         # the editable install keeps data/crypto-corpus, which citation tests read.
         env:
           PQR_REQUIRE_TOOLCHAINS: "1"
+          PQR_REQUIRE_BWRAP: "1"
         run: |
           pip install --quiet -e ".[dev]"
           set -o pipefail
