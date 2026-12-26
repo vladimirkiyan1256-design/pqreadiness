@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-24 16:02 UTC",
+  "created": "2026-12-26 16:42 UTC",
   "target": ".",
   "grade": "B",
   "score": 83.5,
@@ -13,35 +13,35 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 295,
+      "line": 862,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 343,
+      "line": 910,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#2": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 670,
+      "line": 1238,
       "severity": "info"
     },
     "575deca54f5f5fcb28e84b5ec0f8eabb#3": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 1245,
+      "line": 2320,
       "severity": "info"
     },
     "91e929a64571c72b5c692495c9f26d80#0": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/harness.py",
-      "line": 1245,
+      "line": 2320,
       "severity": "medium"
     },
     "5fb129f121076e8ad4c62598681e7c16#0": {
@@ -244,21 +244,21 @@
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 517,
+      "line": 523,
       "severity": "medium"
     },
     "37402d9848da8d056c1184e8affaa391#1": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 634,
+      "line": 640,
       "severity": "medium"
     },
     "37402d9848da8d056c1184e8affaa391#2": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 663,
+      "line": 669,
       "severity": "medium"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {

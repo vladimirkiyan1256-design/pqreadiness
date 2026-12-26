@@ -1,6 +1,6 @@
 # Отчёт о готовности к постквантовой миграции: текущий каталог
 
-Дата: 2026-12-24 16:02 UTC. Инструмент: pqreadiness.
+Дата: 2026-12-26 16:42 UTC. Инструмент: pqreadiness.
 
 Источник: https://github.com/vladimirkiyan1256-design/pqreadiness
 
@@ -18,17 +18,17 @@
 - По контексту использования: хеширование 41
 - Зависимостей в манифестах: 8 — уязвимых версий не найдено (сверено по: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей)
 - Подавлено по базе исключений: 5
-- Пропущено тестовых файлов (юнит-тесты, по умолчанию): 125
+- Пропущено тестовых файлов (юнит-тесты, по умолчанию): 128
 - Исключено по умолчанию: 27 файлов (тестовые корпуса, примеры и бенчмарки по умолчанию)
 
 ## Что делать в первую очередь
 
 | Актив | Где | Риск | Контекст | Замена |
 |---|---|---|---|---|
-| Hash reused across contexts without a domain tag | pqreadiness/harness.py:1245 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
-| Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:517 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
-| Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:634 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
-| Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:663 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
+| Hash reused across contexts without a domain tag | pqreadiness/harness.py:2320 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
+| Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:523 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
+| Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:640 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
+| Hash reused across contexts without a domain tag | pqreadiness/xmodule/languages.py:669 | средний | хеширование | Prefix every hash input with its purpose: sha256(b"sig-challenge" + …), hash_to_field(msg, DST), HKDF with an info argument |
 
 ## Модель угроз
 
@@ -56,7 +56,7 @@
 
 ### pqreadiness/harness.py
 
-**код · строка 1245 · Hash reused across contexts without a domain tag · средний**
+**код · строка 2320 · Hash reused across contexts without a domain tag · средний**
 
 Причина: Ошибка реализации: алгоритм может быть верным, но код ослабляет его.
 
@@ -74,7 +74,7 @@ probe_hash = hashlib.sha256(_canonical(
 
 ### pqreadiness/xmodule/languages.py
 
-**код · строки 517–663 (3 вхождения) · Hash reused across contexts without a domain tag · средний**
+**код · строки 523–669 (3 вхождения) · Hash reused across contexts without a domain tag · средний**
 
 Причина: Ошибка реализации: алгоритм может быть верным, но код ослабляет его.
 
@@ -100,11 +100,11 @@ probe_hash = hashlib.sha256(_canonical(
 | код | pqreadiness/cloud_live.py | 108 | SHA-256 | информационно |
 | код | pqreadiness/collect.py | 211 | SHA-1 | информационно |
 | код | pqreadiness/correlation.py | 114 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 295 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 343 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 670 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 1245 | SHA-256 | информационно |
-| код | pqreadiness/harness.py | 1245 | Hash reused across contexts without a domain tag | средний |
+| код | pqreadiness/harness.py | 862 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 910 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 1238 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 2320 | SHA-256 | информационно |
+| код | pqreadiness/harness.py | 2320 | Hash reused across contexts without a domain tag | средний |
 | код | pqreadiness/identity.py | 31 | SHA-256 | информационно |
 | код | pqreadiness/llm/discovery.py | 474 | SHA-256 | информационно |
 | код | pqreadiness/memory.py | 54 | SHA-256 | информационно |
@@ -124,9 +124,9 @@ probe_hash = hashlib.sha256(_canonical(
 | код | pqreadiness/xmodule/graph.py | 317 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/graph.py | 488 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/integration.py | 220 | SHA-256 | информационно |
-| код | pqreadiness/xmodule/languages.py | 517 | Hash reused across contexts without a domain tag | средний |
-| код | pqreadiness/xmodule/languages.py | 634 | Hash reused across contexts without a domain tag | средний |
-| код | pqreadiness/xmodule/languages.py | 663 | Hash reused across contexts without a domain tag | средний |
+| код | pqreadiness/xmodule/languages.py | 523 | Hash reused across contexts without a domain tag | средний |
+| код | pqreadiness/xmodule/languages.py | 640 | Hash reused across contexts without a domain tag | средний |
+| код | pqreadiness/xmodule/languages.py | 669 | Hash reused across contexts without a domain tag | средний |
 | код | pqreadiness/xmodule/properties.py | 153 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/properties.py | 181 | SHA-256 | информационно |
 | код | pqreadiness/xmodule/properties.py | 199 | SHA-256 | информационно |
@@ -137,7 +137,7 @@ probe_hash = hashlib.sha256(_canonical(
 | код | scripts/collect_crypto_corpus.py | 451 | SHA-256 | информационно |
 ## Охват и свежесть
 
-- Статус проверки: полный. Файлов просмотрено 128, исключено 27, тестовых пропущено 125.
+- Статус проверки: полный. Файлов просмотрено 128, исключено 27, тестовых пропущено 128.
 - База: снимок CVE: 468268 записей; OSV, срез 2026-12-11: 8 экосистем, 293329 записей, 2026-12-08 (свежая).
 - Учтено в оценке: 41 активов на поверхности source; TLS-эндпоинтов проверено 0.
 - Подавлено настройкой: 5 активов; причины и сроки — в политике проекта.
@@ -145,10 +145,10 @@ probe_hash = hashlib.sha256(_canonical(
 ## Паспорт прогона
 
 - Сканер: pqreadiness 0.1.0; профиль: enterprise.
-- Проект: `текущий каталог`; версия: 4c1a9bc50cae (2026-12-24).
+- Проект: `текущий каталог`; версия: 86188452dba2 (2026-12-26).
 - Набор правил: rule pack 2026.12.1, хеш правил `4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c`.
 - Конфигурация: хеш `1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6` (профиль, исключения, подавления, база данных).
-- Свежесть данных: 2026-12-24.
+- Свежесть данных: 2026-12-26.
 - Что входит: исходники, конфигурации, манифесты зависимостей, TLS-проба живого эндпоинта, если она запускалась.
 - Тестовые файлы по умолчанию пропускаются (`--include-tests` включает их обратно), поэтому баги реализации в тестах в баллы не входят.
 - Вендорный код (`vendor/`, `third_party/`) виден в списке активов (0 шт.), но штраф за него не начисляется.
@@ -180,7 +180,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** medium
 - **Уверенность:** unknown
 - **Компонент:** Hash reused across contexts without a domain tag
-- **Расположение:** pqreadiness/xmodule/languages.py:663
+- **Расположение:** pqreadiness/xmodule/languages.py:669
 - **Описание:** Hash reused across contexts without a domain tag
 - **Техническое объяснение:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
 - **Почему это проблема безопасности:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
@@ -196,7 +196,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** medium
 - **Уверенность:** unknown
 - **Компонент:** Hash reused across contexts without a domain tag
-- **Расположение:** pqreadiness/xmodule/languages.py:634
+- **Расположение:** pqreadiness/xmodule/languages.py:640
 - **Описание:** Hash reused across contexts without a domain tag
 - **Техническое объяснение:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
 - **Почему это проблема безопасности:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
@@ -212,7 +212,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** medium
 - **Уверенность:** unknown
 - **Компонент:** Hash reused across contexts without a domain tag
-- **Расположение:** pqreadiness/xmodule/languages.py:517
+- **Расположение:** pqreadiness/xmodule/languages.py:523
 - **Описание:** Hash reused across contexts without a domain tag
 - **Техническое объяснение:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
 - **Почему это проблема безопасности:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
@@ -228,7 +228,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** medium
 - **Уверенность:** unknown
 - **Компонент:** Hash reused across contexts without a domain tag
-- **Расположение:** pqreadiness/harness.py:1245
+- **Расположение:** pqreadiness/harness.py:2320
 - **Описание:** Hash reused across contexts without a domain tag
 - **Техническое объяснение:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
 - **Почему это проблема безопасности:** Two hash calls in one file, neither carrying a prefix, label or context argument, share one input space: a challenge from one protocol can be replayed as a commitment in another. A bare sha256 without a prefix is NOT a vulnerability by itself — the rule fires only when two untagged hashes coexist in the same file, and one hash call alone is never reported.
@@ -260,7 +260,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/harness.py:295
+- **Расположение:** pqreadiness/harness.py:862
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
@@ -420,7 +420,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/harness.py:343
+- **Расположение:** pqreadiness/harness.py:910
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
@@ -436,7 +436,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/harness.py:670
+- **Расположение:** pqreadiness/harness.py:1238
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
@@ -566,7 +566,7 @@ probe_hash = hashlib.sha256(_canonical(
 - **Критичность:** info
 - **Уверенность:** unknown
 - **Компонент:** SHA-256
-- **Расположение:** pqreadiness/harness.py:1245
+- **Расположение:** pqreadiness/harness.py:2320
 - **Описание:** SHA-256
 - **Техническое объяснение:** No post-quantum exposure for this use today.
 - **Почему это проблема безопасности:** No post-quantum exposure for this use today.
