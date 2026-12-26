@@ -307,6 +307,9 @@ def test_sandbox_program_env_and_node_memory_budget(monkeypatch, tmp_path):
              "javac": str(jdk / "bin" / "javac"),
              "java": str(jdk / "bin" / "java")}
     monkeypatch.setattr(harness.shutil, "which", lambda name: table.get(name))
+    roots = harness._program_roots() + [tmp_path.resolve()]
+    monkeypatch.setattr(harness, "_program_roots", lambda: roots)
+    monkeypatch.setattr(harness, "_PROGRAM_DENIED", ())
     env = harness._program_env(tmp_path)
     assert env["GOROOT"] == str(goroot)
     assert env["JAVA_HOME"] == str(jdk)
@@ -1404,3 +1407,15 @@ def test_typescript_and_kotlin_probe_runs_isolated_with_provenance(
     record = integration.evaluate(test, run)
     assert record["outcome"] == "error"
     assert record["status"] != "confirmed"
+
+
+def test_language_toolchain_lookup_ignores_unbound_binary(tmp_path, monkeypatch):
+    home_bin = tmp_path / "home" / ".cargo" / "bin"
+    home_bin.mkdir(parents=True)
+    binary = home_bin / "rustc"
+    binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    binary.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{home_bin}:/usr/bin")
+    assert languages._which("pqr-unbound-tool") is None
+    found = languages._which("rustc")
+    assert found is None or str(home_bin) not in found

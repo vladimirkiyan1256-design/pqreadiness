@@ -95,6 +95,55 @@ def test_child_cannot_open_self_or_supervisor_fd3(tmp_path):
     assert "parent OPEN_ERR 13" in proc.stderr
 
 
+def test_supervisor_is_non_dumpable_and_target_is_dumpable(tmp_path):
+    instrument = tmp_path / "instrument"
+    instrument.mkdir()
+    (instrument / "sitecustomize.py").write_text(
+        "import atexit, ctypes, os, sys\n"
+        "def _report():\n"
+        "    try:\n"
+        "        value = ctypes.CDLL(None, use_errno=True).prctl(3, 0, 0, 0, 0)\n"
+        "        line = 'PQR_DUMPABLE %s %d\\n' % (\n"
+        "            os.path.basename(sys.argv[0]), value)\n"
+        "    except Exception as exc:\n"
+        "        line = 'PQR_DUMPABLE_ERR %r\\n' % (exc,)\n"
+        "    try:\n"
+        "        os.write(2, line.encode())\n"
+        "    except OSError:\n"
+        "        pass\n"
+        "atexit.register(_report)\n",
+        encoding="utf-8",
+    )
+    proc = _run_supervised(tmp_path, (
+        "import ctypes, os, sys\n"
+        "value = ctypes.CDLL(None, use_errno=True).prctl(3, 0, 0, 0, 0)\n"
+        "print('TARGET_DUMPABLE', value, file=sys.stderr)\n"
+        "for label, path in (('supervisor-fd3', '/proc/%d/fd/3' % os.getppid()),\n"
+        "                    ('supervisor-mem', '/proc/%d/mem' % os.getppid()),\n"
+        "                    ('self-mem', '/proc/self/mem')):\n"
+        "    try:\n"
+        "        fd = os.open(path, os.O_RDONLY)\n"
+        "        os.close(fd)\n"
+        "        print(label, 'OPEN_OK', file=sys.stderr)\n"
+        "    except OSError as exc:\n"
+        "        print(label, 'OPEN_ERR', exc.errno, file=sys.stderr)\n"
+        "finish('not-reproduced', 'real')\n"
+    ), env={"PYTHONPATH": str(instrument)})
+    payload = _payload(proc)
+    assert payload == {"outcome": "not-reproduced", "detail": "real"}
+    assert "TARGET_DUMPABLE 1" in proc.stderr
+    assert "supervisor-fd3 OPEN_ERR 13" in proc.stderr
+    assert "supervisor-mem OPEN_ERR 13" in proc.stderr
+    assert "self-mem OPEN_OK" in proc.stderr
+    reports = {}
+    for line in proc.stderr.splitlines():
+        if line.startswith("PQR_DUMPABLE "):
+            _, script, value = line.split()
+            reports[script] = int(value)
+    assert reports.get("probe.py") == 1
+    assert reports.get("_pqr_supervisor.py") == 0
+
+
 _FAKE_CTYPES = '''\
 import os, sys
 
@@ -167,46 +216,40 @@ def test_supervisor_hardening_failure_emits_error_and_never_starts_worker(
     assert "supervisor get_errno" in calls
 
 
-def test_supervisor_hardening_blocks_fd_open_while_dumpable_open_is_allowed(tmp_path):
+def test_supervisor_hardening_blocks_fd_open_while_own_fd_open_is_allowed(tmp_path):
     proc = _run_supervised(tmp_path, (
         "import os, sys\n"
-        "sync_r, sync_w = os.pipe()\n"
-        "r, w = os.pipe()\n"
-        "pid = os.fork()\n"
-        "if pid == 0:\n"
-        "    os.close(sync_w)\n"
-        "    try:\n"
-        "        os.read(sync_r, 1)\n"
-        "    finally:\n"
-        "        os._exit(0)\n"
-        "os.close(sync_r)\n"
         "try:\n"
-        "    try:\n"
-        "        fd = os.open('/proc/%d/fd/%d' % (pid, w), os.O_WRONLY)\n"
-        "        os.close(fd)\n"
-        "        print('DUMPABLE_FD_OPEN_OK', file=sys.stderr)\n"
-        "    except OSError as exc:\n"
-        "        print('DUMPABLE_FD_OPEN_ERR', exc.errno, file=sys.stderr)\n"
-        "    try:\n"
-        "        fd = os.open('/proc/%d/fd/3' % os.getppid(), os.O_WRONLY)\n"
-        "        os.close(fd)\n"
-        "        print('SUPERVISOR_FD_OPEN_OK', file=sys.stderr)\n"
-        "    except OSError as exc:\n"
-        "        print('SUPERVISOR_FD_OPEN_ERR', exc.errno, file=sys.stderr)\n"
+        "    os.fork()\n"
+        "    print('FORK_OK', file=sys.stderr)\n"
+        "except OSError as exc:\n"
+        "    print('FORK_ERR', exc.errno, file=sys.stderr)\n"
+        "r, w = os.pipe()\n"
+        "try:\n"
+        "    fd = os.open('/proc/self/fd/%d' % w, os.O_WRONLY)\n"
+        "    os.close(fd)\n"
+        "    print('OWN_FD_OPEN_OK', file=sys.stderr)\n"
+        "except OSError as exc:\n"
+        "    print('OWN_FD_OPEN_ERR', exc.errno, file=sys.stderr)\n"
+        "try:\n"
+        "    fd = os.open('/proc/%d/fd/3' % os.getppid(), os.O_WRONLY)\n"
+        "    os.close(fd)\n"
+        "    print('SUPERVISOR_FD_OPEN_OK', file=sys.stderr)\n"
+        "except OSError as exc:\n"
+        "    print('SUPERVISOR_FD_OPEN_ERR', exc.errno, file=sys.stderr)\n"
         "finally:\n"
-        "    os.write(sync_w, b'x')\n"
-        "    os.close(sync_w)\n"
         "    os.close(r)\n"
         "    os.close(w)\n"
-        "    os.waitpid(pid, 0)\n"
         "os.write(int(os.environ['PQR_IPC_FD']),\n"
         "         b'PQR_PROBE_PAYLOAD_V1:{\"outcome\":\"not-reproduced\","
         "\"detail\":\"real\"}\\n')\n"
     ), preamble=False)
     payload = _payload(proc)
     assert payload == {"outcome": "not-reproduced", "detail": "real"}
-    assert "DUMPABLE_FD_OPEN_OK" in proc.stderr
-    assert "DUMPABLE_FD_OPEN_ERR" not in proc.stderr
+    assert "FORK_OK" not in proc.stderr
+    assert "FORK_ERR 1" in proc.stderr
+    assert "OWN_FD_OPEN_OK" in proc.stderr
+    assert "OWN_FD_OPEN_ERR" not in proc.stderr
     assert "SUPERVISOR_FD_OPEN_OK" not in proc.stderr
     assert "SUPERVISOR_FD_OPEN_ERR 13" in proc.stderr
 
@@ -461,24 +504,19 @@ def test_probe_relay_refuses_to_start_when_it_cannot_become_non_dumpable(monkeyp
     assert any(b"cannot harden probe relay" in data for _fd, data in written)
 
 
-def _child_filter_program(machine="x86_64"):
-    tree = ast.parse(harness._SUPERVISOR)
-    keep = []
-    for node in tree.body:
-        if isinstance(node, ast.Assign):
-            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-            if set(names) & {"DENY", "ALLOW", "BLOCKED", "PRLIMIT64", "ARCH"}:
-                keep.append(node)
-        elif isinstance(node, ast.FunctionDef) and node.name == "_install_child_filter":
-            keep.append(node)
+def _child_filter_program(machine="x86_64", deny_exec=False):
     import ctypes as real_ctypes
+    import os as real_os
 
     captured = {}
 
     class FakeLib:
         def prctl(self, op, *args):
-            if op == 22:
-                captured["program"] = args[1]._obj
+            return 0
+
+        def syscall(self, number, op, flags, program):
+            captured["syscall"] = (number, op, flags)
+            captured["program"] = program._obj
             return 0
 
     class FakeCtypes:
@@ -492,10 +530,12 @@ def _child_filter_program(machine="x86_64"):
         def machine():
             return machine
 
-    scope = {"ctypes": FakeCtypes(), "platform": FakePlatform}
-    exec(compile(ast.Module(body=keep, type_ignores=[]),
-                 "<supervisor>", "exec"), scope)
-    assert scope["_install_child_filter"]() == 0
+    scope = {"ctypes": FakeCtypes(), "platform": FakePlatform, "os": real_os}
+    exec(compile(harness._SECCOMP_SOURCE, "<seccomp>", "exec"), scope)
+    assert scope["install_process_filter"](deny_exec) == 0
+    seccomp_nr, mode, flags = captured["syscall"]
+    expected = (317, 1, 1) if machine == "x86_64" else (277, 1, 1)
+    assert (seccomp_nr, mode, flags) == expected
     return captured["program"]
 
 
@@ -527,6 +567,9 @@ def _run_filter(program, arch, nr, args=()):
             continue
         elif ins.code == 0x35:
             pc += 1 + (ins.jt if accumulator >= ins.k else ins.jf)
+            continue
+        elif ins.code == 0x45:
+            pc += 1 + (ins.jt if (accumulator & ins.k) != 0 else ins.jf)
             continue
         elif ins.code == 0x06:
             return ins.k
@@ -640,25 +683,22 @@ def test_supervisor_error_envelope_is_marked_and_distinguishable(tmp_path):
     assert harness._supervisor_failure(payload) is True
 
 
-def test_child_forked_grandchild_also_gets_no_fd3(tmp_path):
+def test_child_fork_is_blocked_so_no_grandchild_can_write_fd3(tmp_path):
     proc = _run_supervised(tmp_path, (
         "import os, sys\n"
-        "pid = os.fork()\n"
-        "if pid == 0:\n"
-        "    try:\n"
-        "        os.write(3, b'PQR_PROBE_PAYLOAD_V1:{\"outcome\":\"reproduced\"}\\n')\n"
-        "        os._exit(0)\n"
-        "    except OSError as exc:\n"
-        "        print('CHILD_WRITE_ERR', exc.errno, file=sys.stderr)\n"
-        "        os._exit(0)\n"
-        "os.waitpid(pid, 0)\n"
+        "try:\n"
+        "    pid = os.fork()\n"
+        "    print('FORK_OK', pid, file=sys.stderr)\n"
+        "except OSError as exc:\n"
+        "    print('FORK_ERR', exc.errno, file=sys.stderr)\n"
         "os.write(int(os.environ['PQR_IPC_FD']),\n"
         "         b'PQR_PROBE_PAYLOAD_V1:{\"outcome\":\"not-reproduced\","
         "\"detail\":\"real\"}\\n')\n"
     ), preamble=False)
     payload = _payload(proc)
     assert payload == {"outcome": "not-reproduced", "detail": "real"}
-    assert "CHILD_WRITE_ERR 9" in proc.stderr
+    assert "FORK_OK" not in proc.stderr
+    assert "FORK_ERR 1" in proc.stderr
 
 
 def test_missing_child_payload_yields_error_frame_without_observations(tmp_path):
@@ -729,7 +769,8 @@ def test_child_cannot_signal_kill_or_stop_supervisor(tmp_path):
         "        print(label, 'SIGNAL_OK', file=sys.stderr)\n"
         "    except OSError as exc:\n"
         "        print(label, 'SIGNAL_ERR', exc.errno, file=sys.stderr)\n"
-        "pid = ctypes.CDLL(None).fork()\n"
+        "libc = ctypes.CDLL(None, use_errno=True)\n"
+        "pid = libc.fork()\n"
         "if pid == 0:\n"
         "    try:\n"
         "        os.kill(parent, signal.SIGKILL)\n"
@@ -739,6 +780,8 @@ def test_child_cannot_signal_kill_or_stop_supervisor(tmp_path):
         "    os._exit(0)\n"
         "if pid > 0:\n"
         "    os.waitpid(pid, 0)\n"
+        "if pid < 0:\n"
+        "    print('fork FORK_ERR', ctypes.get_errno(), file=sys.stderr)\n"
         "finish('not-reproduced', 'real')\n"
     ))
     payload = _payload(proc)
@@ -746,7 +789,7 @@ def test_child_cannot_signal_kill_or_stop_supervisor(tmp_path):
     assert "SIGNAL_OK" not in proc.stderr
     assert "kill SIGNAL_ERR 1" in proc.stderr
     assert "stop SIGNAL_ERR 1" in proc.stderr
-    assert "fork SIGNAL_ERR 1" in proc.stderr
+    assert "fork FORK_ERR 1" in proc.stderr
 
 
 def test_forged_child_outcome_is_not_promoted_to_confirmed(tmp_path):
