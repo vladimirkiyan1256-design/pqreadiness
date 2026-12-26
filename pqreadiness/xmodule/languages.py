@@ -11,12 +11,30 @@ Observation digests are SHA-256 (64 hex chars) over a domain-separated language
 value representation (Go ``%#v``, Java ``String.valueOf``/``Arrays``, Kotlin
 ``toString``/``java.util.Arrays``, C# ``Convert.ToString`` with recursive
 arrays, JS ``JSON.stringify`` with ``String`` fallback, Rust ``{:?}``, raw bytes
-for C/C++). Java and Kotlin emit the literal ``unhashable`` when a catchable
-digest operation fails; C/C++ also when hashing or buffer allocation fails.  Property
+for C/C++). Java and Kotlin record each observation name in a per-call set,
+cleared in ``reset()``, before rendering or hashing its value: a repeated name,
+including one whose first render threw, is omitted from observations and
+recorded in the call's ``observation_errors`` map as ``duplicate-observation``.
+A render failure or changed value cannot hide the duplicate or cause a later
+value to be accepted as the observation.  A render/``toString`` ``Exception``
+or a catchable digest-operation failure in Java and Kotlin is reported there
+as ``unhashable`` (never as an observation value) and does not propagate into
+the target; C/C++ also do when hashing or buffer allocation fails.  JVM
+``Error``s (``VirtualMachineError``, ``ThreadDeath``, ``LinkageError`` and
+other failures outside ``Exception``) are not caught as observation failures:
+they propagate out of ``observe`` and are recorded as the probe's execution
+``error`` instead.
+``unhashable`` is an observation failure, not an observed value: ``evidence.assess``
+rejects it as an observation value and treats an ``observation_errors`` entry for
+a mandatory observation as ``insufficient`` (inconclusive), never as a violation
+or a held property.  Property
 probes emit typed observations under protocol ``pqreadiness-probe/2`` with inputs,
 target, property and per-call observations; the verification engine evaluates the
 property and derives ``reproduced``/``not-reproduced`` from them, so the probe's own
-outcome text is never trusted.  Digest collisions are computationally infeasible
+outcome text is never trusted.  Worker observations are untrusted testimony: the
+probe-level verdict is exposed only as the advisory ``observations_verdict``, and
+the record outcome stays ``inconclusive`` unless a trusted oracle verifies the
+provenance.  Digest collisions are computationally infeasible
 under normal assumptions about SHA-256; the digest avoids including raw observed
 values in reports, but it does not guarantee that low-entropy values cannot be inferred.
 
@@ -633,6 +651,9 @@ public class __PqrProbe {
     public static final String TARGET_NAME = __PQR_TARGET_NAME__;
     public static final List<String[]> current = new ArrayList<>();
     public static final List<List<String[]>> calls = new ArrayList<>();
+    public static final List<String> duplicates = new ArrayList<>();
+    public static final Set<String> seenNames = new LinkedHashSet<>();
+    public static final List<List<String>> callDuplicates = new ArrayList<>();
     public static boolean started = false;
     public static boolean reached = false;
     public static String error = "";
@@ -666,16 +687,27 @@ public class __PqrProbe {
 
     public static void observe(String name, Object value) {
         reached = true;
-        String[] pair = new String[]{name, sha256(render(value))};
-        for (String[] item : current) {
-            if (item[0].equals(pair[0]) && item[1].equals(pair[1])) return;
+        if (!seenNames.add(name)) {
+            if (!duplicates.contains(name)) duplicates.add(name);
+            return;
         }
-        current.add(pair);
+        String digest;
+        try {
+            digest = sha256(render(value));
+        } catch (Exception exc) {
+            digest = "unhashable";
+        }
+        current.add(new String[]{name, digest});
     }
 
     public static void reset() {
-        if (started) calls.add(new ArrayList<>(current));
+        if (started) {
+            calls.add(new ArrayList<>(current));
+            callDuplicates.add(new ArrayList<>(duplicates));
+        }
         current.clear();
+        duplicates.clear();
+        seenNames.clear();
         started = true;
     }
 
@@ -692,7 +724,11 @@ public class __PqrProbe {
     }
 
     public static void write() {
-        if (started) { calls.add(new ArrayList<>(current)); started = false; }
+        if (started) {
+            calls.add(new ArrayList<>(current));
+            callDuplicates.add(new ArrayList<>(duplicates));
+            started = false;
+        }
         String outcome = "ok", detail = "";
         if (!reached && !error.isEmpty()) { outcome = "error"; detail = error; }
         else if (!reached) { outcome = "not-reached"; }
@@ -713,13 +749,30 @@ public class __PqrProbe {
         for (int i = 0; i < calls.size(); i++) {
             if (i > 0) json.append(',');
             json.append("{\\"inputs\\":{\\"call\\":").append(i).append("},\\"observations\\":{");
-            Map<String, String> seen = new LinkedHashMap<>();
-            for (String[] pair : calls.get(i)) seen.putIfAbsent(pair[0], pair[1]);
+            Set<String> dup = i < callDuplicates.size()
+                ? new LinkedHashSet<>(callDuplicates.get(i)) : new LinkedHashSet<>();
+            List<String[]> observed = calls.get(i);
             int j = 0;
-            for (Map.Entry<String, String> item : seen.entrySet()) {
+            for (String[] pair : observed) {
+                if (dup.contains(pair[0])) continue;
+                if (pair[1].equals("unhashable")) continue;
                 if (j++ > 0) json.append(',');
-                json.append("\\"").append(escape(item.getKey())).append("\\":\\"")
-                    .append(escape(item.getValue())).append("\\"");
+                json.append("\\"").append(escape(pair[0])).append("\\":\\"")
+                    .append(escape(pair[1])).append("\\"");
+            }
+            json.append("},\\"observation_errors\\":{");
+            int k = 0;
+            for (String name : dup) {
+                if (k++ > 0) json.append(',');
+                json.append("\\"").append(escape(name))
+                    .append("\\":\\"duplicate-observation\\"");
+            }
+            for (String[] pair : observed) {
+                if (dup.contains(pair[0])) continue;
+                if (!pair[1].equals("unhashable")) continue;
+                if (k++ > 0) json.append(',');
+                json.append("\\"").append(escape(pair[0]))
+                    .append("\\":\\"unhashable\\"");
             }
             json.append("}}");
         }
@@ -1042,6 +1095,9 @@ import java.lang.reflect.*
 object __PqrProbe {
     val current = ArrayList<Array<String>>()
     val calls = ArrayList<ArrayList<Array<String>>>()
+    val duplicates = ArrayList<String>()
+    val seenNames = LinkedHashSet<String>()
+    val callDuplicates = ArrayList<ArrayList<String>>()
     var started = false
     var reached = false
     var error = ""
@@ -1074,16 +1130,26 @@ object __PqrProbe {
 
     fun observe(name: String, value: Any?) {
         reached = true
-        val pair = arrayOf(name, sha256(render(value)))
-        for (item in current) {
-            if (item[0] == pair[0] && item[1] == pair[1]) return
+        if (!seenNames.add(name)) {
+            if (name !in duplicates) duplicates.add(name)
+            return
         }
-        current.add(pair)
+        val digest = try {
+            sha256(render(value))
+        } catch (exc: Exception) {
+            "unhashable"
+        }
+        current.add(arrayOf(name, digest))
     }
 
     fun reset() {
-        if (started) calls.add(ArrayList(current))
+        if (started) {
+            calls.add(ArrayList(current))
+            callDuplicates.add(ArrayList(duplicates))
+        }
         current.clear()
+        duplicates.clear()
+        seenNames.clear()
         started = true
     }
 
@@ -1102,7 +1168,11 @@ object __PqrProbe {
     }
 
     fun write() {
-        if (started) { calls.add(ArrayList(current)); started = false }
+        if (started) {
+            calls.add(ArrayList(current))
+            callDuplicates.add(ArrayList(duplicates))
+            started = false
+        }
         var outcome = "ok"
         var detail = ""
         if (!reached && error.isNotEmpty()) { outcome = "error"; detail = error }
@@ -1122,10 +1192,29 @@ object __PqrProbe {
                 if (i > 0) json.append(',')
                 json.append("{\"inputs\":{\"call\":").append(i).append("},\"observations\":{")
                 val call = calls[i]
+                val dup = if (i < callDuplicates.size) callDuplicates[i] else ArrayList<String>()
+                var firstObs = true
                 for (j in call.indices) {
-                    if (j > 0) json.append(',')
+                    if (call[j][0] in dup) continue
+                    if (call[j][1] == "unhashable") continue
+                    if (!firstObs) json.append(',')
+                    firstObs = false
                     json.append("\"").append(escape(call[j][0]))
                         .append("\":\"").append(escape(call[j][1])).append("\"")
+                }
+                json.append("},\"observation_errors\":{")
+                var firstErr = true
+                for (name in dup) {
+                    if (!firstErr) json.append(',')
+                    firstErr = false
+                    json.append("\"").append(escape(name)).append("\":\"duplicate-observation\"")
+                }
+                for (j in call.indices) {
+                    if (call[j][0] in dup) continue
+                    if (call[j][1] != "unhashable") continue
+                    if (!firstErr) json.append(',')
+                    firstErr = false
+                    json.append("\"").append(escape(call[j][0])).append("\":\"unhashable\"")
                 }
                 json.append("}}")
             }
@@ -1560,10 +1649,14 @@ static int __pqr_call_count = 0;
 static int __pqr_call_len[__PQR_MAX_CALLS];
 static char __pqr_call_digest[__PQR_MAX_CALLS][__PQR_MAX_PAIRS][65];
 static char __pqr_call_name[__PQR_MAX_CALLS][__PQR_MAX_PAIRS][__PQR_NAME_LEN];
+static int __pqr_call_dup_len[__PQR_MAX_CALLS];
+static char __pqr_call_dup_name[__PQR_MAX_CALLS][__PQR_MAX_PAIRS][__PQR_NAME_LEN];
 
 static int __pqr_current_len = 0;
 static char __pqr_current_digest[__PQR_MAX_PAIRS][65];
 static char __pqr_current_name[__PQR_MAX_PAIRS][__PQR_NAME_LEN];
+static int __pqr_current_dup_len = 0;
+static char __pqr_current_dup_name[__PQR_MAX_PAIRS][__PQR_NAME_LEN];
 
 static void __pqr_sha_block(const unsigned char *p, unsigned int *h) {
     static const unsigned int k[64] = {
@@ -1643,14 +1736,34 @@ static void __pqr_observe(const char *name, const void *value, unsigned long lon
         free(buf);
     }
     for (int i = 0; i < __pqr_current_len; i++) {
-        if (strncmp(__pqr_current_name[i], name, __PQR_NAME_LEN - 1) == 0
-                && strcmp(__pqr_current_digest[i], digest) == 0) return;
+        if (strncmp(__pqr_current_name[i], name, __PQR_NAME_LEN - 1) == 0) {
+            int known = 0;
+            for (int k = 0; k < __pqr_current_dup_len; k++) {
+                if (strncmp(__pqr_current_dup_name[k], name, __PQR_NAME_LEN - 1) == 0) {
+                    known = 1;
+                    break;
+                }
+            }
+            if (!known && __pqr_current_dup_len < __PQR_MAX_PAIRS) {
+                snprintf(__pqr_current_dup_name[__pqr_current_dup_len], __PQR_NAME_LEN,
+                         "%s", name);
+                __pqr_current_dup_len++;
+            }
+            return;
+        }
     }
     if (__pqr_current_len < __PQR_MAX_PAIRS) {
         snprintf(__pqr_current_name[__pqr_current_len], __PQR_NAME_LEN, "%s", name);
         memcpy(__pqr_current_digest[__pqr_current_len], digest, 65);
         __pqr_current_len++;
     }
+}
+
+static int __pqr_call_duplicate(int call, const char *name) {
+    for (int d = 0; d < __pqr_call_dup_len[call]; d++) {
+        if (strncmp(__pqr_call_dup_name[call][d], name, __PQR_NAME_LEN - 1) == 0) return 1;
+    }
+    return 0;
 }
 
 static void __pqr_mark_inconclusive(const char *name, const char *reason) {
@@ -1701,10 +1814,26 @@ static void __pqr_finish(void) {
         for (int i = 0; i < __pqr_call_count; i++) {
             if (i) fputc(',', file);
             fprintf(file, "{\\"inputs\\":{\\"call\\":%d},\\"observations\\":{", i);
+            int obs = 0;
             for (int j = 0; j < __pqr_call_len[i]; j++) {
-                if (j) fputc(',', file);
+                if (__pqr_call_duplicate(i, __pqr_call_name[i][j])) continue;
+                if (strcmp(__pqr_call_digest[i][j], "unhashable") == 0) continue;
+                if (obs++) fputc(',', file);
                 fprintf(file, "\\"%s\\":\\"%s\\"",
                         __pqr_call_name[i][j], __pqr_call_digest[i][j]);
+            }
+            fputs("},\\"observation_errors\\":{", file);
+            int err = 0;
+            for (int d = 0; d < __pqr_call_dup_len[i]; d++) {
+                if (err++) fputc(',', file);
+                fprintf(file, "\\"%s\\":\\"duplicate-observation\\"",
+                        __pqr_call_dup_name[i][d]);
+            }
+            for (int j = 0; j < __pqr_call_len[i]; j++) {
+                if (__pqr_call_duplicate(i, __pqr_call_name[i][j])) continue;
+                if (strcmp(__pqr_call_digest[i][j], "unhashable") != 0) continue;
+                if (err++) fputc(',', file);
+                fprintf(file, "\\"%s\\":\\"unhashable\\"", __pqr_call_name[i][j]);
             }
             fputs("}}", file);
         }
@@ -1738,13 +1867,20 @@ int main(void) {
     fcntl(3, F_SETFD, FD_CLOEXEC);
     for (int i = 0; i < CALL_COUNT; i++) {
         __pqr_current_len = 0;
+        __pqr_current_dup_len = 0;
         CALL_LINE;
         if (__pqr_call_count < __PQR_MAX_CALLS) {
             int n = __pqr_current_len;
+            int dn = __pqr_current_dup_len;
             __pqr_call_len[__pqr_call_count] = n;
+            __pqr_call_dup_len[__pqr_call_count] = dn;
             for (int j = 0; j < n; j++) {
                 memcpy(__pqr_call_digest[__pqr_call_count][j], __pqr_current_digest[j], 65);
                 memcpy(__pqr_call_name[__pqr_call_count][j], __pqr_current_name[j],
+                       __PQR_NAME_LEN);
+            }
+            for (int j = 0; j < dn; j++) {
+                memcpy(__pqr_call_dup_name[__pqr_call_count][j], __pqr_current_dup_name[j],
                        __PQR_NAME_LEN);
             }
             __pqr_call_count++;
