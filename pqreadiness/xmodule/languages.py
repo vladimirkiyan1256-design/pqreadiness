@@ -40,6 +40,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .. import harness
 from ..verification import evidence as probe_evidence
 
 CALLS = 2
@@ -269,6 +270,11 @@ CSHARP_COMPILERS = ("csc", "mcs", "mono-csc")
 _TOOLCHAIN_SMOKE: dict[tuple[str, str], bool] = {}
 
 
+def _which(name: str) -> str | None:
+    """Resolve a toolchain binary only in directories the sandbox binds read-only."""
+    return harness.sandbox_which(name)
+
+
 def _run_smoke(binary: str, path: str) -> bool:
     """Compile and run a minimal program; only a matching run proves the toolchain works."""
     with tempfile.TemporaryDirectory(prefix="pqr-toolchain-") as directory:
@@ -321,7 +327,7 @@ def _run_smoke(binary: str, path: str) -> bool:
             source.write_text(_SMOKE_JS, encoding="utf-8")
             return passed(execute([path, str(source)]))
         if binary == "tsc":
-            node = shutil.which("node")
+            node = _which("node")
             if not node:
                 return False
             source = folder / "Smoke.ts"
@@ -334,7 +340,7 @@ def _run_smoke(binary: str, path: str) -> bool:
                 return False
             return passed(execute([node, str(emitted)]))
         if binary == "kotlinc":
-            java = shutil.which("java")
+            java = _which("java")
             if not java:
                 return False
             source = folder / "Smoke.kt"
@@ -351,7 +357,7 @@ def _run_smoke(binary: str, path: str) -> bool:
             return (build is not None and build.returncode == 0
                     and (folder / "Smoke.class").is_file())
         if binary == "java":
-            javac = shutil.which("javac")
+            javac = _which("javac")
             if not javac:
                 return False
             source = folder / "Smoke.java"
@@ -368,8 +374,8 @@ def _run_smoke(binary: str, path: str) -> bool:
             return (build is not None and build.returncode == 0
                     and output.is_file())
         if binary == "mono":
-            compiler = next((shutil.which(name) for name in CSHARP_COMPILERS
-                             if shutil.which(name)), None)
+            compiler = next((found for name in CSHARP_COMPILERS
+                             if (found := _which(name))), None)
             if not compiler:
                 return False
             source = folder / "Smoke.cs"
@@ -392,7 +398,7 @@ def _compiler_works(binary: str, path: str) -> bool:
 
 def _csharp_compiler() -> str | None:
     for name in CSHARP_COMPILERS:
-        path = shutil.which(name)
+        path = _which(name)
         if path and _compiler_works(name, path):
             return name
     return None
@@ -404,7 +410,7 @@ def toolchain_available(language: str) -> bool:
     if required is None:
         return False
     for binary in required:
-        path = shutil.which(binary)
+        path = _which(binary)
         if not path or not _compiler_works(binary, path):
             return False
     if language == "csharp":
@@ -413,7 +419,7 @@ def toolchain_available(language: str) -> bool:
 
 
 def _check(binary: str, language: str) -> str:
-    found = shutil.which(binary)
+    found = _which(binary)
     if not found:
         raise ToolchainMissing(f"unsupported: для языка {language} нет компилятора {binary}")
     if not _compiler_works(binary, found):
@@ -952,6 +958,11 @@ def _js_literal(value: Any) -> str:
     return '"pqreadiness"'
 
 
+# RLIMIT_AS covers Node's virtual address-space reservation for the V8 code
+# range and heap cage (~1.5 GB); a 1 GB budget stops node before the probe runs.
+_NODE_RUN_MEMORY_MB = 2048
+
+
 @_engine_generated
 def javascript_program(test: Any, root: str) -> dict:
     _check("node", "javascript")
@@ -970,7 +981,7 @@ def javascript_program(test: Any, root: str) -> dict:
     return {
         "files": {"probe.js": source},
         "commands": [{"argv": ["node", "probe.js"], "phase": "run",
-                      "memory_mb": 1024}],
+                      "memory_mb": _NODE_RUN_MEMORY_MB}],
     }
 
 
@@ -1018,7 +1029,7 @@ def typescript_program(test: Any, root: str) -> dict:
                       "--skipLibCheck", "--outDir", "out", "probe.ts"],
              "phase": "build", "memory_mb": 2048},
             {"argv": ["node", "out/probe.js"], "phase": "run",
-             "memory_mb": 1024},
+             "memory_mb": _NODE_RUN_MEMORY_MB},
         ],
     }
 

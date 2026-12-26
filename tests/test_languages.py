@@ -307,6 +307,9 @@ def test_sandbox_program_env_and_node_memory_budget(monkeypatch, tmp_path):
              "javac": str(jdk / "bin" / "javac"),
              "java": str(jdk / "bin" / "java")}
     monkeypatch.setattr(harness.shutil, "which", lambda name: table.get(name))
+    roots = harness._program_roots() + [tmp_path.resolve()]
+    monkeypatch.setattr(harness, "_program_roots", lambda: roots)
+    monkeypatch.setattr(harness, "_PROGRAM_DENIED", ())
     env = harness._program_env(tmp_path)
     assert env["GOROOT"] == str(goroot)
     assert env["JAVA_HOME"] == str(jdk)
@@ -324,7 +327,34 @@ def test_sandbox_program_env_and_node_memory_budget(monkeypatch, tmp_path):
     monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
     assert languages.toolchain_available("javascript")
     program = languages.javascript_program(test, str(tmp_path))
-    assert program["commands"][0]["memory_mb"] == 1024
+    assert program["commands"][0]["memory_mb"] == 2048
+
+
+def test_node_based_programs_have_two_gb_run_budget(monkeypatch, tmp_path):
+    monkeypatch.setattr(languages.shutil, "which",
+                        lambda name: f"/usr/bin/{name}"
+                        if name in ("node", "tsc") else None)
+    monkeypatch.setattr(languages, "_compiler_works", lambda binary, path: True)
+    js_source = ("function encrypt(plain) {\n"
+                 '  const iv = "1234567890123456";\n'
+                 "  return iv + plain;\n"
+                 "}\n")
+    (tmp_path / "demo.js").write_text(js_source, encoding="utf-8")
+    ts_source = ("function encrypt(plain: string): string {\n"
+                 '  const iv: string = "1234567890123456";\n'
+                 "  return iv + plain;\n"
+                 "}\n")
+    (tmp_path / "demo.ts").write_text(ts_source, encoding="utf-8")
+    js = languages.javascript_program(
+        _test("demo.js", 3, "encrypt", ["iv"], {"plain": "x"}, "javascript"),
+        str(tmp_path))
+    ts = languages.typescript_program(
+        _test("demo.ts", 3, "encrypt", ["iv"], {"plain": "x"}, "typescript"),
+        str(tmp_path))
+    js_run = [cmd["memory_mb"] for cmd in js["commands"] if cmd["phase"] == "run"]
+    ts_run = [cmd["memory_mb"] for cmd in ts["commands"] if cmd["phase"] == "run"]
+    assert js_run == [2048], js["commands"]
+    assert ts_run == [2048], ts["commands"]
 
 
 def test_csharp_falls_back_to_mono_csc_when_csc_is_missing(monkeypatch, tmp_path):
@@ -1404,3 +1434,15 @@ def test_typescript_and_kotlin_probe_runs_isolated_with_provenance(
     record = integration.evaluate(test, run)
     assert record["outcome"] == "error"
     assert record["status"] != "confirmed"
+
+
+def test_language_toolchain_lookup_ignores_unbound_binary(tmp_path, monkeypatch):
+    home_bin = tmp_path / "home" / ".cargo" / "bin"
+    home_bin.mkdir(parents=True)
+    binary = home_bin / "rustc"
+    binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    binary.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{home_bin}:/usr/bin")
+    assert languages._which("pqr-unbound-tool") is None
+    found = languages._which("rustc")
+    assert found is None or str(home_bin) not in found
