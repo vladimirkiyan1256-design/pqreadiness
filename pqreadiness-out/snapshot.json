@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "created": "2026-12-26 16:42 UTC",
+  "created": "2026-12-26 18:03 UTC",
   "target": ".",
   "grade": "B",
   "score": 83.5,
@@ -132,14 +132,14 @@
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/verification/evidence.py",
-      "line": 361,
+      "line": 442,
       "severity": "info"
     },
     "ee8ad4dbc576b6a086b6c59968606168#1": {
       "algorithm": "SHA-256",
       "surface": "source",
       "location": "pqreadiness/verification/evidence.py",
-      "line": 368,
+      "line": 449,
       "severity": "info"
     },
     "320ef0033e6520485d76fc94b84329c6#0": {
@@ -244,21 +244,21 @@
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 523,
+      "line": 541,
       "severity": "medium"
     },
     "37402d9848da8d056c1184e8affaa391#1": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 640,
+      "line": 661,
       "severity": "medium"
     },
     "37402d9848da8d056c1184e8affaa391#2": {
       "algorithm": "Hash reused across contexts without a domain tag",
       "surface": "source",
       "location": "pqreadiness/xmodule/languages.py",
-      "line": 669,
+      "line": 696,
       "severity": "medium"
     },
     "67c0b593a1ccedb930bc6a3870a85884#0": {
