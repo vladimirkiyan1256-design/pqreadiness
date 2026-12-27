@@ -1,4 +1,5 @@
 import datetime
+import os
 import ssl
 from pathlib import Path
 
@@ -62,3 +63,15 @@ def tls_server(openssl_cert):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(certfile=str(openssl_cert["pem"]), keyfile=str(openssl_cert["key"]))
     return context
+
+
+@pytest.fixture(scope="session")
+def require_bwrap():
+    from pqreadiness import harness
+
+    if harness.available():
+        return True
+    message = "bubblewrap OS sandbox is unavailable; dynamic probes are refused as unsupported"
+    if os.environ.get("PQR_REQUIRE_BWRAP") == "1":
+        pytest.fail(f"required {message}")
+    pytest.skip(message)

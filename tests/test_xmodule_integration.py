@@ -51,14 +51,15 @@ FRESH_IV = (
 )
 
 
-def _run(tmp_path, source: str, material: str = "nonce", limits=None) -> list[dict]:
+def _run(tmp_path, source: str, material: str = "nonce", limits=None, *,
+         with_asset: bool = False):
     (tmp_path / "cipher.py").write_text(source, encoding="utf-8")
     graph = build(tmp_path)
     sink_line = 5
     asset = _asset("cipher.py", sink_line,
                    _path("cipher.py", "seal", sink_line, "iv", material))
     integration.run(graph, str(tmp_path), [asset], limits=limits)
-    return asset.validation
+    return (asset.validation, asset) if with_asset else asset.validation
 
 
 requires_sandbox = pytest.mark.skipif(
@@ -68,8 +69,10 @@ requires_sandbox = pytest.mark.skipif(
 
 
 @requires_sandbox
-def test_a_static_iv_is_reproduced_by_running_the_function(tmp_path):
-    records = _run(tmp_path, FIXED_IV)
+def test_a_static_iv_produces_an_advisory_reproduced_observation(tmp_path):
+    from pqreadiness.finding import finding
+
+    records, asset = _run(tmp_path, FIXED_IV, with_asset=True)
     assert len(records) == 1
     record = records[0]
     assert record["kind"] == "nonce-constant"
@@ -77,17 +80,27 @@ def test_a_static_iv_is_reproduced_by_running_the_function(tmp_path):
     assert record["status"] == "needs-manual-review"
     assert record["observations_verdict"] == "reproduced"
     assert record["advisory"] is True
+    assert record["observations_trusted"] is False
+    assert record["observations_integrity"] == "untrusted-worker"
     assert record["limits"]["timeout"] == harness.DEFAULT_TIMEOUT
+    assert finding(asset)["verification_status"] == verify.MANUAL
+    assert finding(asset)["verification_status"] != verify.CONFIRMED
 
 
 @requires_sandbox
-def test_a_fresh_iv_is_refuted_and_the_value_never_reaches_the_record(tmp_path):
-    records = _run(tmp_path, FRESH_IV)
+def test_a_fresh_iv_is_advisory_not_reproduced_and_never_leaks_into_the_record(tmp_path):
+    from pqreadiness.finding import finding
+
+    records, asset = _run(tmp_path, FRESH_IV, with_asset=True)
     record = records[0]
     assert record["outcome"] == "inconclusive"
     assert record["status"] == "needs-manual-review"
     assert record["observations_verdict"] == "not-reproduced"
     assert record["advisory"] is True
+    assert record["observations_trusted"] is False
+    assert record["observations_integrity"] == "untrusted-worker"
+    assert finding(asset)["verification_status"] == verify.MANUAL
+    assert finding(asset)["verification_status"] != verify.CONFIRMED
     payload = str(record)
     assert "\\x00" not in payload and "IV = " not in payload
 
@@ -247,7 +260,7 @@ def test_a_scan_with_generated_tests_reports_the_evidence(tmp_path):
 
 
 @requires_sandbox
-def test_a_static_nonce_is_confirmed_end_to_end(tmp_path):
+def test_a_static_nonce_stays_advisory_needs_manual_review_end_to_end(tmp_path):
     from pqreadiness.cli import run_scan
     from pqreadiness.finding import finding
 
@@ -263,9 +276,13 @@ def test_a_static_nonce_is_confirmed_end_to_end(tmp_path):
     assert records[0]["status"] == "needs-manual-review"
     assert records[0]["observations_verdict"] == "reproduced"
     assert records[0]["advisory"] is True
+    assert records[0]["observations_trusted"] is False
+    assert records[0]["observations_integrity"] == "untrusted-worker"
     asset = next(asset for asset in result.assets
                  if any(r is records[0] for r in asset.validation))
     assert finding(asset)["verification_status"] == "needs-manual-review"
+    assert finding(asset)["verification_status"] == verify.MANUAL
+    assert finding(asset)["verification_status"] != verify.CONFIRMED
 
 
 def test_the_finding_carries_the_evidence_and_the_status(tmp_path):

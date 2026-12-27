@@ -407,3 +407,10 @@ def test_scan_reports_sequence_defects_through_the_unified_finding_model(tmp_pat
     assert record["severity"] == "high"
     assert record["file"] == "v.py" and record["line_start"] == 5
     assert "padding oracle" in record["impact"]
+
+
+def test_build_accepts_a_single_file_root(tmp_path):
+    name = _write(tmp_path, "pkg/keys.py", PY_KEYS)
+    graph = build(tmp_path / name)
+    assert list(graph.files) == ["keys.py"]
+    assert "file:keys.py" in graph.nodes

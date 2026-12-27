@@ -96,6 +96,37 @@ bounty-находок; bounty-ось считается отдельной шк�
 `test_commit_sha_is_cross_checked_between_formats`,
 `test_full_and_short_commit_are_the_same_snapshot`).
 
+### Отчётная история: реестр и граница grandfathering
+
+Реестр `pqreadiness/data/report_history_registry.json` — единственный
+механизм допустимости нарушений отчётной цепочки: исключений по именам
+файлов, расширениям или отдельным SHA без записи в реестре нет. Граница
+задана явно полем `audit_scope.grandfathered_through` — одобренным tip `T`
+(`4e6d37fa22eb81d3c4e89edc7873ff616f3b5492`):
+
+* коммит с путями отчётов и неполной формой (не REPORT_ONLY_COMPLETE)
+  **grandfathered** тогда и только тогда, когда он лежит в first-parent
+  цепочке `T` (`git merge-base --is-ancestor C T`): это закрытая
+  до-миграционная история, каждая такая запись обязана присутствовать в
+  реестре с `grandfathered: true` и проверяется по Git независимо;
+* тот же класс коммита **после границы** (first-parent потомок `T`, цепочка
+  `T -> S2 -> R2` и дальше) — активное нарушение: `active: true` в реестре и
+  блокировка проверки (`active_chain_problems`). После `T` допустимы ровно
+  две формы: source-only коммит без путей отчётов (S2) и полный
+  report-only коммит с единственным родителем S2 (R2);
+* нарушение, отсутствующее в реестре, — само по себе проблема; `active` и
+  `grandfathered` взаимно исключающие, и один коммит не может одновременно
+  быть «исторической задолженностью» и блокирующим нарушением активной
+  цепочки.
+
+На границе это закрывает три новейших MIXED-коммита активной цепочки
+(`564d41af133d`, `4c1a9bc50cae`, `4e6d37fa22eb`) — они лежат в first-parent
+цепочке `T` и после фиксации границы учитываются как grandfathered, а не как
+активные; `check_reports.py` обязан выводить `active`/`grandfathered` из
+границы `grandfathered_through`, а не из позиции новейшего полного
+report-only коммита. Существующие записи реестра (63) перекрёстно
+сверяются со списком, извлечённым независимо из Git.
+
 ## 2.5. Benchmark и семантика `coverage`
 
 Постоянный benchmark (§14.3): `scripts/run_benchmark.py` читает
@@ -169,3 +200,81 @@ CLI скрипта (`main`, `--write`, `--dataset`, ошибки входног�
   `rejected` — не доказательство отсутствия дефекта).
 
 Покрыто `tests/test_stage5_xmodule.py` (`test_property_assessment_*`).
+
+### JVM-контракт ошибок в Java/Kotlin probe
+
+`pqreadiness/xmodule/languages.py` (генерация драйверов, `rethrowFatal` в
+Java и Kotlin) фиксирует четыре инварианта:
+
+* JVM fatal-ошибка не может привести к `outcome == "ok"`: подкласс
+  `VirtualMachineError`, `ThreadDeath` или `LinkageError` (проверка
+  `instanceof`/`is`, то есть все подклассы) выходит из `observe` и из
+  драйвера, `write()` не выполняется, процесс завершается с ненулевым кодом
+  без payload — фиксируется ошибка выполнения probe;
+* обычная ошибка render/`toString` (класс `Exception`) не превращает probe
+  в ошибку выполнения: она записывается на уровне наблюдения как
+  `unhashable`/`observation_errors`, probe продолжает работу;
+* probe-ошибка, записанная после получения хотя бы одного наблюдения,
+  делает `outcome == "error"` и отзывает probe целиком: ранее собранные
+  наблюдения недоверенные и не оцениваются как удержанные свойства;
+* supervisor различает аварийное завершение процесса (ненулевой код/сигнал,
+  payload отсутствует → ошибка выполнения probe) и корректно возвращённый
+  результат с `outcome == "error"` (payload доставлен → probe отозвана).
+
+Только эти три семейства распространяются наружу; любой другой `Throwable`,
+включая не-`Exception` `Error` (например `AssertionError`, `IOError`),
+перехватывается `catch (Throwable)` вокруг вызова цели и записывается как
+probe-ошибка (`__PqrProbe.error`), а не пробрасывается. Покрыто
+`tests/test_languages.py::test_critical_jvm_error_is_not_reported_as_observation_error`
+и `test_critical_jvm_error_after_observation_has_no_payload`
+(требуют тулчейн; формулировка контракта — docstring модуля `languages.py`).
+
+## 2.7. Граница изоляции P1-C: build phase и run phase
+
+Trusted-компоненты (`_SUPERVISOR`, `_LAUNCHER` и relay из
+`pqreadiness/harness.py`) пишутся хостом в отдельный временный каталог
+`pqreadiness-trusted-*` и монтируются в sandbox только для чтения в
+`/run/pqr-trusted` (`TRUSTED_MOUNT`). В `workdir` остаётся только
+untrusted-цель. Один и тот же механизм используется для probe
+(`_execute_probe`) и для run-phase сгенерированной программы
+(`_execute_program`, фаза не `build`):
+
+* probe запускается как `TRUSTED_SUPERVISOR --pqr-confined-relay`, который
+  запускает `TRUSTED_LAUNCHER` с `--pqr-relay --pqr-confine`; run-phase
+  программы запускает `TRUSTED_LAUNCHER` с теми же двумя флагами;
+* worker получает seccomp-фильтр с USER_NOTIF на `execve`: relay разрешает
+  ровно один `CONTINUE` для начального `execve` цели, после чего переходит в
+  deny-all для всех последующих `execve`/`execveat`; `fork`/`vfork`/`clone`
+  без `CLONE_THREAD` и `execveat` запрещены фильтром;
+* `PATH` и manifest разрешения (`_program_path`, `_confined_manifest`)
+  строятся только из read-only корней; `workdir` и хостовые каталоги вне
+  `ro_roots` (например `/home/runner/.cargo/bin`) в разрешение не попадают;
+* bwrap передаёт `--unshare-net --unshare-pid --unshare-ipc --unshare-uts`,
+  скрывает `/tmp` за `--tmpfs /tmp`, монтирует read-only корни (`--ro-bind`)
+  и `workdir` для записи (`--bind`); при отсутствии bwrap или доступов
+  `available()` возвращает false, и выполнение не начинается.
+
+### Build phase: отдельная threat model
+
+Фаза `build` в `_execute_program` намеренно **не** использует seccomp
+USER_NOTIF и запрет `execve`: компиляторам и сборочным инструментам нужны
+`fork`/`exec`. Для неё действуют только:
+
+* bwrap с теми же read-only bind-корнями, `--unshare-net --unshare-pid
+  --unshare-ipc --unshare-uts`, скрытым `/tmp`, `workdir` для записи и
+  `--ro-bind` trusted-каталога в `/run/pqr-trusted` (trusted-компоненты не
+  лежат в `workdir`);
+* ограничения времени, памяти, числа процессов и размера вывода, очистка
+  окружения (`_program_env`) и удаление `workdir`/trusted-каталога после
+  шага.
+
+Гарантии program-run isolation (single-use `CONTINUE`, deny-all `execve`,
+single-threaded target) на build phase **не распространяются**. Артефакты
+сборки считаются untrusted-входом для отдельного run phase, который
+запускается заново через confined relay и проверяет их уже под полной
+изоляцией. Тесты границы:
+`tests/test_p1c_real_bwrap.py::test_real_bwrap_build_boundary_allows_fork_and_run_stays_confined`,
+`tests/test_p1c_real_bwrap.py::test_real_bwrap_probe_trusted_mount_immutability_and_fds`,
+`tests/test_p1c_real_bwrap.py::test_real_bwrap_program_run_trusted_mount_immutability_and_exec`;
+source-level контракт —
+`tests/test_p1c_process_isolation.py::test_production_program_build_boundary_and_run_confinement`.

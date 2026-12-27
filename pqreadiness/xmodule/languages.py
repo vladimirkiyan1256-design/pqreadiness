@@ -11,12 +11,41 @@ Observation digests are SHA-256 (64 hex chars) over a domain-separated language
 value representation (Go ``%#v``, Java ``String.valueOf``/``Arrays``, Kotlin
 ``toString``/``java.util.Arrays``, C# ``Convert.ToString`` with recursive
 arrays, JS ``JSON.stringify`` with ``String`` fallback, Rust ``{:?}``, raw bytes
-for C/C++). Java and Kotlin emit the literal ``unhashable`` when a catchable
-digest operation fails; C/C++ also when hashing or buffer allocation fails.  Property
+for C/C++). Java and Kotlin record each observation name in a per-call set,
+cleared in ``reset()``, before rendering or hashing its value: a repeated name,
+including one whose first render threw, is omitted from observations and
+recorded in the call's ``observation_errors`` map as ``duplicate-observation``.
+A render failure or changed value cannot hide the duplicate or cause a later
+value to be accepted as the observation.  A render/``toString`` ``Exception``
+or a catchable digest-operation failure in Java and Kotlin is reported there
+as ``unhashable`` (never as an observation value) and does not propagate into
+the target; C/C++ also do when hashing or buffer allocation fails.  The JVM
+error contract is exact: only the fatal families propagate — subclasses of
+``VirtualMachineError``, ``ThreadDeath`` and ``LinkageError``, matched by
+``instanceof``/``is`` in ``rethrowFatal``, so all their subclasses
+(``StackOverflowError``, ``OutOfMemoryError``, ``NoClassDefFoundError``, …)
+leave ``observe`` and the JVM driver.  Every other ``Throwable``,
+including non-``Exception`` ``Error``s such as ``AssertionError`` or
+``IOError``, does not propagate: the driver's ``catch (Throwable)`` around
+the target invocation records it as a probe error (``__PqrProbe.error``).
+Consequences: a JVM fatal error can never lead to ``outcome == "ok"``
+(``write()`` never runs, the process exits non-zero with no payload, and the
+supervisor records a probe execution error — abnormal termination, distinct
+from a returned result); an ordinary render/``toString`` failure is an
+observation-level ``unhashable``, not an execution failure of the probe; and
+any probe error recorded after an observation makes the outcome ``error``
+and withdraws the whole probe (its previous observations are untrusted).
+``unhashable`` is an observation failure, not an observed value: ``evidence.assess``
+rejects it as an observation value and treats an ``observation_errors`` entry for
+a mandatory observation as ``insufficient`` (inconclusive), never as a violation
+or a held property.  Property
 probes emit typed observations under protocol ``pqreadiness-probe/2`` with inputs,
 target, property and per-call observations; the verification engine evaluates the
 property and derives ``reproduced``/``not-reproduced`` from them, so the probe's own
-outcome text is never trusted.  Digest collisions are computationally infeasible
+outcome text is never trusted.  Worker observations are untrusted testimony: the
+probe-level verdict is exposed only as the advisory ``observations_verdict``, and
+the record outcome stays ``inconclusive`` unless a trusted oracle verifies the
+provenance.  Digest collisions are computationally infeasible
 under normal assumptions about SHA-256; the digest avoids including raw observed
 values in reports, but it does not guarantee that low-entropy values cannot be inferred.
 
@@ -40,6 +69,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .. import harness
 from ..verification import evidence as probe_evidence
 
 CALLS = 2
@@ -269,6 +299,11 @@ CSHARP_COMPILERS = ("csc", "mcs", "mono-csc")
 _TOOLCHAIN_SMOKE: dict[tuple[str, str], bool] = {}
 
 
+def _which(name: str) -> str | None:
+    """Resolve a toolchain binary only in directories the sandbox binds read-only."""
+    return harness.sandbox_which(name)
+
+
 def _run_smoke(binary: str, path: str) -> bool:
     """Compile and run a minimal program; only a matching run proves the toolchain works."""
     with tempfile.TemporaryDirectory(prefix="pqr-toolchain-") as directory:
@@ -321,7 +356,7 @@ def _run_smoke(binary: str, path: str) -> bool:
             source.write_text(_SMOKE_JS, encoding="utf-8")
             return passed(execute([path, str(source)]))
         if binary == "tsc":
-            node = shutil.which("node")
+            node = _which("node")
             if not node:
                 return False
             source = folder / "Smoke.ts"
@@ -334,7 +369,7 @@ def _run_smoke(binary: str, path: str) -> bool:
                 return False
             return passed(execute([node, str(emitted)]))
         if binary == "kotlinc":
-            java = shutil.which("java")
+            java = _which("java")
             if not java:
                 return False
             source = folder / "Smoke.kt"
@@ -351,7 +386,7 @@ def _run_smoke(binary: str, path: str) -> bool:
             return (build is not None and build.returncode == 0
                     and (folder / "Smoke.class").is_file())
         if binary == "java":
-            javac = shutil.which("javac")
+            javac = _which("javac")
             if not javac:
                 return False
             source = folder / "Smoke.java"
@@ -368,8 +403,8 @@ def _run_smoke(binary: str, path: str) -> bool:
             return (build is not None and build.returncode == 0
                     and output.is_file())
         if binary == "mono":
-            compiler = next((shutil.which(name) for name in CSHARP_COMPILERS
-                             if shutil.which(name)), None)
+            compiler = next((found for name in CSHARP_COMPILERS
+                             if (found := _which(name))), None)
             if not compiler:
                 return False
             source = folder / "Smoke.cs"
@@ -392,7 +427,7 @@ def _compiler_works(binary: str, path: str) -> bool:
 
 def _csharp_compiler() -> str | None:
     for name in CSHARP_COMPILERS:
-        path = shutil.which(name)
+        path = _which(name)
         if path and _compiler_works(name, path):
             return name
     return None
@@ -404,7 +439,7 @@ def toolchain_available(language: str) -> bool:
     if required is None:
         return False
     for binary in required:
-        path = shutil.which(binary)
+        path = _which(binary)
         if not path or not _compiler_works(binary, path):
             return False
     if language == "csharp":
@@ -413,7 +448,7 @@ def toolchain_available(language: str) -> bool:
 
 
 def _check(binary: str, language: str) -> str:
-    found = shutil.which(binary)
+    found = _which(binary)
     if not found:
         raise ToolchainMissing(f"unsupported: для языка {language} нет компилятора {binary}")
     if not _compiler_works(binary, found):
@@ -627,6 +662,9 @@ public class __PqrProbe {
     public static final String TARGET_NAME = __PQR_TARGET_NAME__;
     public static final List<String[]> current = new ArrayList<>();
     public static final List<List<String[]>> calls = new ArrayList<>();
+    public static final List<String> duplicates = new ArrayList<>();
+    public static final Set<String> seenNames = new LinkedHashSet<>();
+    public static final List<List<String>> callDuplicates = new ArrayList<>();
     public static boolean started = false;
     public static boolean reached = false;
     public static String error = "";
@@ -660,16 +698,27 @@ public class __PqrProbe {
 
     public static void observe(String name, Object value) {
         reached = true;
-        String[] pair = new String[]{name, sha256(render(value))};
-        for (String[] item : current) {
-            if (item[0].equals(pair[0]) && item[1].equals(pair[1])) return;
+        if (!seenNames.add(name)) {
+            if (!duplicates.contains(name)) duplicates.add(name);
+            return;
         }
-        current.add(pair);
+        String digest;
+        try {
+            digest = sha256(render(value));
+        } catch (Exception exc) {
+            digest = "unhashable";
+        }
+        current.add(new String[]{name, digest});
     }
 
     public static void reset() {
-        if (started) calls.add(new ArrayList<>(current));
+        if (started) {
+            calls.add(new ArrayList<>(current));
+            callDuplicates.add(new ArrayList<>(duplicates));
+        }
         current.clear();
+        duplicates.clear();
+        seenNames.clear();
         started = true;
     }
 
@@ -686,9 +735,13 @@ public class __PqrProbe {
     }
 
     public static void write() {
-        if (started) { calls.add(new ArrayList<>(current)); started = false; }
+        if (started) {
+            calls.add(new ArrayList<>(current));
+            callDuplicates.add(new ArrayList<>(duplicates));
+            started = false;
+        }
         String outcome = "ok", detail = "";
-        if (!reached && !error.isEmpty()) { outcome = "error"; detail = error; }
+        if (!error.isEmpty()) { outcome = "error"; detail = error; }
         else if (!reached) { outcome = "not-reached"; }
         boolean evidence = !PROPERTY_ID.isEmpty() && outcome.equals("ok");
         StringBuilder json = new StringBuilder();
@@ -707,13 +760,30 @@ public class __PqrProbe {
         for (int i = 0; i < calls.size(); i++) {
             if (i > 0) json.append(',');
             json.append("{\\"inputs\\":{\\"call\\":").append(i).append("},\\"observations\\":{");
-            Map<String, String> seen = new LinkedHashMap<>();
-            for (String[] pair : calls.get(i)) seen.putIfAbsent(pair[0], pair[1]);
+            Set<String> dup = i < callDuplicates.size()
+                ? new LinkedHashSet<>(callDuplicates.get(i)) : new LinkedHashSet<>();
+            List<String[]> observed = calls.get(i);
             int j = 0;
-            for (Map.Entry<String, String> item : seen.entrySet()) {
+            for (String[] pair : observed) {
+                if (dup.contains(pair[0])) continue;
+                if (pair[1].equals("unhashable")) continue;
                 if (j++ > 0) json.append(',');
-                json.append("\\"").append(escape(item.getKey())).append("\\":\\"")
-                    .append(escape(item.getValue())).append("\\"");
+                json.append("\\"").append(escape(pair[0])).append("\\":\\"")
+                    .append(escape(pair[1])).append("\\"");
+            }
+            json.append("},\\"observation_errors\\":{");
+            int k = 0;
+            for (String name : dup) {
+                if (k++ > 0) json.append(',');
+                json.append("\\"").append(escape(name))
+                    .append("\\":\\"duplicate-observation\\"");
+            }
+            for (String[] pair : observed) {
+                if (dup.contains(pair[0])) continue;
+                if (!pair[1].equals("unhashable")) continue;
+                if (k++ > 0) json.append(',');
+                json.append("\\"").append(escape(pair[0]))
+                    .append("\\":\\"unhashable\\"");
             }
             json.append("}}");
         }
@@ -732,6 +802,12 @@ _JAVA_DRIVER = """PACKAGE
 import java.lang.reflect.*;
 
 public class __PqrDriver {
+    static void rethrowFatal(Throwable exc) {
+        if (exc instanceof VirtualMachineError) throw (VirtualMachineError) exc;
+        if (exc instanceof ThreadDeath) throw (ThreadDeath) exc;
+        if (exc instanceof LinkageError) throw (LinkageError) exc;
+    }
+
     public static void main(String[] args) {
         try {
             Class<?> target = Class.forName(TARGET_CLASS);
@@ -763,11 +839,13 @@ public class __PqrDriver {
                     Throwable cause = exc instanceof InvocationTargetException
                         && ((InvocationTargetException) exc).getCause() != null
                         ? ((InvocationTargetException) exc).getCause() : exc;
+                    rethrowFatal(cause);
                     __PqrProbe.error = cause.getClass().getSimpleName() + ": "
                         + String.valueOf(cause.getMessage());
                 }
             }
         } catch (Throwable exc) {
+            rethrowFatal(exc);
             __PqrProbe.error = exc.getClass().getSimpleName() + ": "
                 + String.valueOf(exc.getMessage());
         }
@@ -952,6 +1030,11 @@ def _js_literal(value: Any) -> str:
     return '"pqreadiness"'
 
 
+# RLIMIT_AS covers Node's virtual address-space reservation for the V8 code
+# range and heap cage (~1.5 GB); a 1 GB budget stops node before the probe runs.
+_NODE_RUN_MEMORY_MB = 2048
+
+
 @_engine_generated
 def javascript_program(test: Any, root: str) -> dict:
     _check("node", "javascript")
@@ -970,7 +1053,7 @@ def javascript_program(test: Any, root: str) -> dict:
     return {
         "files": {"probe.js": source},
         "commands": [{"argv": ["node", "probe.js"], "phase": "run",
-                      "memory_mb": 1024}],
+                      "memory_mb": _NODE_RUN_MEMORY_MB}],
     }
 
 
@@ -1018,7 +1101,7 @@ def typescript_program(test: Any, root: str) -> dict:
                       "--skipLibCheck", "--outDir", "out", "probe.ts"],
              "phase": "build", "memory_mb": 2048},
             {"argv": ["node", "out/probe.js"], "phase": "run",
-             "memory_mb": 1024},
+             "memory_mb": _NODE_RUN_MEMORY_MB},
         ],
     }
 
@@ -1031,6 +1114,9 @@ import java.lang.reflect.*
 object __PqrProbe {
     val current = ArrayList<Array<String>>()
     val calls = ArrayList<ArrayList<Array<String>>>()
+    val duplicates = ArrayList<String>()
+    val seenNames = LinkedHashSet<String>()
+    val callDuplicates = ArrayList<ArrayList<String>>()
     var started = false
     var reached = false
     var error = ""
@@ -1063,16 +1149,26 @@ object __PqrProbe {
 
     fun observe(name: String, value: Any?) {
         reached = true
-        val pair = arrayOf(name, sha256(render(value)))
-        for (item in current) {
-            if (item[0] == pair[0] && item[1] == pair[1]) return
+        if (!seenNames.add(name)) {
+            if (name !in duplicates) duplicates.add(name)
+            return
         }
-        current.add(pair)
+        val digest = try {
+            sha256(render(value))
+        } catch (exc: Exception) {
+            "unhashable"
+        }
+        current.add(arrayOf(name, digest))
     }
 
     fun reset() {
-        if (started) calls.add(ArrayList(current))
+        if (started) {
+            calls.add(ArrayList(current))
+            callDuplicates.add(ArrayList(duplicates))
+        }
         current.clear()
+        duplicates.clear()
+        seenNames.clear()
         started = true
     }
 
@@ -1091,10 +1187,14 @@ object __PqrProbe {
     }
 
     fun write() {
-        if (started) { calls.add(ArrayList(current)); started = false }
+        if (started) {
+            calls.add(ArrayList(current))
+            callDuplicates.add(ArrayList(duplicates))
+            started = false
+        }
         var outcome = "ok"
         var detail = ""
-        if (!reached && error.isNotEmpty()) { outcome = "error"; detail = error }
+        if (error.isNotEmpty()) { outcome = "error"; detail = error }
         else if (!reached) { outcome = "not-reached" }
         val propertyId = __PQR_PROPERTY_ID__
         val json = StringBuilder()
@@ -1111,10 +1211,29 @@ object __PqrProbe {
                 if (i > 0) json.append(',')
                 json.append("{\"inputs\":{\"call\":").append(i).append("},\"observations\":{")
                 val call = calls[i]
+                val dup = if (i < callDuplicates.size) callDuplicates[i] else ArrayList<String>()
+                var firstObs = true
                 for (j in call.indices) {
-                    if (j > 0) json.append(',')
+                    if (call[j][0] in dup) continue
+                    if (call[j][1] == "unhashable") continue
+                    if (!firstObs) json.append(',')
+                    firstObs = false
                     json.append("\"").append(escape(call[j][0]))
                         .append("\":\"").append(escape(call[j][1])).append("\"")
+                }
+                json.append("},\"observation_errors\":{")
+                var firstErr = true
+                for (name in dup) {
+                    if (!firstErr) json.append(',')
+                    firstErr = false
+                    json.append("\"").append(escape(name)).append("\":\"duplicate-observation\"")
+                }
+                for (j in call.indices) {
+                    if (call[j][0] in dup) continue
+                    if (call[j][1] != "unhashable") continue
+                    if (!firstErr) json.append(',')
+                    firstErr = false
+                    json.append("\"").append(escape(call[j][0])).append("\":\"unhashable\"")
                 }
                 json.append("}}")
             }
@@ -1144,6 +1263,14 @@ object __PqrProbe {
                 java.nio.file.StandardOpenOption.WRITE)
         } catch (ignored: java.io.IOException) {
         }
+    }
+}
+
+fun rethrowFatal(cause: Throwable) {
+    when (cause) {
+        is VirtualMachineError -> throw cause
+        is ThreadDeath -> throw cause
+        is LinkageError -> throw cause
     }
 }
 
@@ -1183,10 +1310,12 @@ fun main() {
             } catch (exc: Throwable) {
                 val cause = if (exc is java.lang.reflect.InvocationTargetException
                         && exc.cause != null) exc.cause!! else exc
+                rethrowFatal(cause)
                 __PqrProbe.error = cause.javaClass.simpleName + ": " + cause.message
             }
         }
     } catch (exc: Throwable) {
+        rethrowFatal(exc)
         __PqrProbe.error = exc.javaClass.simpleName + ": " + exc.message
     }
     __PqrProbe.write()
@@ -1549,10 +1678,14 @@ static int __pqr_call_count = 0;
 static int __pqr_call_len[__PQR_MAX_CALLS];
 static char __pqr_call_digest[__PQR_MAX_CALLS][__PQR_MAX_PAIRS][65];
 static char __pqr_call_name[__PQR_MAX_CALLS][__PQR_MAX_PAIRS][__PQR_NAME_LEN];
+static int __pqr_call_dup_len[__PQR_MAX_CALLS];
+static char __pqr_call_dup_name[__PQR_MAX_CALLS][__PQR_MAX_PAIRS][__PQR_NAME_LEN];
 
 static int __pqr_current_len = 0;
 static char __pqr_current_digest[__PQR_MAX_PAIRS][65];
 static char __pqr_current_name[__PQR_MAX_PAIRS][__PQR_NAME_LEN];
+static int __pqr_current_dup_len = 0;
+static char __pqr_current_dup_name[__PQR_MAX_PAIRS][__PQR_NAME_LEN];
 
 static void __pqr_sha_block(const unsigned char *p, unsigned int *h) {
     static const unsigned int k[64] = {
@@ -1632,14 +1765,34 @@ static void __pqr_observe(const char *name, const void *value, unsigned long lon
         free(buf);
     }
     for (int i = 0; i < __pqr_current_len; i++) {
-        if (strncmp(__pqr_current_name[i], name, __PQR_NAME_LEN - 1) == 0
-                && strcmp(__pqr_current_digest[i], digest) == 0) return;
+        if (strncmp(__pqr_current_name[i], name, __PQR_NAME_LEN - 1) == 0) {
+            int known = 0;
+            for (int k = 0; k < __pqr_current_dup_len; k++) {
+                if (strncmp(__pqr_current_dup_name[k], name, __PQR_NAME_LEN - 1) == 0) {
+                    known = 1;
+                    break;
+                }
+            }
+            if (!known && __pqr_current_dup_len < __PQR_MAX_PAIRS) {
+                snprintf(__pqr_current_dup_name[__pqr_current_dup_len], __PQR_NAME_LEN,
+                         "%s", name);
+                __pqr_current_dup_len++;
+            }
+            return;
+        }
     }
     if (__pqr_current_len < __PQR_MAX_PAIRS) {
         snprintf(__pqr_current_name[__pqr_current_len], __PQR_NAME_LEN, "%s", name);
         memcpy(__pqr_current_digest[__pqr_current_len], digest, 65);
         __pqr_current_len++;
     }
+}
+
+static int __pqr_call_duplicate(int call, const char *name) {
+    for (int d = 0; d < __pqr_call_dup_len[call]; d++) {
+        if (strncmp(__pqr_call_dup_name[call][d], name, __PQR_NAME_LEN - 1) == 0) return 1;
+    }
+    return 0;
 }
 
 static void __pqr_mark_inconclusive(const char *name, const char *reason) {
@@ -1690,10 +1843,26 @@ static void __pqr_finish(void) {
         for (int i = 0; i < __pqr_call_count; i++) {
             if (i) fputc(',', file);
             fprintf(file, "{\\"inputs\\":{\\"call\\":%d},\\"observations\\":{", i);
+            int obs = 0;
             for (int j = 0; j < __pqr_call_len[i]; j++) {
-                if (j) fputc(',', file);
+                if (__pqr_call_duplicate(i, __pqr_call_name[i][j])) continue;
+                if (strcmp(__pqr_call_digest[i][j], "unhashable") == 0) continue;
+                if (obs++) fputc(',', file);
                 fprintf(file, "\\"%s\\":\\"%s\\"",
                         __pqr_call_name[i][j], __pqr_call_digest[i][j]);
+            }
+            fputs("},\\"observation_errors\\":{", file);
+            int err = 0;
+            for (int d = 0; d < __pqr_call_dup_len[i]; d++) {
+                if (err++) fputc(',', file);
+                fprintf(file, "\\"%s\\":\\"duplicate-observation\\"",
+                        __pqr_call_dup_name[i][d]);
+            }
+            for (int j = 0; j < __pqr_call_len[i]; j++) {
+                if (__pqr_call_duplicate(i, __pqr_call_name[i][j])) continue;
+                if (strcmp(__pqr_call_digest[i][j], "unhashable") != 0) continue;
+                if (err++) fputc(',', file);
+                fprintf(file, "\\"%s\\":\\"unhashable\\"", __pqr_call_name[i][j]);
             }
             fputs("}}", file);
         }
@@ -1727,13 +1896,20 @@ int main(void) {
     fcntl(3, F_SETFD, FD_CLOEXEC);
     for (int i = 0; i < CALL_COUNT; i++) {
         __pqr_current_len = 0;
+        __pqr_current_dup_len = 0;
         CALL_LINE;
         if (__pqr_call_count < __PQR_MAX_CALLS) {
             int n = __pqr_current_len;
+            int dn = __pqr_current_dup_len;
             __pqr_call_len[__pqr_call_count] = n;
+            __pqr_call_dup_len[__pqr_call_count] = dn;
             for (int j = 0; j < n; j++) {
                 memcpy(__pqr_call_digest[__pqr_call_count][j], __pqr_current_digest[j], 65);
                 memcpy(__pqr_call_name[__pqr_call_count][j], __pqr_current_name[j],
+                       __PQR_NAME_LEN);
+            }
+            for (int j = 0; j < dn; j++) {
+                memcpy(__pqr_call_dup_name[__pqr_call_count][j], __pqr_current_dup_name[j],
                        __PQR_NAME_LEN);
             }
             __pqr_call_count++;

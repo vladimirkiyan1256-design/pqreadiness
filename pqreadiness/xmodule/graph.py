@@ -471,7 +471,7 @@ def build(root: str | Path, previous: Graph | None = None,
                       or path.suffix.lower() in (".c", ".h", ".cc", ".cpp", ".hpp", ".cs")]
         relatives = []
         for path in discovered:
-            relative = str(path.relative_to(base))
+            relative = path.name if path == base else str(path.relative_to(base))
             if excludes.matches(relative, exclude):
                 continue
             if exclude_tests and looks_like_test(relative):

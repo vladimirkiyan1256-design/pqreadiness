@@ -16,14 +16,33 @@ Payload written by a probe (``outcome`` is the probe's, not the engine's)::
       "target": {"function": "seal"},
       "calls": [
         {"inputs": {"call": 0}, "observations": {"iv": "<value>"}},
-        {"inputs": {"call": 1}, "observations": {"iv": "<value>"}}
+        {"inputs": {"call": 1}, "observations": {"iv": "<value>"}},
+        {"inputs": {"call": 2}, "observations": {},
+         "observation_errors": {"iv": "unhashable"}}
       ]
     }
 
+Observation failures are typed: a call may carry an optional
+``observation_errors`` map from observation name to an allowlisted error code
+(``unhashable`` for a failed digest, ``duplicate-observation`` when a probe
+observed the same name more than once in one call).  Error names must be
+mandatory observation names for the payload's property (the fixed names in
+``PROPERTIES``, or the declared variable for ``nonce-uniqueness``); an error for
+an unknown name, for a name known to another property but non-mandatory here,
+or for a duplicate of a value is rejected.  The error name must not also appear
+in ``observations``, and an error code outside the allowlist or a malformed
+entry rejects the payload.  An error on a mandatory observation makes the
+verdict ``insufficient`` (inconclusive); a forged error status can only
+downgrade a result, never promote it to ``violation`` or ``holds``.  The
+literal string ``unhashable`` is reserved and is rejected if it appears as an
+observation value.
+
 ``assess`` returns a verdict: ``violation`` (observations show the property is
 violated), ``holds`` (observations show it holds for the observed calls) or
-``insufficient`` (missing, incomplete or malformed observations, or an unknown
-property).  Only an engine-validated ``violation`` can become ``reproduced``.
+``insufficient`` (missing, incomplete or malformed observations, an
+``observation_errors`` entry for a mandatory observation, a reserved
+observation value, or an unknown property).  Only an engine-validated
+``violation`` can become ``reproduced``.
 """
 from __future__ import annotations
 
@@ -43,6 +62,12 @@ MAX_CALLS = 64
 MAX_NAME = 64
 MAX_VALUE = 4096
 MAX_INPUT = 2048
+# Error code in a call's ``observation_errors`` map when a digest could not be
+# computed.  It is an observation failure, never an observed value; the same
+# string is reserved and rejected inside ``observations``.
+UNHASHABLE = "unhashable"
+DUPLICATE_OBSERVATION = "duplicate-observation"
+OBSERVATION_ERROR_CODES = frozenset({UNHASHABLE, DUPLICATE_OBSERVATION})
 
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,63}$")
 
@@ -60,6 +85,9 @@ PROPERTIES: dict[str, tuple[str, tuple[str, ...], bool]] = {
     # validator acceptance matches the expected verdict for each input.
     "signature-verification": ("expected-decision", ("expected", "accepted"), False),
 }
+
+KNOWN_OBSERVATION_NAMES = frozenset(
+    name for _, required, _ in PROPERTIES.values() for name in required)
 
 VERDICT_OUTCOME = {
     "violation": "reproduced",
@@ -151,9 +179,54 @@ def _normalize_calls(raw_calls: Any) -> tuple[list[dict[str, Any]] | None, str]:
             if scalar is None:
                 return None, (f"значение наблюдения {name!r} в вызове {index} "
                               "должно быть строкой или числом")
+            if scalar == UNHASHABLE:
+                return None, (f"значение наблюдения {name!r} в вызове {index} равно "
+                              f"зарезервированному маркеру {UNHASHABLE!r}; ошибка наблюдения "
+                              "передаётся в поле observation_errors")
             observations[name] = scalar
-        calls.append({"inputs": inputs_canonical, "observations": observations})
+        errors: dict[str, str] = {}
+        errors_raw = raw.get("observation_errors", {})
+        if not isinstance(errors_raw, Mapping):
+            return None, f"поле observation_errors вызова {index} должно быть объектом"
+        for name, status in errors_raw.items():
+            if not isinstance(name, str) or not _NAME.match(name):
+                return None, (f"недопустимое имя наблюдения в observation_errors "
+                              f"вызова {index}: {name!r}")
+            if not isinstance(status, str) or status not in OBSERVATION_ERROR_CODES:
+                return None, (f"недопустимый статус ошибки наблюдения {name!r} в вызове "
+                              f"{index}: {status!r}")
+            if name in observations:
+                return None, (f"наблюдение {name!r} в вызове {index} одновременно имеет "
+                              "значение и ошибку наблюдения")
+            errors[name] = status
+        calls.append({"inputs": inputs_canonical, "observations": observations,
+                      "observation_errors": errors})
     return calls, ""
+
+
+def _error_name_problem(calls: list[dict[str, Any]], allowed: list[str]) -> str:
+    allowed_names = set(allowed)
+    for index, call in enumerate(calls):
+        for name in call["observation_errors"]:
+            if name in allowed_names:
+                continue
+            if name in KNOWN_OBSERVATION_NAMES:
+                return (f"ошибка наблюдения {name!r} в вызове {index} задана для "
+                        "известного, но необязательного для этого свойства имени; "
+                        "допустимы только обязательные наблюдения")
+            return (f"ошибка наблюдения для неизвестного имени {name!r} "
+                    f"в вызове {index}")
+    return ""
+
+
+def _unobserved_error(calls: list[dict[str, Any]], names: list[str]) -> str:
+    for index, call in enumerate(calls):
+        for name in names:
+            status = call["observation_errors"].get(name)
+            if status is not None:
+                return (f"наблюдение {name!r} в вызове {index} не получено: "
+                        f"probe сообщил ошибку {status!r}")
+    return ""
 
 
 def _distinct_across_calls(calls: list[dict[str, Any]], variable: str) -> tuple[str, str]:
@@ -276,11 +349,19 @@ def assess(payload: Any) -> dict[str, Any]:
     calls, problem = _normalize_calls(payload.get("calls"))
     if calls is None:
         return _verdict("insufficient", problem, property_id=property_id, claims=claims)
-    evaluator = _EVALUATORS[requirement]
-    if requirement in ("distinct-across-calls", "distinct-across-inputs"):
-        verdict, detail = evaluator(calls, variables[0])
+    bad_error_name = _error_name_problem(calls, variables)
+    if bad_error_name:
+        return _verdict("insufficient", bad_error_name,
+                        property_id=property_id, claims=claims)
+    unobserved = _unobserved_error(calls, variables)
+    if unobserved:
+        verdict, detail = "insufficient", unobserved
     else:
-        verdict, detail = evaluator(calls)
+        evaluator = _EVALUATORS[requirement]
+        if requirement in ("distinct-across-calls", "distinct-across-inputs"):
+            verdict, detail = evaluator(calls, variables[0])
+        else:
+            verdict, detail = evaluator(calls)
     if claims and verdict != "violation":
         detail = (detail + "; заявленные probe поля (" + ", ".join(claims) +
                   ") не подтверждены наблюдениями")
