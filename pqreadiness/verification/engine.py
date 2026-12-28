@@ -138,6 +138,9 @@ def program_probe(value: Any) -> tuple[dict[str, Any] | None, str]:
             memory = command["memory_mb"]
             if isinstance(memory, bool) or not isinstance(memory, int) or memory <= 0:
                 return None, f"некорректный memory_mb команды {index}"
+            if memory > harness.MAX_COMMAND_MEMORY_MB:
+                return None, (f"некорректный memory_mb команды {index}: "
+                              f"превышает предел {harness.MAX_COMMAND_MEMORY_MB} MiB")
             item["memory_mb"] = memory
         if "env" in command:
             item["env"] = _string_env(command["env"], f"env команды {index}")

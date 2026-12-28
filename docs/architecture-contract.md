@@ -249,10 +249,22 @@ untrusted-цель. Один и тот же механизм используе�
 * `PATH` и manifest разрешения (`_program_path`, `_confined_manifest`)
   строятся только из read-only корней; `workdir` и хостовые каталоги вне
   `ro_roots` (например `/home/runner/.cargo/bin`) в разрешение не попадают;
-* bwrap передаёт `--unshare-net --unshare-pid --unshare-ipc --unshare-uts`,
-  скрывает `/tmp` за `--tmpfs /tmp`, монтирует read-only корни (`--ro-bind`)
-  и `workdir` для записи (`--bind`); при отсутствии bwrap или доступов
-  `available()` возвращает false, и выполнение не начинается.
+* bwrap всегда передаёт `--unshare-user --cap-drop ALL` (`SANDBOX_IDENTITY_OPTIONS`)
+  перед `--unshare-net --unshare-pid --unshare-ipc --unshare-uts`, скрывает
+  `/tmp` за `--tmpfs /tmp`, монтирует read-only корни (`--ro-bind`) и
+  `workdir` для записи (`--bind`); при отсутствии bwrap или доступов
+  `available()` возвращает false, и выполнение не начинается;
+* инвариант идентичности в sandbox: внутри нет capabilities
+  (`CapInh/CapPrm/CapEff/CapBnd/CapAmb` равны нулю, `NoNewPrivs=1`), root
+  сохраняет uid 0 (`uid_map 0 0 1`), non-root сохраняет uid 1000, что
+  эффективно задаёт соответствие inside 1000 ↔ host 1000; host root (0) не
+  отображён и виден внутри как 65534. Значения `uid_map` относятся к
+  user namespace читателя: при `--dev /dev` bwrap 0.12.0 создаёт
+  промежуточный userns, поэтому non-root читает изнутри sandbox
+  `1000 0 1` (второе поле относительно родительского userns), а из
+  начального namespace тот же процесс показывает `1000 1000 1`;
+  `--uid/--gid` не используются, поэтому права владельца `workdir` и
+  trusted-каталога не меняются.
 
 ### Build phase: отдельная threat model
 
@@ -260,10 +272,10 @@ untrusted-цель. Один и тот же механизм используе�
 USER_NOTIF и запрет `execve`: компиляторам и сборочным инструментам нужны
 `fork`/`exec`. Для неё действуют только:
 
-* bwrap с теми же read-only bind-корнями, `--unshare-net --unshare-pid
-  --unshare-ipc --unshare-uts`, скрытым `/tmp`, `workdir` для записи и
-  `--ro-bind` trusted-каталога в `/run/pqr-trusted` (trusted-компоненты не
-  лежат в `workdir`);
+* bwrap с теми же read-only bind-корнями, `--unshare-user --cap-drop ALL`,
+  `--unshare-net --unshare-pid --unshare-ipc --unshare-uts`, скрытым `/tmp`,
+  `workdir` для записи и `--ro-bind` trusted-каталога в
+  `/run/pqr-trusted` (trusted-компоненты не лежат в `workdir`);
 * ограничения времени, памяти, числа процессов и размера вывода, очистка
   окружения (`_program_env`) и удаление `workdir`/trusted-каталога после
   шага.

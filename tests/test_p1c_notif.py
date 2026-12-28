@@ -17,8 +17,8 @@ from pqreadiness import harness
 
 ARCH = {"x86_64": 0xC000003E, "aarch64": 0xC00000B7}
 NUMBERS = {
-    "x86_64": {"execve": 59, "seccomp": 317, "prlimit64": 302},
-    "aarch64": {"execve": 221, "seccomp": 277, "prlimit64": 261},
+    "x86_64": {"execve": 59, "seccomp": 317, "prlimit64": 302, "setrlimit": 160},
+    "aarch64": {"execve": 221, "seccomp": 277, "prlimit64": 261, "setrlimit": 164},
 }
 CLONE = {"x86_64": 56, "aarch64": 220}
 CLONE3 = 435
@@ -238,6 +238,25 @@ def test_builder_prlimit_write_policy_is_cpu_only(machine):
         assert _run_filter(program, arch, prlimit, (0, 7, 0)) == scope["ALLOW"]
         assert _run_filter(program, arch, prlimit, (0, 7, 1)) == scope["DENY"]
         assert _run_filter(program, arch, prlimit, (1, 6, 1)) == scope["DENY"]
+
+
+@pytest.mark.parametrize("machine", ["x86_64", "aarch64"])
+def test_builder_setrlimit_write_policy_is_cpu_only(machine):
+    scope = _load_scope(machine=machine)
+    assert scope["SETRLIMIT"] == {"x86_64": 160, "aarch64": 164}
+    assert NUMBERS[machine]["setrlimit"] == scope["SETRLIMIT"][machine]
+    setrlimit = NUMBERS[machine]["setrlimit"]
+    arch = ARCH[machine]
+    assert scope["PRLIMIT_WRITE_RESOURCES"] == (0,)
+    modes = [(True, False), (False, False)]
+    if machine == "x86_64":
+        modes.append((False, True))
+    for deny_exec, notif_exec in modes:
+        program = scope["_build_process_filter"](machine, deny_exec, notif_exec)
+        assert _run_filter(program, arch, setrlimit, (0,)) == scope["ALLOW"]
+        for resource in (1, 4, 6, 7, 9):
+            assert _run_filter(program, arch, setrlimit,
+                               (resource,)) == scope["DENY"], resource
 
 
 def test_builder_notif_exec_rules_x86_64():

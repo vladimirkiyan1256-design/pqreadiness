@@ -63,6 +63,8 @@ except importlib.metadata.PackageNotFoundError:  # pragma: no cover
 DEFAULT_TIMEOUT = 10.0
 DEFAULT_CPU_SECONDS = 5
 DEFAULT_MEMORY_MB = 512
+MIN_BUILD_MEMORY_MB = 1024
+MAX_COMMAND_MEMORY_MB = 4096
 DEFAULT_FILE_MB = 8
 PAYLOAD_PREFIX = "PQR_PROBE_PAYLOAD_V1:"
 MAX_PAYLOAD_BYTES = 1024 * 1024
@@ -160,6 +162,7 @@ BLOCKED = {
     "aarch64": (117, 129, 130, 131, 138, 240, 270, 271, 424),
 }
 PRLIMIT64 = {"x86_64": 302, "aarch64": 261}
+SETRLIMIT = {"x86_64": 160, "aarch64": 164}
 ARCH = {"x86_64": 0xC000003E, "aarch64": 0xC00000B7}
 SECCOMP_SYSCALL = {"x86_64": 317, "aarch64": 277}
 CLONE_SYSCALL = {"x86_64": 56, "aarch64": 220}
@@ -188,8 +191,9 @@ def _namespace_mount_numbers(machine):
 def _build_process_filter(machine, deny_exec=False, notif_exec=False):
     native_arch = ARCH.get(machine)
     prlimit = PRLIMIT64.get(machine)
+    setrlimit = SETRLIMIT.get(machine)
     clone = CLONE_SYSCALL.get(machine)
-    if native_arch is None or prlimit is None or clone is None:
+    if native_arch is None or prlimit is None or setrlimit is None or clone is None:
         raise SeccompInstallError(
             "unsupported architecture for process filter: %s" % machine)
     if deny_exec and notif_exec:
@@ -235,6 +239,13 @@ def _build_process_filter(machine, deny_exec=False, notif_exec=False):
     emit(0x20, 36)                                   # args[2] high: new_limit
     emit(0x15, 0, jt="allow", jf="deny")
     label("not_prlimit")
+    emit(0x15, setrlimit, jt="setrlimit_self", jf="not_setrlimit")
+    label("setrlimit_self")
+    emit(0x20, 16)                                   # args[0] low: resource
+    for resource in PRLIMIT_WRITE_RESOURCES:
+        emit(0x15, resource, jt="allow", jf=0)
+    emit(0x06, DENY)
+    label("not_setrlimit")
     emit(0x15, clone, jt="clone_check", jf="not_clone")
     label("clone_check")
     emit(0x20, 20)                                   # clone flags high word
@@ -797,7 +808,8 @@ if os.environ.get("PQR_TEST_LIMITS"):
     _cpu = max(1, int(_limits["cpu_seconds"]))
     _mem = int(_limits["memory_mb"]) * 1024 * 1024
     _file = int(_limits["file_mb"]) * 1024 * 1024
-    # The process filter only allows changing RLIMIT_CPU.
+    # The process filter allows changing only RLIMIT_CPU, through both
+    # prlimit64 and raw setrlimit; every other rlimit write returns EPERM.
     # RLIMIT_NPROC retains the launcher's inherited value; the launcher
     # has already applied the other limits before exec, so these are
     # best-effort.
@@ -926,6 +938,18 @@ class Run:
 
 
 SANDBOX = "bwrap"
+# Every sandbox invocation enters a new user namespace with all capability
+# sets dropped (measured with bwrap 0.12.0): a root caller keeps uid 0
+# (uid_map "0 0 1"), and a non-root caller keeps uid 1000, which is the
+# effective inside 1000 <-> host 1000 mapping; host root (0) is unmapped and
+# appears inside as 65534.  uid_map values are relative to the reader's user
+# namespace: with --dev /dev bwrap nests the sandbox userns, so non-root
+# reads "1000 0 1" inside the sandbox (second field relative to the
+# intermediate userns) and "1000 1000 1" from the initial namespace.
+# CapInh/CapPrm/CapEff/CapBnd/CapAmb are zero in both cases.  No --uid/--gid
+# remap is added: workdir and trusted ownership stay unchanged while
+# capabilities are gone.
+SANDBOX_IDENTITY_OPTIONS = ("--unshare-user", "--cap-drop", "ALL")
 _SANDBOX_AVAILABLE: bool | None = None
 
 
@@ -1192,7 +1216,8 @@ def _probe_sandbox() -> bool:
         ]
         for src in _runspace_binds():
             command.extend(["--ro-bind", str(src), str(src)])
-        command.extend(["--unshare-net", "--unshare-pid",
+        command.extend([*SANDBOX_IDENTITY_OPTIONS,
+                        "--unshare-net", "--unshare-pid",
                         "--unshare-ipc", "--unshare-uts",
                         "--setenv", "PATH", "/usr/local/bin:/usr/bin:/bin",
                         "--", _runtime_python(), "-c",
@@ -1393,6 +1418,7 @@ def _execute_probe(script: str, *, root: str | Path,
         command.extend([
             "--bind", str(workdir), str(workdir),
             "--chdir", str(workdir),
+            *SANDBOX_IDENTITY_OPTIONS,
             "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
         ])
         for key, value in env.items():
@@ -2472,8 +2498,12 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
     Every command runs under the same bubblewrap sandbox with its own resource
     limits.  A command with ``"phase": "build"`` is a compiler invocation and
     gets a larger budget for the build itself (``BUILD_TIMEOUT``, more memory)
-    because the caller's limits describe the probe run, not compilation; the
-    final run step uses the given limits exactly.  ``probe_sha256`` covers the
+    because the caller's limits describe the probe run, not compilation.  The
+    run step uses ``limits.memory_mb`` as its base and the build step uses
+    ``max(limits.memory_mb, MIN_BUILD_MEMORY_MB)``; a command ``memory_mb``
+    may raise that base up to ``MAX_COMMAND_MEMORY_MB``.  Values above the
+    ceiling are rejected by :func:`pqreadiness.verification.engine.program_probe`
+    and clamped here for direct callers.  ``probe_sha256`` covers the
     declared files and commands, so a provenance record names the exact
     generated source that ran.
 
@@ -2502,6 +2532,15 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
         return Run(limits=limits, probe_sha256=probe_hash, isolated=False, sandbox="",
                    error="program has no executable command",
                    run_id=secrets.token_hex(16), started_at=started_at)
+    for command in declared_commands:
+        if "memory_mb" in command:
+            requested = command["memory_mb"]
+            if (isinstance(requested, bool) or not isinstance(requested, int)
+                    or requested <= 0):
+                return Run(limits=limits, probe_sha256=probe_hash,
+                           isolated=False, sandbox="",
+                           error="invalid command memory_mb",
+                           run_id=secrets.token_hex(16), started_at=started_at)
     binary = shutil.which(SANDBOX)
     if not binary or not available():
         return Run(
@@ -2548,17 +2587,19 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
             if phase == "build":
                 timeout = max(limits.timeout, 60.0)
                 cpu = max(limits.cpu_seconds, 30)
-                mem = max(limits.memory_mb, 1024)
+                base_mem = max(limits.memory_mb, MIN_BUILD_MEMORY_MB)
                 nproc = 1024
             else:
                 if run_started is None:
                     run_started = time.monotonic()
                 timeout = limits.timeout
                 cpu = limits.cpu_seconds
-                mem = limits.memory_mb
+                base_mem = limits.memory_mb
                 nproc = 128
-            if command.get("memory_mb"):
-                mem = max(mem, int(command["memory_mb"]))
+            mem = base_mem
+            if "memory_mb" in command:
+                mem = max(base_mem, min(command["memory_mb"],
+                                        MAX_COMMAND_MEMORY_MB))
             remaining = timeout - (time.monotonic() - run_started) if phase != "build" else timeout
             if remaining <= 0:
                 timed_out = True
@@ -2587,6 +2628,7 @@ def _execute_program(files: Mapping[str, str], commands: list[Mapping[str, Any]]
             sandbox.extend([
                 "--bind", str(workdir), str(workdir),
                 "--chdir", str(workdir),
+                *SANDBOX_IDENTITY_OPTIONS,
                 "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
             ])
             for key, value in step_env.items():

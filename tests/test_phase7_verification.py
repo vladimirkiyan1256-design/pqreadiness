@@ -469,8 +469,10 @@ def test_bwrap_command_never_mounts_root(tmp_path, monkeypatch):
             assert target != "/", "bwrap mounts the whole host filesystem"
     assert "--ro-bind" in command
     for flag in ("--unshare-net", "--unshare-pid", "--unshare-ipc",
-                 "--unshare-uts", "--clearenv"):
+                 "--unshare-uts", "--clearenv", "--unshare-user"):
         assert flag in command
+    assert command[command.index("--cap-drop") + 1] == "ALL"
+    assert "--uid" not in command and "--gid" not in command
     # run() builds the same command shape: probe root read-only, workdir
     # writable, and no "/" bind anywhere.
     seen.clear()
@@ -495,6 +497,31 @@ def test_bwrap_command_never_mounts_root(tmp_path, monkeypatch):
     writable = [command[i + 2] for i, flag in enumerate(command)
                 if flag == "--bind"]
     assert str(root) not in writable
+    assert "--unshare-user" in command
+    assert command[command.index("--cap-drop") + 1] == "ALL"
+    assert "--uid" not in command and "--gid" not in command
+
+
+def test_bwrap_available_false_when_identity_options_are_rejected(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+
+    class _Rejected:
+        returncode = 1
+
+    def _run(command, **kwargs):
+        assert "--unshare-user" in command
+        assert command[command.index("--cap-drop") + 1] == "ALL"
+        return _Rejected()
+
+    monkeypatch.setattr(harness, "_SANDBOX_AVAILABLE", None)
+    monkeypatch.setattr(harness.shutil, "which", lambda name: "/usr/bin/bwrap")
+    monkeypatch.setattr(harness.subprocess, "run", _run)
+    harness._RUNTIME_BINDS = None
+    assert harness.available() is False
+    result = harness.run("finish('reproduced', 'x')\n", root=root,
+                         limits=harness.Limits(timeout=10))
+    assert result.isolated is False
+    assert result.provenance()["attested"] is False
 
 
 def test_fallback_never_creates_confirming_provenance(tmp_path, monkeypatch):
@@ -747,6 +774,31 @@ def test_program_probe_descriptor_validation():
     ):
         reason = probe_problem(invalid)
         assert expected in reason
+
+    def with_memory(value):
+        return {
+            "language": "go",
+            "files": {"a": "b"},
+            "commands": [{"argv": ["x"], "phase": "run", "memory_mb": value}],
+        }
+
+    at_ceiling, reason = program_probe(with_memory(4096))
+    assert reason == ""
+    assert at_ceiling is not None
+    assert at_ceiling["commands"][0]["memory_mb"] == 4096
+    for invalid, expected in (
+        (4097, "memory_mb"),
+        (1048576, "memory_mb"),
+        (0, "memory_mb"),
+        (-5, "memory_mb"),
+        (True, "memory_mb"),
+        (1.5, "memory_mb"),
+        ("4096", "memory_mb"),
+        (None, "memory_mb"),
+    ):
+        rejected, reason = program_probe(with_memory(invalid))
+        assert rejected is None, invalid
+        assert expected in reason, (invalid, reason)
 
 
 def test_engine_dispatches_language_program_probe_to_run_program(tmp_path, monkeypatch):

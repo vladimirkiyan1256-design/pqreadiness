@@ -44,6 +44,9 @@ class CryptoAsset:
     confidence: str = ""
     analysis_completeness: str = ""
     exploitability: str = ""
+    # Directory asset.location is relative to (the scan target: a directory,
+    # or the parent of a single file); set by run_scan, not serialized.
+    scan_base: str = ""
 
     @property
     def asset_id(self) -> str:

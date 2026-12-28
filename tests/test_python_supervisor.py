@@ -313,6 +313,39 @@ def test_child_prlimit_is_limited_to_own_cpu_resource(tmp_path):
         assert f"RES {label} OK" not in proc.stderr
 
 
+def test_child_raw_setrlimit_is_limited_to_cpu_resource(tmp_path):
+    proc = _run_supervised(tmp_path, (
+        "import ctypes, errno, json, os, resource, sys\n"
+        "class Rlimit(ctypes.Structure):\n"
+        "    _fields_ = [('cur', ctypes.c_ulonglong), ('max', ctypes.c_ulonglong)]\n"
+        "libc = ctypes.CDLL(None, use_errno=True)\n"
+        "libc.syscall.restype = ctypes.c_long\n"
+        "number = 160 if os.uname().machine == 'x86_64' else 164\n"
+        "def raw(res):\n"
+        "    cur, hard = resource.getrlimit(res)\n"
+        "    lim = Rlimit(cur, hard)\n"
+        "    ctypes.set_errno(0)\n"
+        "    rc = libc.syscall(ctypes.c_long(number), ctypes.c_long(res),\n"
+        "                      ctypes.byref(lim))\n"
+        "    return [int(rc), int(ctypes.get_errno()) if rc < 0 else 0]\n"
+        "out = {'cpu': raw(resource.RLIMIT_CPU), 'as': raw(resource.RLIMIT_AS),\n"
+        "       'fsize': raw(resource.RLIMIT_FSIZE), 'core': raw(resource.RLIMIT_CORE),\n"
+        "       'nproc': raw(resource.RLIMIT_NPROC), 'nofile': raw(resource.RLIMIT_NOFILE)}\n"
+        "print('RAW_SETRLIMIT ' + json.dumps(out), file=sys.stderr)\n"
+        "resource.setrlimit(resource.RLIMIT_CPU, (5, 5))\n"
+        "print('SETRLIMIT_OK', file=sys.stderr)\n"
+        "finish('not-reproduced', 'real')\n"
+    ))
+    assert _payload(proc) == {"outcome": "not-reproduced", "detail": "real"}
+    line = next(line for line in proc.stderr.splitlines()
+                if line.startswith("RAW_SETRLIMIT "))
+    observed = json.loads(line[len("RAW_SETRLIMIT "):])
+    assert observed["cpu"] == [0, 0]
+    for name in ("as", "fsize", "core", "nproc", "nofile"):
+        assert observed[name] == [-1, 1], (name, observed[name])
+    assert "SETRLIMIT_OK" in proc.stderr
+
+
 def test_probe_preamble_with_test_limits_runs_under_filter(tmp_path):
     limits = harness.Limits()
     proc = _run_supervised(

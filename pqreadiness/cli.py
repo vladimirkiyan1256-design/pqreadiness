@@ -51,9 +51,12 @@ def run_scan(paths: list[str], endpoints: list[tuple[str, int]], timeout: float,
     result.exclude_patterns = patterns
     result.default_exclude = defaults
     for path in paths:
-        source_detect.scan_path(path, result, exclude_tests=exclude_tests, exclude=scan_patterns)
-        result.dependencies.extend(manifests.scan_path(path, exclude=scan_patterns))
         base = Path(path).parent if Path(path).is_file() else Path(path)
+        n0 = len(result.assets)
+        source_detect.scan_path(path, result, exclude_tests=exclude_tests, exclude=scan_patterns)
+        for asset in result.assets[n0:]:
+            asset.scan_base = str(base)
+        result.dependencies.extend(manifests.scan_path(path, exclude=scan_patterns))
         for manifest in manifests.manifest_files(path, exclude=scan_patterns):
             result.manifest_files.append(str(manifest.relative_to(base)))
     if endpoints:
@@ -1645,13 +1648,22 @@ def main(argv: list[str] | None = None) -> int:
         from .git import GitError, history_report, is_repo
 
         if is_repo(args.paths[0]):
-            items = [
-                {"algorithm": asset.algorithm.label, "severity": asset.algorithm.severity,
-                 "location": asset.location, "line": asset.line, "evidence": asset.evidence}
-                for asset in result.assets if asset.surface == "source"
-            ]
+            # asset.location is relative to each scan target's base; group the
+            # assets by that base so every group resolves against its own
+            # directory (a single base would misattribute other targets).
+            groups: dict[str, list[dict]] = {}
+            for asset in result.assets:
+                if asset.surface != "source":
+                    continue
+                groups.setdefault(asset.scan_base, []).append(
+                    {"algorithm": asset.algorithm.label, "severity": asset.algorithm.severity,
+                     "location": asset.location, "line": asset.line, "evidence": asset.evidence})
             try:
-                rows = history_report(args.paths[0], items)
+                rows: list[dict] = []
+                for scan_base, items in groups.items():
+                    rows.extend(history_report(
+                        args.paths[0], items,
+                        base=Path(scan_base) if scan_base else None))
             except GitError as exc:
                 print(f"warning: git history: {exc}", file=sys.stderr)
             else:

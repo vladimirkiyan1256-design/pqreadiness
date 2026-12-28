@@ -22,12 +22,12 @@ _ENOSYS_RET = 0x50026
 
 _SYSCALLS = {
     "x86_64": {
-        "arch": 0xC000003E, "seccomp": 317, "prlimit64": 302,
+        "arch": 0xC000003E, "seccomp": 317, "prlimit64": 302, "setrlimit": 160,
         "fork": 57, "vfork": 58, "clone": 56, "clone3": 435,
         "execve": 59, "execveat": 322,
     },
     "aarch64": {
-        "arch": 0xC00000B7, "seccomp": 277, "prlimit64": 261,
+        "arch": 0xC00000B7, "seccomp": 277, "prlimit64": 261, "setrlimit": 164,
         "fork": None, "vfork": None, "clone": 220, "clone3": 435,
         "execve": 221, "execveat": 281,
     },
@@ -362,6 +362,21 @@ def test_filter_unit_program_pins_numbers_and_rules(machine):
     assert _run_filter(strict, arch, prlimit, (0, 7, 1)) == _DENY
     assert _run_filter(strict, arch, prlimit, (1, 6, 1)) == _DENY
 
+    setrlimit = numbers["setrlimit"]
+    for program in (strict, lax):
+        assert _run_filter(program, arch, setrlimit, (0,)) == _ALLOW
+        for resource in (1, 4, 6, 7, 9):
+            assert _run_filter(program, arch, setrlimit,
+                               (resource,)) == _DENY, resource
+
+
+def test_setrlimit_missing_architecture_entry_fails_closed():
+    scope = _load_seccomp_scope()
+    scope["SETRLIMIT"] = {"x86_64": 160}
+    with pytest.raises(scope["SeccompInstallError"],
+                       match="unsupported architecture for process filter: aarch64"):
+        scope["_build_process_filter"]("aarch64", True)
+
 
 def test_unsupported_architecture_is_rejected():
     scope = _load_seccomp_scope()
@@ -377,7 +392,8 @@ def test_syscall_numbers_match_kernel_headers():
     expected = _numbers()
     scope = _load_seccomp_scope()
     names = ("fork", "vfork", "clone", "clone3", "execve", "execveat",
-             "seccomp", "prlimit64", *sorted(scope["NAMESPACE_MOUNT_SYSCALLS"]))
+             "seccomp", "prlimit64", "setrlimit",
+             *sorted(scope["NAMESPACE_MOUNT_SYSCALLS"]))
     for name in names:
         if name in scope["NAMESPACE_MOUNT_SYSCALLS"]:
             expected_number = scope["NAMESPACE_MOUNT_SYSCALLS"][name].get(
@@ -1263,6 +1279,9 @@ def _bwrap_options(args):
         elif arg in ("--dev", "--proc", "--tmpfs", "--chdir", "--dir"):
             options.setdefault(arg, []).append(args[i + 1])
             i += 2
+        elif arg == "--cap-drop":
+            options["--cap-drop"] = args[i + 1]
+            i += 2
         else:
             options.setdefault("flags", []).append(arg)
             i += 1
@@ -1294,6 +1313,8 @@ def test_production_probe_uses_trusted_ro_mount_and_no_host_path_fallback(tmp_pa
     lines = capture.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     options, command = _bwrap_options(json.loads(lines[0]))
+    assert "--unshare-user" in options["flags"]
+    assert options["--cap-drop"] == "ALL"
     workdir = options["--chdir"][0]
     ro = {dest: src for src, dest in options["--ro-bind"]}
     assert "/run/pqr-trusted" in ro
@@ -1353,6 +1374,8 @@ def test_production_program_build_boundary_and_run_confinement(tmp_path, monkeyp
     build_options, build_cmd = _bwrap_options(json.loads(lines[0]))
     run_options, run_cmd = _bwrap_options(json.loads(lines[1]))
     for options, label in ((build_options, "build"), (run_options, "run")):
+        assert "--unshare-user" in options["flags"], label
+        assert options["--cap-drop"] == "ALL", label
         ro = {dest: src for src, dest in options["--ro-bind"]}
         workdir = options["--chdir"][0]
         assert "/run/pqr-trusted" in ro, label
@@ -1377,6 +1400,100 @@ def test_production_program_build_boundary_and_run_confinement(tmp_path, monkeyp
     manifest = json.loads(run_env["PQR_CONFINED_RESOLVE"])
     assert str(host_bin) not in manifest["path"]
     assert all(_inside_any(entry, manifest["ro_roots"]) for entry in manifest["path"])
+
+
+def test_every_bwrap_invocation_drops_capabilities_in_user_namespace(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    root.mkdir()
+    stub, capture = _capture_stub(tmp_path, monkeypatch)
+    capture.write_text("", encoding="utf-8")
+    monkeypatch.setattr(harness, "_SANDBOX_AVAILABLE", None)
+    assert harness.available() is True
+    python = harness._runtime_python()
+    harness.run("finish('reproduced', 'x')\n", root=root,
+                limits=harness.Limits(timeout=10))
+    harness.run_program(
+        {"step.py": "print('x')\n"},
+        [{"phase": "build", "argv": [python, "-s", "-B", "step.py"]},
+         {"phase": "run", "argv": [python, "-s", "-B", "step.py"]}],
+        root=root, limits=harness.Limits(timeout=10))
+    lines = capture.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 4
+    for line in lines:
+        raw = json.loads(line)
+        assert "--unshare-user" in raw
+        position = raw.index("--unshare-user")
+        assert raw[position:position + 3] == ["--unshare-user", "--cap-drop", "ALL"]
+        assert raw[position + 3:position + 7] == [
+            "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts"]
+        assert "--uid" not in raw and "--gid" not in raw
+
+
+def test_program_command_memory_limit_is_floor_clamped_and_capped(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    root.mkdir()
+    stub, capture = _capture_stub(tmp_path, monkeypatch)
+    monkeypatch.setattr(harness, "_SANDBOX_AVAILABLE", None)
+    assert harness.available() is True
+    python = harness._runtime_python()
+    step = [python, "-s", "-B", "step.py"]
+    original_collect = harness._collect_process
+
+    def collect(command, **kwargs):
+        exit_code, out, err, timed_out, oversized = original_collect(command, **kwargs)
+        if exit_code != 0 and harness.RELAY_FLAG in command:
+            return 0, out, err, False, False
+        return exit_code, out, err, timed_out, oversized
+
+    monkeypatch.setattr(harness, "_collect_process", collect)
+
+    def captured_mem(commands, limits):
+        capture.write_text("", encoding="utf-8")
+        harness.run_program({"step.py": "print('x')\n"}, commands, root=root,
+                            limits=limits)
+        lines = capture.read_text(encoding="utf-8").splitlines()
+        assert len(lines) == len(commands)
+        return [dict(_bwrap_options(json.loads(line))[0]["--setenv"])["PQR_LIMIT_MEM"]
+                for line in lines]
+
+    low = harness.Limits(timeout=10, memory_mb=512)
+    high = harness.Limits(timeout=10, memory_mb=8192)
+    assert harness.MIN_BUILD_MEMORY_MB == 1024
+    assert harness.MAX_COMMAND_MEMORY_MB == 4096
+    commands = [
+        {"phase": "run", "argv": step, "memory_mb": 1048576},
+        {"phase": "build", "argv": step, "memory_mb": 1048576},
+        {"phase": "run", "argv": step, "memory_mb": 4096},
+        {"phase": "run", "argv": step},
+        {"phase": "build", "argv": step},
+    ]
+    assert captured_mem(commands, low) == ["4096", "4096", "4096", "512", "1024"]
+    assert captured_mem(
+        [{"phase": "run", "argv": step, "memory_mb": 2048}], high) == ["8192"]
+    assert captured_mem(
+        [{"phase": "run", "argv": step, "memory_mb": 512}], high) == ["8192"]
+
+
+def test_program_rejects_invalid_memory_before_any_execution(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    root.mkdir()
+    stub, capture = _capture_stub(tmp_path, monkeypatch)
+    monkeypatch.setattr(harness, "_SANDBOX_AVAILABLE", None)
+    assert harness.available() is True
+    python = harness._runtime_python()
+    step = [python, "-s", "-B", "step.py"]
+    for bad in (0, -5, True, False, 1.5, "4096", None):
+        capture.write_text("", encoding="utf-8")
+        run = harness.run_program(
+            {"step.py": "print('x')\n"},
+            [{"phase": "build", "argv": step},
+             {"phase": "run", "argv": step, "memory_mb": bad}],
+            root=root, limits=harness.Limits(timeout=10))
+        assert run.isolated is False, bad
+        assert run.sandbox == "", bad
+        assert run.error == "invalid command memory_mb", bad
+        assert run.result is None, bad
+        assert capture.read_text(encoding="utf-8") == "", bad
 
 
 def test_supervisor_confined_relay_reemits_payload_and_strips_protocol_env(tmp_path):

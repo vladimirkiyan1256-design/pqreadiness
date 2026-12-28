@@ -45,6 +45,10 @@ MANDATORY = (
     "test_real_bwrap_probe_trusted_mount_immutability_and_fds",
     "test_real_bwrap_program_run_trusted_mount_immutability_and_exec",
     "test_real_bwrap_build_boundary_allows_fork_and_run_stays_confined",
+    "test_real_bwrap_probe_runs_without_capabilities_in_userns",
+    "test_real_bwrap_root_probe_has_no_capabilities",
+    "test_real_bwrap_probe_cannot_change_rlimits_via_raw_setrlimit",
+    "test_real_bwrap_command_memory_ceiling_is_enforced",
 )
 
 _SCOPE = None
@@ -1212,6 +1216,12 @@ def attempt(fn):
     except OSError as exc:
         return "errno-%d" % exc.errno
 
+def listing(fn):
+    try:
+        return sorted(fn(), key=int)
+    except OSError as exc:
+        return "errno-%d" % exc.errno
+
 relay = os.getppid()
 facts = {
     "pid": os.getpid(),
@@ -1219,6 +1229,7 @@ facts = {
     "relay_pid": relay,
     "status": status(),
     "listdir": attempt(lambda: os.listdir("/proc/%d/fd" % relay)),
+    "listdir_entries": listing(lambda: os.listdir("/proc/%d/fd" % relay)),
     "readlink": {},
     "open": {},
     "mem": attempt(lambda: os.close(os.open("/proc/%d/mem" % relay, os.O_RDWR))),
@@ -1257,14 +1268,33 @@ os.write(3, ("PQR_PROBE_PAYLOAD_V1:"
     assert status["Seccomp"] == "2", status
     assert status["NoNewPrivs"] == "1", status
     assert int(status["CapEff"], 16) & (1 << 19) == 0, status
-    assert facts["listdir"] == "errno-13", facts["listdir"]
     assert facts["mem"] == "errno-13", facts["mem"]
     assert facts["environ"] == "errno-13", facts["environ"]
     assert set(facts["readlink"]) == {str(n) for n in range(3, 65)}
-    bad_readlink = {k: v for k, v in facts["readlink"].items() if v != "errno-13"}
-    bad_open = {k: v for k, v in facts["open"].items() if v != "errno-13"}
-    assert bad_readlink == {}, bad_readlink
-    assert bad_open == {}, bad_open
+    if os.getuid() == 0:
+        # The non-dumpable relay's /proc/<pid>/fd directory is owned by uid 0
+        # inside the sandbox userns (mode 0500), so a root probe may readdir
+        # fd numbers; lookups of existing fds must still be denied and
+        # missing fds report ENOENT.
+        entries = facts["listdir_entries"]
+        if facts["listdir"] == "errno-13":
+            assert entries == "errno-13", entries
+            listed = set()
+        else:
+            assert facts["listdir"] == "ok", facts["listdir"]
+            assert isinstance(entries, list), entries
+            assert all(entry.isdigit() for entry in entries), entries
+            listed = set(entries)
+        for key, value in facts["readlink"].items():
+            expected = ("errno-13",) if key in listed else ("errno-13", "errno-2")
+            assert value in expected, (key, value)
+            assert facts["open"][key] in expected, (key, facts["open"][key])
+    else:
+        assert facts["listdir"] == "errno-13", facts["listdir"]
+        bad_readlink = {k: v for k, v in facts["readlink"].items() if v != "errno-13"}
+        bad_open = {k: v for k, v in facts["open"].items() if v != "errno-13"}
+        assert bad_readlink == {}, bad_readlink
+        assert bad_open == {}, bad_open
     assert facts["self_listdir_ok"] is True, facts
     assert facts["self_open"] == "ok", facts
     assert facts["own_socket_fds"] == [], facts
@@ -1788,3 +1818,232 @@ def test_real_bwrap_build_boundary_allows_fork_and_run_stays_confined(require_bw
     assert facts["run_mount_options"] and "ro" in facts["run_mount_options"].split(","), facts
     assert facts["run_fork"][0] == -1 and facts["run_fork"][1] == errno.EPERM, facts
     assert facts["run_execve"] == [-1, errno.EPERM], facts
+
+
+_IDENTITY_BUILD = r'''
+import json, os
+status = {}
+for line in open("/proc/self/status"):
+    if line.startswith(("Cap", "NoNewPrivs")):
+        key, value = line.split(":", 1)
+        status[key] = value.strip()
+facts = {
+    "uid": os.getuid(),
+    "uid_map": open("/proc/self/uid_map").read().split(),
+    "status": status,
+    "ns_user": os.readlink("/proc/self/ns/user"),
+    "ns_pid": os.readlink("/proc/self/ns/pid"),
+}
+open("build_identity.json", "w").write(json.dumps(facts))
+'''
+
+_IDENTITY_PROBE = r'''
+import ctypes, errno, json, os
+def _status():
+    out = {}
+    for line in open("/proc/self/status"):
+        if line.startswith(("Cap", "NoNewPrivs")):
+            key, value = line.split(":", 1)
+            out[key] = value.strip()
+    return out
+def _error(fn):
+    try:
+        fn()
+        return None
+    except OSError as exc:
+        return exc.errno
+target = 65534 if os.getuid() != 65534 else 65533
+open("probe_owned", "w").write("x")
+libc = ctypes.CDLL(None, use_errno=True)
+libc.setuid.argtypes = [ctypes.c_uint]
+libc.setuid.restype = ctypes.c_int
+facts = {
+    "uid": os.getuid(),
+    "euid": os.geteuid(),
+    "gid": os.getgid(),
+    "uid_map": open("/proc/self/uid_map").read().split(),
+    "status": _status(),
+    "ns_user": os.readlink("/proc/self/ns/user"),
+    "ns_pid": os.readlink("/proc/self/ns/pid"),
+    "workdir_write": os.path.exists("probe_owned"),
+    "chown": _error(lambda: os.chown("probe_owned", target, target)),
+    "trusted_write": _error(lambda: open("/run/pqr-trusted/_f5_probe", "w").close()),
+    "build": json.load(open("build_identity.json")),
+}
+ctypes.set_errno(0)
+rc = int(libc.setuid(target))
+facts["setuid"] = [rc, int(ctypes.get_errno()) if rc != 0 else 0]
+os.write(3, ("PQR_PROBE_PAYLOAD_V1:" + json.dumps(
+    {"outcome": "evidence", "facts": facts}) + "\n").encode())
+'''
+
+_IDENTITY_COMMANDS = [
+    {"phase": "build", "argv": [RUNNER, "-s", "-B", "build.py"]},
+    {"phase": "run", "argv": [RUNNER, "-s", "-B", "probe.py"]},
+]
+
+
+def _assert_zero_capabilities(facts, *, root):
+    status = facts["status"]
+    for key in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb"):
+        assert status[key] == "0000000000000000", (key, status[key])
+    assert status["NoNewPrivs"] == "1", status
+    assert facts["ns_user"] != os.readlink("/proc/self/ns/user")
+    assert facts["ns_pid"] != os.readlink("/proc/self/ns/pid")
+    uid_map = facts["uid_map"]
+    assert len(uid_map) == 3 and uid_map[2] == "1", uid_map
+    assert uid_map[0] == str(facts["uid"]), uid_map
+    if root:
+        assert facts["uid"] == 0 and uid_map == ["0", "0", "1"], (facts["uid"], uid_map)
+    else:
+        assert facts["uid"] == os.geteuid()
+        assert uid_map[1] in ("0", str(facts["uid"])), uid_map
+
+
+def test_real_bwrap_probe_runs_without_capabilities_in_userns(require_bwrap, tmp_path):
+    _platform_ready()
+    run = _run_python(
+        tmp_path, _IDENTITY_PROBE,
+        extra_files={"build.py": _IDENTITY_BUILD},
+        commands=_IDENTITY_COMMANDS,
+    )
+    facts = _expect_payload(run)["facts"]
+    assert facts["uid"] == os.geteuid()
+    _assert_zero_capabilities(facts, root=False)
+    assert facts["workdir_write"] is True
+    assert facts["chown"] in (errno.EPERM, errno.EACCES, errno.EINVAL), facts
+    assert facts["trusted_write"] in (errno.EROFS, errno.EACCES, errno.EPERM), facts
+    assert facts["setuid"][0] != 0 and facts["setuid"][1] in (
+        errno.EPERM, errno.EACCES, errno.EINVAL), facts
+    build = facts["build"]
+    _assert_zero_capabilities(build, root=False)
+    assert build["ns_user"] != facts["ns_user"]
+    assert build["ns_pid"] != facts["ns_pid"]
+
+
+def test_real_bwrap_root_probe_has_no_capabilities(require_bwrap, tmp_path):
+    _platform_ready()
+    run = _run_python(
+        tmp_path, _IDENTITY_PROBE,
+        extra_files={"build.py": _IDENTITY_BUILD},
+        commands=_IDENTITY_COMMANDS,
+    )
+    facts = _expect_payload(run)["facts"]
+    root = os.geteuid() == 0
+    _assert_zero_capabilities(facts, root=root)
+    assert facts["workdir_write"] is True
+    assert facts["chown"] in (errno.EPERM, errno.EACCES, errno.EINVAL), facts
+    assert facts["trusted_write"] in (errno.EROFS, errno.EACCES, errno.EPERM), facts
+    assert facts["setuid"][0] != 0 and facts["setuid"][1] in (
+        errno.EPERM, errno.EACCES, errno.EINVAL), facts
+    build = facts["build"]
+    _assert_zero_capabilities(build, root=root)
+    assert build["ns_user"] != facts["ns_user"]
+    assert build["ns_pid"] != facts["ns_pid"]
+
+
+_SETRLIMIT_PROBE = r'''
+import ctypes, errno, json, os, resource
+class Rlimit(ctypes.Structure):
+    _fields_ = [("cur", ctypes.c_ulonglong), ("max", ctypes.c_ulonglong)]
+libc = ctypes.CDLL(None, use_errno=True)
+libc.syscall.restype = ctypes.c_long
+number = {"x86_64": 160, "aarch64": 164}[os.uname().machine]
+def raw(res, cur=None, hard=None):
+    old = resource.getrlimit(res)
+    if cur is None:
+        cur, hard = old
+    lim = Rlimit(cur, hard)
+    ctypes.set_errno(0)
+    rc = libc.syscall(ctypes.c_long(number), ctypes.c_long(res), ctypes.byref(lim))
+    return [int(rc), int(ctypes.get_errno()) if rc < 0 else 0]
+before = resource.getrlimit(resource.RLIMIT_AS)
+facts = {
+    "as_before": list(before),
+    "as_raise": raw(resource.RLIMIT_AS, before[0] * 2, before[1]),
+    "fsize": raw(resource.RLIMIT_FSIZE),
+    "core": raw(resource.RLIMIT_CORE),
+    "nproc": raw(resource.RLIMIT_NPROC),
+    "nofile": raw(resource.RLIMIT_NOFILE),
+    "as_after": list(resource.getrlimit(resource.RLIMIT_AS)),
+    "cpu_raw": raw(resource.RLIMIT_CPU),
+}
+resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
+facts["cpu_python_ok"] = True
+os.write(3, ("PQR_PROBE_PAYLOAD_V1:" + json.dumps(
+    {"outcome": "evidence", "facts": facts}) + "\n").encode())
+'''
+
+
+def test_real_bwrap_probe_cannot_change_rlimits_via_raw_setrlimit(require_bwrap, tmp_path):
+    _platform_ready()
+    limits = harness.Limits(timeout=30, cpu_seconds=5, memory_mb=512, file_mb=128)
+    run = harness.run(_SETRLIMIT_PROBE, root=_root(tmp_path), limits=limits)
+    assert run.isolated is True, (run.error, run.stderr)
+    assert run.sandbox == "bwrap"
+    facts = _expect_payload(run)["facts"]
+    expected_as = [512 * 1024 * 1024, 512 * 1024 * 1024]
+    assert facts["as_before"] == expected_as, facts
+    assert facts["as_raise"] == [-1, errno.EPERM], facts
+    for name in ("fsize", "core", "nproc", "nofile"):
+        assert facts[name] == [-1, errno.EPERM], (name, facts[name])
+    assert facts["cpu_raw"] == [0, 0], facts
+    assert facts["cpu_python_ok"] is True
+    assert facts["as_after"] == expected_as, facts
+
+
+_MEMORY_PROBE = r'''
+import json, os, resource
+as_limit = list(resource.getrlimit(resource.RLIMIT_AS))
+facts = {"as": as_limit}
+if os.path.exists("build_as.json"):
+    facts["build_as"] = json.load(open("build_as.json"))
+os.write(3, ("PQR_PROBE_PAYLOAD_V1:" + json.dumps(
+    {"outcome": "evidence", "facts": facts}) + "\n").encode())
+'''
+
+_MEMORY_BUILD = r'''
+import json, os, resource
+open("build_as.json", "w").write(json.dumps(list(resource.getrlimit(resource.RLIMIT_AS))))
+'''
+
+
+def test_real_bwrap_command_memory_ceiling_is_enforced(require_bwrap, tmp_path):
+    _platform_ready()
+    mib = 1024 * 1024
+    base_limits = harness.Limits(timeout=30, cpu_seconds=20, memory_mb=512, file_mb=128)
+    cases = (
+        (base_limits, 1048576, 4096 * mib),
+        (base_limits, 2048, 2048 * mib),
+        (base_limits, None, 512 * mib),
+    )
+    for limits, requested, expected in cases:
+        command = {"phase": "run", "argv": [RUNNER, "-s", "-B", "probe.py"]}
+        if requested is not None:
+            command["memory_mb"] = requested
+        run = _run_program(tmp_path, {"probe.py": _MEMORY_PROBE}, [command],
+                           limits=limits)
+        facts = _expect_payload(run)["facts"]
+        assert facts["as"] == [expected, expected], (requested, facts)
+    high_limits = harness.Limits(timeout=30, cpu_seconds=20, memory_mb=8192, file_mb=128)
+    for requested, expected in ((2048, 8192 * mib), (None, 8192 * mib)):
+        command = {"phase": "run", "argv": [RUNNER, "-s", "-B", "probe.py"]}
+        if requested is not None:
+            command["memory_mb"] = requested
+        run = _run_program(tmp_path, {"probe.py": _MEMORY_PROBE}, [command],
+                           limits=high_limits)
+        facts = _expect_payload(run)["facts"]
+        assert facts["as"] == [expected, expected], (requested, facts)
+    build_limit = 1024 * mib
+    run = _run_program(
+        tmp_path,
+        {"probe.py": _MEMORY_PROBE, "build.py": _MEMORY_BUILD},
+        [
+            {"phase": "build", "argv": [RUNNER, "-s", "-B", "build.py"]},
+            {"phase": "run", "argv": [RUNNER, "-s", "-B", "probe.py"]},
+        ],
+        limits=base_limits,
+    )
+    facts = _expect_payload(run)["facts"]
+    assert facts["build_as"] == [build_limit, build_limit], facts
+    assert facts["as"] == [512 * mib, 512 * mib], facts
