@@ -1546,8 +1546,12 @@ def validate_r2_commit(root: Path, s2: str, r2: str, *, tip: str = APPROVED_TIP)
     return problems
 
 
-def expected_source_commit_in_rev(root: Path, revision: str, relative: str) -> str:
-    report_commit = _git(root, "log", "-1", "--format=%H", revision, "--", relative).strip()
+def expected_source_commit_in_rev(root: Path, revision: str, relative: str, *,
+                                  first_parent: bool = False) -> str:
+    args = ["log", "-1", "--format=%H"]
+    if first_parent:
+        args.append("--first-parent")
+    report_commit = _git(root, *args, revision, "--", relative).strip()
     if not report_commit:
         raise CheckError(f"в {revision} нет коммитов с отчётами")
     try:
@@ -1626,24 +1630,132 @@ def migrate_reports(root: Path, report_dir: Path, *,
                "закоммитьте report-only коммит R2 вручную")
 
 
+PULL_REQUEST_EVENT = "pull_request"
+
+
+def _pull_request_context(root: Path) -> tuple[str, str] | None:
+    """(base.sha, head.sha) события Actions pull_request или None вне PR.
+
+    Synthetic merge допускается только при точном GITHUB_EVENT_NAME=pull_request
+    и валидном payload: любая неоднозначность — CheckError (fail closed), без
+    перехода к распознаванию merge-коммита по числу родителей.
+    """
+    if os.environ.get("GITHUB_EVENT_NAME") != PULL_REQUEST_EVENT:
+        return None
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    if not event_path:
+        raise CheckError("GITHUB_EVENT_NAME=pull_request без GITHUB_EVENT_PATH")
+    try:
+        raw = Path(event_path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise CheckError(f"GITHUB_EVENT_PATH не читается: {exc}") from exc
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise CheckError(f"GITHUB_EVENT_PATH не читается как JSON: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise CheckError("GITHUB_EVENT_PATH: JSON не является объектом")
+    pull_request = payload.get("pull_request")
+    if not isinstance(pull_request, dict):
+        raise CheckError("payload события pull_request без объекта pull_request")
+    shas: dict[str, str] = {}
+    for side in ("base", "head"):
+        ref = pull_request.get(side)
+        sha = ref.get("sha") if isinstance(ref, dict) else None
+        if not isinstance(sha, str) or not SHA_FULL.fullmatch(sha):
+            raise CheckError(f"pull_request.{side}.sha не является полным "
+                             "40-символьным SHA")
+        shas[side] = sha
+    for side in ("base", "head"):
+        sha = shas[side]
+        kind = _git(root, "cat-file", "-t", sha)
+        if kind != "commit":
+            raise CheckError(f"pull_request.{side}.sha {sha[:12]} указывает на "
+                             f"объект типа {kind}, а не commit")
+    return shas["base"], shas["head"]
+
+
+def _synthetic_merge_problems(root: Path, base_sha: str, pr_head: str) -> list[str]:
+    """HEAD обязан быть synthetic merge ровно с родителями [base.sha, head.sha]."""
+    head = _git(root, "rev-parse", "HEAD").strip()
+    parents = _git(root, "rev-list", "--parents", "-n", "1", head).split()[1:]
+    if len(parents) != 2:
+        return [f"HEAD {head[:12]} не является synthetic merge с двумя родителями "
+                f"(родители: {', '.join(p[:12] for p in parents) or 'нет'})"]
+    if parents != [base_sha, pr_head]:
+        return [f"synthetic merge {head[:12]}: родители [{', '.join(p[:12] for p in parents)}] "
+                f"не равны [base={base_sha[:12]}, head={pr_head[:12]}] из события"]
+    return []
+
+
+def _merged_tree_report_problems(root: Path, pr_head: str) -> list[str]:
+    """merged tree synthetic merge совпадает с PR head по отчётам побайтно."""
+    head = _git(root, "rev-parse", "HEAD").strip()
+    problems: list[str] = []
+    directory = REPORT_PREFIX.rstrip("/")
+    merged_paths = sorted(_git(root, "ls-tree", "-r", "--name-only", head,
+                               "--", directory).splitlines())
+    branch_paths = sorted(_git(root, "ls-tree", "-r", "--name-only", pr_head,
+                               "--", directory).splitlines())
+    if merged_paths != branch_paths:
+        problems.append(f"synthetic merge {head[:12]}: состав отчётов отличается от "
+                        f"PR head {pr_head[:12]} ({merged_paths} != {branch_paths})")
+    for path in REPORT_PATHS:
+        try:
+            merged = _git_bytes(root, "show", f"{head}:{path}")
+        except CheckError as exc:
+            problems.append(f"synthetic merge {head[:12]}: {path} недоступен: {exc}")
+            continue
+        try:
+            branch = _git_bytes(root, "show", f"{pr_head}:{path}")
+        except CheckError as exc:
+            problems.append(f"PR head {pr_head[:12]}: {path} недоступен: {exc}")
+            continue
+        if merged != branch:
+            problems.append(f"synthetic merge {head[:12]}: {path} не совпадает "
+                            f"побайтно с PR head {pr_head[:12]}")
+    return problems
+
+
 def check_clean_head(root: Path, report_dir: Path, *, tip: str = APPROVED_TIP,
                      generator=None) -> tuple[list[str], str | None, int]:
     problems = origin_problems(root)
     if problems:
         return problems, None, 0
     try:
-        registry = load_registry_from_rev(root, "HEAD")
+        pr_context = _pull_request_context(root)
+    except CheckError as exc:
+        return [f"PR-контекст: {exc}"], None, 0
+    pr_head: str | None = None
+    if pr_context is not None:
+        base_sha, pr_head = pr_context
+        try:
+            problems = _synthetic_merge_problems(root, base_sha, pr_head)
+        except CheckError as exc:
+            return [f"synthetic merge: {exc}"], None, 0
+        if problems:
+            return problems, None, 0
+    revision = pr_head if pr_head is not None else "HEAD"
+    try:
+        registry = load_registry_from_rev(root, revision)
     except CheckError as exc:
         return [str(exc)], None, 0
     problems = registry_problems(root, registry, expected_tip=tip)
     if problems:
         return problems, None, 0
     try:
-        problems = active_chain_problems(root, "HEAD", boundary=tip)
+        problems = active_chain_problems(root, revision, boundary=tip)
     except CheckError as exc:
         return [str(exc)], None, 0
     if problems:
         return problems, None, 0
+    if pr_head is not None:
+        try:
+            problems = _merged_tree_report_problems(root, pr_head)
+        except CheckError as exc:
+            return [f"synthetic merge: {exc}"], None, 0
+        if problems:
+            return problems, None, 0
     head = _git(root, "rev-parse", "HEAD").strip()
     relative = report_dir.resolve().relative_to(root.resolve()).as_posix()
     findings = 0
@@ -1663,7 +1775,11 @@ def check_clean_head(root: Path, report_dir: Path, *, tip: str = APPROVED_TIP,
             else:
                 generator(fresh_dir)
             try:
-                expected = expected_source_commit(committed_dir)
+                if pr_head is not None:
+                    expected = expected_source_commit_in_rev(
+                        root, pr_head, relative, first_parent=True)
+                else:
+                    expected = expected_source_commit(committed_dir)
             except CheckError as exc:
                 return [f"project_commit: не удалось проверить происхождение: {exc}"], head, 0
             problems = check_reports(committed_dir, fresh_dir, expected)

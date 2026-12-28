@@ -668,3 +668,161 @@ def test_s2_precondition_rejects_wrong_parent(check_reports, tmp_path):
     assert _report_tree(root) == before
     assert not list(root.glob(check_reports.STAGE_PREFIX + "*"))
     assert not list(root.glob(check_reports.BACKUP_PREFIX + "*"))
+
+
+@pytest.fixture(autouse=True)
+def _isolate_actions_event(monkeypatch):
+    monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+
+
+def _write_event(tmp_path: Path, payload: object) -> Path:
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps(payload), encoding="utf-8")
+    return event
+
+
+def _pr_repo(check_reports, tmp_path: Path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    _git(root, "remote", "add", "origin", "https://github.com/vladimirkiyan1256-design/pqreadiness.git")
+    _commit(root, {"README.md": "base\n"}, "root")
+    _commit(root, {"src/a.py": "one\n"}, "source")
+    _commit(root, {"pqreadiness-out/scan.json": "{}\n", "src/a.py": "one\n"}, "mixed")
+    _commit(root, {"pqreadiness-out/report.md": "{}\n"}, "incomplete")
+    _commit(root, {f"pqreadiness-out/{name}": f"old {name}\n"
+                   for name in check_reports.REQUIRED}, "complete")
+    tip = _commit(root, {"src/b.py": "two\n"}, "tip source")
+    _git(root, "checkout", "-q", "--detach", tip)
+    base_tip = _commit(root, {"src/base.py": "base advance\n"}, "base advance")
+    _git(root, "checkout", "-q", "--detach", tip)
+    _git(root, "checkout", "-q", "-b", "pr")
+    s_pr = _commit(root, {"src/c.py": "three\n"}, "pr source")
+    r_commit = _commit(root, {f"pqreadiness-out/{name}": f"new {name}\n"
+                              for name in check_reports.REQUIRED}, "pr reports")
+    registry = _registry_for(check_reports, root, tip)
+    pr_head = _commit(root, {"pqreadiness/data/report_history_registry.json":
+                             json.dumps(registry, indent=1) + "\n"}, "pr registry")
+    _git(root, "checkout", "-q", "--detach", base_tip)
+    _git(root, "merge", "--no-ff", "-q", "-m", "synthetic merge", pr_head)
+    merge = _git(root, "rev-parse", "HEAD")
+    return {
+        "root": root, "tip": tip, "base_tip": base_tip, "s_pr": s_pr,
+        "r_commit": r_commit, "pr_head": pr_head, "merge": merge,
+    }
+
+
+def test_pull_request_context_requires_exact_event_name(check_reports, tmp_path, monkeypatch):
+    scenario = _pr_repo(check_reports, tmp_path)
+    payload = {"pull_request": {"base": {"sha": scenario["base_tip"]},
+                                "head": {"sha": scenario["pr_head"]}}}
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(_write_event(tmp_path, payload)))
+    monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
+    assert check_reports._pull_request_context(scenario["root"]) is None
+    for name in ("push", "workflow_dispatch", "Pull_Request", "", "pull_request "):
+        monkeypatch.setenv("GITHUB_EVENT_NAME", name)
+        assert check_reports._pull_request_context(scenario["root"]) is None
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    assert check_reports._pull_request_context(scenario["root"]) == (
+        scenario["base_tip"], scenario["pr_head"])
+
+
+def test_pull_request_context_rejects_bad_input_fail_closed(check_reports, tmp_path, monkeypatch):
+    scenario = _pr_repo(check_reports, tmp_path)
+    root = scenario["root"]
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    with pytest.raises(check_reports.CheckError):
+        check_reports._pull_request_context(root)
+
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "missing.json"))
+    with pytest.raises(check_reports.CheckError):
+        check_reports._pull_request_context(root)
+
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(broken))
+    with pytest.raises(check_reports.CheckError):
+        check_reports._pull_request_context(root)
+
+    bad_payloads = [
+        [],
+        {},
+        {"pull_request": "x"},
+        {"pull_request": {"base": {}, "head": {"sha": scenario["pr_head"]}}},
+        {"pull_request": {"base": {"sha": scenario["base_tip"]}, "head": {}}},
+        {"pull_request": {"base": {"sha": scenario["base_tip"][:12]},
+                          "head": {"sha": scenario["pr_head"]}}},
+        {"pull_request": {"base": {"sha": "B" * 40},
+                          "head": {"sha": scenario["pr_head"]}}},
+        {"pull_request": {"base": {"sha": scenario["base_tip"]},
+                          "head": {"sha": scenario["pr_head"] + "0"}}},
+        {"pull_request": {"base": {"sha": scenario["base_tip"]}, "head": {"sha": 42}}},
+    ]
+    for payload in bad_payloads:
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(_write_event(tmp_path, payload)))
+        with pytest.raises(check_reports.CheckError):
+            check_reports._pull_request_context(root)
+
+
+def test_pull_request_context_rejects_non_commit_objects(check_reports, tmp_path, monkeypatch):
+    scenario = _pr_repo(check_reports, tmp_path)
+    root = scenario["root"]
+    pr_head = scenario["pr_head"]
+    blob = _git(root, "rev-parse", f"{pr_head}:README.md")
+    tree = _git(root, "rev-parse", f"{pr_head}^{{tree}}")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    for bad in (blob, tree, "0" * 40):
+        payload = {"pull_request": {"base": {"sha": bad}, "head": {"sha": pr_head}}}
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(_write_event(tmp_path, payload)))
+        with pytest.raises(check_reports.CheckError):
+            check_reports._pull_request_context(root)
+    payload = {"pull_request": {"base": {"sha": scenario["base_tip"]},
+                                "head": {"sha": blob}}}
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(_write_event(tmp_path, payload)))
+    with pytest.raises(check_reports.CheckError, match="commit"):
+        check_reports._pull_request_context(root)
+
+
+def test_synthetic_merge_requires_exact_two_parent_order(check_reports, tmp_path, monkeypatch):
+    scenario = _pr_repo(check_reports, tmp_path)
+    root = scenario["root"]
+    assert check_reports._synthetic_merge_problems(
+        root, scenario["base_tip"], scenario["pr_head"]) == []
+    swapped = check_reports._synthetic_merge_problems(
+        root, scenario["pr_head"], scenario["base_tip"])
+    assert swapped and "не равны" in swapped[0]
+
+    _git(root, "checkout", "-q", "--detach", scenario["pr_head"])
+    single = check_reports._synthetic_merge_problems(
+        root, scenario["base_tip"], scenario["pr_head"])
+    assert single and "двумя родителями" in single[0]
+
+    _git(root, "checkout", "-q", "--detach", scenario["tip"])
+    extra = _commit(root, {"src/extra.py": "extra\n"}, "extra")
+    _git(root, "checkout", "-q", "--detach", scenario["base_tip"])
+    _git(root, "merge", "-q", "-m", "octopus", scenario["pr_head"], extra)
+    octopus = check_reports._synthetic_merge_problems(
+        root, scenario["base_tip"], scenario["pr_head"])
+    assert octopus and "двумя родителями" in octopus[0]
+
+
+def test_pr_context_uses_pr_head_history_boundary_and_provenance(check_reports, tmp_path, monkeypatch):
+    scenario = _pr_repo(check_reports, tmp_path)
+    root = scenario["root"]
+    tip = scenario["tip"]
+    assert scenario["base_tip"] != scenario["s_pr"]
+    assert check_reports.active_chain_problems(root, scenario["pr_head"], boundary=tip) == []
+    strict = check_reports.active_chain_problems(root, "HEAD", boundary=tip)
+    assert any("MERGE_MIXED" in problem for problem in strict), strict
+    expected = check_reports.expected_source_commit_in_rev(
+        root, scenario["pr_head"], "pqreadiness-out", first_parent=True)
+    assert expected == scenario["s_pr"]
+    assert expected != scenario["base_tip"]
+    registry = check_reports.load_registry_from_rev(root, scenario["pr_head"])
+    assert check_reports.registry_problems(root, registry, expected_tip=tip) == []
+    complete_before_tip = _git(root, "rev-parse", tip + "^")
+    with pytest.raises(check_reports.CheckError, match="не находится в первой родительской цепочке"):
+        check_reports.active_chain_problems(root, complete_before_tip, boundary=tip)
