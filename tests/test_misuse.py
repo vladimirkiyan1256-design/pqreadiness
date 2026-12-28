@@ -619,6 +619,17 @@ def test_a_reviewed_exception_suppresses_every_class():
                 "c") == ["weak-random-key"]
 
 
+def test_suppression_window_is_independent_of_indent():
+    col0 = "//nolint:gosec\n\n\n\n\nkey = rand();\n"
+    indented = "void f() {\n    //nolint:gosec\n\n\n\n\n    key = rand();\n}\n"
+    assert keys(col0, "c") == []
+    assert keys(indented, "c") == []
+    too_far_col0 = "//nolint:gosec\n\n\n\n\n\nkey = rand();\n"
+    too_far_indented = "void f() {\n    //nolint:gosec\n\n\n\n\n\n    key = rand();\n}\n"
+    assert "weak-random-key" in keys(too_far_col0, "c")
+    assert "weak-random-key" in keys(too_far_indented, "c")
+
+
 def test_static_iv_idioms_are_read_per_language():
     assert "static-iv" in keys("iv := make([]byte, aes.BlockSize)\n", "go")
     assert "static-iv" in keys("iv = bytes(16)\n", "py")
@@ -1014,3 +1025,587 @@ def test_python_parse_path_keeps_bug_classes(tmp_path: Path):
     got = [asset.algorithm.key for asset in result.assets]
     assert "ecb-mode" in got
     assert "static-iv" in got
+
+
+def test_aead_nonce_literal_is_reuse():
+    text = ("from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            'AESGCM(key).encrypt(b"00112233445566778899aabb", msg, aad)\n')
+    assert "aead-nonce-reuse" in keys(text, "py")
+
+
+def test_aead_zero_nonce_is_reuse_once_per_statement():
+    text = ("package c\nfunc f() { g, _ := cipher.NewGCM(block); "
+            "g.Seal(nil, make([]byte, 12), msg, nil) }\n")
+    assert keys(text, "go").count("aead-nonce-reuse") == 1
+
+
+def test_aead_nonce_from_a_clock_is_weak():
+    text = ("import time\n"
+            "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            "nonce = int(time.time())\n"
+            'AESGCM(key).encrypt(nonce.to_bytes(12, "big"), msg, aad)\n')
+    assert "aead-nonce-reuse" in keys(text, "py")
+
+
+def test_aead_nonce_from_date_now_is_weak():
+    text = "const nonce = Date.now();\nseal(key, nonce, msg);\n"
+    assert "aead-nonce-reuse" in keys(text, "js")
+
+
+def test_aead_nonce_from_os_urandom_is_left_alone():
+    text = ("from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            "nonce = os.urandom(12)\nAESGCM(key).encrypt(nonce, msg, aad)\n")
+    assert "aead-nonce-reuse" not in keys(text, "py")
+
+
+def test_aead_bare_nonce_variable_is_not_a_finding():
+    text = ("from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            "AESGCM(key).encrypt(nonce, msg, aad)\n")
+    assert "aead-nonce-reuse" not in keys(text, "py")
+
+
+def test_aead_nonce_from_kms_is_left_alone():
+    text = ("package c\nfunc f() { g, _ := cipher.NewGCM(block); "
+            "g.Seal(nil, nonceFromKMS(), msg, nil) }\n")
+    assert "aead-nonce-reuse" not in keys(text, "go")
+
+
+def test_aead_const_nonce_with_a_review_note_is_left_alone():
+    text = ("from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n"
+            "# nosec: nonce for the self-test vector only\n"
+            'AESGCM(key).encrypt(b"00112233445566778899aabb", msg, aad)\n')
+    assert "aead-nonce-reuse" not in keys(text, "py")
+
+
+def test_cbc_iv_is_not_an_aead_nonce():
+    text = "iv = os.urandom(16)\nCipher(AES(key), CBC(iv))\n"
+    assert "aead-nonce-reuse" not in keys(text, "py")
+
+
+def test_ecdsa_literal_nonce_passed_at_the_call_is_reuse():
+    text = ("from ecdsa import SigningKey\n"
+            "sig = sk.sign(b\"msg\", k=1234567890123456789)\n")
+    assert "ecdsa-nonce-reuse" in keys(text, "py")
+
+
+def test_ecdsa_literal_nonce_argument_is_reuse():
+    text = ("k = 0x1234567890abcdef1234567890abcdef\n"
+            "sig = key.sign(msg, k)\n")
+    assert "ecdsa-nonce-reuse" in keys(text, "py")
+
+
+def test_ecdsa_module_level_nonce_is_proven_reuse():
+    text = ("nonce = 1\n"
+            "def sign(msg):\n"
+            "    return key.sign(msg, nonce)\n")
+    assert "ecdsa-nonce-reuse" in keys(text, "py")
+
+
+def test_ecdsa_nonce_from_the_clock_is_weak():
+    text = ("nonce = int(time.time())\n"
+            "sig = key.sign(msg, nonce)\n")
+    assert "ecdsa-nonce-weak" in keys(text, "py")
+
+
+def test_ecdsa_nonce_hashed_from_the_key_alone_is_weak():
+    text = ("nonce = hashlib.sha256(priv).digest()\n"
+            "sig = key.sign(msg, nonce)\n")
+    assert "ecdsa-nonce-weak" in keys(text, "py")
+
+
+def test_go_ecdsa_with_a_seeded_reader_is_weak():
+    text = ("r := rand.New(rand.NewSource(1))\n"
+            "r2, s, err := ecdsa.Sign(r, priv, hash)\n")
+    assert "ecdsa-nonce-weak" in keys(text, "go")
+
+
+def test_js_ecdsa_literal_k_option_is_reuse():
+    text = "const sig = ec.sign(msgHash, priv, {k: 1234567890});\n"
+    assert "ecdsa-nonce-reuse" in keys(text, "js")
+
+
+def test_ecdsa_nonce_from_a_csprng_is_left_alone():
+    text = ("nonce = os.urandom(32)\n"
+            "sig = key.sign(msg, nonce)\n")
+    assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
+
+
+def test_go_ecdsa_with_crypto_rand_is_left_alone():
+    text = "r, s, err := ecdsa.Sign(rand.Reader, priv, hash)\n"
+    assert "ecdsa-nonce-weak" not in keys(text, "go")
+
+
+def test_library_derived_nonce_needs_no_finding():
+    text = ("from cryptography.hazmat.primitives.asymmetric import ec\n"
+            "sig = private_key.sign(data, ec.ECDSA(hashes.SHA256()))\n")
+    assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
+
+
+def test_ecdsa_nonce_without_an_origin_is_insufficient_evidence():
+    text = ("def sign(msg, nonce):\n"
+            "    return key.sign(msg, nonce)\n")
+    assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
+
+
+def test_ecdsa_reuse_and_weakness_are_separate_keys():
+    reuse = "k = 7\nsig = key.sign(msg, k)\n"
+    weak = "k = int(time.time())\nsig = key.sign(msg, k)\n"
+    assert keys(reuse, "py").count("ecdsa-nonce-reuse") == 1
+    assert keys(weak, "py").count("ecdsa-nonce-weak") == 1
+    assert "ecdsa-nonce-weak" not in keys(reuse, "py")
+
+
+def test_ecdsa_nonce_with_a_nosec_comment_is_skipped():
+    text = ("# nosec: test vector from the RFC, nonce is fixed on purpose\n"
+            "sig = key.sign(msg, 1234567890)\n")
+    assert not any(key.startswith("ecdsa-nonce") for key in keys(text, "py"))
+
+
+def test_java_signature_verify_result_is_ignored():
+    text = ("Signature verifier = Signature.getInstance(\"SHA256withECDSA\");\n"
+            "signature.verify(sigBytes);\n"
+            "return true;\n")
+    assert "sigverify-result-ignored" in keys(text, "java")
+
+
+def test_go_ecdsa_verify_result_is_ignored():
+    text = ("func handle(pub *ecdsa.PublicKey, hash []byte, r, s *big.Int) bool {\n"
+            "\tecdsa.Verify(pub, hash, r, s)\n"
+            "\treturn true\n"
+            "}\n")
+    assert "sigverify-result-ignored" in keys(text, "go")
+
+
+def test_node_crypto_verify_result_is_ignored():
+    text = ("function accept(key, data, sig) {\n"
+            "  crypto.verify(\"sha256\", data, key, sig);\n"
+            "  return true;\n"
+            "}\n")
+    assert "sigverify-result-ignored" in keys(text, "js")
+
+
+def test_guarded_verify_is_not_reported():
+    text = ("if (!crypto.verify(\"sha256\", data, key, sig)) {\n"
+            "  throw new Error(\"bad signature\");\n"
+            "}\n")
+    assert "sigverify-result-ignored" not in keys(text, "js")
+
+
+def test_verify_result_kept_in_a_variable_is_not_reported():
+    text = ("ok = ecdsa.Verify(pub, hash, r, s)\n"
+            "if not ok:\n"
+            "    raise ValueError(\"bad signature\")\n")
+    assert "sigverify-result-ignored" not in keys(text, "py")
+
+
+def test_raising_verify_call_is_not_a_finding():
+    text = ("from cryptography.hazmat.primitives.asymmetric import ec\n"
+            "public_key.verify(signature, message, ec.ECDSA(hashes.SHA256()))\n")
+    assert "sigverify-result-ignored" not in keys(text, "py")
+
+
+def test_swallowed_signature_error_fails_open():
+    text = ("def accept(public_key, signature, message):\n"
+            "    try:\n"
+            "        public_key.verify(signature, message, ec.ECDSA(hashes.SHA256()))\n"
+            "    except InvalidSignature:\n"
+            "        log.warning(\"bad signature\")\n"
+            "    return process(message)\n")
+    assert "sigverify-fail-open" in keys(text, "py")
+
+
+def test_handler_that_reraises_fails_closed():
+    text = ("def accept(public_key, signature, message):\n"
+            "    try:\n"
+            "        public_key.verify(signature, message, ec.ECDSA(hashes.SHA256()))\n"
+            "    except InvalidSignature:\n"
+            "        raise\n"
+            "    return process(message)\n")
+    assert "sigverify-fail-open" not in keys(text, "py")
+
+
+def test_handler_that_returns_fails_closed():
+    text = ("def accept(public_key, signature, message):\n"
+            "    try:\n"
+            "        public_key.verify(signature, message, ec.ECDSA(hashes.SHA256()))\n"
+            "    except InvalidSignature:\n"
+            "        return False\n"
+            "    return process(message)\n")
+    assert "sigverify-fail-open" not in keys(text, "py")
+
+
+def test_swallowed_error_with_a_nosec_comment_is_skipped():
+    text = ("try:\n"
+            "    # nosec: the signature is checked by the transport layer above\n"
+            "    vk.verify(signature, message)\n"
+            "except InvalidSignature:\n"
+            "    pass\n")
+    assert "sigverify-fail-open" not in keys(text, "py")
+
+
+def test_c_point_parsed_without_infinity_check():
+    text = ("if (blst_p1_uncompress(&sig, bytes, len) != BLST_SUCCESS) return -1;\n"
+            "return verify_aggregate(&sig);\n")
+    assert "bls-infinity-point" in keys(text, "c")
+
+
+def test_c_point_with_infinity_check_is_left_alone():
+    text = ("if (blst_p1_uncompress(&sig, bytes, len) != BLST_SUCCESS) return -1;\n"
+            "if (blst_p1_is_inf(&sig)) return -1;\n"
+            "return verify_aggregate(&sig);\n")
+    assert "bls-infinity-point" not in keys(text, "c")
+
+
+def test_go_parse_with_key_validation_but_no_infinity_check():
+    text = ("var pk blst.PublicKey\n"
+            "if err := pk.Uncompress(buf); err != nil {\n"
+            "\treturn false\n"
+            "}\n"
+            "return pk.KeyValidate()\n")
+    assert "bls-infinity-point" in keys(text, "go")
+    assert "bls-unchecked-point" not in keys(text, "go")
+
+
+def test_go_aggregate_verify_without_a_count_guard():
+    text = ("func check(pubs []*blst.PublicKey, msgs [][]byte, sig *blstSignature) bool {\n"
+            "\treturn bls.AggregateVerify(pubs, msgs, sig)\n"
+            "}\n")
+    assert "bls-empty-aggregate" in keys(text, "go")
+
+
+def test_go_aggregate_verify_with_a_count_guard_is_quiet():
+    text = ("func check(pubs []*blst.PublicKey, msgs [][]byte, sig *blstSignature) bool {\n"
+            "\tif len(pubs) == 0 || len(pubs) != len(msgs) {\n"
+            "\t\treturn false\n"
+            "\t}\n"
+            "\treturn bls.AggregateVerify(pubs, msgs, sig)\n"
+            "}\n")
+    assert "bls-empty-aggregate" not in keys(text, "go")
+
+
+def test_go_aggregate_verify_is_flagged_as_batch_verification():
+    assert "batch-verification" in keys("AggregateVerify(sig, msgs, pks)\n", "go")
+
+
+def test_rust_multiple_aggregate_without_an_empty_guard():
+    text = ("pub fn check(pks: &[PublicKey], sigs: &[Signature]) -> bool {\n"
+            "    verify_multiple_aggregate_signatures(pks, sigs, &[], &[], &[], &[])\n"
+            "}\n")
+    assert "bls-empty-aggregate" in keys(text, "rs")
+
+
+def test_rust_multiple_aggregate_with_an_empty_guard_is_quiet():
+    text = ("pub fn check(pks: &[PublicKey], sigs: &[Signature]) -> bool {\n"
+            "    if pks.is_empty() {\n"
+            "        return false;\n"
+            "    }\n"
+            "    verify_multiple_aggregate_signatures(pks, sigs, &[], &[], &[], &[])\n"
+            "}\n")
+    assert "bls-empty-aggregate" not in keys(text, "rs")
+
+
+def test_aggregate_without_a_guard_and_a_nosec_comment_is_skipped():
+    text = ("// nosec: the caller rejects an empty batch before this helper\n"
+            "return bls.AggregateVerify(pubs, msgs, sig)\n")
+    assert "bls-empty-aggregate" not in keys(text, "go")
+
+
+def test_two_untagged_hash_calls_share_one_domain():
+    text = ("sig_challenge = sha256(message)\n"
+            "commitment = sha256(state)\n")
+    assert "hash-domain-separation" in keys(text, "py")
+
+
+def test_tagged_hash_calls_are_left_alone():
+    text = ("sig_challenge = sha256(b\"sig-challenge\" + message)\n"
+            "commitment = sha256(b\"commitment\" + state)\n")
+    assert "hash-domain-separation" not in keys(text, "py")
+
+
+def test_a_single_hash_call_is_never_reported():
+    text = "digest = sha256(message)\n"
+    assert "hash-domain-separation" not in keys(text, "py")
+
+
+def test_hashlib_calls_without_a_label_are_caught():
+    text = ("a = hashlib.sha256(payload).digest()\n"
+            "b = hashlib.sha256(state).digest()\n")
+    assert "hash-domain-separation" in keys(text, "py")
+
+
+def test_go_and_js_hash_calls_without_a_label_are_caught():
+    go = ("a := sha256.Sum256(payload)\n"
+          "b := sha256.Sum256(state)\n")
+    js = ("const a = crypto.createHash(\"sha256\").update(payload).digest();\n"
+          "const b = crypto.createHash(\"sha256\").update(state).digest();\n")
+    assert "hash-domain-separation" in keys(go, "go")
+    assert "hash-domain-separation" in keys(js, "js")
+
+
+def test_challenge_hash_without_a_protocol_label():
+    text = ("challenge = sha256(commitment + statement)\n"
+            "return challenge\n")
+    assert "fiat-shamir-transcript-tag" in keys(text, "py")
+
+
+def test_challenge_hash_with_a_label_is_left_alone():
+    text = ("challenge = sha256(b\"sigma-protocol/v1\" + commitment + statement)\n"
+            "return challenge\n")
+    assert "fiat-shamir-transcript-tag" not in keys(text, "py")
+
+
+def test_transcript_hash_with_a_dst_argument_is_left_alone():
+    text = ("challenge = hash_to_field(transcript, DST_SIGMA)\n"
+            "return challenge\n")
+    assert "fiat-shamir-transcript-tag" not in keys(text, "py")
+
+
+def test_ordinary_content_hash_is_not_a_fiat_shamir_finding():
+    text = "file_digest = sha256(content)\n"
+    assert "fiat-shamir-transcript-tag" not in keys(text, "py")
+
+
+def test_domain_rules_with_a_nosec_comment_are_skipped():
+    text = ("# nosec: both hashes carry the protocol tag in the caller above\n"
+            "a = sha256(payload)\n"
+            "b = sha256(state)\n")
+    assert "hash-domain-separation" not in keys(text, "py")
+
+
+def test_challenge_over_commitment_and_statement_is_left_alone():
+    text = ("def prove(secret, statement):\n"
+            "    commitment = g ** secret\n"
+            "    challenge = sha256(commitment + statement)\n"
+            "    return commitment, challenge\n")
+    assert "fs-challenge-missing-statement" not in keys(text, "py")
+
+
+def test_challenge_hashing_only_the_commitment_is_flagged():
+    text = ("def prove(secret, statement):\n"
+            "    commitment = g ** secret\n"
+            "    challenge = sha256(commitment)\n"
+            "    return commitment, challenge\n")
+    assert "fs-challenge-missing-statement" in keys(text, "py")
+
+
+def test_challenge_from_public_params_and_t_value_is_left_alone():
+    text = ("def prove(witness, pk):\n"
+            "    t = g ** witness\n"
+            "    c = sha256(t + pk)\n"
+            "    return t, c\n")
+    assert "fs-challenge-missing-statement" not in keys(text, "py")
+
+
+def test_challenge_hashing_a_constant_is_flagged():
+    text = ("def prove(witness, pk, params):\n"
+            "    t = g ** witness\n"
+            "    challenge = sha256(b\"challenge\")\n"
+            "    return t, challenge\n")
+    assert "fs-challenge-missing-statement" in keys(text, "py")
+
+
+def test_file_without_a_statement_is_never_flagged():
+    text = ("def download(url):\n"
+            "    challenge = sha256(url)\n"
+            "    return challenge\n")
+    assert "fs-challenge-missing-statement" not in keys(text, "py")
+
+
+def test_challenge_rule_with_a_nosec_comment_is_skipped():
+    text = ("def prove(secret, statement):\n"
+            "    # nosec: challenge is bound by the wrapper protocol\n"
+            "    challenge = sha256(b\"challenge\")\n"
+            "    return challenge\n")
+    assert "fs-challenge-missing-statement" not in keys(text, "py")
+
+
+
+
+
+def test_hkdf_split_into_encrypt_and_mac_without_info_is_flagged():
+    text = ("from cryptography.hazmat.primitives.kdf.hkdf import HKDF\n"
+            "def derive_keys(secret, salt):\n"
+            "    okm = HKDF(hashes.SHA256(), 64, salt, None).derive(secret)\n"
+            "    return encrypt(okm[:32]), mac(okm[32:])\n")
+    assert "hkdf-missing-info" in keys(text, "py")
+
+
+def test_hkdf_with_distinct_info_per_purpose_is_left_alone():
+    text = ("from cryptography.hazmat.primitives.kdf.hkdf import HKDF\n"
+            "def derive_keys(secret, salt):\n"
+            "    enc = HKDF(hashes.SHA256(), 32, salt, info=b'enc').derive(secret)\n"
+            "    mac = HKDF(hashes.SHA256(), 32, salt, info=b'mac').derive(secret)\n"
+            "    return encrypt(enc), mac_secret(mac)\n")
+    assert "hkdf-missing-info" not in keys(text, "py")
+
+
+def test_hkdf_single_purpose_without_info_is_left_alone():
+    text = ("from cryptography.hazmat.primitives.kdf.hkdf import HKDF\n"
+            "def wrap_key(secret, salt):\n"
+            "    return HKDF(hashes.SHA256(), 32, salt, None).derive(secret)\n")
+    assert "hkdf-missing-info" not in keys(text, "py")
+
+
+def test_go_hkdf_new_with_nil_info_is_flagged():
+    text = ("func deriveKeys(secret, salt []byte) ([]byte, []byte) {\n"
+            "\tokm := hkdf.New(sha256.New, secret, salt, nil)\n"
+            "\treturn encryptKey(okm[:16]), macKey(okm[16:])\n"
+            "}\n")
+    assert "hkdf-missing-info" in keys(text, "go")
+
+
+def test_go_hkdf_with_info_is_left_alone():
+    text = ("func deriveKeys(secret, salt []byte) ([]byte, []byte) {\n"
+            "\tokm := hkdf.New(sha256.New, secret, salt, []byte(\"keys\"))\n"
+            "\treturn encryptKey(okm[:16]), macKey(okm[16:])\n"
+            "}\n")
+    assert "hkdf-missing-info" not in keys(text, "go")
+def test_jwt_decode_without_signature_verification_is_flagged():
+    text = ("import jwt\n"
+            "def whoami(token):\n"
+            "    return jwt.decode(token, options={'verify_signature': False})\n")
+    assert "jwt-unverified-decode" in keys(text, "py")
+
+
+def test_go_parse_unverified_is_flagged():
+    text = ("func claims(raw string) jwt.MapClaims {\n"
+            "\ttok, _ := jwt.ParseUnverified(raw, jwt.MapClaims{})\n"
+            "\treturn tok.Claims.(jwt.MapClaims)\n"
+            "}\n")
+    assert "jwt-unverified-decode" in keys(text, "go")
+
+
+def test_jwt_alg_none_is_flagged():
+    text = ("import jwt\n"
+            "def read(token, key):\n"
+            "    return jwt.decode(token, key, algorithms=['none'])\n")
+    assert "jwt-unverified-decode" in keys(text, "py")
+
+
+def test_jwt_decode_with_fixed_algorithm_is_left_alone():
+    text = ("import jwt\n"
+            "def read(token, key):\n"
+            "    return jwt.decode(token, key, algorithms=['RS256'])\n")
+    assert "jwt-unverified-decode" not in keys(text, "py")
+
+
+def test_jwt_algorithm_list_from_the_token_header_is_flagged():
+    text = ("import jwt\n"
+            "def read(token, key):\n"
+            "    header = jwt.get_unverified_header(token)\n"
+            "    return jwt.decode(token, key, algorithms=[header['alg']])\n")
+    assert "jwt-alg-from-token" in keys(text, "py")
+
+
+def test_jwt_kid_used_as_a_file_path_is_flagged():
+    text = ("import json\n"
+            "def key_for(kid, keys_dir):\n"
+            "    with open(keys_dir + '/' + kid, 'rb') as f:\n"
+            "        return json.load(f)\n")
+    assert "jwt-kid-key-lookup" in keys(text, "py")
+
+
+def test_jwt_kid_lookup_in_a_fixed_map_is_left_alone():
+    text = ("KEYS = {'a': b'k1', 'b': b'k2'}\n"
+            "def key_for(kid):\n"
+            "    return KEYS[kid]\n")
+    assert "jwt-kid-key-lookup" not in keys(text, "py")
+def test_mac_verified_with_a_literal_key_is_flagged():
+    text = ("import hmac\n"
+            "def sign(msg, key):\n"
+            "    return hmac.new(key, msg, 'sha256').digest()\n"
+            "def verify(msg, tag):\n"
+            "    return hmac.compare_digest(hmac.new(b'hardcoded', msg, 'sha256').digest(), tag)\n")
+    assert "mac-verify-key-mismatch" in keys(text, "py")
+
+
+def test_mac_verified_with_a_key_the_signer_never_gets_is_flagged():
+    text = ("import hmac\n"
+            "def sign(msg, mac_key):\n"
+            "    return hmac.new(mac_key, msg, 'sha256').digest()\n"
+            "def verify(msg, tag, verify_key):\n"
+            "    return hmac.compare_digest(hmac.new(verify_key, msg, 'sha256').digest(), tag)\n")
+    assert "mac-verify-key-mismatch" in keys(text, "py")
+
+
+def test_mac_verified_with_the_signing_key_is_left_alone():
+    text = ("import hmac\n"
+            "def sign(msg, mac_key):\n"
+            "    return hmac.new(mac_key, msg, 'sha256').digest()\n"
+            "def verify(msg, tag, mac_key):\n"
+            "    return hmac.compare_digest(hmac.new(mac_key, msg, 'sha256').digest(), tag)\n")
+    assert "mac-verify-key-mismatch" not in keys(text, "py")
+
+
+def test_hmac_outside_a_verify_function_is_left_alone():
+    text = ("import hmac\n"
+            "def audit_line(entry, key):\n"
+            "    return hmac.new(key, entry, 'sha256').hexdigest()\n")
+    assert "mac-verify-key-mismatch" not in keys(text, "py")
+def test_private_key_printed_is_flagged():
+    text = ("def dump(key):\n"
+            "    print(private_key)\n")
+    assert "secret-logged" in keys(text, "py")
+
+
+def test_secret_in_logger_call_is_flagged():
+    text = ("def audit(secret):\n"
+            "    logger.info('key material: %s', secret)\n")
+    assert "secret-logged" in keys(text, "py")
+
+
+def test_logging_a_key_fingerprint_is_left_alone():
+    text = ("def audit(key_id):\n"
+            "    logger.info('loaded key id %s', key_id)\n")
+    assert "secret-logged" not in keys(text, "py")
+
+
+def test_print_of_unrelated_value_is_left_alone():
+    text = ("def report(count):\n"
+            "    print(count)\n")
+    assert "secret-logged" not in keys(text, "py")
+def test_secret_embedded_in_raised_exception_is_flagged():
+    text = ("def load(path, cfg):\n"
+            "    if not path:\n"
+            "        raise ValueError(f'bad key material: {private_key}')\n")
+    assert "secret-in-exception" in keys(text, "py")
+
+
+def test_raise_over_static_text_is_left_alone():
+    text = ("def load(path):\n"
+            "    if not path:\n"
+            "        raise ValueError('missing key path')\n")
+    assert "secret-in-exception" not in keys(text, "py")
+
+
+def test_exception_about_a_secret_without_its_value_is_left_alone():
+    text = ("def load(cfg):\n"
+            "    raise KeyError(f'section {name!r} missing from config')\n")
+    assert "secret-in-exception" not in keys(text, "py")
+
+
+def test_token_counters_and_budgets_in_exception_are_not_secrets():
+    for expr in ("{tokens}", "{token_budget}", "{budget.max_tokens}", "{max_tokens}", "{token_count}",
+                 "{n_tokens}", "{token_limit}"):
+        text = ("def check(tokens, token_budget, max_tokens, token_count, n_tokens, token_limit):\n"
+                f"    raise LLMError(f'token budget exceeded: {expr} > limit')\n")
+        assert "secret-in-exception" not in keys(text, "py"), expr
+
+
+def test_auth_tokens_and_api_keys_in_exception_are_still_flagged():
+    for expr in ("{auth_token}", "{access_token}", "{api_key}", "{self.api_key}"):
+        text = ("def check(auth_token, access_token, api_key):\n"
+                f"    raise AuthError(f'bad credential: {expr}')\n")
+        assert "secret-in-exception" in keys(text, "py"), expr
+
+
+def test_token_counters_in_log_are_not_secrets():
+    text = ("def report(tokens, token_budget, max_tokens):\n"
+            "    logger.info('request used %s of %s (max %s)', tokens, token_budget, max_tokens)\n")
+    assert "secret-logged" not in keys(text, "py")
+
+
+def test_access_token_in_log_is_still_flagged():
+    text = ("def report(access_token):\n"
+            "    logger.info('auth failed: %s', access_token)\n")
+    assert "secret-logged" in keys(text, "py")

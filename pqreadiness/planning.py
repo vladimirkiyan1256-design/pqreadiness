@@ -16,7 +16,7 @@ class MigrationStep:
 
 def _labels(items: Iterable[CryptoAsset]) -> str:
     seen: list[str] = []
-    for asset in items:
+    for asset in sorted(items, key=lambda a: a.algorithm.label):
         label = asset.algorithm.label
         if label not in seen:
             seen.append(label)
@@ -24,7 +24,7 @@ def _labels(items: Iterable[CryptoAsset]) -> str:
         return ""
     if len(seen) == 1:
         return seen[0]
-    return ", ".join(seen[:-1]) + " и " + seen[-1]
+    return ", ".join(sorted(seen)[:-1]) + " и " + sorted(seen)[-1]
 
 
 def _perimeter_actions(items: list[CryptoAsset]) -> list[str]:

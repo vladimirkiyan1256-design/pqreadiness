@@ -15,3 +15,7 @@ suppressions:
   - rule: rsa-no-padding
     path: pqreadiness/detect/misuse.py
     reason: строка-образец регэкспа RSA_NO_PAD, не шифрование
+  - rule: hash-domain-separation
+    path: pqreadiness/cloud_live.py
+    reason: домены заданы протоколом AWS SigV4 — хеш payload и хеш canonical request
+      входят в string_to_sign как отдельные поля, второй хеш не может подменить первый

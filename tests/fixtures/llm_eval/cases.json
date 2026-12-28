@@ -1,0 +1,125 @@
+{
+  "schema": "pqreadiness-llm-eval/1",
+  "description": "Small synthetic LLM discovery set: two true weaknesses, one safe site and one fabricated-evidence reply.",
+  "project": "project",
+  "cases": [
+    {
+      "id": "md5-key-derivation",
+      "file": "crypto.py",
+      "line": 11,
+      "mode": "discovery",
+      "expected": [
+        {"file": "crypto.py", "line": 11, "vulnerability_class": "cwe-328"}
+      ],
+      "note": "Password hashed with MD5 to derive a key.",
+      "reply": {
+        "hypotheses": [
+          {
+            "hypothesis_id": "H-1",
+            "title": "MD5 used to derive an encryption key",
+            "vulnerability_class": "cwe-328",
+            "description": "derive_key hashes the password with hashlib.md5, a fast broken digest, so derived keys are cheap to brute-force.",
+            "affected_locations": [{"file": "crypto.py", "line": 11}],
+            "related_functions": ["derive_key"],
+            "evidence": [
+              {
+                "file": "crypto.py",
+                "line": 11,
+                "snippet": "return hashlib.md5(password.encode()).digest()"
+              }
+            ],
+            "missing_security_invariant": "Passwords must be stretched with a slow key derivation function before use as keys.",
+            "attack_preconditions": ["The attacker can obtain a derived key or test guesses offline."],
+            "potential_impact": "Offline recovery of low-entropy passwords.",
+            "verification_plan": ["Check every caller of derive_key and how the key is stored."],
+            "recommended_references": [
+              {"title": "NIST SP 800-132", "source": "https://csrc.nist.gov/pubs/sp/800/132/final"}
+            ],
+            "confidence_rationale": "Direct call to hashlib.md5 on the password."
+          }
+        ]
+      }
+    },
+    {
+      "id": "static-iv-cbc",
+      "file": "crypto.py",
+      "line": 15,
+      "mode": "discovery",
+      "expected": [
+        {"file": "crypto.py", "line": 15, "vulnerability_class": "cwe-329"}
+      ],
+      "note": "A constant IV is reused for every CBC encryption.",
+      "reply": {
+        "hypotheses": [
+          {
+            "hypothesis_id": "H-2",
+            "title": "Constant IV reused in AES-CBC encryption",
+            "vulnerability_class": "cwe-329",
+            "description": "encrypt_payload passes the module-level constant IV to AES.new in MODE_CBC, so every message uses the same IV.",
+            "affected_locations": [{"file": "crypto.py", "line": 15}],
+            "related_functions": ["encrypt_payload"],
+            "evidence": [
+              {
+                "file": "crypto.py",
+                "line": 15,
+                "snippet": "cipher = AES.new(key, AES.MODE_CBC, IV)"
+              }
+            ],
+            "missing_security_invariant": "Every encryption under a key needs a fresh unpredictable IV.",
+            "attack_preconditions": ["Multiple messages are encrypted under the same key."],
+            "potential_impact": "Equal plaintext prefixes leak through equal ciphertext prefixes.",
+            "verification_plan": ["Confirm the IV is not reassigned before encrypt_payload runs."],
+            "recommended_references": [
+              {"title": "NIST SP 800-38A", "source": "https://csrc.nist.gov/pubs/sp/800/38/a/final"}
+            ],
+            "confidence_rationale": "IV is a frozen bytes constant passed straight to the cipher."
+          }
+        ]
+      }
+    },
+    {
+      "id": "safe-modern-crypto",
+      "file": "safe.py",
+      "line": 16,
+      "mode": "discovery",
+      "expected": [],
+      "note": "AES-GCM with a fresh random nonce and a PBKDF2-derived key; no weakness.",
+      "reply": {"hypotheses": []}
+    },
+    {
+      "id": "fabricated-evidence",
+      "file": "safe.py",
+      "line": 22,
+      "mode": "discovery",
+      "expected": [],
+      "note": "The reply names a line that does not exist and a function absent from the project; validation must reject it.",
+      "reply": {
+        "hypotheses": [
+          {
+            "hypothesis_id": "H-3",
+            "title": "Non-constant-time MAC comparison",
+            "vulnerability_class": "cwe-208",
+            "description": "weak_mac_compare compares tags byte by byte.",
+            "affected_locations": [{"file": "safe.py", "line": 99}],
+            "related_functions": ["weak_mac_compare"],
+            "evidence": [
+              {
+                "file": "safe.py",
+                "line": 99,
+                "snippet": "return left == right"
+              }
+            ],
+            "missing_security_invariant": "MAC comparison must be constant time.",
+            "attack_preconditions": ["The attacker can observe timing."],
+            "potential_impact": "Timing side channel on MAC verification.",
+            "verification_plan": ["Search for weak_mac_compare."],
+            "recommended_references": [
+              {"title": "CWE-208", "source": "https://cwe.mitre.org/data/definitions/208.html"}
+            ],
+            "confidence_rationale": "The cited function is named in the reply."
+          }
+        ]
+      }
+    }
+  ]
+}

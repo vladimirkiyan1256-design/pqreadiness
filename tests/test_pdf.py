@@ -214,3 +214,26 @@ def test_long_table_row_moves_to_a_new_page_instead_of_the_footer(font):
     baselines = [float(op.split(" Td ")[0].split()[-1]) for op in doc.pages[1].ops if " Td " in op]
     assert baselines and min(baselines) >= MARGIN
     assert doc.y >= MARGIN + 24 - LINE
+
+
+def test_pdf_carries_the_generated_test_results(result, font):
+    """Результаты §7.5 попадают в PDF тем же текстом, что в md и html, и стоят между
+    моделью угроз и планом миграции."""
+    result.assets[0].validation = [{
+        "id": "t-db9a793255d7", "file": "a.py", "line": 1,
+        "hypothesis": "значение nonce/IV одинаково при двух вызовах",
+        "outcome": "reproduced", "status": "confirmed",
+    }]
+    pdf = render(result, score(result), target="demo", font_path=None)
+    content = b""
+    for chunk in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
+        try:
+            content += zlib.decompress(chunk)
+        except zlib.error:
+            continue
+    for text in ("Проверяющие тесты", "t-db9a793255d7", "дефект воспроизведён"):
+        assert encode_text(text, font).encode() in content
+    order = [content.find(encode_text(text, font).encode())
+             for text in ("Модель угроз", "Проверяющие тесты", "План миграции")]
+    assert -1 not in order
+    assert order == sorted(order)

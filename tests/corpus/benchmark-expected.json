@@ -1,0 +1,125 @@
+{
+  "target": "tests/corpus/benchmark",
+  "findings": [
+    {
+      "id": "PQ-79784c72beba123b",
+      "file": "c/OpenSslWeak.c",
+      "algorithm": "des",
+      "line": 8
+    },
+    {
+      "id": "PQ-0212935eb78c8000",
+      "file": "c/OpenSslWeak.c",
+      "algorithm": "des",
+      "line": 9
+    },
+    {
+      "id": "PQ-379dfa2b527e748d",
+      "file": "c/OpenSslWeak.c",
+      "algorithm": "md5",
+      "line": 5
+    },
+    {
+      "id": "PQ-c7f00596b01ce111",
+      "file": "cpp/MbedtlsWeak.cpp",
+      "algorithm": "rsa",
+      "line": 3
+    },
+    {
+      "id": "PQ-81f2dbe357f495fd",
+      "file": "cpp/MbedtlsWeak.cpp",
+      "algorithm": "rsa",
+      "line": 4
+    },
+    {
+      "id": "PQ-6b6f1ab3d577c85c",
+      "file": "cpp/OpenSslWeak.cpp",
+      "algorithm": "md5",
+      "line": 4
+    },
+    {
+      "id": "PQ-668a29d989fad5b3",
+      "file": "go/crypto_weak.go",
+      "algorithm": "md5",
+      "line": 4
+    },
+    {
+      "id": "PQ-293e56cd4a1facfe",
+      "file": "go/crypto_weak.go",
+      "algorithm": "md5",
+      "line": 8
+    },
+    {
+      "id": "PQ-aa297ea76f584a59",
+      "file": "java/JcaWeak.java",
+      "algorithm": "aes",
+      "line": 5
+    },
+    {
+      "id": "PQ-37fb7f47615f0bcf",
+      "file": "java/JcaWeak.java",
+      "algorithm": "aes",
+      "line": 5
+    },
+    {
+      "id": "PQ-ab725d9297eb835a",
+      "file": "java/JcaWeak.java",
+      "algorithm": "ecb-mode",
+      "line": 5
+    },
+    {
+      "id": "PQ-83edfcf52eb3f8da",
+      "file": "javascript/node_weak.js",
+      "algorithm": "md5",
+      "line": 4
+    },
+    {
+      "id": "PQ-fd96c96a3a1cb69f",
+      "file": "python/hashlib_weak.py",
+      "algorithm": "md5",
+      "line": 5
+    },
+    {
+      "id": "PQ-297da488f384e0c9",
+      "file": "python/pycryptodome_weak.py",
+      "algorithm": "des",
+      "line": 5
+    },
+    {
+      "id": "PQ-154c75f0c7da479c",
+      "file": "python/pycryptodome_weak.py",
+      "algorithm": "ecb-mode",
+      "line": 5
+    },
+    {
+      "id": "PQ-6a211c7c0731e2a3",
+      "file": "rust/crypto_weak.rs",
+      "algorithm": "md5",
+      "line": 1
+    },
+    {
+      "id": "PQ-b8fc05ba000dc7a6",
+      "file": "rust/crypto_weak.rs",
+      "algorithm": "sha1",
+      "line": 2
+    },
+    {
+      "id": "PQ-69e41ebeb98b775f",
+      "file": "rust/crypto_weak.rs",
+      "algorithm": "md5",
+      "line": 5
+    },
+    {
+      "id": "PQ-02e8218e72de270b",
+      "file": "rust/crypto_weak.rs",
+      "algorithm": "sha1",
+      "line": 7
+    },
+    {
+      "id": "PQ-7cf42e24ff9f2cb9",
+      "file": "typescript/node_weak.ts",
+      "algorithm": "sha1",
+      "line": 4
+    }
+  ]
+}

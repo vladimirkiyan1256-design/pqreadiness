@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
+from .. import timestamps
 from ..findings import (
     INVENTORY_LIMIT,
     PROBLEM_LIMIT,
@@ -18,10 +17,12 @@ from ..findings import (
     why_ru,
 )
 from ..bankdata import KIND_RU
+from ..canonical import risk_dimension_scores
 from ..corpus import citation_for, format_citation
 from ..models import ScanResult
 from ..registry import BUG_KEYS
-from ..report import strengths_rows, _threat_model_md
+from ..report import strengths_rows, _threat_model_md, _validation_rows
+from ..report import VALIDATION_RU
 from ..planning import migration_steps
 from ..report import repo_origin
 from ..score import RISK_MEANING, ScoreReport, bug_findings, grade_for, top_findings
@@ -323,6 +324,30 @@ def _topics_pdf(doc: "Document", contexts, font: TtfFont, usable: float) -> None
                 doc.y -= 13.0
 
 
+def _validation_section(doc: "Document", result: ScanResult) -> None:
+    """§7.5 test results, one paragraph per test, so the PDF carries the same evidence
+    as the markdown and HTML reports."""
+    rows = _validation_rows(result)
+    if not rows:
+        return
+    usable = PAGE_SIZE[0] - 2 * MARGIN
+    doc.gap(16)
+    doc._room(120)
+    doc.text("Проверяющие тесты", 11.0)
+    doc.gap(2)
+    doc.text("Тесты §7.5 проверяют гипотезы §7.3: изолированное исполнение, без сети, "
+             "с ограничениями времени, памяти и процессора; аргументы синтезируются по "
+             f"именам параметров. Записано {len(rows)}.", 8.5, color=GRAY)
+    for _, record in rows:
+        outcome = VALIDATION_RU.get(record.get("outcome"), str(record.get("outcome", "")))
+        doc._room(LINE * 4)
+        doc.text(f"{record.get('id', '')} — {record.get('file')}:{record.get('line')}: "
+                 f"{record.get('hypothesis', '')} — {outcome}, статус {record.get('status', '')}.",
+                 8.5, width=usable, color=GRAY)
+        doc.gap(4)
+    doc.gap(16)
+
+
 def _passport_pdf(doc: "Document", result: ScanResult, report, target: str,
                   usable: float) -> None:
     """The same passport the markdown and HTML reports carry, as plain paragraphs."""
@@ -395,8 +420,14 @@ def _grades_page(doc: Document, report: ScoreReport, usable: float) -> None:
         doc.text(f"В этом отчёте: баги криптографии {report.bug_grade} ({report.bug_score} из 100).",
                  9.0)
     else:
+        dims = risk_dimension_scores(report)
         doc.text(f"В этом отчёте: риск сегодня {report.grade} ({report.score} из 100), "
                  f"PQ-готовность {report.pq_grade} ({report.pq_score} из 100).", 9.0)
+        doc.text(f"Криптографическая реализация (сегодня) {dims['implementation_security']['grade']} "
+                 f"({dims['implementation_security']['score']} из 100) · "
+                 f"уязвимости зависимостей {dims['dependency_security']['grade']} "
+                 f"({dims['dependency_security']['score']} из 100, на PQ-готовность не влияют).",
+                 8.5, color=GRAY, width=usable)
     if report.quantum_vulnerable > 0 and report.grade == "A":
         doc.text("Буква «Риск сегодня» — A: квантово-уязвимые, но исправные сегодня "
                  "алгоритмы (например RSA, ECDSA) на эту букву не влияют; их учёт — "
@@ -544,10 +575,60 @@ def _changes_block(doc, changes, usable: float) -> None:
     doc.gap(14)
 
 
+def _cards_pdf(doc: "Document", cards, font: TtfFont, usable: float) -> None:
+    from ..reporting import STATUS_CLASS_RU
+
+    if not cards:
+        return
+    doc.gap(16)
+    doc.text("Карточки уязвимостей", 11.0)
+    doc.gap(2)
+    doc.text("Подтверждённый дефект, вероятный дефект, гипотеза AI и криптографическая "
+             "рекомендация различаются классом и статусом проверки.", 8.5, color=GRAY,
+             width=usable)
+    doc.gap(6)
+    for card in cards[:40]:
+        doc._room(LINE * 3)
+        status = str(card.get("status_class") or "")
+        title = f"{card.get('id')} — {card.get('title')} "
+        title += f"[{STATUS_CLASS_RU.get(status, status)}]"
+        doc.text(_clip_tail(font, title, 9.0, usable), 9.0)
+        doc.text(_clip_tail(
+            font,
+            f"{card.get('severity')} · проверка: {card.get('verification_status')} · "
+            f"{card.get('location') or card.get('affected_component') or ''}",
+            8.0, usable), 8.0, color=GRAY)
+        for key in ("description", "remediation"):
+            value = str(card.get(key) or "").strip()
+            if value:
+                doc.text(_clip_tail(font, value, 8.0, usable - 8), 8.0, x=MARGIN + 8,
+                         width=usable - 12)
+        doc.gap(5)
+    if len(cards) > 40:
+        doc.text(f"Показаны первые 40 из {len(cards)} карточек; полный перечень — в scan.json.",
+                 8.0, color=GRAY)
+
+
+def _sections_pdf(doc: "Document", sections, font: TtfFont, usable: float) -> None:
+    if not sections:
+        return
+    doc.gap(16)
+    for section in sections:
+        doc._room(LINE * 3)
+        doc.text(str(section.get("title") or ""), 11.0)
+        doc.gap(2)
+        items = [str(item).strip() for item in section.get("items") or () if str(item).strip()]
+        for item in items or ["—"]:
+            doc._room(LINE)
+            doc.text(f"• {item}", 8.5, x=MARGIN, width=usable - 12)
+        doc.gap(10)
+
+
 def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: TtfFont,
                context: list | None = None, compliance: bool = False, scope=None,
-               changes=None) -> bytes:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+               changes=None, timestamp: str | None = None, cards=None,
+               sections=None) -> bytes:
+    stamp = timestamps.human(timestamp)
     doc = Document(font)
     usable = PAGE_SIZE[0] - 2 * MARGIN
 
@@ -580,6 +661,11 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
     else:
         doc.text(f"Риск сегодня {report.score} из 100 · PQ-готовность {report.pq_score} из 100",
+                 9.0, x=summary_x, color=GRAY, width=usable - 106)
+        dims = risk_dimension_scores(report)
+        doc.text(f"реализация {dims['implementation_security']['score']} · "
+                 f"зависимости {dims['dependency_security']['score']} · "
+                 f"PQ-готовность {dims['pq_readiness']['score']}",
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
     if getattr(report, "profile", "enterprise") == "web3" and report.zk_curve_count:
         doc.text(f"PQ для ZK {report.zk_pq_grade} ({report.zk_pq_score} из 100) · "
@@ -614,7 +700,7 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
         kev = f", KEV {report.dependency_kev}" if report.dependency_kev else ""
         doc.text(f"зависимости: {report.dependency_total} CVE{kev} "
                  + ("(в ось багов не входят)" if report.bug_score is not None
-                    else f"(−{report.dependency_penalties:g} к оценке)"),
+                    else f"(−{report.dependency_penalties:g} к «Риску сегодня», не к PQ-готовности)"),
                  9.0, x=summary_x, color=GRAY, width=usable - 106)
     elif getattr(report, "dependency_count", 0) and report.dependencies_checked:
         doc.text(f"зависимости: {report.dependency_count} в манифестах, уязвимых версий нет",
@@ -690,6 +776,8 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
                 doc.text(f"• {item[2:]}", 8.5, x=MARGIN, width=usable, color=GRAY)
             doc.gap(16)
 
+        _validation_section(doc, result)
+
         doc.text("План миграции", 11.0)
         doc.gap(6)
         steps = migration_steps(result.assets)
@@ -757,6 +845,8 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     if compliance:
         _compliance_pdf(doc, result, font, usable, scope)
     _passport_pdf(doc, result, report, target, usable)
+    _cards_pdf(doc, cards, font, usable)
+    _sections_pdf(doc, sections, font, usable)
 
     doc.gap(16)
     doc.text("Полный инвентарь", 11.0)
@@ -777,10 +867,17 @@ def render_pdf(result: ScanResult, report: ScoreReport, *, target: str, font: Tt
     else:
         doc.text("Активы не найдены.", 9.0, color=GRAY)
 
-    doc.gap(10)
-    doc.rule()
-    doc.text("Оценка детерминированная. Отсутствие находки не доказывает отсутствие проблемы.",
-             7.5, color=GRAY)
+    closing = "Оценка детерминированная. Отсутствие находки не доказывает отсутствие проблемы."
+    closing_lines = wrap_text(doc.font, closing, 7.5, usable)
+    if doc.y - (10 + 2 * LINE) < MARGIN + 24 and len(closing_lines) == 1:
+        saved_y = doc.y
+        doc.y = MARGIN + 12
+        doc.draw(closing_lines[0], 7.5, MARGIN, color=GRAY)
+        doc.y = saved_y
+    else:
+        doc.gap(10)
+        doc.rule()
+        doc.text(closing, 7.5, color=GRAY)
     _grades_page(doc, report, usable)
 
     total_pages = len(doc.pages)

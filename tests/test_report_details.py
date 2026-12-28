@@ -4,7 +4,8 @@ from pqreadiness import registry
 from pqreadiness.findings import position_label, problem_groups, replacement_ru, why_ru
 from pqreadiness.models import AlgorithmInfo, CryptoAsset, ScanResult
 from pqreadiness.pdf import render
-from pqreadiness.report import _versions_md, to_html, to_markdown
+from pqreadiness.report import (ADVISORY_RU, VALIDATION_RU, _validation_verdict,
+                                _versions_md, to_html, to_markdown)
 from pqreadiness.score import score
 
 
@@ -406,3 +407,92 @@ def test_html_migration_plan_says_how_to_verify():
     assert "Как проверить, что проблема устранена" in page
     assert "&lt;путь&gt;" in page
     assert "--fail-on C --fail-on-new high" in page
+
+
+def test_untrusted_verdict_with_unknown_status_never_claims_confirmation():
+    record = {"outcome": "reproduced", "observations_trusted": False,
+              "observations_integrity": "untrusted-worker",
+              "observations_verdict": "unknown-status"}
+    text = _validation_verdict(record)
+    assert text not in VALIDATION_RU.values()
+    assert "дефект воспроизведён" not in text
+    assert "не подтверждает" in text
+
+
+def test_untrusted_verdict_without_observations_maps_reproduced_to_advisory():
+    record = {"outcome": "reproduced", "observations_trusted": False,
+              "observations_integrity": "untrusted-worker"}
+    text = _validation_verdict(record)
+    assert text == ADVISORY_RU["reproduced"]
+    assert text not in VALIDATION_RU.values()
+    assert "дефект воспроизведён" not in text
+
+
+def test_untrusted_verdict_known_advisory_status_uses_advisory_text():
+    record = {"outcome": "reproduced", "observations_trusted": False,
+              "observations_integrity": "untrusted-worker",
+              "observations_verdict": "not-reproduced"}
+    text = _validation_verdict(record)
+    assert text == ADVISORY_RU["not-reproduced"]
+    assert text not in VALIDATION_RU.values()
+
+
+def test_trusted_verdict_still_uses_validation_text():
+    record = {"outcome": "reproduced", "observations_trusted": True,
+              "observations_integrity": "attested",
+              "observations_verdict": "reproduced"}
+    assert _validation_verdict(record) == VALIDATION_RU["reproduced"]
+
+
+def test_untrusted_verdict_with_list_status_returns_neutral_text():
+    record = {"outcome": "reproduced", "observations_trusted": False,
+              "observations_integrity": "untrusted-worker",
+              "observations_verdict": ["reproduced"]}
+    assert _validation_verdict(record) == "наблюдение без подтверждения (untrusted-worker): " \
+        "результат не распознан; не подтверждает и не опровергает дефект"
+
+
+def test_untrusted_verdict_with_dict_status_returns_neutral_text():
+    record = {"outcome": {"status": "reproduced"}, "observations_trusted": False,
+              "observations_integrity": "untrusted-worker"}
+    assert _validation_verdict(record) == "наблюдение без подтверждения (untrusted-worker): " \
+        "результат не распознан; не подтверждает и не опровергает дефект"
+
+
+def test_trusted_verdict_with_non_string_status_returns_empty():
+    for outcome in ({"status": "reproduced"}, ["reproduced"], 123, None):
+        record = {"outcome": outcome, "observations_trusted": True,
+                  "observations_integrity": "attested"}
+        assert _validation_verdict(record) == ""
+
+
+def test_failed_probe_without_payload_is_not_counted_as_advisory():
+    from pqreadiness.models import AlgorithmInfo, CryptoAsset, ScanResult
+    from pqreadiness.report import to_html, to_markdown
+    from pqreadiness.score import score
+
+    algorithm = AlgorithmInfo(key="aes-128-cbc", label="AES-128-CBC",
+                              family="symmetric", primitive="block-cipher")
+    asset = CryptoAsset(algorithm=algorithm, surface="source",
+                        location="demo.py:5", line=5)
+    asset.validation = [
+        {"id": "t-1", "file": "demo.py", "line": 5, "hypothesis": "h",
+         "outcome": "timeout", "status": "manual",
+         "detail": "превышен лимит времени"},
+        {"id": "t-2", "file": "demo.py", "line": 5, "hypothesis": "h",
+         "outcome": "inconclusive", "status": "needs-manual-review",
+         "observations_integrity": "untrusted-worker",
+         "observations_trusted": False, "advisory": True,
+         "observations_verdict": "reproduced",
+         "detail": "наблюдение без подтверждения (untrusted-worker): сработало"},
+    ]
+    scan = ScanResult(scanned_files=1)
+    scan.add(asset)
+    scan.integration = {"planned": 2, "executed": 2, "advisory": 1}
+    md = to_markdown(scan, score(scan), target="demo")
+    page = to_html(scan, score(scan), target="demo")
+    assert "наблюдений без подтверждения (untrusted-worker) 1" in md
+    assert "наблюдений без подтверждения (untrusted-worker) 2" not in md
+    assert md.count("превышен лимит времени") == 1
+    assert "превышен лимит времени" in page
+    assert "наблюдений без подтверждения (untrusted-worker) 1" not in page

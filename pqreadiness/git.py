@@ -69,14 +69,38 @@ def head_commit(repo: str | Path) -> Commit | None:
     return _commit(output.strip())
 
 
+def source_commit(repo: str | Path) -> Commit | None:
+    """Last commit that changed source, ignoring committed report artifacts.
+
+    A commit that only rebuilds ``pqreadiness-out/`` or the benchmark report
+    (``benchmarks/report.json``, ``benchmarks/report.md``) does not change what
+    the report describes, so the manifest keeps pointing at the source revision.
+    """
+    root = repo_root(repo)
+    if root is None:
+        raise GitError(f"not a git repository: {repo}")
+    try:
+        output = _run(root, "log", "-1", "--format=%H%x1f%ad%x1f%an%x1f%s",
+                      "--date=short", "--", ".", ":(exclude)pqreadiness-out",
+                      ":(exclude)benchmarks/report.json",
+                      ":(exclude)benchmarks/report.md")
+    except GitError:
+        return None
+    return _commit(output.strip())
+
+
 def introduced_commit(repo: str | Path, needle: str, path: str = "") -> Commit | None:
-    """First commit that added or removed a line containing ``needle``."""
+    """Earliest commit reported by ``git log -S`` in ``HEAD``'s reachable history.
+
+    The search is limited to the current checkout's history; commits on
+    unrelated branches must not be attributed to findings in this revision.
+    """
     if not needle:
         return None
     root = repo_root(repo)
     if root is None:
         raise GitError(f"not a git repository: {repo}")
-    args = ["log", "--all", "--reverse", f"-S{needle}", "--format=%H%x1f%ad%x1f%an%x1f%s", "--date=short"]
+    args = ["log", "--reverse", f"-S{needle}", "--format=%H%x1f%ad%x1f%an%x1f%s", "--date=short"]
     if path:
         args.extend(["--", path])
     try:
@@ -87,20 +111,39 @@ def introduced_commit(repo: str | Path, needle: str, path: str = "") -> Commit |
     return _commit(first[0]) if first else None
 
 
-def history_report(repo: str | Path, items) -> list[dict]:
+def history_report(repo: str | Path, items, *,
+                   base: str | Path | None = None) -> list[dict]:
     """Map findings to the commit that first introduced their evidence line.
 
     Each item is a mapping with algorithm, severity, location, line and evidence.
+    ``base`` is the directory relative locations are based on (the scan target:
+    its directory, or the parent directory for a single-file target); it
+    defaults to the repository root.
     """
     root = repo_root(repo)
     if root is None:
         raise GitError(f"not a git repository: {repo}")
+    location_root = Path(base) if base is not None else root
     rows: list[dict] = []
     cache: dict[tuple[str, str], Commit | None] = {}
     for item in items:
         evidence = str(item.get("evidence") or "").strip()
         needle = evidence[:60] if evidence else str(item.get("algorithm") or "")
-        relative = _relative(root, str(item.get("location") or ""))
+        relative = _relative(root, str(item.get("location") or ""), location_root)
+        if relative is None:
+            # A location that cannot be resolved inside the repository must not
+            # become an unrestricted search over the whole history.
+            rows.append({
+                "algorithm": item.get("algorithm"),
+                "severity": item.get("severity"),
+                "location": item.get("location"),
+                "line": item.get("line"),
+                "needle": needle,
+                "commit": None,
+                "date": None,
+                "author": None,
+            })
+            continue
         key = (needle, relative)
         if key not in cache:
             cache[key] = introduced_commit(root, needle, relative)
@@ -118,15 +161,28 @@ def history_report(repo: str | Path, items) -> list[dict]:
     return rows
 
 
-def _relative(root: Path, location: str) -> str:
+def _relative(root: Path, location: str, base: Path | None = None) -> str | None:
+    """Location relative to the repository root, or None when unresolvable.
+
+    A relative path is read against ``base`` (the scan target directory; it
+    defaults to ``root`` and never the process cwd); an absolute path inside
+    the repository is converted; a path outside the repository returns None so
+    the caller skips the history search.
+    """
+    if not location:
+        return None
+    candidate = Path(location)
+    if not candidate.is_absolute():
+        candidate = (base if base is not None else root) / candidate
     try:
-        return str(Path(location).resolve().relative_to(root.resolve()))
+        return str(candidate.resolve().relative_to(root.resolve()))
     except (ValueError, OSError):
-        return ""
+        return None
 
 
 def _commit(line: str) -> Commit | None:
-    parts = line.split("\x1f")
-    if len(parts) != 4:
+    try:
+        sha, date, author, subject = line.split("\x1f", 3)
+    except ValueError:
         return None
-    return Commit(sha=parts[0], date=parts[1], author=parts[2], subject=parts[3])
+    return Commit(sha=sha, date=date, author=author, subject=subject)

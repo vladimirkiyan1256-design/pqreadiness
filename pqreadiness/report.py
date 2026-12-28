@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .bankdata import KIND_RU
-from . import git
+from . import git, timestamps
 from . import __version__
 from .corpus import citation_for, citations_for_algorithm, format_citation
 
@@ -29,6 +29,7 @@ from .models import CryptoAsset, ScanResult
 from .context import CATEGORIES, category, risk_text, usage_context
 from .registry import ALGORITHMS, BUG_KEYS
 from .planning import migration_steps
+from .canonical import risk_dimension_scores
 from .score import RISK_MEANING, ScoreReport, bug_findings, grade_for, top_findings
 
 SEVERITY_RU = {
@@ -73,11 +74,27 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
             scanned,
         ]
     else:
+        dims = risk_dimension_scores(score)
+        impl = dims["implementation_security"]
+        dep = dims["dependency_security"]
+        pq = dims["pq_readiness"]
         lines = [
             f"Риск сегодня: {score.grade} ({score.score} из 100) — "
             f"{RISK_MEANING.get(score.grade, RISK_MEANING['F'])}",
             f"Готовность к постквантовой миграции: {score.pq_grade} ({score.pq_score} из 100) — "
             f"квантово-уязвимые, но рабочие сегодня алгоритмы",
+            f"Криптографическая реализация (сегодня): {impl['grade']} ({impl['score']} из 100) — "
+            f"слабые и устаревшие алгоритмы в собственном коде, вклад в штраф "
+            f"{impl['penalty']:g}; информационные находки с нулевым штрафом не считаются "
+            f"подтверждёнными проблемами",
+            (f"Уязвимости зависимостей: {dep['grade']} ({dep['score']} из 100) — "
+             f"уязвимых версий {score.dependency_total}, штраф {dep['penalty']:g} "
+             f"к «Риску сегодня»; на PQ-готовность не влияют")
+            if (score.dependency_total or score.dependency_count or score.manifest_count)
+            else "Уязвимости зависимостей: не проверялись — манифестов зависимостей не найдено",
+            f"Постквантовая готовность: {pq['grade']} ({pq['score']} из 100) — "
+            f"квантово-уязвимых алгоритмов {score.quantum_vulnerable}, штраф {pq['penalty']:g}; "
+            f"уязвимости зависимостей в эту оценку не входят",
             inventory,
             f"Квантово-уязвимых: {score.quantum_vulnerable}; устаревших: {score.deprecated}",
             scanned,
@@ -122,7 +139,7 @@ def _summary_lines(result: ScanResult, score: ScoreReport) -> list[str]:
         lines.append(
             f"Уязвимых версий в манифестах: {score.dependency_total}{kev}{dev} "
             + ("(в ось багов не входят)" if score.bug_score is not None
-               else f"(−{score.dependency_penalties:g} к оценке)"))
+               else f"(−{score.dependency_penalties:g} к «Риску сегодня», не к PQ-готовности)"))
     base = getattr(score, "dependency_base", "")
     if getattr(score, "dependency_count", 0) and not getattr(score, "dependencies_checked", False):
         lines.append(
@@ -344,7 +361,7 @@ def _project_commit(target: str) -> str:
     if target in {"-", "demo", "example"}:
         return ""
     try:
-        head = git.head_commit(target)
+        head = git.source_commit(target)
     except Exception:
         return ""
     return f"{head.sha[:12]} ({head.date})" if head else ""
@@ -730,8 +747,9 @@ def strengths_rows(result: ScanResult) -> list[tuple[str, object]]:
 
 def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
                 context: list | None = None, compliance: bool = False, scope=None,
-                changes=None) -> str:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                changes=None, timestamp: str | None = None, cards=None,
+                sections=None) -> str:
+    stamp = timestamps.human(timestamp)
     origin = repo_origin(target)
     bounty = getattr(score, "profile", "") == "bounty"
     title = ("Баги криптографии: bug-bounty" if bounty
@@ -793,6 +811,10 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         for label, citation in strengths:
             lines.append(f"- **{label}** — «{citation.quote}» — {format_citation(citation)}")
         lines.append("")
+
+    validation = _validation_md(result)
+    if validation:
+        lines += ["", "## Проверяющие тесты", ""] + validation
 
     if not bounty:
         lines += ["", "## План миграции", ""]
@@ -887,8 +909,12 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
          "батч-проверки. Устаревшие алгоритмы и постквантовая устойчивость в эту оценку "
          "не входят: это отдельная шкала другого продукта."
          if bounty else
-         "- Оценок две. «Риск сегодня» считает сломанное и устаревшее: MD5, SHA-1, DES, RC4, TLS 1.0. "
-         "«PQ-готовность» считает квантово-уязвимое, что пока работает штатно: RSA, ECDH, ECDSA, DH."),
+         "- Риск разделён на три измерения и не смешивается. «Криптографическая реализация (сегодня)» — "
+         "слабые и устаревшие алгоритмы в собственном коде: MD5, SHA-1, DES, RC4, TLS 1.0; "
+         "информационные находки с нулевым штрафом не считаются подтверждёнными проблемами. "
+         "«Уязвимости зависимостей» — совпадения версий в манифестах с базой уязвимостей; штраф снижает "
+         "«Риск сегодня», но не PQ-готовность. «PQ-готовность» — квантово-уязвимое, что пока работает "
+         "штатно: RSA, ECDH, ECDSA, DH. «Риск сегодня» = реализация + зависимости."),
         "- Штраф за повторные находки одного алгоритма затухает (100%, 50%, 25%, дальше 10%), "
         "поэтому десять адресов с ECDH не стоят столько же, сколько десять разных дефектов.",
         *([] if bounty else [
@@ -901,6 +927,14 @@ def to_markdown(result: ScanResult, score: ScoreReport, *, target: str,
         "- Код в каталогах vendor/ и third_party/ помечен как вендорный: он есть в инвентаре, "
         "но не снижает оценку — его чинят обновлением зависимости, а не правкой у себя.",
     ]
+    if cards:
+        from .reporting import cards_markdown
+
+        lines += ["", cards_markdown(cards)]
+    if sections:
+        from .reporting import sections_markdown
+
+        lines += ["", sections_markdown(sections)]
     if result.errors:
         lines += ["", "## Ошибки и пропуски", ""]
         lines += [f"- {error}" for error in result.errors]
@@ -1061,6 +1095,162 @@ def _md_block_html(title: str, lines: list[str]) -> str:
     return f'<h2>{html.escape(title)}</h2><ul class="refs">{items}</ul>' if items else ""
 
 
+VALIDATION_RU = {
+    "reproduced": "дефект воспроизведён",
+    "not-reproduced": "дефект не воспроизведён",
+    "reached": "криптографический вызов достигнут",
+    "not-reached": "вызов не достигнут",
+    "inconclusive": "неубедительно",
+    "error": "ошибка исполнения",
+    "timeout": "превышен лимит времени",
+    "unsupported": "не исполняется для этого языка",
+    "not-run": "только спланирован",
+}
+
+ADVISORY_RU = {
+    "reproduced": "наблюдение без подтверждения (untrusted-worker): сработало; "
+                  "не подтверждает дефект",
+    "not-reproduced": "наблюдение без подтверждения (untrusted-worker): не сработало; "
+                      "не доказывает безопасность",
+    "reached": "наблюдение без подтверждения (untrusted-worker): криптографический "
+               "вызов достигнут; не подтверждает достигаемость",
+    "not-reached": "наблюдение без подтверждения (untrusted-worker): криптографический "
+                   "вызов не достигнут; не доказывает недостижимость",
+    "inconclusive": "наблюдение без подтверждения (untrusted-worker): недостаточно "
+                    "данных; не подтверждает и не опровергает дефект",
+    "insufficient": "наблюдение без подтверждения (untrusted-worker): недостаточно "
+                    "данных; не подтверждает и не опровергает дефект",
+}
+
+
+def _record_untrusted(record: dict) -> bool:
+    return (record.get("advisory") is True
+            or record.get("observations_integrity") == "untrusted-worker"
+            or record.get("observations_trusted") is False)
+
+
+ADVISORY_UNKNOWN_RU = ("наблюдение без подтверждения (untrusted-worker): "
+                       "результат не распознан; не подтверждает и не опровергает дефект")
+
+
+def _validation_verdict(record: dict) -> str:
+    outcome = record.get("outcome")
+    if _record_untrusted(record):
+        observed = record.get("observations_verdict")
+        if observed is not None:
+            if isinstance(observed, str) and observed in ADVISORY_RU:
+                return ADVISORY_RU[observed]
+            return ADVISORY_UNKNOWN_RU
+        if isinstance(outcome, str) and outcome in ADVISORY_RU:
+            return ADVISORY_RU[outcome]
+        return ADVISORY_UNKNOWN_RU
+    if not isinstance(outcome, str):
+        return ""
+    return VALIDATION_RU.get(outcome, outcome)
+
+
+def _validation_trust_columns(record: dict) -> tuple[str, str, str]:
+    return (
+        str(record.get("observations_integrity", "—")),
+        str(record.get("observations_trusted", "—")).lower()
+        if isinstance(record.get("observations_trusted"), bool)
+        else str(record.get("observations_trusted", "—")),
+        str(record.get("advisory", "—")).lower()
+        if isinstance(record.get("advisory"), bool)
+        else str(record.get("advisory", "—")),
+    )
+
+
+def _validation_rows(result: ScanResult) -> list[tuple[CryptoAsset, dict]]:
+    rows = []
+    for asset in result.assets:
+        for record in getattr(asset, "validation", ()) or ():
+            if isinstance(record, dict):
+                rows.append((asset, record))
+    return rows
+
+
+def _validation_md(result: ScanResult) -> list[str]:
+    rows = _validation_rows(result)
+    if not rows:
+        return []
+    summary = result.integration or {}
+    advisory = sum(1 for _, record in rows if _record_untrusted(record))
+    executed = sum(1 for _, record in rows
+                   if not _record_untrusted(record)
+                   and record.get("outcome") not in ("unsupported", "not-run", "inconclusive"))
+    inconclusive = sum(1 for _, record in rows if record.get("outcome") == "inconclusive")
+    lines = [
+        ("Тесты §7.5 проверяют гипотезы §7.3 о взаимодействии компонентов: "
+         "каждый запускается изолированно, без сети, с ограничениями по времени, "
+         "памяти и процессору; аргументы функции синтезируются по именам параметров. "
+         f"Спланировано {len(rows)}, выполнено {executed}"
+         + (f", без исполнения {summary.get('unsupported', 0)}" if summary.get("unsupported") else "")
+         + (f", неубедительно {inconclusive}" if inconclusive else "")
+         + (f", наблюдений без подтверждения (untrusted-worker) {advisory}" if advisory else "")
+         + "."),
+        "",
+        "| Тест | Где | Гипотеза | Итог | Статус | observations_integrity | "
+        "observations_trusted | advisory |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for asset, record in rows:
+        where = f"{record.get('file')}:{record.get('line')} ({record.get('function')})"
+        integrity, trusted, adv = _validation_trust_columns(record)
+        lines.append("| {} | `{}` | {} | {} | {} | {} | {} | {} |".format(
+            record.get("id", ""), where, record.get("hypothesis", ""),
+            _validation_verdict(record), record.get("status", ""),
+            integrity, trusted, adv))
+    lines += ["",
+              "Ограничения: наблюдения выполненных динамических тестов сообщает процесс worker, "
+              "разделённый с проверяемым кодом (observations_integrity=untrusted-worker, "
+              "observations_trusted=false, advisory=true); исполнение без корректного "
+              "payload описывается статусом исполнения и не считается наблюдением, поэтому "
+              "наблюдения носят "
+              "вспомогательный характер и не подтверждают дефект и не доказывают "
+              "безопасность; ни «сработало», ни «не сработало» не меняет риск. "
+              "Сравниваются два вызова с одинаковыми аргументами, поэтому повтор nonce "
+              "наблюдаем, а свежесть — только для этой пары входов. "
+              "Функция, которой нужен неподбираемый аргумент, даёт «ошибка исполнения», "
+              "а не вывод о безопасности; такой тест переводит находку в ручную проверку. "
+              "Статус назначает движок верификации §6, а не межмодульный анализ."]
+    return lines
+
+
+def _validation_html(result: ScanResult) -> str:
+    rows = _validation_rows(result)
+    if not rows:
+        return ""
+    items = "".join(
+        "<tr><td data-label='Тест'><code>{}</code></td>"
+        "<td data-label='Где'><code>{}:{}</code></td>"
+        "<td data-label='Гипотеза'>{}</td>"
+        "<td data-label='Итог'>{}</td><td data-label='Статус'>{}</td>"
+        "<td data-label='observations_integrity'>{}</td>"
+        "<td data-label='observations_trusted'>{}</td>"
+        "<td data-label='advisory'>{}</td></tr>".format(
+            html.escape(str(record.get("id", ""))), html.escape(str(record.get("file", ""))),
+            html.escape(str(record.get("line", ""))), html.escape(record.get("hypothesis", "")),
+            html.escape(_validation_verdict(record)),
+            html.escape(str(record.get("status", ""))),
+            html.escape(_validation_trust_columns(record)[0]),
+            html.escape(_validation_trust_columns(record)[1]),
+            html.escape(_validation_trust_columns(record)[2]))
+        for _, record in rows)
+    return ("<h2>Проверяющие тесты</h2>"
+            "<p>Тесты §7.5 проверяют гипотезы §7.3: изолированное исполнение, без сети, "
+            "с ограничениями времени, памяти и процессора; аргументы синтезируются по "
+            f"именам параметров. Записано {len(rows)}. Наблюдения выполненных проб "
+            "поступают из процесса worker, разделённого с проверяемым кодом "
+            "(observations_integrity=untrusted-worker, observations_trusted=false, "
+            "advisory=true); исполнение без корректного payload в их число не входит. "
+            "Наблюдения вспомогательные и не подтверждают дефект и не доказывают безопасность.</p>"
+            "<table class='validation'><thead><tr><th>Тест</th><th>Где</th><th>Гипотеза</th>"
+            "<th>Итог</th><th>Статус</th><th>observations_integrity</th>"
+            "<th>observations_trusted</th><th>advisory</th></tr></thead>"
+            f"<tbody>{items}</tbody></table>")
+
+
 def _threat_model_md(result: ScanResult, score: ScoreReport, versions) -> list[str]:
     assets = result.assets
     surfaces = sorted({_surface(asset) for asset in assets})
@@ -1115,10 +1305,27 @@ def _bounty_scope_html(score: ScoreReport) -> str:
     return _md_block_html("Область bounty-оценки", _bounty_scope_md(score))
 
 
+def _cards_html(cards) -> str:
+    if not cards:
+        return ""
+    from .reporting import cards_html
+
+    return cards_html(cards)
+
+
+def _sections_html(sections) -> str:
+    if not sections:
+        return ""
+    from .reporting import sections_html
+
+    return sections_html(sections)
+
+
 def to_html(result: ScanResult, score: ScoreReport, *, target: str,
             context: list | None = None, compliance: bool = False, scope=None,
-            changes=None) -> str:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+            changes=None, timestamp: str | None = None, cards=None,
+            sections=None) -> str:
+    stamp = timestamps.human(timestamp)
     bounty = getattr(score, "profile", "") == "bounty"
     origin = repo_origin(target)
     origin_html = (f' · <a href="{html.escape(origin)}">{html.escape(origin)}</a>'
@@ -1238,12 +1445,21 @@ ul {{ padding-left:20px; }} li {{ margin:4px 0; }}
 table {{ width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; display:block; overflow-x:auto; }}
 th,td {{ text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }}
 th:last-child,td:last-child {{ white-space:normal; overflow-wrap:anywhere; }}
+table.validation th:nth-child(3),table.validation td:nth-child(3) {{ white-space:normal; overflow-wrap:anywhere; }}
+table.validation th:last-child,table.validation td:last-child {{ white-space:nowrap; }}
 th {{ color:var(--muted); font-weight:600; }}
 code {{ font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }}
+li {{ overflow-wrap:anywhere; }}
 .sev-critical {{ color:var(--sev-critical); font-weight:600; }} .sev-high {{ color:var(--sev-high); font-weight:600; }}
 .sev-medium {{ color:var(--sev-medium); }} .sev-low {{ color:var(--muted); }}
 article {{ border-left:3px solid var(--line); padding:2px 0 2px 16px; margin:18px 0; }}
-article h3 {{ margin:0 0 8px; }} article h3 code {{ font-size:15px; word-break:break-all; }}
+article h3 {{ margin:0 0 8px; overflow-wrap:anywhere; }}
+article h3 code {{ font-size:15px; word-break:break-all; }}
+.vulnerability-cards {{ overflow-wrap:anywhere; }}
+.vulnerability-cards article {{ min-width:0; max-width:100%; }}
+.vuln-card dl {{ margin:0; }}
+.vuln-card dt {{ font-size:13px; color:var(--muted); font-weight:600; margin-top:8px; }}
+.vuln-card dd {{ margin:2px 0 0; min-width:0; max-width:100%; overflow-wrap:anywhere; word-break:break-word; }}
 .place {{ margin:12px 0 16px; }} .place h4 {{ margin:0 0 4px; font-size:14px; }}
 .place p {{ margin:4px 0; font-size:14px; }}
 pre {{ margin:6px 0; padding:10px 12px; background:rgba(127,127,127,.10); border-radius:6px;
@@ -1299,12 +1515,15 @@ footer {{ margin-top:40px; color:var(--muted); font-size:13px; }}
 {first_note}
 {_filter_bar(result)}
 {first_html}
+{_cards_html(cards)}
+{_sections_html(sections)}
 <h2>Проблемные места</h2>
 <p class="meta">{"Баги реализации: файл, строка, фрагмент кода и замена." if bounty else "Файл, строка, фрагмент кода и замена — по убыванию риска."}</p>
 {_places_html(result, BUG_KEYS if bounty else None)}
 {_external_html(context)}
 {_compliance_html(result, scope) if compliance else ''}
 {strengths_html}
+{_validation_html(result)}
 {threat_html}
 {migration_html}
 {_scope_html(result, score, target)}

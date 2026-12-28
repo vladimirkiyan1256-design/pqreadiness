@@ -1,6 +1,7 @@
 import csv
 import gzip
 import json
+import os
 
 import pytest
 
@@ -256,3 +257,31 @@ def test_describe_is_parsed_once_per_file(tmp_path, monkeypatch):
     second = snapshot.describe(built)
     assert first == second and first["count"] == 1
     assert len(calls) == 1
+
+
+def test_document_cache_keeps_one_version_per_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(snapshot, "_DOCUMENT_CACHE", {})
+    path = tmp_path / "snapshot.json.gz"
+
+    def write(records):
+        with gzip.open(path, "wt", encoding="utf-8") as handle:
+            json.dump({"count": len(records), "records": records}, handle)
+        state = path.stat()
+        path.touch()
+        import os
+        os.utime(path, ns=(state.st_atime_ns, state.st_mtime_ns + 1_000_000))
+
+    write([{"id": "one"}])
+    first = snapshot._document(path)
+    write([{"id": "two"}, {"id": "three"}])
+    second = snapshot._document(path)
+    assert first != second
+    assert len(snapshot._DOCUMENT_CACHE) == 1
+    assert list(snapshot._DOCUMENT_CACHE) == [str(path)]
+    assert snapshot._DOCUMENT_CACHE[str(path)][2] == second
+
+    other = tmp_path / "other.json.gz"
+    with gzip.open(other, "wt", encoding="utf-8") as handle:
+        json.dump({"count": 0, "records": []}, handle)
+    snapshot._document(other)
+    assert len(snapshot._DOCUMENT_CACHE) == 2

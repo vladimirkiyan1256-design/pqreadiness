@@ -97,6 +97,47 @@ def test_pypi_names_compare_pep503_way():
     assert ecosystems.normalize("GoLang.org/X/Crypto", "golang") == "golang.org/x/crypto"
 
 
+def test_cargo_names_treat_hyphen_and_underscore_as_equivalent():
+    assert ecosystems.normalize("sp1_sdk", "cargo") == "sp1-sdk"
+    assert ecosystems.normalize("sp1-sdk", "cargo") == "sp1-sdk"
+    assert ecosystems.normalize("sp1_recursion_circuit", "cargo") == \
+        ecosystems.normalize("sp1-recursion-circuit", "cargo")
+    assert ecosystems.normalize("foo_bar", "npm") != ecosystems.normalize("foo-bar", "npm")
+
+
+@pytest.mark.parametrize("name", [
+    "sp1-sdk", "sp1_sdk",
+    "sp1-prover", "sp1_prover",
+    "sp1-recursion-circuit", "sp1_recursion_circuit",
+])
+def test_cargo_advisory_matches_both_name_spellings_inside_range_only(name):
+    inside = ecosystems.findings([Dependency(name, "6.0.2", "cargo", "Cargo.lock", 1)])
+    outside = ecosystems.findings([Dependency(name, "6.10.0", "cargo", "Cargo.lock", 1)])
+    assert "CVE-2026-40323" in {advisory.id for _dep, advisory in inside}
+    assert "CVE-2026-40323" not in {advisory.id for _dep, advisory in outside}
+
+
+def test_cargo_canonicalization_keeps_existing_hyphen_advisories():
+    advisories = ecosystems.advisories("sp1-recursion-circuit", "cargo")
+    ids = {advisory.id for advisory in advisories}
+    assert {"CVE-2026-40323", "GHSA-8m24-3cfx-9fjw"} <= ids
+    old = ecosystems.findings([Dependency("sp1-recursion-circuit", "2.0.0", "cargo", "Cargo.lock", 1)])
+    assert "GHSA-8m24-3cfx-9fjw" in {advisory.id for _dep, advisory in old}
+
+
+def test_cargo_merge_keeps_all_ranges_and_aliases_for_same_id():
+    advisories = ecosystems.advisories("ic-cdk", "cargo")
+    assert len(advisories) == 1
+    advisory = advisories[0]
+    assert advisory.id == "CVE-2024-7884"
+    assert len(advisory.ranges) == 2
+    assert {"GHSA-rwq6-crjg-9cpw", "RUSTSEC-2024-0372"} <= set(advisory.aliases)
+    for version in ("0.8.1", "0.10.0", "0.15.0"):
+        found = ecosystems.findings([Dependency("ic_cdk", version, "cargo", "Cargo.lock", 1)])
+        assert "CVE-2024-7884" in {advisory.id for _dep, advisory in found}
+    assert not ecosystems.findings([Dependency("ic-cdk", "0.8.2", "cargo", "Cargo.lock", 1)])
+
+
 def test_shipped_base_flags_an_old_crate():
     """The shipped OSV slice answers a real question, not a placeholder."""
     old = ecosystems.findings([Dependency("rsa", "0.9.6", "cargo", "Cargo.toml", 3)])

@@ -29,3 +29,19 @@ def finding_id(*, surface: str, location: str, algorithm: str,
         [surface or "", (location or "").replace("\\", "/"), algorithm or "",
          parameter or "", _snippet(evidence), extra or ""])
     return "PQ-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def unique_ids(ids) -> list[str]:
+    """Number repeated fingerprints in order: the second one becomes ``<id>-2``.
+
+    Two byte-identical call sites in one file share a fingerprint, because the
+    line is deliberately not part of it.  Every format must apply the same
+    numbering to the same ordered list of findings, so it lives here and not
+    in one exporter.
+    """
+    seen: dict[str, int] = {}
+    out: list[str] = []
+    for base in ids:
+        seen[base] = seen.get(base, 0) + 1
+        out.append(base if seen[base] == 1 else f"{base}-{seen[base]}")
+    return out

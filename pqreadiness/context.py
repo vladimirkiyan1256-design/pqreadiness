@@ -37,6 +37,9 @@ _KEYGEN_WORDS = re.compile(
     r"\b(?:generate|keygen|genkey|newkey|createkey|keypair)\w*\b", re.IGNORECASE)
 _HASH_WORDS = re.compile(r"\b(?:hash|digest|sha\d*|md5|sum)\w*\b", re.IGNORECASE)
 _MAC_WORDS = re.compile(r"\b(?:mac|hmac|tag|cmac|poly1305)\w*\b", re.IGNORECASE)
+_TLS_PROTOCOL_WORDS = re.compile(
+    r"(?i)\bSSL\s*/\s*TLS\b|(?:протокол\w*|protocol)\s+(?:SSL|TLS)|"
+    r"(?:SSL|TLS)\s+(?:protocol|протокол\w*)")
 
 
 def usage_context(asset) -> str:
@@ -44,6 +47,8 @@ def usage_context(asset) -> str:
     info = asset.algorithm
     evidence = asset.evidence or ""
     primitive = (info.primitive or "").lower()
+    if _TLS_PROTOCOL_WORDS.search(evidence):
+        return KEY_EXCHANGE
     for pattern, context in ((_EXCHANGE_WORDS, KEY_EXCHANGE),
                              (_SIGN_WORDS, SIGNATURE),
                              (_ENCRYPT_WORDS, ENCRYPTION),
@@ -72,6 +77,8 @@ def category(asset) -> str:
     if getattr(asset, "bug", "") or (info.primitive or "").lower() in (
             "misuse", "crypto misuse", "mode misuse"):
         return "implementation_bug"
+    if (info.primitive or "").lower() in ("configuration", "misconfiguration"):
+        return "configuration_risk"
     if getattr(asset, "vendored", False) or surface in ("dependency", "sbom", "lock"):
         return "supply_chain"
     if info.quantum_vulnerable:

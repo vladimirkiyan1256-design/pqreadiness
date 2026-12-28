@@ -1,0 +1,10 @@
+# Controlled fixture for test_benchmark_configs_enable_pdf.
+# Mirrors the shape of a benchmark scan config: flags carry --pdf so the
+# report includes a PDF.
+flags:
+  - --profile
+  - enterprise
+  - --pdf
+command: >-
+  python -m pqreadiness scan . --profile enterprise --pdf
+  --out results/cometbft

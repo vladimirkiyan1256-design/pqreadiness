@@ -66,7 +66,7 @@ def _scan(tmp_path):
 
 def test_every_report_carries_the_same_manifest(tmp_path, monkeypatch):
     target, result = _scan(tmp_path)
-    monkeypatch.setattr("pqreadiness.cli.head_commit", lambda path: None)
+    monkeypatch.setattr("pqreadiness.cli.source_commit", lambda path: None)
     from pqreadiness.cli import _manifest_target
 
     result.manifest = _manifest_target(result, str(target), profile="enterprise")
