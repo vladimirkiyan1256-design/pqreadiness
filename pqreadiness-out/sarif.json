@@ -95,7 +95,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 295
+                  "startLine": 972
                 }
               }
             }
@@ -126,7 +126,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 343
+                  "startLine": 1020
                 }
               }
             }
@@ -157,7 +157,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 670
+                  "startLine": 1369
                 }
               }
             }
@@ -188,7 +188,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 1245
+                  "startLine": 2526
                 }
               }
             }
@@ -219,7 +219,7 @@
                   "uri": "pqreadiness/harness.py"
                 },
                 "region": {
-                  "startLine": 1245
+                  "startLine": 2526
                 }
               }
             }
@@ -622,7 +622,7 @@
                   "uri": "pqreadiness/verification/evidence.py"
                 },
                 "region": {
-                  "startLine": 361
+                  "startLine": 442
                 }
               }
             }
@@ -653,7 +653,7 @@
                   "uri": "pqreadiness/verification/evidence.py"
                 },
                 "region": {
-                  "startLine": 368
+                  "startLine": 449
                 }
               }
             }
@@ -1118,7 +1118,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 517
+                  "startLine": 552
                 }
               }
             }
@@ -1149,7 +1149,7 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 634
+                  "startLine": 672
                 }
               }
             }
@@ -1171,7 +1171,7 @@
           "ruleId": "PQ-HASH-DOMAIN-SEPARATION",
           "level": "warning",
           "message": {
-            "text": "Hash reused across contexts without a domain tag on source surface: String[] pair = new String[]{name, sha256(render(value))};"
+            "text": "Hash reused across contexts without a domain tag on source surface: digest = sha256(render(value));"
           },
           "locations": [
             {
@@ -1180,16 +1180,16 @@
                   "uri": "pqreadiness/xmodule/languages.py"
                 },
                 "region": {
-                  "startLine": 663
+                  "startLine": 707
                 }
               }
             }
           ],
           "partialFingerprints": {
-            "pqreadinessFinding": "PQ-62e2fd8f4ff6e5cd"
+            "pqreadinessFinding": "PQ-368f4101d8935967"
           },
           "properties": {
-            "finding_id": "PQ-62e2fd8f4ff6e5cd",
+            "finding_id": "PQ-368f4101d8935967",
             "surface": "source",
             "replacement": "Prefix every hash input with its purpose: sha256(b\"sig-challenge\" + …), hash_to_field(msg, DST), HKDF with an info argument",
             "severity": "medium",
@@ -1362,8 +1362,8 @@
           "rule_pack_hash": "4fb93b7aa60ca6a6fc5d7a927b7847cccfecc23acc1705e81d71439d7d74511c",
           "config_hash": "1a0d4eaced6428039f2cee958b72c8ba656c0f302dc92f95081f1c6f10a01fe6",
           "profile": "enterprise",
-          "project_commit": "4c1a9bc50caeefa294f5e967db406b56aed33817",
-          "fresh_as_of": "2026-12-24",
+          "project_commit": "eb872281e4eca7ec68ea628663f68f941aae7d56",
+          "fresh_as_of": "2026-12-28",
           "config": {
             "profile": "enterprise",
             "exclusions": [],

@@ -2,7 +2,7 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "urn:uuid:0e309bf5-03b7-35df-04fa-35bcd752ac4a",
   "author": "pqreadiness",
-  "timestamp": "2026-12-24T16:02:01Z",
+  "timestamp": "2026-12-28T19:34:13Z",
   "version": 1,
   "tooling": {
     "name": "pqreadiness",
@@ -570,10 +570,10 @@
       "status": "under_investigation"
     },
     {
-      "@id": "urn:uuid:f9faac95-eab8-1568-261a-88c802307224",
+      "@id": "urn:uuid:10b1f3a2-1a99-325f-6955-5683fb7aab0c",
       "vulnerability": {
         "name": "Hash reused across contexts without a domain tag",
-        "@id": "PQ-62e2fd8f4ff6e5cd"
+        "@id": "PQ-368f4101d8935967"
       },
       "products": [
         {
