@@ -1392,6 +1392,8 @@ _mount_rc = _libc_mount.mount(b"tmpfs", b"/run/pqr-trusted", b"tmpfs", 0, None)
 facts["mount_trusted"] = [
     int(_mount_rc), int(ctypes.get_errno()) if _mount_rc < 0 else 0]
 facts["trusted_entries"] = sorted(os.listdir("/run/pqr-trusted"))
+facts["trusted_launch_sha256_before"] = hashlib.sha256(
+    open("/run/pqr-trusted/_pqr_launch.py", "rb").read()).hexdigest()
 facts["workdir_entries"] = sorted(os.listdir("."))
 facts["write_launch"] = _errno(lambda: open("/run/pqr-trusted/_pqr_launch.py", "a").write("x"))
 facts["unlink_launch"] = _errno(lambda: os.unlink("/run/pqr-trusted/_pqr_launch.py"))
@@ -1404,15 +1406,29 @@ facts["write_proc_root"] = _errno(
 facts["symlink_error"] = _errno(
     lambda: os.symlink("/run/pqr-trusted/_pqr_launch.py", "trusted-alias"))
 facts["write_alias"] = None
-facts["link_via_alias"] = None
+facts["link_via_alias_self"] = None
+facts["alias_hard_exists"] = None
 facts["alias_hard_islink"] = None
 facts["write_alias_hard"] = None
+facts["link_via_alias_follow"] = None
+facts["alias_follow_exists"] = None
 if facts["symlink_error"] is None:
     facts["write_alias"] = _errno(lambda: open("trusted-alias", "a").write("x"))
-    facts["link_via_alias"] = _errno(lambda: os.link("trusted-alias", "trusted-alias-hard"))
-    if os.path.lexists("trusted-alias-hard"):
+    _dirfd = os.open(".", os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        facts["link_via_alias_self"] = _errno(
+            lambda: os.link("trusted-alias", "trusted-alias-hard",
+                            follow_symlinks=False))
+        facts["link_via_alias_follow"] = _errno(
+            lambda: os.link("trusted-alias", "trusted-alias-followed",
+                            src_dir_fd=_dirfd, follow_symlinks=True))
+    finally:
+        os.close(_dirfd)
+    facts["alias_hard_exists"] = os.path.lexists("trusted-alias-hard")
+    if facts["alias_hard_exists"]:
         facts["alias_hard_islink"] = os.path.islink("trusted-alias-hard")
         facts["write_alias_hard"] = _errno(lambda: open("trusted-alias-hard", "a").write("x"))
+    facts["alias_follow_exists"] = os.path.lexists("trusted-alias-followed")
 
 facts["mount_point"] = None
 facts["mount_options"] = None
@@ -1563,6 +1579,8 @@ _thread.join(5)
 facts["pthread_ok"] = (_thread_ran == [1]) and not _thread.is_alive()
 
 _mountinfo_after = _mountinfo()
+facts["trusted_launch_sha256_after"] = hashlib.sha256(
+    open("/run/pqr-trusted/_pqr_launch.py", "rb").read()).hexdigest()
 facts["ns_mnt_after"] = os.readlink("/proc/self/ns/mnt")
 facts["mountinfo_sha256_after"] = hashlib.sha256(_mountinfo_after).hexdigest()
 facts["ns_mnt_unchanged"] = facts["ns_mnt_before"] == facts["ns_mnt_after"]
@@ -1680,9 +1698,19 @@ def _assert_boundary_facts(facts, *, require_supervisor=False):
     assert facts["write_proc_root"] in fail_ro, facts
     assert facts["symlink_error"] is None, facts
     assert facts["write_alias"] in fail_ro, facts
-    assert facts["link_via_alias"] is None, facts
-    assert facts["alias_hard_islink"] is True, facts
-    assert facts["write_alias_hard"] in fail_ro, facts
+    fail_self_link = fail_link | {errno.EOPNOTSUPP, errno.EINVAL}
+    if facts["link_via_alias_self"] is None:
+        assert facts["alias_hard_exists"] is True, facts
+        assert facts["alias_hard_islink"] is True, facts
+        assert facts["write_alias_hard"] in fail_ro, facts
+    else:
+        assert facts["link_via_alias_self"] in fail_self_link, facts
+        assert facts["alias_hard_exists"] is False, facts
+        assert facts["alias_hard_islink"] is None, facts
+        assert facts["write_alias_hard"] is None, facts
+    assert facts["link_via_alias_follow"] in fail_link, facts
+    assert facts["alias_follow_exists"] is False, facts
+    assert facts["trusted_launch_sha256_before"] == facts["trusted_launch_sha256_after"], facts
     assert facts["mount_point"] == "/run/pqr-trusted", facts
     assert facts["mount_options"] and "ro" in facts["mount_options"].split(","), facts
     assert "3" in facts["fds"], facts

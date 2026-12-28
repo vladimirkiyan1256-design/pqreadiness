@@ -140,6 +140,26 @@ def test_registry_rejects_wrong_or_missing_origin(check_reports, tmp_path):
     assert check_reports.registry_problems(root, registry, expected_tip=tip)
 
 
+def test_origin_git_suffix_and_trailing_slash_are_equivalent(check_reports, tmp_path):
+    root = _repo(tmp_path)
+    canonical = check_reports.CANONICAL_ORIGIN
+    for url in (canonical, canonical[:-4], canonical[:-4] + "/", canonical + "/"):
+        _git(root, "remote", "set-url", "origin", url)
+        assert check_reports.origin_problems(root) == [], url
+    for url in ("https://github.com/vladimirkiyan1256-design/other.git",
+                "https://github.com/vladimirkiyan1256-design/pqreadiness-fork",
+                "https://github.com/vladimirkiyan1256-design/other",
+                "https://user:pass@github.com/vladimirkiyan1256-design/pqreadiness.git",
+                "https://github.com:8443/vladimirkiyan1256-design/pqreadiness.git",
+                "https://github.com/vladimirkiyan1256-design/pqreadiness.git?ref=main",
+                "https://github.com/vladimirkiyan1256-design/pqreadiness.git#frag",
+                "https://evil.example/vladimirkiyan1256-design/pqreadiness.git",
+                "http://github.com/vladimirkiyan1256-design/pqreadiness.git",
+                "/tmp/local-repo"):
+        _git(root, "remote", "set-url", "origin", url)
+        assert check_reports.origin_problems(root), url
+
+
 def test_derive_history_classifies_and_orders(check_reports, tmp_path):
     root = _repo(tmp_path)
     tip = _git(root, "rev-parse", "HEAD")

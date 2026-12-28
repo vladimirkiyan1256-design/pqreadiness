@@ -938,12 +938,19 @@ def _commit_path_set_problems(paths: list[str], label: str) -> list[str]:
     return problems
 
 
+def _origin_key(url: str) -> str:
+    normalized = url.strip().rstrip("/")
+    if normalized.endswith(".git"):
+        normalized = normalized[:-4].rstrip("/")
+    return normalized
+
+
 def origin_problems(root: Path) -> list[str]:
     try:
         origin = _git(root, "remote", "get-url", "origin").strip()
     except CheckError as exc:
         return [f"origin недоступен: {exc}"]
-    if origin.rstrip("/") != CANONICAL_ORIGIN:
+    if _origin_key(origin) != _origin_key(CANONICAL_ORIGIN):
         return [f"origin {origin!r} не совпадает с {CANONICAL_ORIGIN}"]
     return []
 
